@@ -11,6 +11,8 @@ export function profileErrorMessage(error: DomainError): string {
       return 'Ya hay un Viajero en este dispositivo.';
     case 'TRAVELER_NOT_STARTED':
       return 'No hay ningún Viajero en este dispositivo.';
+    case 'PROFILE_UNAVAILABLE':
+      return 'Este navegador no deja guardar datos en el dispositivo (por ejemplo, en modo privado). Prueba en una ventana normal.';
     case 'PROFILE_NOT_PERSISTED':
       return 'No se pudo guardar en este dispositivo. Revisa el espacio disponible o el modo privado del navegador.';
     default:

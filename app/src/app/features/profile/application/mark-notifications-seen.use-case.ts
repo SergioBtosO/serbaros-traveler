@@ -9,7 +9,12 @@ export class MarkNotificationsSeen {
   constructor(private readonly profiles: TravelerProfileRepository) {}
 
   async execute(pendingKeys: readonly string[]): Promise<Result<TravelerProfile, DomainError>> {
-    const current = await this.profiles.get();
+    let current: TravelerProfile | null;
+    try {
+      current = await this.profiles.get();
+    } catch (cause) {
+      return err(PROFILE_ERRORS.unavailable(cause));
+    }
     if (!current) return err(PROFILE_ERRORS.notStarted());
     const updated = markNotificationsSeen(current, pendingKeys);
     try {

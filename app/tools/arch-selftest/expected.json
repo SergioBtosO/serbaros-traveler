@@ -36,6 +36,11 @@
       "dc:DR-05-presentation-sin-infrastructure",
       "dc:DR-10-adaptadores-solo-en-composicion"
     ],
+    "src/app/features/alpha/presentation/bad-dr12-api.ts": [
+      "eslint:DR-12",
+      "eslint:DR-12",
+      "eslint:DR-12"
+    ],
     "src/app/features/alpha/presentation/bad-dr12.component.ts": [
       "eslint:DR-12",
       "eslint:DR-12",
@@ -51,6 +56,11 @@
       "eslint:DR-13"
     ],
     "src/app/features/alpha/presentation/bad-testing.ts": ["dc:testing-fuera-de-produccion"],
+    "src/app/features/alpha/presentation/bad-zard-alert-container.ts": [
+      "dc:DR-12b-sin-servicio-alert-dialog-de-zard"
+    ],
+    "src/app/features/alpha/presentation/bad-zard-alert-index.ts": ["eslint:DR-12"],
+    "src/app/features/alpha/presentation/bad-zard-alert-relative.ts": ["eslint:DR-12"],
     "src/app/features/alpha/presentation/bad-zard-alert.ts": ["eslint:DR-12"],
     "src/app/features/beta/application/bad-dr07b.ts": [
       "dc:DR-07b-public-api-solo-desde-infra-o-composicion"

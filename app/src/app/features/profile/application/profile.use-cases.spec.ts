@@ -109,4 +109,30 @@ describe('Casos de uso del perfil', () => {
       expect(result.ok).toBe(false);
     });
   });
+
+  describe('Fallos de lectura de IndexedDB (segunda opinión S02, M2)', () => {
+    const unreadable = () => new InMemoryTravelerProfileRepository(SAMPLE_PROFILE, false, true);
+
+    it('StartAsTraveler devuelve PROFILE_UNAVAILABLE en vez de rechazar', async () => {
+      const result = await new StartAsTraveler(
+        unreadable(),
+        new SequentialIdGenerator(),
+        new FixedClock(),
+      ).execute('Ana');
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.error.code).toBe('PROFILE_UNAVAILABLE');
+    });
+
+    it('RenameTraveler devuelve PROFILE_UNAVAILABLE', async () => {
+      const result = await new RenameTraveler(unreadable()).execute('Bea');
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.error.code).toBe('PROFILE_UNAVAILABLE');
+    });
+
+    it('MarkNotificationsSeen devuelve PROFILE_UNAVAILABLE', async () => {
+      const result = await new MarkNotificationsSeen(unreadable()).execute(['a']);
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.error.code).toBe('PROFILE_UNAVAILABLE');
+    });
+  });
 });

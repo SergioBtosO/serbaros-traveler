@@ -150,6 +150,16 @@ module.exports = {
       to: { path: MAP_ENGINES },
     },
     {
+      name: 'DR-12b-sin-servicio-alert-dialog-de-zard',
+      comment:
+        'El servicio y el contenedor de alert-dialog de Zard pintan la descripción con [innerHTML]: solo los usa el propio alert-dialog. Las confirmaciones van por shared/ui/confirm-dialog (D-21). Segunda opinión S02, M1.',
+      severity: 'error',
+      from: { pathNot: '^src/app/shared/components/alert-dialog/' },
+      to: {
+        path: '^src/app/shared/components/alert-dialog/(alert-dialog[.]service|alert-dialog-container[.]component)[.]ts$',
+      },
+    },
+    {
       name: 'DR-13b-dexie-solo-en-su-sitio',
       comment:
         'Dexie solo se importa en shared/infrastructure/db (esquema TravelerDb) y en features/<x>/infrastructure/dexie (repositorios). Segunda opinión S01, M3.',

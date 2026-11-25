@@ -1,0 +1,55 @@
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { Clock } from '@/shared/kernel/application/clock';
+import { IdGenerator } from '@/shared/kernel/application/id-generator';
+import { FixedClock } from '@/shared/kernel/testing/fixed-clock';
+import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-generator';
+import { TravelerProfileRepository } from '../application/traveler-profile-repository';
+import { provideProfileFeature } from '../profile.providers';
+import { InMemoryTravelerProfileRepository } from '../testing/in-memory-traveler-profile-repository';
+import { OnboardingPage } from './onboarding.page';
+
+/** Portada con el perfil en memoria; `failReads` simula IndexedDB no disponible. */
+async function render(repository: InMemoryTravelerProfileRepository) {
+  localStorage.clear();
+  TestBed.configureTestingModule({
+    imports: [OnboardingPage],
+    providers: [
+      provideRouter([]),
+      provideProfileFeature(),
+      { provide: TravelerProfileRepository, useValue: repository },
+      { provide: Clock, useClass: FixedClock },
+      { provide: IdGenerator, useClass: SequentialIdGenerator },
+    ],
+  });
+  const fixture = TestBed.createComponent(OnboardingPage);
+  await fixture.whenStable();
+  const root = fixture.nativeElement as HTMLElement;
+  const submit = async (name: string) => {
+    const input = root.querySelector('input') as HTMLInputElement;
+    input.value = name;
+    input.dispatchEvent(new Event('input'));
+    (root.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    fixture.detectChanges();
+  };
+  return { root, submit };
+}
+
+describe('OnboardingPage', () => {
+  it('si IndexedDB no se puede leer, avisa y no deja el botón bloqueado (segunda opinión S02, M2)', async () => {
+    const { root, submit } = await render(new InMemoryTravelerProfileRepository(null, false, true));
+    await submit('Ana');
+    expect(root.querySelector('[role="alert"]')?.textContent).toContain('modo privado');
+    const button = root.querySelector('button[type="submit"]') as HTMLButtonElement;
+    expect(button.disabled).toBe(false);
+  });
+
+  it('con un nombre vacío muestra el error del dominio', async () => {
+    const { root, submit } = await render(new InMemoryTravelerProfileRepository());
+    await submit('   ');
+    expect(root.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+      'Escribe tu nombre para empezar.',
+    );
+  });
+});

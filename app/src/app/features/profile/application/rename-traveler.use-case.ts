@@ -12,7 +12,12 @@ export class RenameTraveler {
   constructor(private readonly profiles: TravelerProfileRepository) {}
 
   async execute(name: string): Promise<Result<TravelerProfile, DomainError>> {
-    const current = await this.profiles.get();
+    let current: TravelerProfile | null;
+    try {
+      current = await this.profiles.get();
+    } catch (cause) {
+      return err(PROFILE_ERRORS.unavailable(cause));
+    }
     if (!current) return err(PROFILE_ERRORS.notStarted());
     const renamed = renameTraveler(current, name);
     if (!renamed.ok) return renamed;

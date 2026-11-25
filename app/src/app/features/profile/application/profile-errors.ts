@@ -6,6 +6,12 @@ export const PROFILE_ERRORS = {
     domainError('TRAVELER_ALREADY_STARTED', 'Ya hay un Viajero en este dispositivo'),
   notStarted: () =>
     domainError('TRAVELER_NOT_STARTED', 'No hay ningún Viajero en este dispositivo'),
+  /** No se pudo leer el almacenamiento (IndexedDB bloqueado, modo privado, versión de esquema más nueva). */
+  unavailable: (cause: unknown) =>
+    domainError(
+      'PROFILE_UNAVAILABLE',
+      `No se pudo leer el perfil: ${cause instanceof Error ? cause.name : 'error'}`,
+    ),
   notPersisted: (cause: unknown) =>
     domainError(
       'PROFILE_NOT_PERSISTED',

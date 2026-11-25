@@ -1,7 +1,7 @@
 # Sprint 2: informe de cierre técnico
 
 > Shell, onboarding y experiencia global. Rama `feature/S02-shell-perfil-dashboard`, 25-nov-2026.
-> Estado: **listo para revisión**. Faltan la segunda opinión (`second-reviewer`) y la aprobación del PO para fusionar.
+> Estado: **segunda opinión hecha** (aprobar con cambios, sin bloqueantes). Los cambios previos a la fusión están aplicados; ver `docs/second-reviews/S02/`. Falta la aprobación del PO para fusionar.
 > El primer PR del sprint (#15, ya fusionado) recogió la mini-ronda del PO (D-20 a D-23) y los guardarraíles de la segunda opinión de S01.
 
 ## 1. Estado por historia
@@ -10,9 +10,9 @@
 |---|---|---|---|
 | TV1-015 | Shell, cabecera, barra lateral y navegación móvil | Hecho | `core/shell`: barra lateral con las secciones del dashboard del legacy y cajón en móvil; barra inferior en móvil (Inicio, Viajes, Notificaciones, Perfil); cabecera con título de página (D-22, sin breadcrumb), «Nuevo viaje», campana, tema y menú del Viajero. Accesibilidad: «Saltar al contenido», `aria-current` y foco en el título tras navegar |
 | TV1-016 | Onboarding y bienvenida | Hecho | Portada `/bienvenida` (P01) con los textos del legacy y el formulario dos veces; guards `requireTraveler` y `requireNoTraveler`; transición al inicio |
-| TV1-017 | Dashboard: recientes, lista y tabs | Hecho con alcance S02 | Inicio (5 KPI con el cálculo del legacy, recientes y módulos), Mis viajes (buscador, rejilla y estados vacío, sin coincidencias, carga y error), Finanzas y Estadísticas en estado vacío. Sin viajes hasta S03: crear abre una página provisional, y editar, duplicar y eliminar (con confirmación, D-21) llegan con trips |
+| TV1-017 | Dashboard: recientes, lista y tabs | **Parcial** | Inicio (5 KPI con el cálculo del legacy, recientes y módulos), Mis viajes (buscador, rejilla y estados vacío, sin coincidencias, carga y error), Finanzas y Estadísticas en estado vacío. Sin viajes hasta S03: crear abre una página provisional, y editar, duplicar y eliminar (con confirmación, D-21) llegan con trips **Aplazado a S03 (segunda opinión S02, M3):** «crear/abrir/editar» pasa a TV1-020/TV1-021, con los casos de uso de creación y edición de viajes. |
 | TV1-018 | Perfil local y apariencia | Hecho | Perfil en IndexedDB (Dexie) tras `TravelerProfileRepository`; renombrar (RN-65), tema y cerrar sesión con confirmación (D-20, D-21); `theme-color` según el tema elegido (m6). Pendiente de S03: KPI del Viajero, respaldo JSON y «Borrar todos los datos» (F-Q11) |
-| TV1-019 | Pendientes, actividad y enlaces internos | Hecho con alcance S02 | Política RN-66 con las claves del legacy (`start_`, `pend_`, `nohome_`, `trvpend_`), vistas en el perfil (RN-67), badge «9+», enlaces internos al espacio del viaje (J24). Sin viajes hasta S03: estados vacíos |
+| TV1-019 | Pendientes, actividad y enlaces internos | **Parcial** | Política RN-66 con las claves del legacy (`start_`, `pend_`, `nohome_`, `trvpend_`), vistas en el perfil (RN-67), badge «9+», enlaces internos al espacio del viaje (J24). Sin viajes hasta S03: estados vacíos **Aplazado a S03 (M3):** «destino correcto» con viajes reales, cuando el ACL de trips de TV1-021 sustituya a `NoTripsYetAlertSource`. El enlace de cada destino ya tiene test (`notification-target.spec.ts`). |
 
 ## 2. Decisiones técnicas del sprint
 
@@ -36,10 +36,10 @@
 | `npm run lint` | Sin errores |
 | `npm run format:check` | Sin diferencias |
 | `npm run typecheck` | Sin errores (app, tests y E2E) |
-| `npm run arch` | Sin violaciones (207 módulos) |
-| `npm run arch:selftest` | 43 infracciones sembradas en 21 reglas, sin falsos positivos |
+| `npm run arch` | Sin violaciones (211 módulos) |
+| `npm run arch:selftest` | 49 infracciones sembradas en 22 reglas, sin falsos positivos (tras la segunda opinión) |
 | `npm run check:cases` | 18 casos; 17 bloques `net` suman 0,00 |
-| `npm run test:ci` | 12 archivos y 80 tests, incluido el contrato de `TravelerProfileRepository` en memoria y en Dexie con fake-indexeddb |
+| `npm run test:ci` | 14 archivos y 87 tests, incluido el contrato de `TravelerProfileRepository` en memoria y en Dexie con fake-indexeddb |
 | `npm run build` | **Aviso de presupuesto:** 619 kB iniciales (153 kB transferidos) frente al aviso de 500 kB (ver §4) |
 | `npm run e2e` | 20 pruebas (incluyen el logo y el favicon de la marca) (10 escenarios en escritorio y móvil): 19 pasan y 1 se omite en móvil a propósito (teclado). Cubren portada, onboarding con persistencia, navegación y foco, «Saltar al contenido», cerrar sesión (cancelar y confirmar), renombrar, notificaciones vacías, enlace interno, tema con `theme-color` y ausencia de cookies |
 

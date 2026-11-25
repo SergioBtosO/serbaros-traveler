@@ -30,6 +30,17 @@ const UNSAFE_HTML = [
     message: 'DR-12: prohibido asignar innerHTML/outerHTML (ADR-016).',
   },
   {
+    selector:
+      'CallExpression[callee.property.name=/^(setProperty|setAttribute)$/] > Literal.arguments[value=/^(innerhtml|outerhtml|srcdoc)$/i]',
+    message:
+      'DR-12: prohibido escribir innerHTML/outerHTML/srcdoc con setProperty o setAttribute (ADR-016).',
+  },
+  {
+    selector:
+      "CallExpression[callee.object.name='Object'][callee.property.name='assign'] Property[key.name=/^(innerHTML|outerHTML)$/]",
+    message: 'DR-12: prohibido asignar innerHTML/outerHTML con Object.assign (ADR-016).',
+  },
+  {
     selector: "CallExpression[callee.property.name='insertAdjacentHTML']",
     message: 'DR-12: prohibido insertAdjacentHTML (ADR-016).',
   },
@@ -135,13 +146,9 @@ module.exports = defineConfig([
       'no-restricted-imports': [
         'error',
         {
-          paths: [
-            { name: '@/shared/components/alert-dialog', ...ZARD_ALERT_SERVICE },
-            {
-              name: '@/shared/components/alert-dialog/alert-dialog.service',
-              ...ZARD_ALERT_SERVICE,
-            },
-          ],
+          // Cualquier forma de llegar al barril de alert-dialog: alias, ruta relativa o /index
+          // (segunda opinión S02, M1). Los archivos del servicio y del contenedor los vigila DR-12b.
+          patterns: [{ regex: 'shared/components/alert-dialog(/index)?$', ...ZARD_ALERT_SERVICE }],
         },
       ],
       ...storageRules(),

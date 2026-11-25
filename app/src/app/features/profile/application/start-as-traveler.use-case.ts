@@ -19,7 +19,11 @@ export class StartAsTraveler {
   ) {}
 
   async execute(name: string): Promise<Result<TravelerProfile, DomainError>> {
-    if (await this.profiles.get()) return err(PROFILE_ERRORS.alreadyStarted());
+    try {
+      if (await this.profiles.get()) return err(PROFILE_ERRORS.alreadyStarted());
+    } catch (cause) {
+      return err(PROFILE_ERRORS.unavailable(cause));
+    }
     const created = createTravelerProfile(this.ids.next() as TravelerId, name, this.clock.now());
     if (!created.ok) return created;
     try {

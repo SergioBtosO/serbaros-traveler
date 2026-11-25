@@ -178,8 +178,15 @@ export class OnboardingPage {
 
   protected async start(name: string): Promise<void> {
     this.busy.set(true);
-    const result = await this.store.start(name);
-    this.busy.set(false);
+    let result: Awaited<ReturnType<ProfileStore['start']>>;
+    try {
+      result = await this.store.start(name);
+    } catch {
+      this.error.set(profileErrorMessage({ code: 'PROFILE_UNAVAILABLE', message: '' }));
+      return;
+    } finally {
+      this.busy.set(false);
+    }
     if (!result.ok) {
       this.error.set(profileErrorMessage(result.error));
       return;
