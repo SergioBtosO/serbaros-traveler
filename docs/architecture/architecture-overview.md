@@ -119,7 +119,7 @@ En tiempo de ejecución: una SPA y una PWA (Angular Service Worker), con Indexed
 | Sin CSP ni SRI; CDN con versiones flotantes | CSP estricta (`script-src 'self'`, `worker-src 'self'`). El motor de mapa (D3 + topojson-client, D-10), world-atlas, fuentes e iconos van por npm con versión exacta y se autoalojan. Sin teselas de mapa base de terceros en V1. Sin Google Fonts ni Font Awesome por CDN. | 016, 004 |
 | La ventana de impresión `about:blank` hereda el origen | Imprimir desde una ruta interna con CSS de impresión o desde un iframe `sandbox` sin scripts. Se elimina `document.write`. | 016 |
 | PII de terceros en claro y en el export | `PersonalData` opt-in según `memberFieldsConfig`. Export con opciones para excluir PII y adjuntos. Logger sin PII. La bitácora guarda IDs, no nombres. | 007 |
-| "Borrar todo" incompleto; cerrar sesión no borra los viajes | `DataEraser` cubre IndexedDB y, previa decisión, las claves legacy. La semántica de cerrar sesión la decide el PO. | 007 (F-Q11, T-Q11) |
+| "Borrar todo" incompleto; cerrar sesión no borra los viajes | `DataEraser` cubre IndexedDB y, previa decisión, las claves legacy. Cerrar sesión borra solo el perfil (D-20). | 007 (F-Q11, D-20) |
 | Historial real incrustado | No se porta `DEFAULT_USER_BACKUP`. Fixtures sintéticos. | 007 (T-Q6, F-Q16) |
 | Terceros reciben la IP y el Referer | Sin CDN ni Google Fonts. Nominatim solo con búsqueda explícita, con aviso y `Referrer-Policy` restrictiva. | 015, 016 |
 | IDs con `Math.random` | `crypto.randomUUID()` detrás de `IdGenerator`. | 019 |
@@ -151,12 +151,12 @@ Notas de los ADR reservados (no se redactan ahora):
 | Personas efectivas unificadas (`HeadcountPolicy`) | F-Q2, F-Q3 | domain-model §4.1 | S00 (fixtures) y S04 |
 | Borrar un integrante con referencias: **decidido** (D-16: dar de baja conservando historial/saldo) | — | domain-model §4.1, S00-decisiones-po | — |
 | Aprobación: ¿exige 3/3? ¿Cambiar la ruta revoca `approved`? | F-Q1 | domain-model §4.3 | S05 |
-| Confirmación o deshacer en acciones destructivas | F-Q9 | ADR-013 | S02/S03 |
+| Confirmación en acciones destructivas: **decidido** (D-21: confirmar siempre) | F-Q9 | ADR-013 | S02 |
 | Política de importación y formatos legacy soportados | F-Q10, T-Q1, T-Q2 | ADR-014 | **S03** (y diseño en S00) |
 | Claves v3/v2 tras migrar; alcance de "Borrar todo"; migración del perfil | F-Q11, T-Q3 | ADR-005, ADR-007 | S03 |
 | Adjuntos: límites, retención, inclusión en el respaldo | F-Q12, T-Q5 | ADR-017 | S03/S05 |
-| PII: mantener, cifrar o excluir del export; ¿quién es el "Líder"? | T-Q4, F-Q7 | ADR-007 | S03 |
-| Cerrar sesión: ¿borra los viajes? | T-Q11 | ADR-007 | S02 |
+| PII: mantener, cifrar o excluir del export (D-07); "Líder": **decidido** (D-23: texto honesto, sin roles en V1) | T-Q4, F-Q7 | ADR-007 | S03 |
+| Cerrar sesión: **decidido** (D-20: borra solo el perfil) | T-Q11 | ADR-007 | S02 |
 | Preset Eurotrip y `DEFAULT_USER_BACKUP` | F-Q16, T-Q6 | ADR-007/013 | S04 |
 | Tasas fijas frente a fuente externa; moneda por transacción | F-Q14, T-Q7 | ADR-018 | S04/S06 |
 | Moneda bloqueada en estado "borrador" | F-Q8 | domain-model §4.1 | S03 |

@@ -28,7 +28,7 @@ La fuente funcional es la captura de producción del 25-nov (`legacy/index.html`
 
 ## Requiere aprobación del PO
 **Sí**:
-- confirmaciones y deshacer (F-Q9);
+- confirmaciones y deshacer (F-Q9): **decidido**, D-21 (confirmar siempre, sin deshacer en V1);
 - aprobación sin validación (F-Q1);
 - lista de correcciones.
 

@@ -28,7 +28,7 @@ Hay datos personales de terceros en claro: documento, fecha de nacimiento, telé
 - mantener o cifrar la PII y los PNR, y si van en el export por defecto (T-Q4);
 - recibos (T-Q5);
 - eliminar el preset (T-Q6, F-Q16);
-- semántica de cerrar sesión (T-Q11);
+- semántica de cerrar sesión (T-Q11): **decidida**, D-20 (borra solo el perfil);
 - alcance de "Borrar todo" (F-Q11);
-- qué datos ve cada rol (F-Q7);
+- qué datos ve cada rol (F-Q7): **decidido para V1**, D-23 (sin roles; texto honesto);
 - retención de los adjuntos (F-Q12).
