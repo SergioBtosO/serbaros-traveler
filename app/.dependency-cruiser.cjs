@@ -8,7 +8,7 @@ const F = '^src/app/features/([^/]+)/';
 const CORE_LAYERS = '^src/app/(features/[^/]+|shared/kernel)/(domain|application)/';
 const ZARD = '^src/app/shared/(components|core|utils|services|blocks)/';
 /** Shell: lo que no es feature ni shared (core/ y los archivos de src/app/). */
-const SHELL = '^src/app/(core/|[^/]+\.ts$)';
+const SHELL = '^src/app/(core/|[^/]+\\.ts$)';
 /**
  * Paquetes npm o módulos de Node que domain y application pueden importar (DR-02). Vacía en S01:
  * añadir uno (por ejemplo una librería decimal para Money, ADR-018) exige un ADR.
@@ -25,7 +25,7 @@ module.exports = {
       name: 'DR-01-domain-solo-su-domain',
       comment: 'features/*/domain solo importa su propio domain y shared/kernel/domain.',
       severity: 'error',
-      from: { path: `${F}domain/`, pathNot: '\.spec\.ts$' },
+      from: { path: `${F}domain/`, pathNot: '\\.spec\\.ts$' },
       to: {
         path: '^src/',
         pathNot: ['^src/app/features/$1/domain/', '^src/app/shared/kernel/domain/'],
@@ -35,7 +35,7 @@ module.exports = {
       name: 'DR-01b-kernel-domain-solo-kernel-domain',
       comment: 'shared/kernel/domain solo importa shared/kernel/domain.',
       severity: 'error',
-      from: { path: '^src/app/shared/kernel/domain/', pathNot: '\.spec\.ts$' },
+      from: { path: '^src/app/shared/kernel/domain/', pathNot: '\\.spec\\.ts$' },
       to: { path: '^src/', pathNot: '^src/app/shared/kernel/domain/' },
     },
     {
@@ -51,7 +51,7 @@ module.exports = {
       comment:
         'domain y application solo importan paquetes npm o módulos de Node de NUCLEO_NPM_PERMITIDO.',
       severity: 'error',
-      from: { path: CORE_LAYERS, pathNot: '\.spec\.ts$' },
+      from: { path: CORE_LAYERS, pathNot: '\\.spec\\.ts$' },
       to: {
         dependencyTypes: [
           'npm',
@@ -71,6 +71,28 @@ module.exports = {
       severity: 'error',
       from: { path: CORE_LAYERS.replace('(domain|application)', 'application') },
       to: { path: '/(infrastructure|presentation)/' },
+    },
+    {
+      name: 'DR-04b-application-solo-su-nucleo-y-kernel',
+      comment:
+        'features/*/application solo importa su domain, su application y shared/kernel/(domain|application). Segunda opinión S02, M4.',
+      severity: 'error',
+      from: { path: `${F}application/`, pathNot: '\\.spec\\.ts$' },
+      to: {
+        path: '^src/',
+        pathNot: [
+          '^src/app/features/$1/(domain|application)/',
+          '^src/app/shared/kernel/(domain|application)/',
+        ],
+      },
+    },
+    {
+      name: 'DR-04c-kernel-application-solo-kernel',
+      comment:
+        'shared/kernel/application solo importa shared/kernel/(domain|application). Segunda opinión S02, M4.',
+      severity: 'error',
+      from: { path: '^src/app/shared/kernel/application/', pathNot: '\\.spec\\.ts$' },
+      to: { path: '^src/', pathNot: '^src/app/shared/kernel/(domain|application)/' },
     },
     {
       name: 'DR-05-presentation-sin-infrastructure',
@@ -112,6 +134,13 @@ module.exports = {
       severity: 'error',
       from: { path: '^src/app/shared/kernel/' },
       to: { path: ['node_modules/(@angular|dexie)/', ZARD] },
+    },
+    {
+      name: 'DR-08c-shared-sin-core',
+      comment: 'shared/** no importa core/** (el shell consume shared, no al revés).',
+      severity: 'error',
+      from: { path: '^src/app/shared/' },
+      to: { path: '^src/app/core/' },
     },
     {
       name: 'DR-09-sin-ciclos',
@@ -173,22 +202,33 @@ module.exports = {
       to: { path: 'node_modules/dexie/' },
     },
     {
+      name: 'DR-13c-dexie-solo-tabla-de-su-feature',
+      comment:
+        'Cada feature solo importa su interfaz <feature>-tables.ts en shared/infrastructure/db, nunca TravelerDb ni tablas ajenas desde infrastructure/, providers o cualquier otro archivo de la feature (m11, M1).',
+      severity: 'error',
+      from: { path: F, pathNot: '\\.spec\\.ts$' },
+      to: {
+        path: '^src/app/shared/infrastructure/db/',
+        pathNot: '^src/app/shared/infrastructure/db/$1-tables\\.ts$',
+      },
+    },
+    {
       name: 'DR-15a-shell-solo-entradas-de-feature',
       comment:
         'El shell (core/ y src/app/*.ts) solo importa de cada feature public-api.ts, ui.ts, <x>.providers.ts y <x>.routes.ts.',
       severity: 'error',
       // Los *.spec.ts del shell componen features con sus dobles de testing/.
-      from: { path: SHELL, pathNot: '\.spec\.ts$' },
+      from: { path: SHELL, pathNot: '\\.spec\\.ts$' },
       to: {
         path: '^src/app/features/',
-        pathNot: '^src/app/features/[^/]+/(public-api|ui|[^/]+\.providers|[^/]+\.routes)\.ts$',
+        pathNot: '^src/app/features/[^/]+/(public-api|ui|[^/]+\\.providers|[^/]+\\.routes)\\.ts$',
       },
     },
     {
       name: 'DR-15b-ui-solo-su-presentation',
-      comment: 'features/<x>/ui.ts expone al shell solo componentes de su propia presentation.',
+      comment: 'features/<x>/ui.ts expone al shell solo piezas de su propia presentation.',
       severity: 'error',
-      from: { path: `${F}ui\.ts$` },
+      from: { path: `${F}ui\\.ts$` },
       to: { path: '^src/', pathNot: '^src/app/features/$1/presentation/' },
     },
     {
@@ -198,11 +238,19 @@ module.exports = {
       to: { path: 'node_modules/dexie/' },
     },
     {
+      name: 'DR-15d-features-sin-core',
+      comment:
+        'Las features no importan core/ (el shell importa de las features por public-api/ui). Segunda opinión S02, M4.',
+      severity: 'error',
+      from: { path: '^src/app/features/' },
+      to: { path: '^src/app/core/' },
+    },
+    {
       name: 'testing-fuera-de-produccion',
       comment:
         'Los dobles de testing/ solo se importan desde *.spec.ts u otros archivos de testing/.',
       severity: 'error',
-      from: { pathNot: ['\.spec\.ts$', '/testing/'] },
+      from: { pathNot: ['\\.spec\\.ts$', '/testing/'] },
       to: { path: '/testing/' },
     },
     {

@@ -1,6 +1,6 @@
 import { CurrencyPipe, DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ChangeDetectionStrategy, Component, inject, type OnInit, signal } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 import { ZardButtonComponent } from '@/shared/components/button';
 import { DashboardStore } from './dashboard.store';
 import { LoadStateComponent } from './load-state.component';
@@ -20,13 +20,30 @@ import { TripCardComponent } from './trip-card.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="mx-auto flex max-w-6xl flex-col gap-6 p-4 md:p-6">
+      @if (welcomeNotice() && store.travelerName(); as name) {
+        <p
+          role="status"
+          data-testid="welcome-notice"
+          class="bg-card flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm"
+        >
+          <span>Hola, {{ name }}. Crea tu primer viaje cuando quieras.</span>
+          <button
+            type="button"
+            class="text-muted-foreground hover:text-foreground text-xs underline"
+            (click)="welcomeNotice.set(false)"
+          >
+            Ocultar
+          </button>
+        </p>
+      }
+
       <section
         class="flex flex-col gap-3 md:flex-row md:items-end md:justify-between"
         aria-labelledby="home-welcome"
       >
         <div>
           <h2 id="home-welcome" class="font-display text-2xl font-bold">
-            Bienvenido a Traveler by Serbaros
+            Hola, {{ store.travelerName() ?? 'Viajero' }}
           </h2>
           <p class="text-muted-foreground">
             Controla tus viajes, rutas, integrantes y finanzas desde un solo panel.
@@ -121,8 +138,9 @@ import { TripCardComponent } from './trip-card.component';
     </div>
   `,
 })
-export class HomePage {
+export class HomePage implements OnInit {
   protected readonly store = inject(DashboardStore);
+  protected readonly welcomeNotice = signal(false);
   protected readonly modules = [
     { path: '/viajes', title: 'Viajes', text: 'Lista de viajes y acceso al Planificador' },
     { path: '/finanzas', title: 'Finanzas', text: 'Presupuestos, metas y gasto grupal' },
@@ -134,6 +152,13 @@ export class HomePage {
   ] as const;
 
   constructor() {
+    const router = inject(Router);
+    const nav = router.currentNavigation() ?? router.lastSuccessfulNavigation();
+    const navState = nav?.extras.state as { welcomed?: boolean } | undefined;
+    if (navState?.welcomed) this.welcomeNotice.set(true);
+  }
+
+  ngOnInit(): void {
     void this.store.load();
   }
 }

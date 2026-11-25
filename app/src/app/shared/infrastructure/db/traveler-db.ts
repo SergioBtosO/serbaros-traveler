@@ -1,26 +1,17 @@
 import Dexie, { type DexieOptions, type Table } from 'dexie';
+import { ProfileDbTables, type ProfileRecord } from './profile-tables';
 
-/**
- * Registro persistido del perfil del Viajero (C1: id, nombre, fecha de alta y notificaciones vistas).
- * Solo hay un perfil por dispositivo, guardado con la clave fija `current`.
- */
-export interface ProfileRecord {
-  readonly key: 'current';
-  readonly id: string;
-  readonly name: string;
-  readonly createdAt: string;
-  readonly seenNotifications: readonly string[];
-}
+export type { ProfileRecord };
 
 /** Nombre de la base IndexedDB de Traveler V1 (ADR-009). */
 export const TRAVELER_DB_NAME = 'serbaros-traveler';
 
 /**
  * Esquema Dexie de Traveler V1 (ADR-009, DR-13). Es el único sitio donde se declaran tablas e
- * índices. Cada feature accede a sus tablas desde `features/<x>/infrastructure/dexie/`.
+ * índices. Cada feature accede solo a sus tablas mediante su interfaz `*DbTables` (m11).
  * Versiones: v1 (S02) perfil. S03 añade viajes y la migración del legacy en una versión nueva.
  */
-export class TravelerDb extends Dexie {
+export class TravelerDb extends Dexie implements ProfileDbTables {
   // `declare`: Dexie crea las tablas en el constructor; un campo inicializado las pisaría.
   declare readonly profile: Table<ProfileRecord, 'current'>;
 

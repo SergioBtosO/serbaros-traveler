@@ -1,5 +1,6 @@
 import { Injector } from '@angular/core';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
+import { ProfileDbTables } from '@/shared/infrastructure/db/profile-tables';
 import { TravelerDb } from '@/shared/infrastructure/db/traveler-db';
 import { InMemoryTravelerProfileRepository } from '../../testing/in-memory-traveler-profile-repository';
 import {
@@ -13,7 +14,7 @@ function dexieRepository(factory: IDBFactory, name: string) {
   const db = new TravelerDb(name, { indexedDB: factory, IDBKeyRange });
   const injector = Injector.create({
     providers: [
-      { provide: TravelerDb, useValue: db },
+      { provide: ProfileDbTables, useValue: db },
       { provide: DexieTravelerProfileRepository, useClass: DexieTravelerProfileRepository },
     ],
   });

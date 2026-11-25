@@ -1,6 +1,7 @@
 import type { Instant } from '@/shared/kernel/domain/time';
 import {
   createTravelerProfile,
+  getInitials,
   markNotificationsSeen,
   parseTravelerName,
   renameTraveler,
@@ -53,5 +54,14 @@ describe('TravelerProfile', () => {
   it('sustituye las notificaciones vistas por las pendientes actuales, sin duplicados', () => {
     const first = markNotificationsSeen(profile(), ['a', 'b']);
     expect(markNotificationsSeen(first, ['b', 'c', 'c']).seenNotifications).toEqual(['b', 'c']);
+  });
+
+  it('calcula dos iniciales como el legacy getInitials (m4)', () => {
+    expect(getInitials('Ana María')).toBe('AM');
+    expect(getInitials('  Juan   Carlos  Pérez ')).toBe('JC');
+    expect(getInitials('Lucía')).toBe('LU');
+    expect(getInitials('A')).toBe('A');
+    expect(getInitials('   ')).toBe('V');
+    expect(getInitials(null)).toBe('V');
   });
 });

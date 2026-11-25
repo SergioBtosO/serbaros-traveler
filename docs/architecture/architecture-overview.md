@@ -153,13 +153,13 @@ Notas de los ADR reservados (no se redactan ahora):
 | Aprobación: ¿exige 3/3? ¿Cambiar la ruta revoca `approved`? | F-Q1 | domain-model §4.3 | S05 |
 | Confirmación en acciones destructivas: **decidido** (D-21: confirmar siempre) | F-Q9 | ADR-013 | S02 |
 | Política de importación y formatos legacy soportados | F-Q10, T-Q1, T-Q2 | ADR-014 | **S03** (y diseño en S00) |
-| Claves v3/v2 tras migrar; alcance de "Borrar todo"; migración del perfil | F-Q11, T-Q3 | ADR-005, ADR-007 | S03 |
-| Adjuntos: límites, retención, inclusión en el respaldo | F-Q12, T-Q5 | ADR-017 | S03/S05 |
+| Claves v3/v2 tras migrar; alcance de "Borrar todo"; migración del perfil: **decidido** (`D-24` UUID + reasignar `viajeroId`; `D-26` borra solo IndexedDB por ahora) | F-Q11, T-Q3 | ADR-005, ADR-007, S03-decisiones-po | S03 |
+| Adjuntos: límites, retención, inclusión en el respaldo: **decidido** (`D-27`: 50 MB import, ≤15 MB portada/foto, ≤5 MB recibo, excluidos por defecto) | F-Q12, T-Q5 | ADR-017, S03-decisiones-po | S03/S05 |
 | PII: mantener, cifrar o excluir del export (D-07); "Líder": **decidido** (D-23: texto honesto, sin roles en V1) | T-Q4, F-Q7 | ADR-007 | S03 |
 | Cerrar sesión: **decidido** (D-20: borra solo el perfil) | T-Q11 | ADR-007 | S02 |
 | Preset Eurotrip y `DEFAULT_USER_BACKUP` | F-Q16, T-Q6 | ADR-007/013 | S04 |
 | Tasas fijas frente a fuente externa; moneda por transacción | F-Q14, T-Q7 | ADR-018 | S04/S06 |
-| Moneda bloqueada en estado "borrador" | F-Q8 | domain-model §4.1 | S03 |
+| Moneda bloqueada en estado "borrador": **decidido** (`D-25`: cambio permitido con recálculo y aviso) | F-Q8 | domain-model §4.1, S03-decisiones-po | S03 |
 | Informes: contenido, ruta usada, Word real | F-Q13, T-Q8 | ADR-016, hexagonal §8.5 | S06 |
 | Fin del calendario: fecha de regreso o suma de noches | F-Q15 | domain-model §4.4 | S05 |
 | Motor del mapa: **decidido** (D-10): D3 sin spike en V1; sin mapa base de teselas | T-Q8, T-Q9, T-Q10 | ADR-004 | — |
@@ -188,7 +188,9 @@ Notas de los ADR reservados (no se redactan ahora):
 | 018 | Dinero, monedas y tasas de cambio | **Aceptado** (D-19) | Sí |
 | 019 | Identificadores, tiempo y versionado sync-ready | **Aceptado** (D-19) | No |
 | 020 | Integración entre contextos y estado de UI (eventos in-process, Signals, sin NgRx) | **Aceptado** (D-19) | No |
-| 0xx | Versiones exactas de Angular, Node, Zard, Tailwind y gestor de paquetes | Pendiente (S01) | No |
+| 021 | Versiones fijadas del stack V1 (Angular 22, Node 24, Zard 1.13.1, Tailwind v4) | **Aceptado** (S01) | No |
+| 022 | Estructura del repositorio (`app/` y `api/`) | **Aceptado** (S01) | No |
+| 023 | Presupuesto del bundle inicial de la PWA V1 (`650 kB` aviso / `850 kB` error) | **Aceptado** (D-28) | Sí |
 
 ## 11. Riesgos de la arquitectura
 

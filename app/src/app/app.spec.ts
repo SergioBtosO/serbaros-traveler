@@ -92,12 +92,21 @@ describe('App: rutas y shell', () => {
     expect(text(active)).toBe('Notificaciones');
   });
 
-  it('el inicio muestra el estado vacío sin viajes', async () => {
-    const { harness } = await boot();
-    await harness.navigateByUrl('/');
-    await harness.fixture.whenStable();
-    harness.detectChanges();
-    expect(text(harness.routeNativeElement)).toContain('Aún no tienes viajes creados.');
+  it('el inicio muestra el saludo y el estado vacío sin viajes', async () => {
+    const { go } = await boot();
+    const root = await go('/');
+    expect(text(root)).toContain(`Hola, ${SAMPLE_PROFILE.name}`);
+    expect(text(root)).toContain('Aún no tienes viajes creados.');
+  });
+
+  it('el perfil renderiza las tarjetas con encabezados h3 (m6)', async () => {
+    const { go } = await boot();
+    const root = await go('/perfil');
+    expect([...root.querySelectorAll('h3')].map(text)).toEqual([
+      'Tus datos',
+      'Apariencia',
+      'Sesión',
+    ]);
   });
 
   it('un enlace interno al espacio del viaje abre su fase', async () => {

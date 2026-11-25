@@ -1,0 +1,31 @@
+# ADR-023: Presupuesto del bundle inicial de la PWA V1
+
+- **Estado:** Aceptado por el PO el 25-nov-2026 (decisión `D-28` en `docs/agent-work/S03-decisiones-po.md`). Cierra el hallazgo `m7` de la segunda opinión de S02.
+- **Relacionado con:** ADR-008 (PWA local-first), ADR-009 (Dexie tras repositorios), ADR-021 (stack y presupuesto inicial).
+
+## Contexto
+Con la incorporación de `dexie` (`~134 kB` raw) en S02 para el perfil local (`TravelerProfileRepository`), los guards de arranque (`requireTraveler`, `requireNoTraveler`) leen IndexedDB antes de renderizar la primera ruta. Como resultado, el bundle inicial pasa a `~613–619 kB` raw (`~153 kB` transferidos), superando el umbral por defecto de `500 kB` de Angular CLI (`maximumWarning`).
+
+Diferir `import('dexie')` dentro de `shared/infrastructure/db/` reduciría el chunk inicial `main` a `~479 kB` raw, pero no evitaría descargar `dexie` antes del primer pintado útil de `/` o `/bienvenida`, añadiendo una petición de red secuencial en cada arranque en frío sin reducir los bytes transferidos.
+
+## Decisión
+- Se ajusta el presupuesto del bundle inicial en `app/angular.json` (`configurations.production.budgets`) a:
+  - **`maximumWarning`: `650kB`** (raw);
+  - **`maximumError`: `850kB`** (raw);
+  - objetivo operativo de transferencia comprimida inicial: **≤ `180 kB`**.
+- **Disciplina obligatoria para no crecer en `main`:**
+  - Las nuevas features de S03–S06 (`trips`, `planning`, `bookings`, `agenda`, `finance`, `data-portability`) se cargan mediante rutas *lazy*;
+  - las dependencias pesadas de feature (`zod` en `data-portability`, `d3*` y `topojson-client` en `planning/presentation/map` y `reporting/infrastructure/map-image`) tienen prohibido entrar en `main` (y el presupuesto de `650 kB` protege contra importaciones accidentales).
+- En S07 (rendimiento y PWA) se revisará con métricas reales de Lighthouse y Service Worker si conviene alguna optimización adicional.
+
+## Alternativas
+1. Diferir `import('dexie')`: cumple `500 kB` en el nombre del chunk inicial, pero añade latencia en cascada en el arranque al depender los guards del perfil.
+2. Mantener el aviso en `500 kB`: normalizaría advertencias ignoradas en todos los builds de CI desde S02.
+
+## Consecuencias
+- (+) El aviso de presupuesto vuelve a ser una señal útil para detectar regresiones reales (por ejemplo, arrastrar `d3` o `zod` al bundle inicial).
+- (+) Sin latencia secuencial extra para leer el perfil en IndexedDB al arrancar la app.
+- (−) El bundle inicial raw tolerado sube de `500 kB` a `650 kB` (`~153 kB` transferidos actuales).
+
+## Requiere aprobación del PO
+**Sí.** Aprobado el 25-nov-2026 (`D-28`).

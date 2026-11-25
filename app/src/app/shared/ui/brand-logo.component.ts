@@ -43,7 +43,7 @@ import { booleanAttribute, ChangeDetectionStrategy, Component, input } from '@an
       viewBox="-4 2.17 341.77 95.83"
       [attr.height]="height()"
       [attr.role]="decorative() ? null : 'img'"
-      [attr.aria-label]="decorative() ? null : 'Traveler'"
+      [attr.aria-label]="decorative() ? null : 'Traveler by Serbaros'"
       [attr.aria-hidden]="decorative() ? 'true' : null"
       focusable="false"
       class="block w-auto"

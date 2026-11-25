@@ -67,3 +67,16 @@ export function markNotificationsSeen(
 ): TravelerProfile {
   return { ...profile, seenNotifications: [...new Set(pendingKeys)] };
 }
+
+/**
+ * Iniciales para el avatar del Viajero (legacy `getInitials` / `viajeroInitials`, manual §10):
+ * dos iniciales si hay al menos dos palabras, o los dos primeros caracteres; «V» si está vacío.
+ */
+export function getInitials(name: string | null | undefined): string {
+  const trimmed = (name ?? '').trim();
+  if (!trimmed) return 'V';
+  const parts = trimmed.split(/\s+/);
+  return parts.length >= 2
+    ? (parts[0].charAt(0) + parts[1].charAt(0)).toUpperCase()
+    : parts[0].slice(0, 2).toUpperCase();
+}

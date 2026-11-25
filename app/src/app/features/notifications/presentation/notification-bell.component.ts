@@ -20,7 +20,7 @@ import { NotificationsStore } from './notifications.store';
       <ng-icon name="lucideBell" aria-hidden="true" />
       @if (store.unseen() > 0) {
         <span
-          class="bg-destructive absolute -end-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold text-white"
+          class="absolute -end-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#E11D48] px-1 text-[10px] font-bold text-white"
           aria-hidden="true"
           data-testid="notification-badge"
           >{{ store.badge() }}</span

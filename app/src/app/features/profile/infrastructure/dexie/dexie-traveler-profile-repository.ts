@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { TravelerDb, type ProfileRecord } from '@/shared/infrastructure/db/traveler-db';
+import { ProfileDbTables, type ProfileRecord } from '@/shared/infrastructure/db/profile-tables';
 import { isUuid } from '@/shared/kernel/domain/id';
 import { parseInstant } from '@/shared/kernel/domain/time';
 import { TravelerProfileRepository } from '../../application/traveler-profile-repository';
@@ -14,19 +14,19 @@ const KEY = 'current' as const;
 /** Adaptador Dexie del perfil (ADR-009). Valida lo que lee: un registro corrupto se trata como ausente. */
 @Injectable()
 export class DexieTravelerProfileRepository extends TravelerProfileRepository {
-  private readonly db = inject(TravelerDb);
+  private readonly tables = inject(ProfileDbTables);
 
   async get(): Promise<TravelerProfile | null> {
-    const record = await this.db.profile.get(KEY);
+    const record = await this.tables.profile.get(KEY);
     return record ? toProfile(record) : null;
   }
 
   async save(profile: TravelerProfile): Promise<void> {
-    await this.db.profile.put(toRecord(profile));
+    await this.tables.profile.put(toRecord(profile));
   }
 
   async delete(): Promise<void> {
-    await this.db.profile.delete(KEY);
+    await this.tables.profile.delete(KEY);
   }
 }
 

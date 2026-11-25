@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { BrandLogoComponent } from '@/shared/ui/brand-logo.component';
 import { ThemeToggleComponent } from './theme-toggle.component';
@@ -29,7 +29,7 @@ interface Feature {
           <a class="hover:underline" href="#land-features">Qué incluye</a>
           <a class="hover:underline" href="#land-how">Paso a paso</a>
           <a class="hover:underline" href="#land-groups">Para grupos</a>
-          <a class="hover:underline" href="#land-start">Empezar</a>
+          <a class="hover:underline" href="#land-start" (click)="goToStart($event)">Empezar</a>
         </nav>
         <tr-theme-toggle class="ms-auto md:ms-0" />
       </header>
@@ -119,7 +119,12 @@ interface Feature {
           <h2 id="land-start-title" class="font-display text-2xl font-bold">
             ¿Listo para planificar tu próximo viaje en la mitad de tiempo?
           </h2>
-          <tr-traveler-name-form [error]="error()" [busy]="busy()" (submitted)="start($event)" />
+          <tr-traveler-name-form
+            #bottomForm
+            [error]="error()"
+            [busy]="busy()"
+            (submitted)="start($event)"
+          />
         </section>
       </main>
 
@@ -133,6 +138,7 @@ interface Feature {
 export class OnboardingPage {
   private readonly store = inject(ProfileStore);
   private readonly router = inject(Router);
+  private readonly bottomForm = viewChild.required<TravelerNameFormComponent>('bottomForm');
 
   protected readonly error = signal<string | null>(null);
   protected readonly busy = signal(false);
@@ -192,6 +198,11 @@ export class OnboardingPage {
       return;
     }
     this.error.set(null);
-    await this.router.navigateByUrl('/');
+    await this.router.navigateByUrl('/', { state: { welcomed: true } });
+  }
+
+  protected goToStart(event: Event): void {
+    event.preventDefault();
+    this.bottomForm().focus();
   }
 }

@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  type OnInit,
+  signal,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ZardButtonComponent } from '@/shared/components/button';
 import { ZardEmptyComponent } from '@/shared/components/empty';
@@ -65,7 +72,7 @@ import { TripCardComponent } from './trip-card.component';
     </div>
   `,
 })
-export class TripsPage {
+export class TripsPage implements OnInit {
   protected readonly store = inject(DashboardStore);
   protected readonly query = signal('');
   protected readonly count = computed(() => this.store.trips().length);
@@ -73,7 +80,7 @@ export class TripsPage {
     filterTripsByTitle(this.store.trips(), this.query()),
   );
 
-  constructor() {
+  ngOnInit(): void {
     void this.store.load();
   }
 }
