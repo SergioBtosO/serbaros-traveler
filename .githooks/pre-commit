@@ -1,0 +1,10 @@
+#!/bin/sh
+# Protección local de main: no se permiten commits directos.
+branch=$(git symbolic-ref --short HEAD 2>/dev/null)
+if [ "$branch" = "main" ]; then
+  echo "✗ main está protegida: no se hacen commits directos." >&2
+  echo "  Crea una rama de trabajo:  git switch -c feature/<id-tarea>" >&2
+  echo "  y luego intégrala con:      git switch main && git merge --no-ff feature/<id-tarea>" >&2
+  exit 1
+fi
+exit 0

@@ -1,0 +1,26 @@
+# Planificación: vive fuera de Git (copia maestra en planning/)
+/planning/
+
+# Node / Angular
+node_modules/
+dist/
+.angular/
+coverage/
+playwright-report/
+test-results/
+
+# Entorno y secretos
+.env
+.env.*
+!.env.example
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
+
+# Claude Code local
+.claude/settings.local.json
+
+# Sistema
+.DS_Store
+Thumbs.db

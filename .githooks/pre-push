@@ -1,0 +1,11 @@
+#!/bin/sh
+# Protección local de main: no se permite hacer push directo a main.
+# Se sube la rama de trabajo y se integra mediante Pull Request.
+while read local_ref local_sha remote_ref remote_sha; do
+  if [ "$remote_ref" = "refs/heads/main" ]; then
+    echo "✗ main está protegida: no se hace push directo a main." >&2
+    echo "  Sube tu rama (git push -u origin <rama>) y abre un Pull Request." >&2
+    exit 1
+  fi
+done
+exit 0
