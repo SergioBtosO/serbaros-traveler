@@ -24,3 +24,14 @@ test-results/
 # Sistema
 .DS_Store
 Thumbs.db
+
+# Angular (scaffold)
+/out-tsc/
+/tmp/
+__screenshots__/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/tasks.json
+.idea/
+npm-debug.log
