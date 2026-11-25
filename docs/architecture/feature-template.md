@@ -18,6 +18,7 @@ src/app/features/<feature>/
     <consulta>.query.ts
     *.spec.ts                  #   con dobles de testing/
   infrastructure/              # Adaptadores concretos de los puertos (Dexie, localStorage, HTTP…).
+    dexie/<repositorio>.ts     #   Repositorios Dexie: reciben TravelerDb (shared/infrastructure/db) por DI (DR-13b).
     <tecnologia>/<adaptador>.ts
     <tecnologia>/<adaptador>.spec.ts   # pasa el test de contrato del puerto
   presentation/                # Componentes standalone, stores de UI con Signals. Solo llama a casos de uso.

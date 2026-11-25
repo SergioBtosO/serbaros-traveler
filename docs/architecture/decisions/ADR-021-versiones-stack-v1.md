@@ -25,6 +25,7 @@ ADR-002 pide fijar en S01, con lockfile, las versiones exactas de Angular 22.x, 
 | `rxjs` · `tslib` | 7.8.2 · 2.9.1 | `ng new` |
 | `@ng-icons/core` · `@ng-icons/lucide` | 36.1.0 | zard-cli init (informe 04 §5) |
 | `class-variance-authority` · `clsx` · `tailwind-merge` | 0.7.1 · 2.1.1 · 3.7.1 | zard-cli init |
+| `dexie` | 4.4.7 | S02: IndexedDB tras repositorios (ADR-009). Apache-2.0. Publicada el 19-oct-2026 (más de 14 días) |
 | `@fontsource-variable/inter` · `/rubik` | 5.3.0 · 5.3.0 | Informe 04 §5. Licencia **OFL-1.1** verificada en su `package.json` y `LICENSE` |
 
 ### Herramientas de desarrollo
@@ -35,6 +36,7 @@ ADR-002 pide fijar en S01, con lockfile, las versiones exactas de Angular 22.x, 
 | `tailwindcss` · `@tailwindcss/postcss` · `postcss` · `tailwindcss-animate` | 4.3.5 · 4.3.5 · 8.5.33 · 1.0.7 | Tailwind v4 por PostCSS (`.postcssrc.json`) |
 | `vitest` · `jsdom` | 5.1.2 · 31.0.1 | Tests unitarios, de contrato y de componentes (`@angular/build:unit-test`) |
 | `@playwright/test` | 1.65.1 | E2E (Chromium escritorio y móvil) |
+| `fake-indexeddb` | 6.2.8 | S02: tests de contrato de los repositorios Dexie sin navegador. Apache-2.0 |
 | `eslint` · `angular-eslint` · `typescript-eslint` · `@eslint/js` | 10.15.0 · 22.8.0 · 8.72.2 · 10.0.1 | Lint y reglas DR-03, DR-12, DR-13 |
 | `dependency-cruiser` | 18.9.0 | Reglas DR-01, 02, 04–11 y ciclos |
 | `prettier` | 3.10.1 | Formato |
@@ -43,6 +45,7 @@ ADR-002 pide fijar en S01, con lockfile, las versiones exactas de Angular 22.x, 
 - **zard-cli 1.13.1**, `init` en modo Angular Application, base `neutral`, sin RTL. Se invoca siempre con versión fija (`npx zard-cli@1.13.1 …`), no con `@latest`.
 - Alias por defecto de la CLI (`components.json`): el código de Zard se copia a `src/app/shared/components`, `shared/core` y `shared/utils`. Es código de terceros: no se edita a mano, se actualiza con la CLI. ESLint no le aplica las reglas de estilo ni de selectores; sí las de seguridad (DR-12), las recomendadas y las de accesibilidad de plantillas.
 - Set mínimo de S01: `button sidebar dropdown tabs`. La CLI instaló también las transitivas `tooltip`, `skeleton` y `separator`, lo que confirma el informe 03 §5.
+- S02 añade `card input alert-dialog badge avatar empty`; la CLI trajo también `input-group`. No añadió dependencias npm. Del `alert-dialog` solo se usa la variante declarativa: el servicio pinta la descripción con `[innerHTML]` (DR-12) y ESLint prohíbe importarlo.
 - No se instalan `dark-mode` (D-11) ni `map` (ADR-004 / D-10).
 - El `z-sidebar-provider` se usa con `[zDefaultOpen]="true"`, que desactiva la cookie `sidebar_state` que Zard escribe por defecto (verificado por E2E: no hay cookies).
 

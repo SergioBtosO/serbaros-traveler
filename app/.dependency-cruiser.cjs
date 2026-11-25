@@ -115,8 +115,10 @@ module.exports = {
     },
     {
       name: 'DR-09-sin-ciclos',
+      comment:
+        'Sin ciclos en el código propio. El código de Zard (ZARD) queda fuera: es de terceros, no se edita y alert-dialog trae un ciclo interno ref ↔ contenedor (S02).',
       severity: 'error',
-      from: {},
+      from: { pathNot: ZARD },
       to: { circular: true },
     },
     {
@@ -148,11 +150,35 @@ module.exports = {
       to: { path: MAP_ENGINES },
     },
     {
+      name: 'DR-12b-sin-servicio-alert-dialog-de-zard',
+      comment:
+        'El servicio y el contenedor de alert-dialog de Zard pintan la descripción con [innerHTML]: solo los usa el propio alert-dialog. Las confirmaciones van por shared/ui/confirm-dialog (D-21). Segunda opinión S02, M1.',
+      severity: 'error',
+      from: { pathNot: '^src/app/shared/components/alert-dialog/' },
+      to: {
+        path: '^src/app/shared/components/alert-dialog/(alert-dialog[.]service|alert-dialog-container[.]component)[.]ts$',
+      },
+    },
+    {
+      name: 'DR-13b-dexie-solo-en-su-sitio',
+      comment:
+        'Dexie solo se importa en shared/infrastructure/db (esquema TravelerDb) y en features/<x>/infrastructure/dexie (repositorios). Segunda opinión S01, M3.',
+      severity: 'error',
+      from: {
+        pathNot: [
+          '^src/app/shared/infrastructure/db/',
+          '^src/app/features/[^/]+/infrastructure/dexie/',
+        ],
+      },
+      to: { path: 'node_modules/dexie/' },
+    },
+    {
       name: 'DR-15a-shell-solo-entradas-de-feature',
       comment:
         'El shell (core/ y src/app/*.ts) solo importa de cada feature public-api.ts, ui.ts, <x>.providers.ts y <x>.routes.ts.',
       severity: 'error',
-      from: { path: SHELL },
+      // Los *.spec.ts del shell componen features con sus dobles de testing/.
+      from: { path: SHELL, pathNot: '\.spec\.ts$' },
       to: {
         path: '^src/app/features/',
         pathNot: '^src/app/features/[^/]+/(public-api|ui|[^/]+\.providers|[^/]+\.routes)\.ts$',

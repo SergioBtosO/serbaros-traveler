@@ -17,43 +17,210 @@ async function watch(page: Page) {
   return problems;
 }
 
-test('el shell carga sin violaciones de CSP ni errores', async ({ page }) => {
-  const problems = await watch(page);
+/** Empieza como Viajero desde la portada (J01) y espera al inicio. */
+async function startAs(page: Page, name: string) {
   await page.goto('/');
-  await expect(page).toHaveURL(/\/inicio$/);
+  await expect(page).toHaveURL(/\/bienvenida$/);
+  await page.getByPlaceholder('¿Cómo te llamas?').first().fill(name);
+  await page.getByRole('button', { name: 'Comienza a planificar' }).first().click();
   await expect(page.getByRole('heading', { level: 1, name: 'Inicio' })).toBeVisible();
-  await expect(page).toHaveTitle('Inicio · Traveler');
+}
+
+/** Página principal: en escritorio el menú lateral y en móvil la barra inferior. */
+function mainNav(page: Page, isMobile: boolean) {
+  return page.getByRole('navigation', {
+    name: isMobile ? 'Navegación inferior' : 'Menú principal',
+  });
+}
+
+test('sin Viajero se muestra la portada, sin violaciones de CSP ni errores', async ({ page }) => {
+  const problems = await watch(page);
+  await page.goto('/viajes');
+  await expect(page).toHaveURL(/\/bienvenida$/);
+  await expect(page).toHaveTitle('Bienvenida · Traveler');
+  await expect(
+    page.getByRole('heading', {
+      level: 1,
+      name: 'Una app para planificar, reservar y repartir tu viaje en grupo',
+    }),
+  ).toBeVisible();
+  // Marca (manual §7 y §9): logo compacto en la portada y favicon e icono de iPhone del paquete de marca.
+  await expect(
+    page.getByRole('link', { name: 'Traveler by Serbaros' }).locator('svg'),
+  ).toBeVisible();
+  for (const [rel, href] of [
+    ['icon', 'favicon.ico'],
+    ['icon', 'favicon.svg'],
+    ['apple-touch-icon', 'apple-touch-icon.png'],
+  ]) {
+    const link = page.locator(`link[rel="${rel}"][href="${href}"]`);
+    await expect(link).toHaveCount(1);
+    expect((await page.request.get(href)).status()).toBe(200);
+  }
   // Fuentes autoalojadas cargadas.
   await page.evaluate(() => document.fonts.ready);
   expect(await page.evaluate(() => document.fonts.check('16px "Inter Variable"'))).toBe(true);
   expect(problems).toEqual([]);
 });
 
-test('la navegación lleva a cada sección', async ({ page, isMobile }) => {
+test('onboarding: valida el nombre, crea el perfil y lo conserva al recargar (J01)', async ({
+  page,
+}) => {
   const problems = await watch(page);
-  await page.goto('/inicio');
-  for (const label of ['Planner', 'Reservas', 'Agenda', 'Balance', 'Perfil']) {
-    if (isMobile)
-      await page.getByRole('button', { name: 'Mostrar u ocultar la navegación' }).click();
-    await page
-      .getByRole('navigation', { name: 'Navegación principal' })
-      .getByRole('link', { name: label })
-      .click();
-    await expect(page.getByRole('heading', { level: 1, name: label })).toBeVisible();
-    await expect(page).toHaveTitle(`${label} · Traveler`);
+  await page.goto('/bienvenida');
+  await page.getByRole('button', { name: 'Comienza a planificar' }).first().click();
+  await expect(page.getByRole('alert').first()).toHaveText('Escribe tu nombre para empezar.');
+
+  await startAs(page, 'Viajera E2E');
+  await expect(page.getByRole('button', { name: 'Menú del Viajero' })).toBeVisible();
+  // Logo compacto en la cabecera (móvil) o en el menú lateral (escritorio), enlazado al inicio.
+  await expect(
+    page
+      .getByRole('link', { name: 'Traveler, ir al inicio' })
+      .filter({ visible: true })
+      .first()
+      .locator('svg'),
+  ).toBeVisible();
+  await expect(page.getByText('Aún no tienes viajes creados.')).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1, name: 'Inicio' })).toBeVisible();
+  await page.goto('/bienvenida');
+  await expect(page).toHaveURL(/\/$/);
+  expect(problems).toEqual([]);
+});
+
+test('la navegación lleva a cada sección, marca la activa y mueve el foco al título', async ({
+  page,
+  isMobile,
+}) => {
+  const problems = await watch(page);
+  await startAs(page, 'Viajera E2E');
+  const sections = isMobile
+    ? [
+        ['Viajes', 'Mis viajes'],
+        ['Notificaciones', 'Notificaciones'],
+        ['Perfil', 'Mi perfil'],
+        ['Inicio', 'Inicio'],
+      ]
+    : [
+        ['Viajes', 'Mis viajes'],
+        ['Finanzas', 'Finanzas'],
+        ['Estadísticas', 'Estadísticas'],
+        ['Notificaciones', 'Notificaciones'],
+        ['Mi perfil', 'Mi perfil'],
+        ['Inicio', 'Inicio'],
+      ];
+  for (const [link, heading] of sections) {
+    await mainNav(page, isMobile).getByRole('link', { name: link, exact: true }).click();
+    const title = page.getByRole('heading', { level: 1, name: heading });
+    await expect(title).toBeVisible();
+    await expect(title).toBeFocused();
+    await expect(page).toHaveTitle(`${heading} · Traveler`);
+    await expect(
+      mainNav(page, isMobile).getByRole('link', { name: link, exact: true }),
+    ).toHaveAttribute('aria-current', 'page');
   }
   expect(problems).toEqual([]);
 });
 
-test('el tema se aplica antes de Angular y persiste con la clave legacy', async ({ page }) => {
+test('teclado: «Saltar al contenido» es lo primero y lleva el foco al contenido', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'Navegación por teclado: se prueba en escritorio.');
+  await startAs(page, 'Viajera E2E');
+  await page.keyboard.press('Tab');
+  const skip = page.getByRole('link', { name: 'Saltar al contenido' });
+  await expect(skip).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('main#contenido')).toBeFocused();
+});
+
+test('cerrar sesión pide confirmación: cancelar no borra nada y confirmar vuelve a la portada (D-20, D-21)', async ({
+  page,
+}) => {
   const problems = await watch(page);
-  await page.goto('/inicio');
+  await startAs(page, 'Viajera E2E');
+
+  await page.getByRole('button', { name: 'Menú del Viajero' }).click();
+  await page.getByRole('menuitem', { name: 'Cerrar sesión' }).click();
+  const dialog = page.getByRole('alertdialog');
+  await expect(dialog.getByText('¿Cerrar sesión?')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(dialog).toBeHidden();
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1, name: 'Inicio' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Menú del Viajero' }).click();
+  await page.getByRole('menuitem', { name: 'Cerrar sesión' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Cerrar sesión' }).click();
+  await expect(page).toHaveURL(/\/bienvenida$/);
+  await page.reload();
+  await expect(page).toHaveURL(/\/bienvenida$/);
+  expect(problems).toEqual([]);
+});
+
+test('perfil: renombrar valida y guarda (RN-65)', async ({ page }) => {
+  await startAs(page, 'Viajera E2E');
+  await page.goto('/perfil');
+  const name = page.getByLabel('Nombre');
+  await name.fill('   ');
+  await page.getByRole('button', { name: 'Guardar' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Escribe tu nombre para empezar.');
+  await name.fill('Viajera Renombrada');
+  await page.getByRole('button', { name: 'Guardar' }).click();
+  await expect(page.getByRole('status')).toHaveText('Nombre guardado.');
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 2, name: 'Viajera Renombrada' })).toBeVisible();
+});
+
+test('notificaciones sin viajes: estados vacíos y campana sin badge (RN-66)', async ({ page }) => {
+  const problems = await watch(page);
+  await startAs(page, 'Viajera E2E');
+  await expect(page.getByTestId('notification-badge')).toHaveCount(0);
+  await expect(page.getByTestId('notification-bell')).toHaveAttribute(
+    'aria-label',
+    'Notificaciones',
+  );
+  await page.getByTestId('notification-bell').click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Notificaciones' })).toBeVisible();
+  await expect(
+    page.getByText(
+      'Cuando crees un viaje, aquí verás reservas pendientes, fechas cercanas y personas por confirmar.',
+    ),
+  ).toBeVisible();
+  await expect(page.getByText('Aún no hay actividad.')).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+test('enlace interno: el espacio del viaje abre la fase pedida (J24)', async ({ page }) => {
+  await startAs(page, 'Viajera E2E');
+  await page.goto('/viajes/demo/agenda');
+  await expect(page.getByRole('heading', { level: 1, name: 'Agenda' })).toBeVisible();
+  const phases = page.getByRole('navigation', { name: 'Fases del viaje' });
+  await expect(phases.getByRole('link', { name: 'Agenda' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await phases.getByRole('link', { name: 'Balance' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Balance' })).toBeVisible();
+});
+
+test('el tema se aplica antes de Angular, persiste con la clave legacy y colorea la barra del navegador', async ({
+  page,
+}) => {
+  const problems = await watch(page);
+  await page.goto('/bienvenida');
   const html = page.locator('html');
+  const themeColor = page.locator('meta[name="theme-color"]');
   await expect(html).toHaveAttribute('data-theme', 'obsidian');
   await expect(html).toHaveClass(/dark/);
+  await expect(themeColor).toHaveAttribute('content', '#09090B');
 
   await page.getByRole('button', { name: 'Cambiar a tema claro' }).click();
   await expect(html).toHaveAttribute('data-theme', 'daylight');
+  await expect(themeColor).toHaveAttribute('content', '#F7F5F0');
   expect(await page.evaluate(() => localStorage.getItem('serbaros_traveler_theme_v1'))).toBe(
     'daylight',
   );
@@ -63,13 +230,18 @@ test('el tema se aplica antes de Angular y persiste con la clave legacy', async 
   await page.reload();
   await expect(html).toHaveAttribute('data-theme', 'daylight');
   await expect(html).not.toHaveClass(/dark/);
+  await expect(themeColor).toHaveAttribute('content', '#F7F5F0');
   await page.unroute(/main-.*\.js$/);
 
   expect(problems.filter((p) => !p.includes('net::ERR_FAILED'))).toEqual([]);
 });
 
-test('el sidebar no escribe cookies', async ({ page, context }) => {
-  await page.goto('/inicio');
-  await page.getByRole('button', { name: 'Mostrar u ocultar la navegación' }).click();
+test('no se escriben cookies (el sidebar de Zard ni el perfil)', async ({
+  page,
+  context,
+  isMobile,
+}) => {
+  await startAs(page, 'Viajera E2E');
+  if (!isMobile) await page.getByRole('button', { name: 'Mostrar u ocultar el menú' }).click();
   expect(await context.cookies()).toEqual([]);
 });

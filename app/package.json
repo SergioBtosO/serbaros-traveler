@@ -33,6 +33,7 @@
     "@ng-icons/lucide": "36.1.0",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
+    "dexie": "4.4.7",
     "rxjs": "7.8.2",
     "tailwind-merge": "3.7.1",
     "tslib": "2.9.1"
@@ -47,6 +48,7 @@
     "angular-eslint": "22.8.0",
     "dependency-cruiser": "18.9.0",
     "eslint": "10.15.0",
+    "fake-indexeddb": "6.2.8",
     "jsdom": "31.0.1",
     "postcss": "8.5.33",
     "prettier": "3.10.1",

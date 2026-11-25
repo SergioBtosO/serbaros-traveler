@@ -1,0 +1,139 @@
+<a
+  href="#contenido"
+  class="bg-background sr-only z-50 rounded-md border px-3 py-2 focus:not-sr-only focus:fixed focus:start-2 focus:top-2"
+  (click)="skipToContent($event)"
+  >Saltar al contenido</a
+>
+
+<z-sidebar-provider [zDefaultOpen]="true">
+  <z-sidebar zCollapsible="icon">
+    <z-sidebar-header>
+      <a
+        routerLink="/"
+        class="flex items-center px-2 py-1.5 group-data-[collapsible=icon]:hidden"
+        aria-label="Traveler, ir al inicio"
+      >
+        <tr-brand-logo [height]="32" decorative />
+      </a>
+    </z-sidebar-header>
+    <z-sidebar-content>
+      <z-sidebar-group>
+        <z-sidebar-group-content>
+          <nav aria-label="Menú principal">
+            <ul z-sidebar-menu>
+              @for (item of nav; track item.path) {
+                <li z-sidebar-menu-item>
+                  <a
+                    z-sidebar-menu-button
+                    [routerLink]="item.path"
+                    routerLinkActive
+                    [routerLinkActiveOptions]="{ exact: !!item.exact }"
+                    #rla="routerLinkActive"
+                    [zActive]="rla.isActive"
+                    [attr.aria-current]="rla.isActive ? 'page' : null"
+                    [zTooltip]="item.label"
+                  >
+                    <ng-icon [name]="item.icon" aria-hidden="true" />
+                    <span>{{ item.label }}</span>
+                  </a>
+                </li>
+              }
+            </ul>
+          </nav>
+        </z-sidebar-group-content>
+      </z-sidebar-group>
+    </z-sidebar-content>
+    <z-sidebar-footer class="group-data-[collapsible=icon]:hidden">
+      <div class="text-muted-foreground flex flex-col gap-1 px-2 py-2 text-xs">
+        <tr-brand-logo [height]="20" decorative />
+        <span>© 2026 Serbaros Developing Technology</span>
+      </div>
+    </z-sidebar-footer>
+  </z-sidebar>
+
+  <div z-sidebar-inset class="flex min-h-dvh flex-col">
+    <header class="bg-background sticky top-0 z-10 flex h-14 items-center gap-2 border-b px-3">
+      <button z-sidebar-trigger type="button" aria-label="Mostrar u ocultar el menú"></button>
+      <a routerLink="/" class="flex items-center md:hidden" aria-label="Traveler, ir al inicio">
+        <tr-brand-logo [height]="28" decorative />
+      </a>
+      <h1
+        #headingEl
+        tabindex="-1"
+        class="font-display truncate text-lg font-bold outline-none max-md:sr-only"
+      >
+        {{ heading() }}
+      </h1>
+      <span class="flex-1"></span>
+      <a z-button routerLink="/viajes/nuevo" zSize="sm" class="hidden sm:inline-flex">
+        <ng-icon name="lucidePlus" aria-hidden="true" />
+        <span>Nuevo viaje</span>
+      </a>
+      <tr-notification-bell />
+      <tr-theme-toggle />
+      <z-dropdown-menu>
+        <button
+          dropdown-trigger
+          z-button
+          zType="ghost"
+          zSize="sm"
+          type="button"
+          aria-label="Menú del Viajero"
+        >
+          <z-avatar zSize="sm" [zFallback]="profile.initial()" />
+          <span class="hidden max-w-32 truncate md:inline">{{
+            profile.profile()?.name ?? 'Viajero'
+          }}</span>
+          <ng-icon name="lucideChevronDown" aria-hidden="true" />
+        </button>
+        <z-dropdown-menu-label
+          >Hola, {{ profile.profile()?.name ?? 'Viajero' }}</z-dropdown-menu-label
+        >
+        <z-dropdown-menu-item routerLink="/perfil">Mi perfil</z-dropdown-menu-item>
+        <z-dropdown-menu-item routerLink="/viajes">Mis viajes</z-dropdown-menu-item>
+        <z-dropdown-menu-item routerLink="/notificaciones">Notificaciones</z-dropdown-menu-item>
+        <z-dropdown-menu-separator />
+        <z-dropdown-menu-item (click)="signOut.open()">
+          <ng-icon name="lucideLogOut" aria-hidden="true" />
+          Cerrar sesión
+        </z-dropdown-menu-item>
+      </z-dropdown-menu>
+    </header>
+
+    <main id="contenido" #main tabindex="-1" class="flex-1 pb-20 outline-none md:pb-0">
+      <router-outlet />
+    </main>
+
+    <footer
+      class="text-muted-foreground hidden items-center gap-3 border-t px-4 py-3 text-xs md:flex"
+    >
+      <tr-brand-logo [height]="20" decorative />
+      <span>© 2026 Serbaros Developing Technology</span>
+    </footer>
+
+    <nav
+      aria-label="Navegación inferior"
+      class="bg-background fixed inset-x-0 bottom-0 z-10 border-t pb-[env(safe-area-inset-bottom)] md:hidden"
+    >
+      <ul class="grid grid-cols-4">
+        @for (item of mobileNav; track item.path) {
+          <li>
+            <a
+              class="text-muted-foreground flex flex-col items-center gap-0.5 py-2 text-xs"
+              [routerLink]="item.path"
+              routerLinkActive="text-foreground font-semibold"
+              [routerLinkActiveOptions]="{ exact: !!item.exact }"
+              #mla="routerLinkActive"
+              [attr.aria-current]="mla.isActive ? 'page' : null"
+            >
+              <ng-icon [name]="item.icon" aria-hidden="true" />
+              <span>{{ item.label }}</span>
+            </a>
+          </li>
+        }
+      </ul>
+    </nav>
+  </div>
+</z-sidebar-provider>
+
+<tr-sign-out-dialog #signOut />

@@ -15,4 +15,7 @@
   var root = document.documentElement;
   root.setAttribute('data-theme', theme);
   root.classList.toggle('dark', theme === 'obsidian');
+  // Barra del navegador con el fondo del tema elegido (THEME_COLOR en theme.store.ts).
+  var meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', theme === 'daylight' ? '#F7F5F0' : '#09090B');
 })();

@@ -1,4 +1,4 @@
-import { parseInstant, parseLocalDate } from './time';
+import { daysBetween, parseInstant, parseLocalDate } from './time';
 import { isUuid } from './id';
 import { SequentialIdGenerator } from '../testing/sequential-id-generator';
 import { FixedClock } from '../testing/fixed-clock';
@@ -30,5 +30,18 @@ describe('Kernel: tiempo e identificadores', () => {
     const clock = new FixedClock('2026-11-25T23:30:00.000Z');
     expect(clock.now()).toBe('2026-11-25T23:30:00.000Z');
     expect(clock.today()).toBe('2026-11-25');
+  });
+});
+
+describe('daysBetween', () => {
+  const d = (value: string) => parseLocalDate(value)!;
+  it('cuenta días naturales, también al cruzar meses y años', () => {
+    expect(daysBetween(d('2026-11-25'), d('2026-11-25'))).toBe(0);
+    expect(daysBetween(d('2026-11-25'), d('2026-12-25'))).toBe(30);
+    expect(daysBetween(d('2026-12-31'), d('2027-01-01'))).toBe(1);
+    expect(daysBetween(d('2026-11-25'), d('2026-11-24'))).toBe(-1);
+  });
+  it('no se ve afectado por el cambio de hora', () => {
+    expect(daysBetween(d('2026-03-28'), d('2026-03-30'))).toBe(2);
   });
 });
