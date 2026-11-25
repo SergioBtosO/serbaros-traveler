@@ -8,7 +8,7 @@
 
 | ID | Historia | Estado | Evidencia |
 |---|---|---|---|
-| TV1-015 | Shell, cabecera, barra lateral y navegación móvil | Hecho | `core/shell`: barra lateral con las secciones del dashboard del legacy y cajón en móvil; barra inferior en móvil (Inicio, Viajes, Notificaciones, Perfil); cabecera con título de página (D-22, sin breadcrumb), «Nuevo viaje», campana, tema y menú del Viajero. Accesibilidad: «Saltar al contenido», `aria-current` y foco en el título tras navegar |
+| TV1-015 | Shell, cabecera, barra lateral y navegación móvil | Hecho | `core/shell`: barra lateral flotante (`zVariant="floating"`, replegable a icono con símbolo T) con las secciones del dashboard del legacy y cajón en móvil; barra inferior en móvil (Inicio, Viajes, Notificaciones, Perfil); cabecera de `80 px` en escritorio (D-22, sin breadcrumb) con controles `h-10 rounded-xl`, «Nuevo viaje», campana, tema y menú del Viajero. Accesibilidad: «Saltar al contenido», `aria-current` y foco en el título tras navegar (ver §5) |
 | TV1-016 | Onboarding y bienvenida | Hecho | Portada `/bienvenida` (P01) con los textos del legacy y el formulario dos veces; guards `requireTraveler` y `requireNoTraveler`; transición al inicio |
 | TV1-017 | Dashboard: recientes, lista y tabs | **Parcial** | Inicio (5 KPI con el cálculo del legacy, recientes y módulos), Mis viajes (buscador, rejilla y estados vacío, sin coincidencias, carga y error), Finanzas y Estadísticas en estado vacío. Sin viajes hasta S03: crear abre una página provisional, y editar, duplicar y eliminar (con confirmación, D-21) llegan con trips **Aplazado a S03 (segunda opinión S02, M3):** «crear/abrir/editar» pasa a TV1-020/TV1-021, con los casos de uso de creación y edición de viajes. |
 | TV1-018 | Perfil local y apariencia | Hecho | Perfil en IndexedDB (Dexie) tras `TravelerProfileRepository`; renombrar (RN-65), tema y cerrar sesión con confirmación (D-20, D-21); `theme-color` según el tema elegido (m6). Pendiente de S03: KPI del Viajero, respaldo JSON y «Borrar todos los datos» (F-Q11) |
@@ -23,7 +23,7 @@
 5. **Notificaciones vistas por ACL:** notifications lee y marca las vistas mediante la public-api de profile (`GetProfileQuery`, `MarkNotificationsSeen`), porque viven en el perfil (C1).
 6. **Confirmación única (D-21):** `shared/ui/confirm-dialog` envuelve el `alert-dialog` declarativo de Zard. Su servicio pinta la descripción con `[innerHTML]`. DR-12 lo detectó al instalarlo, así que ESLint prohíbe importar el servicio, y la plantilla del contenedor queda como excepción documentada.
 7. **Ciclo interno de Zard:** `alert-dialog-ref` ↔ contenedor. DR-09 excluye el código copiado de Zard.
-8. **Marca (manual §7 y §9):** el logo compacto aparece en la cabecera (en móvil), en el menú lateral, en la portada (arriba y en el pie) y en los pies con «© 2026 Serbaros Developing Technology». El favicon (SVG e ICO) y el icono de iPhone salen del paquete de marca.
+8. **Marca (manual §7 y §9):** el componente `shared/ui/brand-logo` soporta las variantes `compact`, `full`, `mark` y `mark-small` alineadas con los tamaños de producción (`legacy/index.html`): `46 px` compacto en cabecera móvil, `48 px` completo en sidebar flotante expandido / símbolo T `mark-small` de `26 px` al replegarse, `36 px` completo en pies de app, `52 px` / `60 px` completo en cabecera de portada y `40 px` compacto en pie de portada con «© 2026 Serbaros Developing Technology». El favicon (SVG e ICO) y el icono de iPhone salen del paquete de marca.
    - **Un solo SVG para los dos temas:** el componente `shared/ui/brand-logo` es el SVG del paquete con los colores cambiados por las variables `--tr-*`.
    - **Revisión de seguridad:** los SVG solo contienen trazados, sin scripts ni referencias externas.
    - **Para S07:** el `manifest.json`, los iconos de la PWA y las imágenes para redes; los marcadores del mapa, para S04.
@@ -57,3 +57,12 @@
 | Pendiente | Propagar el nombre a las fichas de integrante (RN-65, `LinkedMemberRenamer`) | S03 |
 | Pendiente | Finanzas y Estadísticas del dashboard | S06 |
 | Pendiente | Segunda opinión de S02 y aprobación del PO | Antes de fusionar |
+
+## 5. Ajuste visual post-cierre de `TV1-015` y marca (26-nov-2026)
+
+> Rama `fix/S03-brand-logo-sizes` (posterior a los PR #16–#18). Validado visualmente por el usuario.
+
+- **Variantes y tamaños del logo (`shared/ui/brand-logo`, `shell`, `onboarding`):** alineados con producción (`legacy/index.html`) e incorporada la firma `--tr-muted` en `full` y el símbolo T aislado (`mark`, `mark-small` desde `docs/brand/assets/simbolo/svg/`).
+- **Menú lateral flotante (`shell.component.html`):** `<z-sidebar zVariant="floating" zCollapsible="icon">` con cabecera de `72 px` (`80 px` totales con el margen flotante `p-2`) y separador inferior; al replegar muestra el símbolo T (`26 px`) centrado y separa verticalmente los iconos (`pt-3`, `gap-1.5`).
+- **Cabecera global y controles (`shell`, `notification-bell`, `theme-toggle`):** altura `md:h-20` (`80 px`), `bg-background/95 backdrop-blur-md shadow-sm`, y acciones unificadas a `h-10 rounded-xl` con borde y fondo `bg-card/70`.
+- **Verificación tras el último cambio en `app/`:** `npm run lint` (0 errores; 3 warnings preexistentes), `npm run format:check`, `npm run typecheck`, `npm run arch` (218 módulos, 735 dependencias), `npm run arch:selftest` (59 infracciones en 27 reglas), `npm run check:cases` (18 casos), `npm run test:ci` (**21 ficheros / 112 tests pasados**, incluidos `brand-logo.component.spec.ts` y el test del sidebar flotante/replegado en `app.spec.ts`) y `npm run build` (`dist/serbaros-traveler`). E2E Playwright pendiente de ejecución en CI por falta de binario local de Chromium.
