@@ -1,6 +1,6 @@
 # ADR-016: Renderizado seguro, saneamiento, CSP y dependencias autoalojadas
 
-- **Estado:** Aceptado por el PO el 25-nov-2026 (decisión D-19). Ver `docs/agent-work/S00-decisiones-po.md`.
+- **Estado:** Aceptado por el PO el 25-nov-2026 (decisión D-19; motor de mapa D3 en V1 fijado en D-10). Ver `docs/agent-work/S00-decisiones-po.md`.
 
 ## Contexto
 El informe 02 §7.1 describe:
@@ -16,8 +16,8 @@ El informe 02 §7.1 describe:
 - Las URLs de usuario se modelan como VO `SafeUrl` (solo `http(s):`) en el dominio, en la importación y en los formularios.
 - Las imágenes se sirven siempre como `blob:` desde `FileStorage`. Nunca se usa una dataURL importada dentro de `style`.
 - Informes: builder HTML con escape obligatorio y tests de inyección. La impresión se hace desde una ruta interna con CSS de impresión.
-- CSP mínima: `default-src 'self'; script-src 'self'; style-src 'self'` (más lo que exija Angular o Zard, verificado en S01); `img-src 'self' blob: data:`; `connect-src 'self' https://nominatim.openstreetmap.org`; `worker-src 'self'` (si se adopta MapLibre, su build CSP con el worker autoalojado; sin `blob:`); sin hosts de teselas; `object-src 'none'`; `base-uri 'self'`; `frame-ancestors 'none'`. Se configura en las cabeceras del hosting.
-- Las dependencias (motor de mapa según ADR-004: D3 + topojson-client, o `ng-mapcn` + `maplibre-gl` con versión exacta; atlas; fuentes Inter/Rubik; iconos `@ng-icons/lucide`) van por npm con lockfile y se autoalojan. No hay CDN, así que el SRI no aplica.
+- CSP mínima: `default-src 'self'; script-src 'self'; style-src 'self'` (más lo que exija Angular o Zard, verificado en S01); `img-src 'self' blob: data:`; `connect-src 'self' https://nominatim.openstreetmap.org`; `worker-src 'self'`; sin hosts de teselas; `object-src 'none'`; `base-uri 'self'`; `frame-ancestors 'none'`. Se configura en las cabeceras del hosting.
+- Las dependencias (D3 + topojson-client según ADR-004/D-10; world-atlas; fuentes Inter/Rubik; iconos `@ng-icons/lucide`) van por npm con lockfile y se autoalojan. No hay CDN, así que el SRI no aplica.
 
 ## Alternativas
 1. Portar `escapeHtml` corregido: frágil.

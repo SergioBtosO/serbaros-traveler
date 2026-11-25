@@ -9,7 +9,7 @@
 |---|---|---|---|
 | **Trip** | Trip Management | Definición, `Member[]`, `Origin[]`, `Group[]`, `MemberFieldsConfig` | RN-01, RN-02, RN-03 (el máximo sube con los integrantes), RN-06, RN-15 (orígenes únicos), RN-16 (quitar un origen limpia `livesIn`), RN-19 (grupo ≥1 integrante existente; fusión por conjunto igual), RN-11 |
 | **TripPlan** | Planning | `Route[≤3]` con `Stop[]`, `agendaRouteId`, `editingRouteId`, `PaintedCountry[]`, `BudgetSettings`, `RouteStyle` | RN-22 (≤3 y nunca 0), RN-23, RN-25 (las referencias de ruta siempre válidas), RN-28, RN-30 (añadir una parada pinta su país: misma transacción), RN-31, RN-37 (cambiar el transporte borra la tarifa personalizada) |
-| **CommonFund** | Finance | `closed`, `Contribution[]`, gastos pagados por el fondo | RN-61, RN-62 y **D-04**: aportes y gastos del fondo se integran en el saldo de cada persona; el cierre y la devolución deben ver un conjunto coherente y no contar dos veces el sobrante. Confirmado como agregado (S00) |
+| **CommonFund** | Finance | `closed`, `Contribution[]`, gastos pagados por el fondo | RN-61, RN-62, **D-04** y **D-15**: aportes y gastos del fondo se integran en el saldo de cada persona (en vivo con el fondo abierto o cerrado); el cierre, el déficit y la devolución deben ver un conjunto coherente y no contar dos veces el sobrante. Confirmado como agregado (S00) |
 
 **Raíces simples** (sin invariante entre objetos): `BookingItem`, `BookingGate` (aprobación + checklist), `Payment`, `AgendaEntry`, `Experience`, `TravelerProfile`.
 
@@ -63,7 +63,7 @@
 |---|---|
 | `TripId`, `MemberId`, `RouteId`, `StopId`, `BookingItemId`, `PaymentId`… | Tipos marcados (*branded*) sobre UUID. `LegacyId` aparte (ADR-019) |
 | `Currency` | `EUR`, `USD`, `COP` (RN-04); conjunto cerrado y extensible por ADR |
-| `Money` | `amountMinor: bigint/number entero` + `Currency`. Sin sumar monedas distintas sin conversión explícita (ADR-018) |
+| `Money` | `amountMinor: bigint/number entero` + `Currency` (escala 2 para EUR, USD y COP, **D-13**). Sin sumar monedas distintas sin conversión explícita (ADR-018) |
 | `ExchangeRateTable` | Versión, fecha y tasas desde EUR (`legacy-2026-11`: 1 / 1,08 / 4650) |
 | `LocalDate` | `YYYY-MM-DD` sin zona. Las fechas de viaje y de la agenda |
 | `DateRange` | `start ≤ end` (RN-02); los dos extremos son opcionales mientras sea "Fechas por definir" (RN-08) |
@@ -79,13 +79,13 @@
 ### 4.1 Trip Management
 
 - **Trip** (raíz): `id`, `definition` (`title` no vacío, RN-01; `dates: DateRange`, RN-02; `membersMin ≥ 1`, `membersMax ≥ membersMin`, ≤ 99, RN-03; `baseCurrency`; `budgetGoal?: {scope: person|group, amount: Money}`, RN-06; `cover?: FileRef`, RN-07), `members`, `origins`, `groups`, `fieldsConfig`.
-- **Member** (entidad): `name` obligatorio; `personalData: PersonalData` (fecha de nacimiento, documento, ciudad, país, teléfono y correo, todos opcionales y sensibles, ADR-007); `role` (RN-13); `status` (confirmado o pendiente); `color` (paleta de 8, RN-14); `travelerProfileId?`; `livesIn: OriginId | "destination" | none`; `itinerary: {joinStopRef?, leaveStopRef?, arrivalMode?, departureMode?, returnTo?}`. Los `StopRef` se referencian **por id** (C11).
+- **Member** (entidad): `name` obligatorio; `personalData: PersonalData` (fecha de nacimiento, documento, ciudad, país, teléfono y correo, todos opcionales y sensibles, ADR-007); `role` (RN-13); `status` (`confirmado`, `pendiente` o `baja`; **D-16**); `color` (paleta de 8, RN-14); `travelerProfileId?`; `livesIn: OriginId | "destination" | none`; `itinerary: {joinStopRef?, leaveStopRef?, arrivalMode?, departureMode?, returnTo?}`. Los `StopRef` se referencian **por id** (C11).
 - **Origin** (entidad): nombre único normalizado (RN-15), `GeoPoint?`, preferencias heredables por los integrantes (01 §5).
 - **Group** (entidad): `name`, `types[]` (sin tipo es "Grupo"), `memberIds` (≥1 y todos existentes). Si el conjunto coincide con otro grupo, se fusionan los tipos (RN-19).
 - **Comportamientos con invariante**:
   - `addMember` sube `membersMax` si se supera (RN-03);
   - `removeOrigin` deja a sus integrantes sin origen (RN-16);
-  - `removeMember` lo retira también de los grupos. El efecto fuera del agregado lo fija F-Q6, mediante el evento `MemberRemoved` y una política pendiente. Hoy (RN-20) quedan referencias huérfanas: **no se replica sin decisión**.
+  - `deactivateMember` (**D-16**, sustituye el borrado físico con referencias huérfanas de RN-20): si el integrante tiene referencias (o al solicitar baja), no se borra; pasa a estado `baja`, desaparece de nuevas asignaciones (pagador, participante o nuevo aporte) y conserva su historial, sus grupos y su saldo hasta que se liquide (puede recibir o hacer pagos de liquidación). Si no tiene referencias, puede eliminarse del agregado limpiando grupos.
 - **Servicios**: `HeadcountPolicy` (un único punto para el criterio confirmados → registrados → mínimo, **decidido en D-01**; la meta de grupo deja de usar el máximo) y `AutoOriginGroups` (derivado: por origen, "Destino" y "Sin origen").
 - **Pendientes del PO**: moneda bloqueada en borrador (RN-05, F-Q8); qué rol es el "Líder" (RN-12, F-Q7).
 
@@ -101,7 +101,7 @@
   - `setAgendaRoute` emite `AgendaRouteChanged` (RN-24; la confirmación cuando "hay trabajo" la pide la presentación a partir de `GetBookingOverviewQuery`).
 - **Servicios de dominio**:
   - `RouteMetrics`: Haversine, km que excluyen los tramos cortados (RN-29).
-  - `BudgetEstimator`: tarifas por ciudad → país → defecto según estilo, comida × **días de estancia (noches + 1), decisión D-02** (el legacy usa noches, RN-34), transporte por tabla o fórmula con multiplicadores 0,78/1,0/1,45 (RN-33, RN-35).
+  - `BudgetEstimator`: tarifas por ciudad → país → defecto según estilo, comida × **días de estancia (noches + 1), decisiones D-02 y D-17** (el día extra se cobra con la tarifa de la **última parada** de la ruta aunque tenga 0 noches; un viaje de 0 noches cuenta 1 día; el legacy usa noches, RN-34), transporte por tabla o fórmula con multiplicadores 0,78/1,0/1,45 (RN-33, RN-35). Las tarifas personalizadas se guardan en la moneda en que se escriben y la conversión de subtotales se hace una sola vez con half-even (**D-13**, ADR-018).
   - `PresenceCalculator`: de la unión a la salida; la salida es la última aparición tras la unión; si falta el dato, la ruta completa, con aviso (RN-18).
 - **Multiagregado**: `ConvertStopToOrigin` modifica TripPlan (quita la parada y, si era la 1ª, la siguiente pasa a ser el destino) y Trip (añade el origen) en una transacción (RN-17).
 - **Pendiente del PO**: preset Eurotrip (F-Q16).
@@ -111,9 +111,9 @@
 - **BookingGate** (raíz simple por viaje): `routeApproved`, `budgetApproved`, `membersConfirmed`, `approved`, `checklist: Task[]` (4 tareas por defecto). `approveAll()` marca los 3 checks y aprueba (RN-38, hoy sin exigir 3/3 → F-Q1); `reopen()` (RN-46); `invalidateRoute()` (manejador de `AgendaRouteChanged`, RN-24/25).
 - **BookingItem** (raíz simple): `category` (alojamiento, transporte, actividad, comida, otros); `title` obligatorio; `status` (pendiente, reservado, pagado; las altas manuales nacen "reservado", RN-43); `cost: Money ≥ 0`; `payer: MemberId | FUND | none`; `participants: {mode: manual|auto, ids}`; `dates?: DateRange`; `location`; `code` (localizador, sensible); `url?: SafeUrl`; `notes`; `source?: {kind: lodging|leg|ownLegArr|ownLegDep, stopRef, routeId}`; `routeStopRef?`.
 - **Servicios**:
-  - `RouteToBookingSync`: idempotente por `[tripId+sourceKey]`; solo añade, no actualiza ni borra (RN-40, se conserva); solo alojamiento con noches > 0 y personas presentes (RN-42); coste = estimación × presentes (RN-41).
-  - `ParticipantResolver`: manual > presencia > guardados > todos (01 §5).
-  - `BookingProgress`: (reservados + pagados) / total (RN-44).
+  - `RouteToBookingSync`: idempotente por `[tripId+sourceKey]`; solo añade, no actualiza ni borra (RN-40, se conserva); solo alojamiento con noches > 0 y personas presentes (RN-42); **D-18**: coste y reparto usan **las mismas personas** (la regla única de `D-01` aplicada a los presentes en ese tramo: confirmados presentes → registrados presentes → mínimo; sustituye al legacy de RN-41 donde el coste ignoraba pendientes pero el reparto los incluía).
+  - `ParticipantResolver`: manual > presencia > guardados > todos (01 §5; excluye integrantes en estado `baja` en nuevas asignaciones automáticas, `D-16`).
+  - `BookingProgress`: (reservados + pagados) / total (RN-44). El KPI "Real" de Reservas sigue **D-14** (`reserved` o `paid` **con pagador**).
 - **Observación de paridad**: las partidas de comida y otros no salen en las pestañas de Reservas (RN-45). Es una regla de presentación y está pendiente de validar.
 
 ### 4.4 Agenda & Experiences
@@ -124,12 +124,12 @@
 
 ### 4.5 Finance
 
-- **Expense** (VO que produce `ExpenseSource`): `{itemId, amount: Money, payer, participants, category, kind: 'actual' | 'planned'}`. **D-03**: las partidas reservadas o pagadas son gasto real (`actual`) y las pendientes son gasto previsto (`planned`). El Balance muestra las dos cifras, pero los saldos y la liquidación solo usan el real. El legacy cuenta todos los estados (RN-54).
-- **Payment** (raíz simple): `from ≠ to`, `amount > 0`, necesita ≥2 integrantes (RN-60); `type` total o parcial; `date: LocalDate`; `method`; `receipt?: FileRef` (ADR-017). La moneda es la del presupuesto vigente (01 §9.12); se registra explícitamente en `Money`.
-- **CommonFund** (agregado, D-04): `contribute(memberId, Money>0)` (RN-61; se permite con el fondo cerrado, como en el legacy, salvo que el PO diga otra cosa), `close()` / `reopen()` (RN-62).
+- **Expense** (VO que produce `ExpenseSource`): `{itemId, amount: Money, payer, participants, category, kind: 'actual' | 'planned'}`. **D-03 y D-14**: las partidas `reserved` o `paid` **con pagador** (integrante o fondo) son gasto real (`actual`); las `pending` **o sin pagador** (`none`) son gasto previsto (`planned`) hasta que alguien las pague. Esta distinción aplica en todo el producto, incluido el KPI "Real" de Reservas. Solo el gasto real entra en los saldos y la liquidación (el legacy cuenta todos los estados y suma sin repartir los sin pagador, RN-54/RN-55).
+- **Payment** (raíz simple): `from ≠ to`, `amount > 0`, necesita ≥2 integrantes (RN-60); `type` total o parcial (el importe pre-rellenado de pago "total" es el pendiente exacto, **D-13** R7); `date: LocalDate`; `method`; `receipt?: FileRef` (ADR-017). Se permiten pagos hacia o desde integrantes en estado `baja` para liquidar su saldo (**D-16**). La moneda es la del presupuesto vigente (01 §9.12); se registra explícitamente en `Money`.
+- **CommonFund** (agregado, **D-04 y D-15**): `contribute(memberId, Money>0)` (RN-61; se permite con el fondo cerrado, como en el legacy, salvo que el PO diga otra cosa), `close()` / `reopen()` (RN-62). **D-15 (saldo en vivo):** tanto con el fondo abierto como cerrado, los saldos individuales ya usan el *aporte imputado* (`aporte − parte proporcional del sobrante`, descontando el sobrante previsto). Si el fondo gasta más de lo aportado (**déficit**), el déficit se reparte proporcionalmente entre los aportantes según lo aportado y la UI muestra un aviso explícito.
 - **Servicios**:
-  - `SettlementCalculator` (puro): reparto a partes iguales entre participantes (RN-53); los gastos sin pagador no se reparten (RN-55); los aportes al fondo cuentan como pago de quien aporta y los gastos pagados por el fondo se reparten entre sus participantes (**D-04**, sustituye a RN-56); el sobrante al cerrar se devuelve sin contarlo dos veces (ver los casos de TV1-004); saldo = pagó − cuota + enviados − recibidos (RN-57); modo greedy o uno a uno con umbral `SettlementTolerance` = 0,50 EUR (RN-58/59).
-  - `FundRefundCalculator`: devolución proporcional al aporte, con umbral 0,5 (RN-62).
+  - `SettlementCalculator` (puro): conversión única con redondeo **half-even** a céntimos antes de repartir y céntimo sobrante asignado uno a uno por orden de alta (**D-13**); reparto a partes iguales entre participantes (RN-53); los gastos sin pagador cuentan como previstos (**D-14**) y no se reparten (RN-55); los aportes imputados del fondo entran en el saldo individual y los gastos reales pagados por el fondo se reparten entre sus participantes (**D-04 y D-15**, sustituye a RN-56); el sobrante al cerrar se devuelve sin contarlo dos veces (ver casos de TV1-004); saldo = pagado + aporte imputado − cuota + enviados − recibidos (RN-57); modo greedy o uno a uno con umbral `SettlementTolerance` = 0,50 EUR (RN-58/59; los residuos por debajo de 0,50 € se muestran como "Saldado", **D-13**).
+  - `FundRefundCalculator`: devolución proporcional del sobrante o reparto proporcional del déficit mediante el método del mayor resto sobre céntimos con empates por orden de alta (**D-13, D-15**), con umbral 0,50 EUR al cerrar (RN-62).
   - `GroupBalance`: suma de los saldos de los miembros.
 - **Regla de V2.x**: nunca LWW sobre Payment, CommonFund ni BookingItem.
 
@@ -150,7 +150,7 @@
 | Evento | Emisor | Consumidores | Justificación |
 |---|---|---|---|
 | `AgendaRouteChanged {tripId, routeId}` | TripPlan | BookingGate (`invalidateRoute`), caché de Agenda | RN-24/25; evita el ciclo Planning↔Booking |
-| `MemberRemoved {tripId, memberId}` | Trip | Booking, Finance, Agenda | Solo si F-Q6 decide reasignar o archivar; hasta entonces queda definido pero sin manejadores |
+| *(Sin evento de baja en V1)* | — | — | Con **D-16** (`baja` lógica dentro de `Trip`), las referencias históricas se conservan y no hay reacciones cruzadas que ejecutar en V1; no se emite `MemberRemoved` |
 
 No hay otros eventos. La bitácora no es un evento de dominio: la escribe cada caso de uso a través de `ActivityRecorder`, guardando IDs y no nombres.
 
@@ -160,8 +160,8 @@ No hay otros eventos. La bitácora no es un evento de dominio: la escribe cada c
 |---|---|
 | **Conservar (paridad)** | RN-01–04, 06–11, 13–19, 21–23, 25–33, 35, 37, 39–44, 46–53, 55, 57–62, 65–67, 70 |
 | **Corregir por ADR (no se replica)** | Borrado silencioso de portadas por cuota (02 §3.5) → ADR-013/017. Importación que reemplaza o sobrescribe (01 §7.3) → ADR-014. IDs de parada compartidos al duplicar (C7) → ADR-019. URL sin esquema validado, XSS → ADR-016. Recibos sin límite (RN-64) → ADR-017 |
-| **Decidido en S00** | RN-34 → D-02, RN-36/RN-06 → D-01, RN-54 → D-03, RN-56 → D-04 (`docs/agent-work/S00-decisiones-po.md`) |
-| **Decidir con el PO** | RN-05 (F-Q8), RN-12 (F-Q7), RN-20 (F-Q6), RN-24/38 (F-Q1), RN-45, RN-63, RN-52, RN-10 sin confirmación (F-Q9), RN-68 (F-Q11, T-Q11), RN-69, RN-47 (F-Q15) |
+| **Decidido en S00** | RN-34 → D-02/D-17, RN-36/RN-06 → D-01/D-18, RN-54 → D-03/D-14, RN-56/RN-62 → D-04/D-15, RN-20 → D-16, RN-04 → D-13 (`docs/agent-work/S00-decisiones-po.md`) |
+| **Decidir con el PO** | RN-05 (F-Q8), RN-12 (F-Q7), RN-24/38 (F-Q1), RN-45, RN-63, RN-52, RN-10 sin confirmación (F-Q9), RN-68 (F-Q11, T-Q11), RN-69, RN-47 (F-Q15) |
 
 ## 7. Correspondencia legacy → modelo (para el ACL)
 

@@ -21,6 +21,7 @@ Además:
 | `functional-specification/` | Matriz de paridad con `legacy/index.html` |
 | `testing/` | Estrategia de pruebas, casos críticos y evidencias |
 | `reports/<sprint>/` | Informes de QA por sprint (`qa-engineer`) |
+| `second-reviews/<sprint>/` | Revisiones independientes y segunda opinión por sprint (`second-reviewer`) |
 | `agent-work/` | Asignaciones, prompts usados, estado de tareas, bloqueos |
 
 ## Precedencia

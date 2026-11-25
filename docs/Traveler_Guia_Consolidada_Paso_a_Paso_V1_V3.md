@@ -113,6 +113,7 @@ Debe seguir siendo `"861caa296d422db38d78d847db326815-ssl"`. Si cambió, volver 
 | `technical-analyst` | Read, Grep, Glob, Bash | Auditoría técnica: JS/CSS, LocalStorage, librerías, mapa, export, PWA. | `docs/analysis/02-technical-inventory.md` |
 | `solution-architect` | Read, Grep, Glob | Arquitectura Hexagonal + DDD ligero, ADRs. | `docs/architecture/*.md` + `docs/architecture/decisions/ADR-NNN-*.md` |
 | `qa-engineer` | Read, Grep, Glob, Bash | Criterios, cobertura, evidencia, go/no-go. | `docs/reports/<sprint>/` |
+| `second-reviewer` | Read, Grep, Glob, Bash | Validación independiente de sprint y segunda opinión de mejoras. | `docs/second-reviews/<sprint>/` (borrador previo en `planning/borradores/`) |
 
 Todos los subagentes marcan hallazgos como `verified` / `inferred` / `requires validation` y **no exponen PII**.
 
@@ -453,7 +454,7 @@ Entrega: resumen, archivos, comandos, pruebas ejecutadas (con evidencia), decisi
 - `TV1-030` — Presupuesto estimado EUR/USD/COP que coincide con los fixtures.
 
 **Pasos:** D3 controla un subárbol SVG aislado; Angular controla el host y limpia listeners, observers y transiciones (DestroyRef) → TopoJSON/world-atlas con licencias verificadas → proyecciones y gestos con fallback ante fallos de recursos → países, ciudades y pins vía casos de uso → rutas, ruta en edición y ruta de agenda → grupos y orígenes → Nominatim como **puerto de salida** (rate limit, atribución, cache, fallback) → presupuesto → pruebas de paridad visual y funcional y de rendimiento.
-**Fuera de alcance:** cambiar el motor de mapas sin spike + ADR; más de 3 rutas; llamar a Nominatim desde el dominio.
+**Fuera de alcance:** cambiar el motor de mapas (D3 en V1, D-10) sin nuevo ADR; más de 3 rutas; llamar a Nominatim desde el dominio.
 **DoD:** el mapa se desmonta limpio; rutas y selección consistentes; presupuesto igual a los fixtures; atribución visible.
 **Marca:** marcadores origen/destino/parada y leyenda en `traveler-by-serbaros-marca/ui/mapa/`.
 
@@ -596,23 +597,31 @@ macOS/Xcode + Apple Developer · bundle id, certificados y provisioning · texto
 
 ---
 
-## 6. Registro consolidado de ADRs a crear (`docs/architecture/decisions/`)
+## 6. Registro consolidado de ADRs (`docs/architecture/decisions/`)
 
-| ADR | Decisión | Sprint |
+| ADR | Decisión | Sprint / Estado |
 |---|---|---|
-| 001 | Traveler es el único producto; Tracker vive en Planner | S00 |
-| 002 | Angular + Zard UI real (CLI); los tokens v33 son solo referencia visual | S00/S01 |
-| 003 | Tailwind CSS v4 y tokens centralizados, sin overrides masivos | S01 |
-| 004 | D3/TopoJSON se preserva hasta tener prueba de paridad | S00 |
-| 005 | Migración LocalStorage → IndexedDB sin pérdida | S03 |
-| 006 | UI y dominio separados → **Hexagonal + DDD ligero obligatorio** | S00 |
-| 007 | Privacidad y minimización de PII | S00 |
-| 008 | V1 local-first sin backend; offline según matriz; Nominatim requiere red | S00 |
-| 009 | Dexie detrás de repositorios (backend-ready) | S03 |
-| 010 | V2: NestJS modular + PostgreSQL + Prisma + REST/OpenAPI | S08 |
-| 011 | Sync incremental idempotente con conflictos por agregado | S11 |
-| 012 | V3 móvil con Capacitor + Angular | S13 |
-| 0xx | Versiones exactas Angular/Node/Zard (lockfile) · proveedor OIDC · motor de mapas alternativo · plugins nativos · push | Cuando aplique |
+| 001 | Traveler es el único producto; Tracker vive en Planner | S00 · Aceptado (D-19) |
+| 002 | Angular 22 (D-09) + Zard UI real (CLI); los tokens v33 son solo referencia visual | S00 · Aceptado (D-19) |
+| 003 | Tailwind CSS v4 y tokens centralizados, sin overrides masivos | S00 · Aceptado (D-19) |
+| 004 | Motor del mapa: D3 encapsulado tras un puerto (sin spike en V1, D-10); Zard Map aplazado | S00 · Aceptado (D-10) |
+| 005 | Migración LocalStorage → IndexedDB sin pérdida | S00 · Aceptado (D-19) |
+| 006 | UI y dominio separados → **Hexagonal + DDD ligero obligatorio** | S00 · Aceptado (D-19) |
+| 007 | Privacidad y minimización de PII | S00 · Aceptado (D-19) |
+| 008 | V1 local-first sin backend; PWA y matriz offline; Nominatim requiere red | S00 · Aceptado (D-08/D-19) |
+| 009 | Dexie detrás de repositorios (backend-ready) | S00 · Aceptado (D-19) |
+| 010 | V2: NestJS modular + PostgreSQL + Prisma + REST/OpenAPI | S08 · Reservado |
+| 011 | Sync incremental idempotente con conflictos por agregado | S11 · Reservado |
+| 012 | V3 móvil con Capacitor + Angular | S13 · Reservado |
+| 013 | Fuente legacy de producción y comportamientos no replicados | S00 · Aceptado (D-19) |
+| 014 | Política de importación segura y respaldo | S00 · Aceptado (D-06/D-19) |
+| 015 | Geocodificación tras el puerto `Geocoder` (Nominatim) | S00 · Aceptado (D-12/D-19) |
+| 016 | Renderizado seguro: saneamiento, CSP y dependencias autoalojadas | S00 · Aceptado (D-19) |
+| 017 | Adjuntos binarios como Blob tras `FileStorage` | S00 · Aceptado (D-19) |
+| 018 | Dinero, monedas y tasas de cambio | S00 · Aceptado (D-13/D-19) |
+| 019 | Identificadores, tiempo y versionado sync-ready | S00 · Aceptado (D-19) |
+| 020 | Integración entre contextos y estado de UI (eventos in-process, Signals, sin NgRx) | S00 · Aceptado (D-19) |
+| 0xx | Versiones exactas Angular 22/Node/Zard/Tailwind (lockfile) · proveedor OIDC · motor de mapas futuro · plugins nativos · push | S01 y cuando aplique |
 
 Formato de cada ADR: estado, contexto, decisión, alternativas, consecuencias y si requiere aprobación del PO. **Es obligatorio** crear un ADR al cambiar persistencia, límites de contexto, sync, seguridad, mapa o plugins nativos.
 
@@ -646,16 +655,16 @@ Formato de cada ADR: estado, contexto, decisión, alternativas, consecuencias y 
 
 ## 9. Checklist rápido de arranque
 
-- [x] Fuente legacy decidida y congelada: captura de producción traveler.serbaros.com del 25-nov (`planning/03_legacy/`, SHA-256 `5279957d…8001`). Falta registrarla en AGENTS.md, el backlog y el ADR.
-- [ ] Crear el repo `serbaros-traveler` con `main` protegida.
-- [ ] Copiar la captura de producción a `legacy/index.html` como solo lectura y verificar el hash y el ETag.
-- [ ] Descomprimir el Starter Kit en la raíz y añadir las 18 skills del Kit V1–V3 (sin sobrescribir `AGENTS.md`).
-- [ ] Copiar la documentación normativa a `docs/`.
-- [ ] Prompt 01 → `repository-auditor` → aprobar `00-repository-assessment.md`.
-- [ ] Prompts 02/03 → analistas funcional y técnico → informes 01 y 02.
-- [ ] Prompt 04 → `solution-architect` → arquitectura + ADRs.
-- [ ] Ejecutar S00 completo y aprobarlo.
-- [ ] Ejecutar S01 (Angular + Zard + CI + boundaries) → primer PR revisado por un humano.
+- [x] Fuente legacy decidida y congelada: captura de producción traveler.serbaros.com del 25-nov (`legacy/index.html`, SHA-256 `5279957d…8001`), registrada en `AGENTS.md`, inventario y ADR-013.
+- [x] Crear el repo `serbaros-traveler` con hooks locales y flujo por PR (`main` sin protección de servidor en plan privado; ver `00-repository-assessment.md` §7).
+- [x] Copiar la captura de producción a `legacy/index.html` como solo lectura y verificar el hash y el ETag.
+- [x] Instalar el Starter Kit en la raíz y las 21 skills en `.claude/skills/` (con `CLAUDE.md` y `GEMINI.md` importando `AGENTS.md`).
+- [x] Copiar la documentación normativa a `docs/`.
+- [x] Prompt 01 → `repository-auditor` → aprobado `00-repository-assessment.md`.
+- [x] Prompts 02/03 → analistas funcional y técnico → aprobados informes 01 y 02 (más informes 03 y 04).
+- [x] Prompt 04 → `solution-architect` → arquitectura + 17 ADRs aprobados (`D-19`).
+- [x] Ejecutar S00 completo, aprobar casos financieros (`casos-financieros-S00.*`) y cerrar con segunda opinión (`s00-second-review.md`).
+- [ ] Ejecutar S01 (Angular 22 + Zard mínimo + CI + boundaries) → primer PR revisado por un humano.
 
 ---
 
