@@ -32,7 +32,10 @@ export class ThemeStore {
 
   select(theme: ThemeName): void {
     // Aunque no se pueda persistir, el tema se aplica en la sesión actual (igual que el legacy).
-    this.setTheme.execute(theme);
+    const result = this.setTheme.execute(theme);
+    if (!result.ok) {
+      console.warn(`No se pudo guardar la preferencia de tema (${result.error.code}).`);
+    }
     this._theme.set(theme);
     this.apply(theme);
   }

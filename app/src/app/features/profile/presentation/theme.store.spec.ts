@@ -54,10 +54,17 @@ describe('ThemeStore', () => {
     expect(memory.value).toBe('daylight');
   });
 
-  it('si no se puede persistir, el tema se aplica igualmente en la sesión', () => {
-    const { store, memory, root } = setup('obsidian', true);
-    store.select('daylight');
-    expect(root.dataset['theme']).toBe('daylight');
-    expect(memory.value).toBe('obsidian');
+  it('si no se puede persistir, el tema se aplica igualmente y registra el fallo sin PII (m10)', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      const { store, memory, root } = setup('obsidian', true);
+      store.select('daylight');
+      expect(root.dataset['theme']).toBe('daylight');
+      expect(memory.value).toBe('obsidian');
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn.mock.calls[0]?.[0]).toContain('THEME_NOT_PERSISTED');
+    } finally {
+      warn.mockRestore();
+    }
   });
 });

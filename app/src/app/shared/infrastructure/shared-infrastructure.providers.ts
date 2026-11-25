@@ -2,6 +2,7 @@ import { type EnvironmentProviders, makeEnvironmentProviders } from '@angular/co
 import { Clock } from '../kernel/application/clock';
 import { IdGenerator } from '../kernel/application/id-generator';
 import { CryptoIdGenerator } from './crypto-id-generator';
+import { ProfileDbTables } from './db/profile-tables';
 import { TravelerDb } from './db/traveler-db';
 import { SystemClock } from './system-clock';
 
@@ -10,7 +11,8 @@ export function provideSharedInfrastructure(): EnvironmentProviders {
   return makeEnvironmentProviders([
     { provide: Clock, useClass: SystemClock },
     { provide: IdGenerator, useClass: CryptoIdGenerator },
-    // Una sola conexión IndexedDB para toda la app (ADR-009).
+    // Una sola conexión IndexedDB para toda la app (ADR-009); cada feature recibe solo sus tablas (m11).
     { provide: TravelerDb, useFactory: () => new TravelerDb() },
+    { provide: ProfileDbTables, useExisting: TravelerDb },
   ]);
 }

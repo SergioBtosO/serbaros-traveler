@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { ZardButtonComponent } from '@/shared/components/button';
 import { ZardInputComponent } from '@/shared/components/input';
 import { TRAVELER_NAME_MAX } from '../domain/traveler-profile';
@@ -22,6 +30,7 @@ let nextId = 0;
       <div class="flex flex-1 flex-col gap-1">
         <label class="sr-only" [for]="inputId">¿Cómo te llamas?</label>
         <input
+          #nameInput
           z-input
           [id]="inputId"
           type="text"
@@ -51,6 +60,15 @@ export class TravelerNameFormComponent {
   protected readonly name = signal('');
   protected readonly inputId = `traveler-name-${++nextId}`;
   protected readonly errorId = `${this.inputId}-error`;
+  private readonly nameInput = viewChild.required('nameInput', {
+    read: ElementRef,
+  });
+
+  focus(): void {
+    const el = this.nameInput().nativeElement as HTMLInputElement;
+    el.scrollIntoView?.({ block: 'center' });
+    el.focus();
+  }
 
   protected submit(event: Event): void {
     event.preventDefault();

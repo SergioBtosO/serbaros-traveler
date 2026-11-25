@@ -73,6 +73,10 @@ test('onboarding: valida el nombre, crea el perfil y lo conserva al recargar (J0
 
   await startAs(page, 'Viajera E2E');
   await expect(page.getByRole('button', { name: 'Menú del Viajero' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Hola, Viajera E2E' })).toBeVisible();
+  await expect(page.getByTestId('welcome-notice')).toContainText(
+    'Hola, Viajera E2E. Crea tu primer viaje cuando quieras.',
+  );
   // Logo compacto en la cabecera (móvil) o en el menú lateral (escritorio), enlazado al inicio.
   await expect(
     page
@@ -170,7 +174,7 @@ test('perfil: renombrar valida y guarda (RN-65)', async ({ page }) => {
   await expect(page.getByRole('alert')).toHaveText('Escribe tu nombre para empezar.');
   await name.fill('Viajera Renombrada');
   await page.getByRole('button', { name: 'Guardar' }).click();
-  await expect(page.getByRole('status')).toHaveText('Nombre guardado.');
+  await expect(page.getByRole('status')).toHaveText('Nombre actualizado');
   await page.reload();
   await expect(page.getByRole('heading', { level: 2, name: 'Viajera Renombrada' })).toBeVisible();
 });

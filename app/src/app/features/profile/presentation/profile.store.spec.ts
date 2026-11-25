@@ -1,0 +1,53 @@
+import { TestBed } from '@angular/core/testing';
+import { Clock } from '@/shared/kernel/application/clock';
+import { IdGenerator } from '@/shared/kernel/application/id-generator';
+import { FixedClock } from '@/shared/kernel/testing/fixed-clock';
+import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-generator';
+import { TravelerProfileRepository } from '../application/traveler-profile-repository';
+import { provideProfileFeature } from '../profile.providers';
+import { InMemoryTravelerProfileRepository } from '../testing/in-memory-traveler-profile-repository';
+import { SAMPLE_PROFILE } from '../testing/traveler-profile-repository.contract';
+import { ProfileStore } from './profile.store';
+
+function setup(repository: InMemoryTravelerProfileRepository) {
+  localStorage.clear();
+  TestBed.configureTestingModule({
+    providers: [
+      provideProfileFeature(),
+      { provide: TravelerProfileRepository, useValue: repository },
+      { provide: Clock, useClass: FixedClock },
+      { provide: IdGenerator, useClass: SequentialIdGenerator },
+    ],
+  });
+  return TestBed.inject(ProfileStore);
+}
+
+describe('ProfileStore (m4, m8)', () => {
+  it('calcula dos iniciales y «V» si no hay perfil', async () => {
+    const store = setup(new InMemoryTravelerProfileRepository(SAMPLE_PROFILE));
+    expect(store.initial()).toBe('V');
+    await store.load();
+    expect(store.initial()).toBe('VD');
+  });
+
+  it('load() trata un fallo de lectura como sin perfil sin lanzar excepción', async () => {
+    const store = setup(new InMemoryTravelerProfileRepository(null, false, true));
+    await expect(store.load()).resolves.toBeNull();
+    expect(store.hasProfile()).toBe(false);
+  });
+
+  it('start(), rename() y signOut() propagan los errores sin corromper la señal', async () => {
+    const repo = new InMemoryTravelerProfileRepository(SAMPLE_PROFILE, true, false);
+    const store = setup(repo);
+    await store.load();
+
+    const renameResult = await store.rename('Nuevo Nombre');
+    expect(renameResult.ok).toBe(false);
+    if (!renameResult.ok) expect(renameResult.error.code).toBe('PROFILE_NOT_PERSISTED');
+    expect(store.profile()?.name).toBe(SAMPLE_PROFILE.name);
+
+    const signOutResult = await store.signOut();
+    expect(signOutResult.ok).toBe(false);
+    expect(store.hasProfile()).toBe(true);
+  });
+});

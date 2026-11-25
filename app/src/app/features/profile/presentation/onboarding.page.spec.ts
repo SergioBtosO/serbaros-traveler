@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { Clock } from '@/shared/kernel/application/clock';
 import { IdGenerator } from '@/shared/kernel/application/id-generator';
 import { FixedClock } from '@/shared/kernel/testing/fixed-clock';
@@ -51,5 +51,22 @@ describe('OnboardingPage', () => {
     expect(root.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
       'Escribe tu nombre para empezar.',
     );
+  });
+
+  it('el enlace «Empezar» enfoca el campo inferior del formulario (m2)', async () => {
+    const { root } = await render(new InMemoryTravelerProfileRepository());
+    const inputs = root.querySelectorAll('input');
+    const bottomInput = inputs[1] as HTMLInputElement;
+    const focusSpy = vi.spyOn(bottomInput, 'focus');
+    const link = root.querySelector('a[href="#land-start"]') as HTMLAnchorElement;
+    link.click();
+    expect(focusSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('al empezar navega a / con estado de bienvenida (m1)', async () => {
+    const { submit } = await render(new InMemoryTravelerProfileRepository());
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    await submit('Viajera');
+    expect(navigate).toHaveBeenCalledWith('/', { state: { welcomed: true } });
   });
 });

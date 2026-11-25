@@ -81,7 +81,7 @@ export default class ShellComponent {
   protected readonly heading = signal('');
 
   private readonly router = inject(Router);
-  private readonly notifications = inject(NotificationsStore);
+  protected readonly notifications = inject(NotificationsStore);
   private readonly sidebar = viewChild.required(ZardSidebarProviderComponent);
   private readonly headingEl = viewChild.required<ElementRef<HTMLElement>>('headingEl');
   private readonly mainEl = viewChild.required<ElementRef<HTMLElement>>('main');

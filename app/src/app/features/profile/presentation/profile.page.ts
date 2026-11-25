@@ -43,7 +43,11 @@ import { ThemeStore } from './theme.store';
         </div>
 
         <z-card>
-          <z-card-header><z-card-title zTitle="Tus datos" /></z-card-header>
+          <z-card-header>
+            <h3 data-slot="card-title" class="font-heading text-base/snug font-medium">
+              Tus datos
+            </h3>
+          </z-card-header>
           <z-card-content>
             <form
               class="flex flex-col gap-2 sm:flex-row sm:items-end"
@@ -71,7 +75,7 @@ import { ThemeStore } from './theme.store';
                 {{ nameError() }}
               </p>
             } @else if (saved()) {
-              <p class="text-muted-foreground mt-2 text-sm" role="status">Nombre guardado.</p>
+              <p class="text-muted-foreground mt-2 text-sm" role="status">Nombre actualizado</p>
             }
             <p id="profile-name-hint" class="text-muted-foreground mt-2 text-sm">
               Por ahora tu perfil vive solo en este dispositivo. Más adelante podrás iniciar sesión
@@ -81,7 +85,11 @@ import { ThemeStore } from './theme.store';
         </z-card>
 
         <z-card>
-          <z-card-header><z-card-title zTitle="Apariencia" /></z-card-header>
+          <z-card-header>
+            <h3 data-slot="card-title" class="font-heading text-base/snug font-medium">
+              Apariencia
+            </h3>
+          </z-card-header>
           <z-card-content>
             <div class="flex gap-2" role="group" aria-label="Tema">
               @for (option of themes; track option.value) {
@@ -100,7 +108,9 @@ import { ThemeStore } from './theme.store';
         </z-card>
 
         <z-card>
-          <z-card-header><z-card-title zTitle="Sesión" /></z-card-header>
+          <z-card-header>
+            <h3 data-slot="card-title" class="font-heading text-base/snug font-medium">Sesión</h3>
+          </z-card-header>
           <z-card-content class="flex flex-col items-start gap-2">
             <button z-button type="button" zType="outline" (click)="signOut.open()">
               Cerrar sesión

@@ -52,7 +52,9 @@
   </z-sidebar>
 
   <div z-sidebar-inset class="flex min-h-dvh flex-col">
-    <header class="bg-background sticky top-0 z-10 flex h-14 items-center gap-2 border-b px-3">
+    <header
+      class="bg-background sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b px-3 py-2 md:h-14 md:flex-nowrap md:py-0"
+    >
       <button z-sidebar-trigger type="button" aria-label="Mostrar u ocultar el menú"></button>
       <a routerLink="/" class="flex items-center md:hidden" aria-label="Traveler, ir al inicio">
         <tr-brand-logo [height]="28" decorative />
@@ -60,7 +62,7 @@
       <h1
         #headingEl
         tabindex="-1"
-        class="font-display truncate text-lg font-bold outline-none max-md:sr-only"
+        class="font-display text-lg font-bold outline-none max-md:order-last max-md:basis-full max-md:border-t max-md:pt-2 md:truncate"
       >
         {{ heading() }}
       </h1>
@@ -125,8 +127,23 @@
               [routerLinkActiveOptions]="{ exact: !!item.exact }"
               #mla="routerLinkActive"
               [attr.aria-current]="mla.isActive ? 'page' : null"
+              [attr.aria-label]="
+                item.path === '/notificaciones' && notifications.unseen() > 0
+                  ? 'Notificaciones, ' + notifications.unseen() + ' sin ver'
+                  : null
+              "
             >
-              <ng-icon [name]="item.icon" aria-hidden="true" />
+              <span class="relative inline-flex">
+                <ng-icon [name]="item.icon" aria-hidden="true" />
+                @if (item.path === '/notificaciones' && notifications.unseen() > 0) {
+                  <span
+                    class="absolute -end-2 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#E11D48] px-1 text-[10px] font-bold text-white"
+                    aria-hidden="true"
+                    data-testid="mobile-notification-badge"
+                    >{{ notifications.badge() }}</span
+                  >
+                }
+              </span>
               <span>{{ item.label }}</span>
             </a>
           </li>

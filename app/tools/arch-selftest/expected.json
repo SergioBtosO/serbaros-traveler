@@ -13,7 +13,13 @@
     "src/app/features/alpha/application/bad-dr02b.ts": ["dc:DR-02b-nucleo-npm-en-lista-blanca"],
     "src/app/features/alpha/application/bad-dr04.ts": [
       "dc:DR-04-application-sin-adaptadores-ni-ui",
+      "dc:DR-04b-application-solo-su-nucleo-y-kernel",
       "dc:DR-10-adaptadores-solo-en-composicion"
+    ],
+    "src/app/features/alpha/application/bad-dr04b.ts": [
+      "dc:DR-04b-application-solo-su-nucleo-y-kernel",
+      "dc:DR-04b-application-solo-su-nucleo-y-kernel",
+      "dc:DR-15d-features-sin-core"
     ],
     "src/app/features/alpha/domain/bad-dr01.ts": ["dc:DR-01-domain-solo-su-domain"],
     "src/app/features/alpha/domain/bad-dr02.ts": [
@@ -32,10 +38,14 @@
       "dc:DR-06-infrastructure-sin-presentation"
     ],
     "src/app/features/alpha/infrastructure/bad-dr13b.ts": ["dc:DR-13b-dexie-solo-en-su-sitio"],
+    "src/app/features/alpha/infrastructure/dexie/bad-dr13c.ts": [
+      "dc:DR-13c-dexie-solo-tabla-de-su-feature"
+    ],
     "src/app/features/alpha/presentation/bad-dr05.ts": [
       "dc:DR-05-presentation-sin-infrastructure",
       "dc:DR-10-adaptadores-solo-en-composicion"
     ],
+    "src/app/features/alpha/presentation/bad-dr15d.ts": ["dc:DR-15d-features-sin-core"],
     "src/app/features/alpha/presentation/bad-dr12-api.ts": [
       "eslint:DR-12",
       "eslint:DR-12",
@@ -63,6 +73,7 @@
     "src/app/features/alpha/presentation/bad-zard-alert-relative.ts": ["eslint:DR-12"],
     "src/app/features/alpha/presentation/bad-zard-alert.ts": ["eslint:DR-12"],
     "src/app/features/beta/application/bad-dr07b.ts": [
+      "dc:DR-04b-application-solo-su-nucleo-y-kernel",
       "dc:DR-07b-public-api-solo-desde-infra-o-composicion"
     ],
     "src/app/features/beta/infrastructure/bad-dr07a.ts": [
@@ -72,6 +83,7 @@
     "src/app/features/profile/infrastructure/theme/bad-dr13-theme.ts": ["eslint:DR-13"],
     "src/app/shared/infrastructure/bad-dr08a.ts": ["dc:DR-08a-shared-sin-features"],
     "src/app/shared/infrastructure/bad-dr13-shared.ts": ["eslint:DR-13"],
+    "src/app/shared/kernel/application/bad-dr04c.ts": ["dc:DR-04c-kernel-application-solo-kernel"],
     "src/app/shared/kernel/application/bad-dr08b.ts": [
       "dc:DR-02-nucleo-sin-frameworks",
       "dc:DR-02b-nucleo-npm-en-lista-blanca",
