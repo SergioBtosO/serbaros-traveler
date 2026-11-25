@@ -3,6 +3,7 @@
 Repositorio de **Traveler by Serbaros**: la reconstrucción en Angular + Zard UI del prototipo publicado en traveler.serbaros.com, con arquitectura Hexagonal, DDD ligero y enfoque local-first (V1 → V3).
 
 - Documentación: empieza por [`docs/README.md`](docs/README.md) (orden de lectura) y [`AGENTS.md`](AGENTS.md).
+- Agentes de IA: las reglas comunes están en [`AGENTS.md`](AGENTS.md). Cada herramienta tiene su archivo de entrada, que lo importa: [`CLAUDE.md`](CLAUDE.md) para Claude Code y [`GEMINI.md`](GEMINI.md) para Gemini CLI.
 - Fuente funcional legacy: [`legacy/`](legacy/).
 - Prompts para agentes: [`docs/prompts/`](docs/prompts/).
 - Seguimiento del plan: https://claude.ai/artifact/L4seNSuQotkWGN9nCkU8ak
