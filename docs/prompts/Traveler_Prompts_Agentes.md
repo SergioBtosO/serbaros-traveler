@@ -187,7 +187,7 @@ Historias del sprint:
 - TV1-029 (P0, 2 d): Migrar orígenes, grupos y presencia de viajeros por ruta
 - TV1-030 (P0, 2 d): Migrar presupuesto estimado y monedas EUR/USD/COP
 Indicaciones específicas: D3 controla un subárbol SVG aislado y Angular el host; limpia listeners, observers y transiciones en DestroyRef. Nominatim va detrás de un puerto de salida con atribución, rate limit, caché y fallback.
-Fuera de alcance: No cambiar motor de mapas sin spike y ADR; no exceder tres rutas; no llamar Nominatim desde dominio.
+Fuera de alcance: No cambiar motor de mapas (D3 en V1, D-10) sin nuevo ADR; no exceder tres rutas; no llamar Nominatim desde dominio.
 Definition of Done: Mapa desmonta correctamente; rutas y selección consistentes; presupuesto coincide con fixtures; atribución visible.
 Respeta la arquitectura Hexagonal obligatoria y el DDD ligero selectivo. Domain/application no dependen de Angular, Zard, Dexie, HTTP ni plugins. No inventes reglas, contratos ni versiones: inspecciona el repositorio y registra decisiones. Asigna un dueño por archivo y evita ediciones concurrentes. Al cerrar, comprueba la verificación arquitectónica (domain puro, presentation sin persistencia ni reglas, puertos y adaptadores, límites documentados, tests de dominio y contrato, boundaries en CI). Entrega el estado por TV-ID/TVA-ID, los archivos, los comandos, los resultados reales de build/tests/CI, los riesgos, las decisiones pendientes y la recomendación del siguiente sprint. No hagas merge, push, publicación ni cambios destructivos sin autorización humana.
 ```

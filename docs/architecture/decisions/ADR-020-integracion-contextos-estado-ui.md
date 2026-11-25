@@ -7,7 +7,7 @@ Los contextos se leen entre sí (presencia, ruta de agenda, gastos) y hay reacci
 
 ## Decisión
 - **Lecturas**: puerto ACL declarado por el consumidor e implementado en su `infrastructure` contra la `public-api.ts` del proveedor (DR-07). Nunca se importa el dominio ajeno.
-- **Reacciones**: `DomainEventPublisher` síncrono e in-process, que entrega los eventos dentro de la transacción local. Solo existen `AgendaRouteChanged`/`AgendaRouteRemoved` y, si F-Q6 lo decide, `MemberRemoved`. Añadir un evento exige justificación en `domain-model.md` §5.
+- **Reacciones**: `DomainEventPublisher` síncrono e in-process, que entrega los eventos dentro de la transacción local. Solo existen `AgendaRouteChanged`/`AgendaRouteRemoved` en V1 (con **D-16**, la baja lógica de un integrante conserva historial dentro de `Trip` y no requiere `MemberRemoved` en V1). Añadir un evento exige justificación en `domain-model.md` §5.
 - **Cascadas por viaje** con `TripSnapshotStore` y `DataEraser` (índice `tripId`), sin eventos.
 - **Estado de UI**: un store por feature basado en Signals (`signal`, `computed`) en `presentation`. Se alimenta de consultas y se refresca tras cada comando. Las consultas reactivas a Dexie (`liveQuery`) solo se usan en adaptadores de lectura expuestos como `Observable`/Signal en presentación, si hace falta. RxJS solo para IO en presentación e infraestructura.
 - Sin NgRx, sin bus global de comandos y sin CQRS completo. Comandos y consultas se separan como clases, pero sobre el mismo almacén.

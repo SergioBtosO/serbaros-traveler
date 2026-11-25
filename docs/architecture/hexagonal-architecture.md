@@ -31,7 +31,6 @@ src/app/
                               # CryptoIdGenerator, IndexedDbFileStorage, CanvasImageCompressor,
                               # InProcessEventPublisher, DexieActivityLog, DexieDataEraser
     ui/                       # composiciones de marca sobre Zard (sin lógica de negocio)
-    components/map/           # solo si ADR-004 adopta Zard Map: código copiado por zard-cli; provideZardMap solo en la ruta lazy de planning
   features/
     trips/
       domain/ application/ infrastructure/ presentation/
@@ -39,7 +38,7 @@ src/app/
       public-api.ts           # contratos de consulta y DTOs publicados a otras features
     planning/                 # + infrastructure/geocoding (Nominatim, ciudades populares),
                               #   infrastructure/catalogs (tarifas, países, atlas),
-                              #   presentation/map/ (componente host + puerto WorldMapRenderer + adaptador D3 o Zard Map según ADR-004)
+                              #   presentation/map/ (componente host + puerto WorldMapRenderer + D3WorldMapRenderer, ADR-004/D-10)
     bookings/
     agenda/
     finance/
@@ -55,7 +54,7 @@ Convención: hay un caso de uso por intención. Los comandos devuelven `Promise<
 
 | Feature | Comandos | Consultas |
 |---|---|---|
-| trips | `CreateTrip`, `UpdateTripDefinition`, `DuplicateTrip`, `DeleteTrip`, `SetTripCover`, `AddMember`, `UpdateMember`, `ToggleMemberStatus`, `RemoveMember` (política F-Q6), `ConfigureMemberFields`, `AddOrigin`, `UpdateOrigin`, `RemoveOrigin`, `SaveGroup`, `RemoveGroup`, `ClearTripHistory` | `ListTripsQuery`, `GetTripQuery`, `GetTripHistoryQuery`, `GetAutoOriginGroupsQuery` |
+| trips | `CreateTrip`, `UpdateTripDefinition`, `DuplicateTrip`, `DeleteTrip`, `SetTripCover`, `AddMember`, `UpdateMember`, `ToggleMemberStatus`, `DeactivateMember` (baja D-16; borrado físico solo sin referencias), `ConfigureMemberFields`, `AddOrigin`, `UpdateOrigin`, `RemoveOrigin`, `SaveGroup`, `RemoveGroup`, `ClearTripHistory` | `ListTripsQuery`, `GetTripQuery`, `GetTripHistoryQuery`, `GetAutoOriginGroupsQuery` |
 | planning | `CreateRoute` (vacía o duplicada), `RenameRoute`, `SelectEditingRoute`, `SetAgendaRoute`, `DeleteRoute`, `AddRouteStop`, `RemoveRouteStop`, `MoveRouteStop`, `SetStopTransport`, `SetStopNights`, `ToggleLegConnection`, `ConvertStopToOrigin`, `ToggleCountry`, `ClearMap`, `SetBudgetSettings`, `SetCustomRate`, `ResetCustomRates`, `UpdateRouteStyle`, `LoadSampleRoute` (F-Q16) | `SearchPlacesQuery`, `GetRoutePlanQuery`, `EstimateBudgetQuery`, `GetPresenceQuery`, `GetTripReadinessQuery` (RN-09) |
 | bookings | `ApproveBooking`, `ToggleApprovalCheck`, `ReopenApprovalGate`, `SyncRouteToBookings`, `AddBookingItem`, `RegisterExpense` (alta con categoría comida, J18), `UpdateBookingItem`, `ChangeBookingStatus`, `RemoveBookingItem`, `AddChecklistTask`, `ToggleChecklistTask`, `RemoveChecklistTask` | `GetBookingOverviewQuery`, `GetBookingsByStopQuery` |
 | agenda | `AddAgendaEntry`, `UpdateAgendaEntry`, `RemoveAgendaEntry`, `MarkExperienceDone`, `RateExperience`, `ClearExperienceRating` | `GetScheduleQuery` (día, semana, mes), `GetReviewsQuery`, `GetTripProgressQuery` |
@@ -84,8 +83,8 @@ Convención: hay un caso de uso por intención. Los comandos devuelven `Promise<
 | `Geocoder` (planning) | Buscar lugares | `CompositeGeocoder` = `PopularCitiesGeocoder` (offline) + `NominatimGeocoder` | Proxy propio (V2) |
 | `TravelRateCatalog` (planning) | Tarifas por ciudad, país y tramo (RN-33/35) | `StaticRateCatalog` (tablas legacy versionadas) | API |
 | `CountryCatalog` (planning) | Nombres ES/EN, total de países (RN-32) | `BundledCountryCatalog` | — |
-| `WorldAtlasSource` (planning/presentation) | Geometría TopoJSON (convertida a GeoJSON local si el motor es MapLibre) | `BundledWorldAtlas` (asset autoalojado) | — |
-| `WorldMapRenderer` (planning/presentation) | Pintar `MapViewModel` y emitir intenciones | `D3WorldMapRenderer` (base); `ZardMapRenderer` si gana el spike (ADR-004) | Adaptador nativo o WebView (V3, a evaluar) |
+| `WorldAtlasSource` (planning/presentation) | Geometría TopoJSON | `BundledWorldAtlas` (asset autoalojado) | — |
+| `WorldMapRenderer` (planning/presentation) | Pintar `MapViewModel` y emitir intenciones | `D3WorldMapRenderer` (D-10 / ADR-004) | Adaptador nativo, WebView o MapLibre para mapas de calle con nuevo ADR |
 | `ExchangeRateProvider` (shared kernel) | Tasas versionadas | `StaticExchangeRateTable` (`legacy-2026-11`) | Fuente externa (F-Q14) |
 | `FileStorage` (kernel) | Blobs (portada, foto, recibo) | `IndexedDbFileStorage` | S3 (V2), Filesystem (V3) |
 | `ImageCompressor` (kernel) | Redimensionar y recomprimir | `CanvasImageCompressor` (OffscreenCanvas si está disponible) | Cámara nativa (V3) |
@@ -94,7 +93,7 @@ Convención: hay un caso de uso por intención. Los comandos devuelven `Promise<
 | `BackupStore` (data-portability) | Snapshots previos a importar o migrar | `DexieBackupStore` | — |
 | `Hasher` (data-portability) | Checksum SHA-256 | `WebCryptoHasher` | — |
 | `ReportRenderer` (reporting) | Informe Word (.doc HTML), HTML e impresión | `SafeHtmlReportRenderer` y `PrintRouteRenderer` | DOCX real (T-Q8) |
-| `MapImageRenderer` (reporting) | PNG del mapa a partir del `MapViewModel` | `SvgToPngRenderer` (D3: iconos como `<path>`, fondo según tema) o `WebGlCanvasPngRenderer` (MapLibre: captura en el evento `render`, con marcadores y marca de agua compuestos en un canvas 2D) | — |
+| `MapImageRenderer` (reporting) | PNG del mapa a partir del `MapViewModel` | `SvgToPngRenderer` (D3: iconos como `<path>`, fondo según tema) | — |
 | `DataEraser` (profile) | Borrar todo | `DexieDataEraser` (+ claves legacy según F-Q11) | — |
 | `NotificationGateway` | Push | **No existe en V1** | FCM/APNs (V3) |
 
@@ -117,7 +116,7 @@ Convención: hay un caso de uso por intención. Los comandos devuelven `Promise<
 - **Reacciones**: mediante eventos in-process mínimos (ADR-020):
   - `AgendaRouteChanged` (planning) lleva a booking a invalidar `routeApproved` (RN-24) y a agenda a recalcular.
   - `AgendaRouteRemoved` se trata igual (RN-25).
-  - `MemberRemoved` (trips) queda pendiente de F-Q6: los consumidores marcan o reasignan las referencias huérfanas.
+  - La baja de un integrante (`D-16`) se resuelve marcando `status = baja` dentro de `Trip`, por lo que las referencias históricas se conservan y en V1 no requiere emisión ni manejadores de `MemberRemoved`.
 
   Los manejadores se ejecutan dentro de la misma transacción local.
 - **Cascadas por viaje** (`DeleteTrip`, `DuplicateTrip`): se resuelven con `TripSnapshotStore` y `DataEraser` sobre el índice `tripId` de todas las tablas. No hacen falta eventos en cadena ni ciclos. `DuplicateTrip` = snapshot + "importar como copia" (ADR-014).
@@ -166,20 +165,20 @@ Convención: hay un caso de uso por intención. Los comandos devuelven `Promise<
 
 El dominio solo recibe `PlaceCandidate` → `Stop`.
 
-### 8.4 Mapa (ADR-004)
+### 8.4 Mapa (ADR-004, D-10)
 
 - `WorldMapComponent` (`planning/presentation/map/`) es el host. Depende del puerto `WorldMapRenderer` (interfaz TS), que recibe un `MapViewModel` inmutable (países y colores, paradas, orígenes, tramos con medio y estado conectado, proyección, tema y viewport) y emite intenciones (`countryClicked`, `stopClicked`, `viewportChanged`). El componente las traduce a casos de uso.
-- Adaptadores: `D3WorldMapRenderer` (base de paridad: `d3-geo`, `d3-selection`, `d3-zoom`, `d3-drag`, `topojson-client`; solo su subárbol `<svg>`) y, si el spike de S04 lo aprueba, `ZardMapRenderer` (`ng-map` de Zard/MapLibre con una fuente GeoJSON local, **sin mapa base ni teselas**, build CSP y `provideZardMap` solo en la ruta lazy). Los dos pasan la misma batería de tests de contrato.
-- El teardown se hace con `DestroyRef`: listeners, `ResizeObserver`, transiciones, zoom y, con MapLibre, `map.remove()`.
+- Adaptador V1: `D3WorldMapRenderer` (`d3-geo`, `d3-selection`, `d3-zoom`, `d3-drag`, `topojson-client`; solo su subárbol `<svg>`), cumpliendo la batería de tests de contrato. El puerto permite añadir en el futuro otro adaptador (por ejemplo, MapLibre para mapas de calle) con su propio ADR.
+- El teardown se hace con `DestroyRef`: listeners, `ResizeObserver`, transiciones y zoom.
 - La distancia de los tramos (RN-27, RN-29) se calcula en el **dominio** con Haversine propio, no con el motor.
-- Como alternativa accesible, y como fallback sin WebGL2, se mantiene la lista lateral de países.
+- Como alternativa accesible, se mantiene la lista lateral de países.
 
 ### 8.5 Informes y PNG
 
 - `ExportTripReport` construye un `TripReportModel` (DTO puro) a partir de los lectores. La ruta usada es parametrizable (F-Q13).
 - `SafeHtmlReportRenderer` usa un builder que escapa siempre y solo acepta imágenes `blob:` o `data:image` generadas internamente.
 - La impresión va por una ruta Angular `/print/trip/:id` con CSS de impresión, sin `window.open` + `document.write`.
-- `MapImageRenderer` genera el PNG a partir del `MapViewModel`. Con D3 (`SvgToPngRenderer`) incrusta los iconos como `<path>` (corrige los glyphs de Font Awesome). Con MapLibre captura el canvas WebGL en el evento `render` y compone en un canvas 2D los marcadores y la marca de agua. En ambos casos usa el fondo del tema.
+- `MapImageRenderer` genera el PNG a partir del `MapViewModel` mediante `SvgToPngRenderer` (D3), incrustando los iconos como `<path>` (corrige los glyphs de Font Awesome) y usando el fondo del tema.
 
 ## 9. Reglas de dependencia verificables en CI
 
@@ -197,7 +196,7 @@ Herramienta propuesta: **dependency-cruiser** (reglas y ciclos) más reglas de *
 | DR-08 | `shared/**` no importa `features/**`. `shared/kernel` no importa Angular ni Dexie. |
 | DR-09 | Sin ciclos (`no-circular`), ni entre features ni dentro de una feature. |
 | DR-10 | Las referencias a adaptadores (`Dexie*`, `Nominatim*`, `Browser*`, `Canvas*`) solo están permitidas en `infrastructure/**` y en `*.providers.ts`. |
-| DR-11 | Las librerías del motor de mapa (`d3*`, `topojson*`, `maplibre-gl`, `ng-mapcn`) solo se importan en `features/planning/presentation/map/**`, `features/reporting/infrastructure/map-image/**` y, si ADR-004 adopta Zard Map, `shared/components/map/**`. `provideZardMap` solo aparece en los providers de la ruta lazy de planning, nunca en `app.config.ts`. |
+| DR-11 | Las librerías del motor de mapa (`d3*`, `topojson*`, y preventivamente `maplibre-gl`, `ng-mapcn` prohibidas en V1 salvo nuevo ADR) solo se permiten en `features/planning/presentation/map/**` y `features/reporting/infrastructure/map-image/**`. |
 | DR-12 | Están prohibidos `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `bypassSecurityTrust*` y `[innerHTML]` en plantillas. Excepción: lista blanca con justificación. |
 | DR-13 | `localStorage` solo en `profile/infrastructure/theme` y `data-portability/infrastructure/legacy-storage`; `indexedDB` y Dexie solo en `shared/infrastructure`. |
 | DR-14 | La CI verifica `legacy/SHA256SUMS`. |
@@ -209,7 +208,7 @@ Herramienta propuesta: **dependency-cruiser** (reglas y ciclos) más reglas de *
 | domain | Unitarias puras, más **caracterización** de RN-33–37, RN-41, RN-53–62 y RN-47 con fixtures aprobados | Sin TestBed ni IndexedDB |
 | application | Unitarias con dobles en memoria | Incluyen eventos y `TransactionRunner` falso |
 | infrastructure | Contrato por puerto (la misma batería contra el doble en memoria y contra Dexie con `fake-indexeddb`). ACL legacy con round-trip. Nominatim con HTTP simulado (cola de 1/s, abort, `!ok`) | Fixtures sintéticos sin PII |
-| presentation | TestBed y tests de componente; tests de contrato de `WorldMapRenderer` comunes a todos los adaptadores; teardown del mapa verificado | — |
+| presentation | TestBed y tests de componente; tests de contrato de `WorldMapRenderer`; teardown del mapa verificado | — |
 | e2e | Playwright: migración desde LocalStorage sembrado, import/restore, offline | — |
 | arquitectura | dependency-cruiser + ESLint en CI | DR-01…DR-14 |
 

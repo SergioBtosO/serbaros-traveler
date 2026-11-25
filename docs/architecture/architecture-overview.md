@@ -26,7 +26,7 @@ Antes de proponer la arquitectura crucé el inventario funcional (01) con el té
 
 ## 2. Principios de V1
 
-1. **Hexagonal obligatoria.** El dominio y la aplicación son TypeScript puro. Angular, Dexie, el motor de mapa (D3 o MapLibre, ADR-004), Zard, `fetch` y las APIs del DOM quedan en los adaptadores (infraestructura o presentación) (ADR-006).
+1. **Hexagonal obligatoria.** El dominio y la aplicación son TypeScript puro. Angular, Dexie, el motor de mapa (D3 en V1, D-10 / ADR-004), Zard, `fetch` y las APIs del DOM quedan en los adaptadores (infraestructura o presentación) (ADR-006).
 2. **DDD ligero selectivo.** Solo hay agregados donde existe una invariante real. El resto de entidades persistidas son raíces simples de una sola entidad (domain-model §4).
 3. **Feature-first.** Una carpeta por contexto, con 4 capas dentro; shared-kernel mínimo.
 4. **Local-first.** IndexedDB, a través de Dexie y detrás de repositorios, es la fuente de verdad. Sin backend. La red solo se usa para geocodificar (ADR-008/009).
@@ -116,7 +116,7 @@ En tiempo de ejecución: una SPA y una PWA (Angular Service Worker), con Indexed
 | XSS reflejado al buscar (l. 7497) | Interpolación Angular. El texto buscado no se concatena en HTML. | 016 |
 | Esquema `javascript:` en el enlace de reserva | VO `SafeUrl` (solo `http:`/`https:`), validado en el dominio, en la importación y en `[href]`. | 016 |
 | `escapeHtml` sin `'` | No se porta. El escape lo hace Angular, y el renderer de informes tiene un builder con escape obligatorio. | 016 |
-| Sin CSP ni SRI; CDN con versiones flotantes | CSP estricta (`script-src 'self'`, `worker-src 'self'`). El motor de mapa (D3 + topojson-client, o MapLibre si ADR-004 lo adopta tras el spike), world-atlas, fuentes e iconos van por npm con versión exacta y se autoalojan. Sin teselas de mapa base de terceros en V1. Sin Google Fonts ni Font Awesome por CDN. | 016, 004 |
+| Sin CSP ni SRI; CDN con versiones flotantes | CSP estricta (`script-src 'self'`, `worker-src 'self'`). El motor de mapa (D3 + topojson-client, D-10), world-atlas, fuentes e iconos van por npm con versión exacta y se autoalojan. Sin teselas de mapa base de terceros en V1. Sin Google Fonts ni Font Awesome por CDN. | 016, 004 |
 | La ventana de impresión `about:blank` hereda el origen | Imprimir desde una ruta interna con CSS de impresión o desde un iframe `sandbox` sin scripts. Se elimina `document.write`. | 016 |
 | PII de terceros en claro y en el export | `PersonalData` opt-in según `memberFieldsConfig`. Export con opciones para excluir PII y adjuntos. Logger sin PII. La bitácora guarda IDs, no nombres. | 007 |
 | "Borrar todo" incompleto; cerrar sesión no borra los viajes | `DataEraser` cubre IndexedDB y, previa decisión, las claves legacy. La semántica de cerrar sesión la decide el PO. | 007 (F-Q11, T-Q11) |
@@ -149,7 +149,7 @@ Notas de los ADR reservados (no se redactan ahora):
 | Bounded contexts, glosario y fusiones (Identity→Profile; Reporting y Notifications como módulos) | — | este doc §3, domain-model §2 | **S00** (TVA-001) |
 | Partida única reserva/gasto; ¿cuentan como gasto las reservas pendientes? | F-Q4, F-Q5 | domain-model §4.3–4.5 | S00 (fixtures TV1-004) y S06 |
 | Personas efectivas unificadas (`HeadcountPolicy`) | F-Q2, F-Q3 | domain-model §4.1 | S00 (fixtures) y S04 |
-| Borrar un integrante con referencias (bloquear, reasignar o archivar) | F-Q6 | domain-model §4.1 | S03 |
+| Borrar un integrante con referencias: **decidido** (D-16: dar de baja conservando historial/saldo) | — | domain-model §4.1, S00-decisiones-po | — |
 | Aprobación: ¿exige 3/3? ¿Cambiar la ruta revoca `approved`? | F-Q1 | domain-model §4.3 | S05 |
 | Confirmación o deshacer en acciones destructivas | F-Q9 | ADR-013 | S02/S03 |
 | Política de importación y formatos legacy soportados | F-Q10, T-Q1, T-Q2 | ADR-014 | **S03** (y diseño en S00) |

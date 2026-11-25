@@ -70,7 +70,7 @@ Los casos de `docs/testing/casos-financieros-S00.*` se recalcularon con D-13 a D
 ## Pendientes para rondas siguientes
 
 Ver `docs/architecture/architecture-overview.md` §9 y las preguntas de los informes 03 y 04:
-- **S02/S03:** quién es el "Líder" (F-Q7), cerrar sesión (T-Q11), borrar integrante con referencias (F-Q6), confirmaciones de borrado (F-Q9), claves v3/v2 y "Borrar todo" (F-Q11, T-Q3), adjuntos (F-Q12, T-Q5), moneda en borrador (F-Q8).
+- **S02/S03:** quién es el "Líder" (F-Q7), cerrar sesión (T-Q11), confirmaciones de borrado (F-Q9), claves v3/v2 y "Borrar todo" (F-Q11, T-Q3), adjuntos (F-Q12, T-Q5), moneda en borrador (F-Q8).
 - **S04 en adelante:** aprobación 3/3 (F-Q1), preset Eurotrip (F-Q16, T-Q6), tasas (F-Q14, T-Q7), informes y Word (F-Q13, T-Q8), fin del calendario (F-Q15), gráficas y data-table (informe 03), volumen y uso comercial (informe 04 P3).
 
 Ninguna de estas bloquea el cierre de S00 ni el inicio de S01. Se resuelven antes del sprint que las necesita.
