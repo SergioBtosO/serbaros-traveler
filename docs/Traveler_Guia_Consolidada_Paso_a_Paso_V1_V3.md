@@ -113,6 +113,7 @@ Debe seguir siendo `"861caa296d422db38d78d847db326815-ssl"`. Si cambió, volver 
 | `technical-analyst` | Read, Grep, Glob, Bash | Auditoría técnica: JS/CSS, LocalStorage, librerías, mapa, export, PWA. | `docs/analysis/02-technical-inventory.md` |
 | `solution-architect` | Read, Grep, Glob | Arquitectura Hexagonal + DDD ligero, ADRs. | `docs/architecture/*.md` + `docs/architecture/decisions/ADR-NNN-*.md` |
 | `qa-engineer` | Read, Grep, Glob, Bash | Criterios, cobertura, evidencia, go/no-go. | `docs/reports/<sprint>/` |
+| `second-reviewer` | Read, Grep, Glob, Bash | Validación independiente de sprint y segunda opinión de mejoras. | `docs/second-reviews/<sprint>/` (borrador previo en `planning/borradores/`) |
 
 Todos los subagentes marcan hallazgos como `verified` / `inferred` / `requires validation` y **no exponen PII**.
 

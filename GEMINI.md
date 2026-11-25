@@ -18,6 +18,7 @@ Los subagentes del proyecto están definidos para Claude Code en `.claude/agents
 | `technical-analyst` | Auditoría técnica del legacy | Lectura y comandos de solo lectura |
 | `solution-architect` | Arquitectura, puertos y adaptadores, ADR | Solo lectura (entrega borradores) |
 | `qa-engineer` | Criterios, pruebas, evidencia y go/no-go | Lectura y ejecución de tests |
+| `second-reviewer` | Validación cruzada de sprint y segunda opinión de mejoras | Solo lectura (borrador en `planning/borradores/` o informe en `docs/second-reviews/<sprint>/`) |
 
 ### Skills
 Las 21 skills del proyecto están en `.claude/skills/<nombre>/SKILL.md`. Gemini no las descubre solo: **antes de una tarea, lee la skill asignada**. Si no hay ninguna asignada, elige la que encaje:

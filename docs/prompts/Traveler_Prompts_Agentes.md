@@ -432,6 +432,56 @@ Implementa únicamente la tarea asignada y respeta los archivos permitidos y los
 Usa el subagente qa-engineer. Revisa la tarea contra sus criterios de aceptación y la matriz de paridad con el legacy. Ejecuta o propone pruebas unitarias, de componente, de contrato y E2E (Playwright) pertinentes, y los tests de arquitectura. Busca regresiones, errores de tipos, problemas de accesibilidad, offline, privacidad, seguridad y rendimiento. Devuelve hallazgos priorizados (bloqueante, mayor, menor, recomendación) con pasos reproducibles. No apruebes por apariencia, no debilites ni borres tests para obtener verde y no afirmes que algo pasó sin haberlo ejecutado. No revises tu propio cambio.
 ```
 
+### Second Reviewer (segunda opinión)
+
+```text
+Usa el subagente second-reviewer. Lee AGENTS.md, las decisiones del PO en docs/agent-work/ y los entregables del sprint correspondiente.
+En modo solo lectura, valida de forma independiente que las historias, el Definition of Done y los guardarraíles del repositorio estén realmente cubiertos con evidencia verificable.
+Cruza coherencia entre análisis funcional/técnico, arquitectura (architecture-overview, hexagonal-architecture, domain-model), ADRs, fixtures y casos de prueba.
+Aporta una segunda opinión constructiva: identifica puntos ciegos, contradicciones, riesgos para el siguiente sprint y mejoras concretas (priorizadas por impacto y esfuerzo, indicando si requieren decisión del PO o ADR).
+No modifiques código ni documentos normativos; pide autorización antes de escribir el borrador en planning/borradores/ o el informe aprobado en docs/second-reviews/<sprint>/.
+```
+
+### Validación y segunda opinión de S00
+
+```text
+Usa el subagente second-reviewer. Lee AGENTS.md, docs/README.md, docs/agent-work/S00-decisiones-po.md y la sección S00 de docs/prompts/Traveler_Prompts_Agentes.md.
+Audita en solo lectura el cierre de Sprint 0 (TV1-001 a TV1-008 y TVA-001 a TVA-003):
+1. Verifica legacy/index.html contra legacy/SHA256SUMS y los guardarraíles de .github/workflows/ci.yml (JSON válidos, ausencia de PII en docs/testing/, archivos prohibidos).
+2. Comprueba que las decisiones D-01 a D-19 están reflejadas coherentemente en domain-model.md, hexagonal-architecture.md, architecture-overview.md, los ADRs 001–020, docs/testing/casos-financieros-S00.* y las indicaciones de S01.
+3. Revisa si hay discrepancias pendientes (por ejemplo, matriz de paridad en docs/functional-specification/, coherencia de AGENTS.md vs C1–C12, scripts/dependencias o riesgos para S01 con Angular 22 + Zard UI + Tailwind v4).
+4. Entrega hallazgos por severidad (bloqueante, mayor, menor) y una segunda opinión con mejoras accionables antes o durante S01.
+Primero entrega un borrador en planning/borradores/S00-second-review.md para revisión del usuario y, solo tras su aprobación, pásalo a docs/second-reviews/S00/s00-second-review.md.
+```
+
+### Evaluación de una second-review (arquitecto e implicados)
+
+#### Plantilla reutilizable (cualquier sprint)
+
+```text
+Actúa como Tech Lead coordinando a solution-architect (y a qa-engineer, functional-analyst o technical-analyst según el área afectada) para revisar la segunda opinión emitida por second-reviewer en <ruta-del-informe>.
+Lee AGENTS.md, las decisiones del PO en docs/agent-work/, docs/architecture/* y los entregables del sprint revisado.
+Para cada hallazgo y cada propuesta de mejora:
+1. Contrasta con evidencia real del repositorio si el hallazgo es cierto, parcial o un falso positivo.
+2. Emite una resolución explícita: ACEPTADO | MATIZADO | RECHAZADO (justificando impacto, alcance y evitando sobrearquitectura).
+3. Para los puntos aceptados en documentación o arquitectura, prepara la propuesta exacta de actualización (o borrador en planning/borradores/ si corresponde) sin implementar código ni tocar legacy/.
+4. Señala qué decisiones requieren aprobación del Product Owner o nuevo ADR, y qué queda diferido a un sprint posterior.
+5. Indica si el informe revisado queda listo para aprobarse y archivarse en docs/second-reviews/<sprint>/.
+```
+
+#### Revisión de S00 (`planning/borradores/S00-second-review.md`)
+
+```text
+Actúa como Tech Lead coordinando a solution-architect (y en lo que corresponda a qa-engineer y functional-analyst) para revisar la segunda opinión de S00 emitida por second-reviewer en planning/borradores/S00-second-review.md.
+Lee AGENTS.md, docs/agent-work/S00-decisiones-po.md, docs/architecture/*, docs/testing/casos-financieros-S00.* y docs/Traveler_Guia_Consolidada_Paso_a_Paso_V1_V3.md.
+Por cada hallazgo (M1–M3, m1–m4) y cada mejora propuesta (#1–#6) en la second-review:
+1. Contrasta con evidencia real del repositorio si el hallazgo es cierto, parcial o un falso positivo.
+2. Emite una resolución explícita: ACEPTADO | MATIZADO | RECHAZADO (con motivo técnico y de alcance; sin sobrearquitectura).
+3. Para los puntos aceptados en arquitectura/dominio (domain-model.md, hexagonal-architecture.md, architecture-overview.md, ADRs, S00-decisiones-po.md o parity-matrix), prepara la propuesta exacta de actualización de documentos o borrador en planning/borradores/ antes de tocar docs/ (sin modificar código ni legacy/).
+4. Indica qué puntos requieren confirmación del Product Owner y cuáles quedan diferidos a S01 o S02.
+5. Confirma si el informe planning/borradores/S00-second-review.md puede aprobarse para pasar a docs/second-reviews/S00/s00-second-review.md (añadiendo, si procede, la sección de resolución/respuesta).
+```
+
 ---
 
 ## 4. Plantilla de tarea para un agente
