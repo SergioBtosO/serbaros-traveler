@@ -38,6 +38,9 @@
       "dc:DR-06-infrastructure-sin-presentation"
     ],
     "src/app/features/alpha/infrastructure/bad-dr13b.ts": ["dc:DR-13b-dexie-solo-en-su-sitio"],
+    "src/app/features/alpha/infrastructure/bad-dr13c-infra.ts": [
+      "dc:DR-13c-dexie-solo-tabla-de-su-feature"
+    ],
     "src/app/features/alpha/infrastructure/dexie/bad-dr13c.ts": [
       "dc:DR-13c-dexie-solo-tabla-de-su-feature"
     ],
@@ -83,6 +86,7 @@
     "src/app/features/profile/infrastructure/theme/bad-dr13-theme.ts": ["eslint:DR-13"],
     "src/app/shared/infrastructure/bad-dr08a.ts": ["dc:DR-08a-shared-sin-features"],
     "src/app/shared/infrastructure/bad-dr13-shared.ts": ["eslint:DR-13"],
+    "src/app/shared/ui/bad-dr08c.ts": ["dc:DR-08c-shared-sin-core"],
     "src/app/shared/kernel/application/bad-dr04c.ts": ["dc:DR-04c-kernel-application-solo-kernel"],
     "src/app/shared/kernel/application/bad-dr08b.ts": [
       "dc:DR-02-nucleo-sin-frameworks",

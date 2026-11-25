@@ -136,6 +136,13 @@ module.exports = {
       to: { path: ['node_modules/(@angular|dexie)/', ZARD] },
     },
     {
+      name: 'DR-08c-shared-sin-core',
+      comment: 'shared/** no importa core/** (el shell consume shared, no al revés).',
+      severity: 'error',
+      from: { path: '^src/app/shared/' },
+      to: { path: '^src/app/core/' },
+    },
+    {
       name: 'DR-09-sin-ciclos',
       comment:
         'Sin ciclos en el código propio. El código de Zard (ZARD) queda fuera: es de terceros, no se edita y alert-dialog trae un ciclo interno ref ↔ contenedor (S02).',
@@ -197,9 +204,9 @@ module.exports = {
     {
       name: 'DR-13c-dexie-solo-tabla-de-su-feature',
       comment:
-        'Los repositorios Dexie de cada feature solo importan su interfaz <feature>-tables.ts en shared/infrastructure/db, nunca TravelerDb ni tablas ajenas (m11).',
+        'Cada feature solo importa su interfaz <feature>-tables.ts en shared/infrastructure/db, nunca TravelerDb ni tablas ajenas desde infrastructure/, providers o cualquier otro archivo de la feature (m11, M1).',
       severity: 'error',
-      from: { path: `${F}infrastructure/dexie/`, pathNot: '\\.spec\\.ts$' },
+      from: { path: F, pathNot: '\\.spec\\.ts$' },
       to: {
         path: '^src/app/shared/infrastructure/db/',
         pathNot: '^src/app/shared/infrastructure/db/$1-tables\\.ts$',

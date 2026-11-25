@@ -153,8 +153,8 @@ export class HomePage {
 
   constructor() {
     const router = inject(Router);
-    const navState = (router.currentNavigation()?.extras.state ??
-      router.lastSuccessfulNavigation()?.extras.state) as { welcomed?: boolean } | undefined;
+    const nav = router.currentNavigation() ?? router.lastSuccessfulNavigation();
+    const navState = nav?.extras.state as { welcomed?: boolean } | undefined;
     if (navState?.welcomed) this.welcomeNotice.set(true);
     void this.store.load();
   }
