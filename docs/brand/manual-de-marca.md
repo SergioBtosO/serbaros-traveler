@@ -1,0 +1,226 @@
+# Manual de marca · Traveler by Serbaros
+
+Nov 17, 2026 · @Sergio Barrientos Ossa
+
+## 1. Concepto
+
+El logo convierte la inicial de Traveler en un viaje completo: la ruta va del pin al avión y forma la barra de la T, y la maleta de ruedas es el palo. Cuenta lo que hace la app (planificar, reservar y viajar en grupo) sin necesidad de texto.
+
+- **Pin (teal):** el punto de partida y los destinos.
+- **Ruta en trazos (dorado):** el itinerario. Es la barra de la T.
+- **Avión (dorado):** el desplazamiento y el final de la ruta.
+- **Maleta de ruedas (azul marino o marfil):** el viajero. Es el palo de la T y tiene el mismo grosor que las letras.
+
+**Arquitectura de marca:** Traveler es el producto y "by Serbaros" lo respalda. El patrón "\[Producto\] by Serbaros" vale para el resto de productos de la marca. Serbaros nunca va delante del nombre del producto.
+
+**Personalidad:** práctica, clara y cercana. Ordena el viaje sin quitarle la emoción.
+
+## 2. Versiones del logo
+
+Hay cuatro versiones, cada una en tema claro y oscuro. Se usa la más completa que quepa con legibilidad.
+
+&#91;image: Las cuatro versiones del logo, con "raveler" en Rubik Bold, en tema claro y oscuro\]
+
+| Versión | Qué incluye | Dónde se usa |
+| --- | --- | --- |
+| Logo completo | Símbolo T + "raveler" + "by Serbaros" | Web, presentaciones, documentos, redes, pantalla de inicio |
+| Logo compacto | Símbolo T + "raveler" | Cabecera de la app y la web, pies de página, espacios estrechos |
+| Símbolo T | Pin, ruta, avión y maleta con asa, ranuras y ruedas | Icono de app (96 px o más), avatares, pantalla de carga |
+| Símbolo simplificado | Igual que el anterior, sin ranuras y con trazos más gruesos | Favicon e iconos de 16 a 48 px |
+
+**Tema claro:** maleta y texto en azul marino. **Tema oscuro:** maleta y texto en marfil. El pin, la ruta y el avión mantienen su color en los dos temas, en su tono para cada fondo (sección 5).
+
+El texto del logo está convertido en trazos: no se reescribe con una fuente. Para cambiarlo se usan siempre los archivos originales.
+
+## 3. Construcción y espacio de protección
+
+El espacio libre alrededor del logo es **M = el ancho del cuerpo de la maleta**, por los cuatro lados. Dentro de ese margen no entra texto, otro logo ni el borde de la pantalla o del papel.
+
+&#91;image: Espacio de protección: un margen M, igual al ancho del cuerpo de la maleta, por los cuatro lados\]
+
+Proporciones del logo completo (no se modifican):
+
+- **Símbolo:** retícula de 76 × 64 unidades. La base de las ruedas es la línea base de todo el logo.
+- **Palo de la T:** el cuerpo de la maleta mide 12 unidades de ancho, igual que el trazo de las letras.
+- **Barra de la T:** ruta de 4,6 unidades de grosor, en trazos de 5,4 con huecos de 4. Sale del pin, sube en una curva corta y sigue recta hasta el avión.
+- **"raveler":** en Rubik Bold 700; su cuerpo de letra mide el 82 % de la altura del símbolo. Empieza pegado a la maleta, con el espacio normal entre letras.
+- **"by Serbaros":** mide el 21 % del tamaño de "raveler". Comparte su línea base y arranca justo después de la última "r".
+
+## 4. Tamaños mínimos
+
+Por debajo de estos tamaños se pasa a la versión siguiente de la tabla.
+
+| Versión | Pantalla (mínimo) | Impreso (mínimo) |
+| --- | --- | --- |
+| Logo completo | 260 px de ancho | 55 mm de ancho |
+| Logo compacto | 100 px de ancho (28 px de alto) | 25 mm de ancho |
+| Símbolo T | 48 px de alto | 12 mm de alto |
+| Símbolo simplificado | 16 px | 6 mm |
+
+El límite del logo completo lo marca "by Serbaros": por debajo de 260 px queda a menos de 9 px y deja de leerse.
+
+## 5. Colores
+
+Cada color tiene un tono para fondo claro y otro para fondo oscuro. El contraste es el del color sobre el fondo de su tema; el mínimo para texto es 4,5:1 y para gráficos 3:1.
+
+| Papel | Tema claro | Contraste | Tema oscuro | Contraste |
+| --- | --- | --- | --- | --- |
+| Maleta y texto | Azul marino #16233F · RGB 22, 35, 63 | 14,3:1 | Marfil #F4F1EA · RGB 244, 241, 234 | 17,6:1 |
+| Pin | Teal #0F766E · RGB 15, 118, 110 | 5,0:1 | Turquesa #2DD4BF · RGB 45, 212, 191 | 10,7:1 |
+| Ruta y avión | Oro #A97A2B · RGB 169, 122, 43 | 3,5:1 | Oro claro #E3B865 · RGB 227, 184, 101 | 10,7:1 |
+| "by Serbaros" | Piedra #57534E · RGB 87, 83, 78 | 7,0:1 | Zinc #A1A1AA · RGB 161, 161, 170 | 7,8:1 |
+| Fondo | Lino #F7F5F0 · RGB 247, 245, 240 | — | Obsidiana #09090B · RGB 9, 9, 11 | — |
+
+- **Icono de app:** fondo azul marino #16233F, con la maleta en lino y el pin, la ruta y el avión en sus tonos del tema oscuro.
+- **El oro de tema claro (3,5:1) es solo para gráficos.** Nunca se usa para texto.
+- **En la app**, los colores del logo viven en las variables CSS `--tr-ink`, `--tr-acc`, `--tr-gold`, `--tr-bg` y `--tr-muted`, una serie por tema.
+
+## 6. Tipografía
+
+La marca usa dos familias, las dos con licencia libre (SIL Open Font License), también para uso comercial.
+
+| Familia | Peso | Uso |
+| --- | --- | --- |
+| Rubik | Bold 700 | "raveler" en el logo y títulos de cada vista |
+| Rubik | Medium 500 – ExtraBold 800 | Subtítulos, cifras destacadas y botones |
+| Inter | Medium 500 | "by Serbaros" en el logo |
+| Inter | Regular 400 – SemiBold 600 | Texto de interfaz, formularios y tablas |
+
+- **Cifras:** con números tabulares (`font-variant-numeric: tabular-nums`) en importes y totales, para que las columnas cuadren.
+- **Instrument Serif:** retirada de la app en la v26. Queda fuera de la marca y los títulos de cada vista usan ahora Rubik Bold 700, con −0,02 em de espaciado.
+
+## 7. Icono de app y favicon
+
+El icono es el símbolo T sobre fondo azul marino, ocupando el 76 % del ancho. El fondo llega hasta los bordes: iOS y Android aplican su propia máscara redondeada.
+
+&#91;image: Icono de app a sangre y favicon a 64, 32 y 16 px\]
+
+| Pieza | Archivo (en el paquete de marca) | Tamaño | Estado |
+| --- | --- | --- | --- |
+| Favicon vectorial | web/favicon.svg | Vectorial | Hecho, incrustado en la app |
+| Favicon clásico | web/favicon.ico, web/favicon-32.png | 16, 32 y 48 px | Hecho |
+| Icono de inicio iOS | web/apple-touch-icon.png | 180 px | Hecho, incrustado en la app |
+| Iconos web | web/icon-192.png, web/icon-512.png | 192 y 512 px | Hecho |
+| Icono enmascarable (Android/PWA) | web/icon-maskable-512.png | 512 px, símbolo dentro del círculo seguro del 80 % | Hecho |
+| Manifest web | web/manifest.json | — | Hecho, enlazado en la app; funciona al subirlo al servidor |
+| iOS 18 o posterior | app-icons/ios/AppIcon-light, -dark y -tinted | 1024 px | Hecho |
+| Icono adaptativo Android | app-icons/android: fondo, figura y monocromo + ic\_launcher.xml | 108 dp, figura dentro de 66 dp; PNG de mdpi a xxxhdpi | Hecho |
+| Icono clásico Android y Play Store | app-icons/android/png/mipmap-\*/ic\_launcher.png, play-store-512.png | 48 dp y 512 px | Hecho |
+
+- **De 16 a 48 px** se usa siempre el símbolo simplificado.
+- **A 24 px o menos** las ruedas casi no se distinguen. Si las pruebas muestran que no se lee, el favicon pasa a ser solo la maleta y la barra.
+
+## 8. Usos incorrectos
+
+Cualquiera de estos cambios rompe la T o la legibilidad del logo:
+
+1. Estirar o aplastar el logo. Se escala siempre de forma proporcional.
+2. Cambiar los colores fuera de la paleta, o mezclar tonos del tema claro y del oscuro.
+3. Separar las piezas del símbolo, o cambiar su orden: el pin a la izquierda y el avión a la derecha.
+4. Curvar o inclinar la ruta. La barra de la T debe quedar recta.
+5. Reescribir "raveler" o "by Serbaros" con otra fuente.
+6. Poner "by Serbaros" debajo, encima o delante del nombre.
+7. Añadir sombras, degradados, contornos o efectos 3D.
+8. Colocarlo sobre fotos o fondos con poco contraste sin una capa de color debajo.
+9. Usar el logo completo por debajo de 260 px o el símbolo detallado por debajo de 48 px.
+10. Escribir el nombre como "Serbaros Traveler" o "TRAVELER" en mayúsculas.
+
+## 9. Aplicación en la app y la web
+
+**Nombre:** la primera mención es siempre "Traveler by Serbaros"; después basta "Traveler". En textos va con mayúscula inicial y el resto en minúsculas.
+
+| Lugar | Versión o regla | Tamaño | Estado en la v33 |
+| --- | --- | --- | --- |
+| Cabecera | Logo compacto, un solo SVG con colores por tema; al pulsarlo lleva al inicio | 28 px de alto en móvil, 32 px desde tableta | Aplicado |
+| Pestaña del navegador e icono de iPhone | Favicon simplificado e icono de app | 16–32 px y 180 px | Aplicado |
+| Barra del navegador móvil | Color de fondo del tema: #F7F5F0 o #09090B | — | Aplicado |
+| Títulos de cada vista | Rubik Bold 700 | — | Aplicado |
+| Portada (sin Viajero) | Logo compacto en la barra superior y en el pie; titular en Rubik Bold | 32 px arriba, 28 px en el pie | Aplicado |
+| Bienvenida dentro de la app | "Hola, {nombre}" con el nombre del Viajero | — | Aplicado |
+| Pie global y pie del menú móvil | Logo compacto + "© 2026 Serbaros Developing Technology" | 20–24 px de alto | Aplicado |
+| Carga del mapa | Símbolo T con la ruta animada; se queda quieto con "reducir movimiento" | 80 px | Aplicado |
+| Informe exportado (Word, PDF, web) | Logo completo, título del viaje y colores de marca | 44 px de alto | Aplicado |
+| Captura PNG del mapa | Pie con "Traveler by Serbaros" | — | Aplicado |
+| Compartir enlaces | Descripción, Open Graph y tarjeta grande de X; la portada usa og-image-inicio | Imagen de 1200 × 630 px | Aplicado; falta la URL absoluta de la imagen al publicar |
+| Instalar como app | Enlace a manifest.json | — | Aplicado; se activa al subir los archivos al servidor |
+
+**Tono de los textos:** frases cortas, en segunda persona y con verbos de acción ("Crea tu viaje", "Reparte los gastos"). Sin tecnicismos ni mayúsculas sostenidas.
+
+**Vocabulario del producto:** usa siempre estas palabras, con esta mayúscula. Los botones principales son "Comienza a planificar", "Nuevo viaje" y "Cerrar sesión".
+
+| Término | Qué es | Evita |
+| --- | --- | --- |
+| Viajero | La persona que usa la app en este dispositivo y su perfil | Usuario, cuenta |
+| Integrante | Cada persona de un viaje | Miembro, participante |
+| Origen | Ciudad donde vive un integrante | Salida, casa |
+| Destino | Punto de encuentro y primera parada de la ruta | Inicio, llegada |
+| Parada | Ciudad de la ruta común | Escala, punto |
+| Ruta | Recorrido común de paradas; hasta 3 por viaje | Itinerario (eso es la Agenda) |
+| Grupo | Personas que comparten origen o un tipo: pareja, familia, habitación, amigos | Subgrupo |
+| Balance | Cuentas del viaje y quién paga a quién | Liquidación, deudas |
+
+## 10. Navegación y componentes de la app
+
+Desde la v32 la app tiene una navegación fija en móvil y un menú del Viajero en iPad y escritorio. Estos componentes usan solo los colores y la tipografía de la marca.
+
+| Componente | Regla | Tamaño o color |
+| --- | --- | --- |
+| Barra inferior en móvil | Siempre 4 destinos y en este orden: Inicio · Viajes · Notificaciones · Perfil. Icono arriba y texto debajo | 64 px de alto; el activo en el acento del tema |
+| Pestañas de cada vista en móvil | Bajo el encabezado, como píldoras que se deslizan en horizontal | 36 px de alto, texto de 12 px |
+| Menú del Viajero (iPad y escritorio) | Avatar con iniciales y nombre; abre Mi perfil, Mis viajes, Notificaciones y Cerrar sesión | Avatar de 28 px |
+| Avatar del Viajero | Dos iniciales en Rubik Bold sobre el acento, esquinas al 25 % | Claro: #0F766E con texto blanco. Oscuro: #2DD4BF con texto #09090B. 28 px en el menú, 64 px en Perfil |
+| Aviso de notificaciones | Círculo con el número de pendientes sin ver; "9+" desde 10 | #E11D48 con texto blanco, 16–18 px |
+| Ancho de página (iPad y escritorio) | Contenido hasta 1760 px o el 96 % de la pantalla; en Rutas el mapa ocupa la columna derecha | Márgenes de 20 a 48 px |
+| Mapa en móvil | Oculto por defecto; "Previsualizar en mapa" lo abre a pantalla completa y "Cerrar mapa" lo cierra | Botones de 44 px |
+
+## 11. Mapa: marcadores y líneas
+
+El mapa distingue dónde vive cada grupo (origen), dónde se encuentra (destino) y por dónde viaja junto (paradas). Los marcadores están en ui/mapa/ del paquete.
+
+&#91;image: Leyenda del mapa: origen con casa, línea punteada ámbar hasta el destino con estrella y tramo común azul con paradas verdes\]
+
+| Elemento | Forma | Color |
+| --- | --- | --- |
+| Origen | Círculo con una casa dentro y borde de 3,5 px | Ámbar #F59E0B sobre #0F172A |
+| Destino | El mismo círculo con una estrella; en las listas, insignia "★ Destino" | Ámbar #F59E0B |
+| Parada | Punto lleno con borde oscuro | Verde #10B981 |
+| Viaje propio (de casa al destino y regreso) | Línea punteada de 4 px de trazo y 4 px de hueco | Ámbar #F59E0B |
+| Tramo común | Línea continua; el color sigue el ajuste de la ruta | Azul #38BDF8 por defecto |
+
+El ámbar del mapa es más vivo que el dorado del logo (#A97A2B y #E3B865) para leerse sobre el mapa. No lo uses en el logo ni el dorado en el mapa.
+
+## 12. Página de inicio
+
+Quien abre la app sin perfil ve la portada: explica el producto y crea el Viajero con un solo campo, el nombre. Va de arriba abajo así:
+
+&#91;image: Imagen para compartir de la portada: titular "Planifica, reserva y reparte tu viaje en grupo", botón "Comienza a planificar" y mapa con Medellín y Bruselas llegando a Madrid\]
+
+1. Barra superior: logo, enlaces a Funciones, Cómo funciona y Para grupos, cambio de tema y "Empezar".
+2. Portada: etiqueta, titular en Rubik Bold (hasta 60 px), texto de dos líneas, campo "¿Cómo te llamas?" con "Comienza a planificar" y maqueta del itinerario con el mapa.
+3. "Tu itinerario y tu mapa en una sola vista".
+4. Seis funciones en tarjetas.
+5. Cómo funciona, en 3 pasos numerados.
+6. Ejemplo de grupo con tres cifras.
+7. Cierre con un segundo formulario y pie con el logo y "© 2026 Serbaros Developing Technology".
+
+- Un solo dato obligatorio, el nombre: nada de correo ni contraseña mientras la app sea local.
+- Solo opiniones o testimonios reales y con permiso de quien los escribe.
+- Al compartir la portada se usa og-image-inicio, clara u oscura.
+
+## 13. Archivos
+
+Todo va en el paquete traveler-by-serbaros-marca.zip (66 archivos). Los SVG son la fuente; los PNG se exportan desde ellos. Dentro va un LEEME.txt con las etiquetas para el `<head>` de la web.
+
+| Carpeta | Contenido |
+| --- | --- |
+| logo/ | Logo completo y compacto, claro y oscuro: SVG y PNG transparente de 1200 px |
+| simbolo/ | Símbolo T completo y simplificado, claro y oscuro: SVG y PNG de 512 px |
+| web/ | favicon.svg, favicon.ico, favicon-32.png, apple-touch-icon.png, icon-192/512.png, icon-maskable-512.png, manifest.json |
+| app-icons/ios/ | AppIcon de 1024 px: claro, oscuro y tintado |
+| app-icons/android/ | Icono adaptativo (fondo, figura y monocromo) en SVG y PNG por densidad, ic\_launcher.xml, icono clásico y de Play Store |
+| redes/ | Imagen para compartir de 1200 × 630 (clara y oscura), imagen de la portada og-image-inicio (clara y oscura) y avatar de 1024 px |
+| animado/ | Loader SVG animado, claro y oscuro |
+| ui/mapa/ | Marcadores de origen, destino y parada (SVG de 48 px y PNG de 96 px) y leyenda del mapa, clara y oscura |
+| ui/avatar/ | Avatar del Viajero con iniciales en Rubik Bold, claro y oscuro: SVG y PNG de 256 px |
+
+**Nomenclatura:** traveler-\[pieza\]-\[variante\]-\[tema\].\[formato\], en minúsculas y con guiones; por ejemplo, traveler-logo-compact-dark.svg. Los archivos de plataforma mantienen el nombre que exige cada sistema (favicon.ico, apple-touch-icon.png, ic\_launcher, AppIcon).

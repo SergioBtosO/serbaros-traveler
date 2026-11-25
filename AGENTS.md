@@ -72,8 +72,13 @@ Sí es un formato de datos real que hay que leer: el export unificado (`trips` v
 - `main` está protegida (hooks en `.githooks/`; activarlos con `git config core.hooksPath .githooks`). Se trabaja en una rama por tarea (`feature/<ID>-…`, `chore/…`) y se integra mediante Pull Request. No usar `--no-verify`.
 
 ## Sprints y fuentes de verdad
-- Roadmap: `Traveler_Roadmap_Arquitectura_Hexagonal_DDD_Ligero_V1_V3.docx`
-- Inventario: `Traveler_Inventario_y_Plan_Migracion_Hexagonal_V1_V3.docx`
-- Backlog: `Traveler_Backlog_V1_V3_Hexagonal_DDD_Ligero.xlsx`
-- Guías: `guias_sprint/` y manual consolidado.
+- Índice y orden de lectura: `docs/README.md`.
+- Roadmap: `docs/roadmap/Traveler_Roadmap_Arquitectura_Hexagonal_DDD_Ligero_V1_V3.docx`
+- Inventario: `docs/migration/Traveler_Inventario_y_Plan_Migracion_Hexagonal_V1_V3.docx`
+- Backlog: `docs/backlog/Traveler_Backlog_V1_V3_Hexagonal_DDD_Ligero.xlsx`
+- Guías: `docs/sprints/guias_sprint/` y el manual `docs/sprints/Traveler_Manual_Paso_a_Paso_Todos_los_Sprints_V1_V3.docx`.
+- Guía consolidada (resumen unificado y discrepancias resueltas): `docs/Traveler_Guia_Consolidada_Paso_a_Paso_V1_V3.md`.
+- Prompts para agentes: `docs/prompts/Traveler_Prompts_Agentes.md`.
+- Marca: `docs/brand/manual-de-marca.md` y `docs/brand/assets/`.
+- Los docx/xlsx son la línea base del 17-nov y citan la fuente legacy antigua. Prevalece la fuente de este archivo (`legacy/index.html`).
 - En caso de conflicto, ADR aprobado y backlog actualizado prevalecen; registrar toda modificación.
