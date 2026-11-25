@@ -3,6 +3,7 @@ import {
   Component,
   type ElementRef,
   inject,
+  type OnInit,
   signal,
   viewChild,
 } from '@angular/core';
@@ -74,7 +75,7 @@ import { DASHBOARD_NAV, MOBILE_NAV } from './nav-items';
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shell.component.html',
 })
-export default class ShellComponent {
+export default class ShellComponent implements OnInit {
   protected readonly nav = DASHBOARD_NAV;
   protected readonly mobileNav = MOBILE_NAV;
   protected readonly profile = inject(ProfileStore);
@@ -89,7 +90,6 @@ export default class ShellComponent {
 
   constructor() {
     this.updateHeading();
-    void this.notifications.refresh();
     this.router.events
       .pipe(
         filter((e) => e instanceof NavigationEnd),
@@ -103,6 +103,10 @@ export default class ShellComponent {
         // Tras navegar (no en la carga inicial), el foco va al título para lectores de pantalla.
         if (++this.navigations > 1) queueMicrotask(() => this.headingEl().nativeElement.focus());
       });
+  }
+
+  ngOnInit(): void {
+    void this.notifications.refresh();
   }
 
   protected skipToContent(event: Event): void {

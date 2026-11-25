@@ -1,5 +1,5 @@
 import { CurrencyPipe, DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, type OnInit, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { ZardButtonComponent } from '@/shared/components/button';
 import { DashboardStore } from './dashboard.store';
@@ -138,7 +138,7 @@ import { TripCardComponent } from './trip-card.component';
     </div>
   `,
 })
-export class HomePage {
+export class HomePage implements OnInit {
   protected readonly store = inject(DashboardStore);
   protected readonly welcomeNotice = signal(false);
   protected readonly modules = [
@@ -156,6 +156,9 @@ export class HomePage {
     const nav = router.currentNavigation() ?? router.lastSuccessfulNavigation();
     const navState = nav?.extras.state as { welcomed?: boolean } | undefined;
     if (navState?.welcomed) this.welcomeNotice.set(true);
+  }
+
+  ngOnInit(): void {
     void this.store.load();
   }
 }

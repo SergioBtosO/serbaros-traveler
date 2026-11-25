@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, type OnInit } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideChevronRight } from '@ng-icons/lucide';
@@ -75,12 +75,12 @@ import { formatRelativeWhen } from './relative-time';
     </div>
   `,
 })
-export class NotificationsPage {
+export class NotificationsPage implements OnInit {
   protected readonly store = inject(NotificationsStore);
   protected readonly linkFor = notificationLink;
   private readonly clock = inject(Clock);
 
-  constructor() {
+  ngOnInit(): void {
     void this.store.open();
   }
 
