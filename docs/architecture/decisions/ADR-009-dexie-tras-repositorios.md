@@ -1,6 +1,6 @@
 # ADR-009: Dexie/IndexedDB detrás de repositorios
 
-- **Estado:** Propuesto
+- **Estado:** Aceptado por el PO el 25-nov-2026 (decisión D-19). Ver `docs/agent-work/S00-decisiones-po.md`.
 
 ## Contexto
 El legacy serializa todo el almacén, imágenes incluidas, en cada `saveState` (71 llamadas; 02 §3.1, §7.4). AGENTS.md prohíbe que los componentes accedan a LocalStorage o IndexedDB.

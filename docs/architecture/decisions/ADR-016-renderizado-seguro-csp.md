@@ -1,6 +1,6 @@
 # ADR-016: Renderizado seguro, saneamiento, CSP y dependencias autoalojadas
 
-- **Estado:** Propuesto
+- **Estado:** Aceptado por el PO el 25-nov-2026 (decisión D-19). Ver `docs/agent-work/S00-decisiones-po.md`.
 
 ## Contexto
 El informe 02 §7.1 describe:

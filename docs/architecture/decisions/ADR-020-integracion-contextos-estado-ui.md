@@ -1,6 +1,6 @@
 # ADR-020: Integración entre contextos (ACL y eventos in-process) y estado de UI con Signals
 
-- **Estado:** Propuesto
+- **Estado:** Aceptado por el PO el 25-nov-2026 (decisión D-19). Ver `docs/agent-work/S00-decisiones-po.md`.
 
 ## Contexto
 Los contextos se leen entre sí (presencia, ruta de agenda, gastos) y hay reacciones cruzadas: cambiar la ruta de agenda invalida la aprobación (RN-24/25). Una llamada directa crearía un ciclo Planning↔Booking. AGENTS.md prohíbe NgRx por defecto.

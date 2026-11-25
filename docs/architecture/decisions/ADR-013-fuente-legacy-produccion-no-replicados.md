@@ -1,6 +1,6 @@
 # ADR-013: Fuente legacy de producción y comportamientos no replicados
 
-- **Estado:** Propuesto
+- **Estado:** Aceptado por el PO el 25-nov-2026 (decisión D-19). Ver `docs/agent-work/S00-decisiones-po.md`.
 
 ## Contexto
 La fuente funcional es la captura de producción del 25-nov (`legacy/index.html`, `5279957d…8001`), según la decisión D1 del PO. Contiene comportamientos contrarios al principio "no borrar ni reescribir sin backup" (D1c, 01 §7.3–7.4, 02 §3.5), además de acciones destructivas sin confirmación (01 §9.1).

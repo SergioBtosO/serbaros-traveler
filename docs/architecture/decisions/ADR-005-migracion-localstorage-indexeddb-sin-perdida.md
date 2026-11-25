@@ -1,6 +1,6 @@
 # ADR-005: Migración LocalStorage → IndexedDB sin pérdida
 
-- **Estado:** Propuesto
+- **Estado:** Aceptado por el PO el 25-nov-2026 (decisión D-19). Ver `docs/agent-work/S00-decisiones-po.md`.
 
 ## Contexto
 Los usuarios tienen datos en las claves `serbaros_tracker_multitrip_v4`, `geotracker_saved_map_v3`/`_v2`, `serbaros_traveler_profile_v1` y `serbaros_traveler_theme_v1` (02 §3.2), y backups en el **formato unificado de exportación** (v4 + 5 campos del viaje activo, 01 §7.2). El legacy nunca borra v3/v2, y "Borrar todo" no las elimina (02 §3.5).

@@ -47,6 +47,26 @@
 - Iconos `@ng-icons/core` + `@ng-icons/lucide` 36.1.0, y fuentes `@fontsource-variable/inter` y `/rubik` 5.3.0, todo autoalojado (informe 04 §5).
 - No se instala ningún motor de mapa en S01.
 
+## Ronda 4 — Aprobación de casos financieros, redondeo y ADR, 25-nov-2026
+
+| ID | Pregunta | Decisión del PO | Afecta a |
+|---|---|---|---|
+| D-13 | ADR-018 · Redondeo del dinero (casos §5 P6) | **Aprobado R1–R7.** Céntimos exactos con redondeo half-even. El céntimo sobrante de un reparto va a los participantes por orden de alta. Se convierte de moneda antes de repartir. Tolerancia de 0,50 € para dar las cuentas por saldadas. Las tarifas personalizadas se guardan en la moneda en que se escriben. **Pantalla:** 2 decimales en EUR y USD, 0 en COP. | ADR-018 → Aceptado. S04, S06 |
+| D-14 | Casos P2, P3 · Alcance de D-03 y gasto sin pagador | La separación real/previsto aplica **en todo**, también al KPI "Real" de Reservas. Un gasto **sin pagador cuenta como previsto** hasta que alguien lo pague. | Booking, Finance. S05, S06 |
+| D-15 | Casos P5 · Fondo abierto y déficit | **Saldo en vivo:** con el fondo abierto, los saldos ya descuentan el sobrante previsto. Si el fondo gasta más de lo aportado, el déficit se reparte entre los aportantes en proporción a lo aportado, y la UI avisa. | `CommonFund`. S06 |
+| D-16 | F-Q6 · Borrar un integrante con referencias | **Dar de baja.** No se borra: pasa a estado "baja", desaparece de las nuevas asignaciones y conserva su historial y su saldo hasta que se liquide. | `Member` (Trip Management). S03, S06 |
+| D-17 | Casos P1 · Día extra de comida | El día extra (noches + 1) se cobra con la tarifa de la **última parada**, que es el día de regreso. Un viaje de 0 noches cuenta 1 día de comida. | `BudgetEstimator`. S04 |
+| D-18 | Casos P4 · Reparto de reservas generadas | Coste y reparto usan **las mismas personas**: la regla única de D-01 aplicada a quienes están presentes en ese tramo. | Booking. S05 |
+| D-19 | ADR en estado Propuesto | **Aprobados todos:** 001, 002, 003, 005, 006, 009, 013, 016, 017, 018, 019 y 020. Las preguntas abiertas que contienen siguen marcadas y se cierran antes del sprint que las necesita. | TVA-003 → Hecho |
+
+Los casos de `docs/testing/casos-financieros-S00.*` se recalcularon con D-13 a D-18 y quedan aprobados (TV1-004). Son 18 casos, y en todos los de V1 los saldos suman 0,00.
+
+**Precisiones de implementación** que salen al aplicar las decisiones. No son decisiones nuevas; se concretan en el sprint indicado (detalle en los casos §5):
+- D-15 (S06): el déficit del fondo lo adelantó alguien fuera de la app. Por defecto, el reintegro de los aportantes se registra como aporte pendiente. Si lo adelantó una persona concreta, se registra como pago suyo por cuenta del fondo.
+- D-16 (S03/S06): un integrante de baja no recibe nuevas asignaciones, pero sí puede recibir o hacer pagos para liquidar su saldo.
+- D-18 (S05): si un integrante pendiente se confirma después, hay que decidir si la reserva ya generada se recalcula (choca con la sincronización idempotente, RN-40). El reparto automático por presencia sigue la misma regla.
+- D-13 (S06): los residuos por debajo de la tolerancia de 0,50 € se muestran como "Saldado", no como "Debe 0,01 €".
+
 ## Pendientes para rondas siguientes
 
 Ver `docs/architecture/architecture-overview.md` §9 y las preguntas de los informes 03 y 04:

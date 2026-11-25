@@ -1,6 +1,6 @@
 # ADR-002: Angular + Zard UI real instalado por CLI
 
-- **Estado:** Propuesto
+- **Estado:** Aceptado por el PO el 25-nov-2026 (decisión D-19). Ver `docs/agent-work/S00-decisiones-po.md`.
 
 ## Contexto
 El legacy usa Custom Elements nativos (`registerTravelerTailAdminV33Components`) que estampan `<template>`. No usa Angular ni Zard, y no tiene tokens `--z-*` (02 §2.2). El comentario "TAILADMIN ANGULAR" (l. 1511) es engañoso.

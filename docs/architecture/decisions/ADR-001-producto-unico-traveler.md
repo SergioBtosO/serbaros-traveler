@@ -1,6 +1,6 @@
 # ADR-001: Traveler es el único producto; las capacidades de Tracker viven en Planning
 
-- **Estado:** Propuesto
+- **Estado:** Aceptado por el PO el 25-nov-2026 (decisión D-19). Ver `docs/agent-work/S00-decisiones-po.md`.
 - **Fecha:** 2026-11-25
 
 ## Contexto
