@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import { BrandLogoComponent } from '@/shared/ui/brand-logo.component';
 import { ThemeToggleComponent } from './theme-toggle.component';
 import { ProfileStore } from './profile.store';
 import { profileErrorMessage } from './profile-messages';
@@ -16,15 +17,14 @@ interface Feature {
  */
 @Component({
   selector: 'tr-onboarding-page',
-  imports: [TravelerNameFormComponent, ThemeToggleComponent],
+  imports: [TravelerNameFormComponent, ThemeToggleComponent, BrandLogoComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="bg-background text-foreground min-h-dvh">
       <header class="mx-auto flex max-w-6xl items-center gap-4 px-4 py-4">
-        <span class="font-display text-lg font-bold">
-          <span class="text-tr-acc" aria-hidden="true">T</span> Traveler
-          <span class="text-muted-foreground text-sm font-normal">by Serbaros</span>
-        </span>
+        <a href="#onb-title" class="flex items-center" aria-label="Traveler by Serbaros">
+          <tr-brand-logo [height]="32" decorative />
+        </a>
         <nav aria-label="Secciones de la portada" class="ms-auto hidden gap-4 text-sm md:flex">
           <a class="hover:underline" href="#land-features">Qué incluye</a>
           <a class="hover:underline" href="#land-how">Paso a paso</a>
@@ -123,8 +123,9 @@ interface Feature {
         </section>
       </main>
 
-      <footer class="text-muted-foreground px-4 py-8 text-center text-sm">
-        © 2026 Serbaros Developing Technology
+      <footer class="text-muted-foreground flex flex-col items-center gap-2 px-4 py-8 text-sm">
+        <tr-brand-logo [height]="28" decorative />
+        <span>© 2026 Serbaros Developing Technology</span>
       </footer>
     </div>
   `,

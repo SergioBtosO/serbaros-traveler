@@ -32,6 +32,7 @@ import { ZardAvatarComponent } from '@/shared/components/avatar';
 import { ZardButtonComponent } from '@/shared/components/button';
 import { ZardDropdownImports } from '@/shared/components/dropdown';
 import { ZardSidebarImports, ZardSidebarProviderComponent } from '@/shared/components/sidebar';
+import { BrandLogoComponent } from '@/shared/ui/brand-logo.component';
 import { NotificationBellComponent, NotificationsStore } from '@/features/notifications/ui';
 import { ProfileStore, SignOutDialogComponent, ThemeToggleComponent } from '@/features/profile/ui';
 import { DASHBOARD_NAV, MOBILE_NAV } from './nav-items';
@@ -55,6 +56,7 @@ import { DASHBOARD_NAV, MOBILE_NAV } from './nav-items';
     NotificationBellComponent,
     SignOutDialogComponent,
     ThemeToggleComponent,
+    BrandLogoComponent,
   ],
   viewProviders: [
     provideIcons({

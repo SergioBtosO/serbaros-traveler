@@ -10,11 +10,10 @@
     <z-sidebar-header>
       <a
         routerLink="/"
-        class="font-display flex items-center gap-2 px-2 py-1.5 text-lg font-bold"
+        class="flex items-center px-2 py-1.5 group-data-[collapsible=icon]:hidden"
         aria-label="Traveler, ir al inicio"
       >
-        <span class="text-tr-acc" aria-hidden="true">T</span>
-        <span class="group-data-[collapsible=icon]:hidden">Traveler</span>
+        <tr-brand-logo [height]="32" decorative />
       </a>
     </z-sidebar-header>
     <z-sidebar-content>
@@ -44,12 +43,25 @@
         </z-sidebar-group-content>
       </z-sidebar-group>
     </z-sidebar-content>
+    <z-sidebar-footer class="group-data-[collapsible=icon]:hidden">
+      <div class="text-muted-foreground flex flex-col gap-1 px-2 py-2 text-xs">
+        <tr-brand-logo [height]="20" decorative />
+        <span>© 2026 Serbaros Developing Technology</span>
+      </div>
+    </z-sidebar-footer>
   </z-sidebar>
 
   <div z-sidebar-inset class="flex min-h-dvh flex-col">
     <header class="bg-background sticky top-0 z-10 flex h-14 items-center gap-2 border-b px-3">
       <button z-sidebar-trigger type="button" aria-label="Mostrar u ocultar el menú"></button>
-      <h1 #headingEl tabindex="-1" class="font-display truncate text-lg font-bold outline-none">
+      <a routerLink="/" class="flex items-center md:hidden" aria-label="Traveler, ir al inicio">
+        <tr-brand-logo [height]="28" decorative />
+      </a>
+      <h1
+        #headingEl
+        tabindex="-1"
+        class="font-display truncate text-lg font-bold outline-none max-md:sr-only"
+      >
         {{ heading() }}
       </h1>
       <span class="flex-1"></span>
@@ -91,6 +103,13 @@
     <main id="contenido" #main tabindex="-1" class="flex-1 pb-20 outline-none md:pb-0">
       <router-outlet />
     </main>
+
+    <footer
+      class="text-muted-foreground hidden items-center gap-3 border-t px-4 py-3 text-xs md:flex"
+    >
+      <tr-brand-logo [height]="20" decorative />
+      <span>© 2026 Serbaros Developing Technology</span>
+    </footer>
 
     <nav
       aria-label="Navegación inferior"

@@ -23,7 +23,11 @@
 5. **Notificaciones vistas por ACL:** notifications lee y marca las vistas mediante la public-api de profile (`GetProfileQuery`, `MarkNotificationsSeen`), porque viven en el perfil (C1).
 6. **Confirmación única (D-21):** `shared/ui/confirm-dialog` envuelve el `alert-dialog` declarativo de Zard. Su servicio pinta la descripción con `[innerHTML]`. DR-12 lo detectó al instalarlo, así que ESLint prohíbe importar el servicio, y la plantilla del contenedor queda como excepción documentada.
 7. **Ciclo interno de Zard:** `alert-dialog-ref` ↔ contenedor. DR-09 excluye el código copiado de Zard.
-8. **El espacio del viaje** (`/viajes/:tripId/planificador|reservas|agenda|balance`) existe como destino de los enlaces internos, con páginas provisionales hasta S04–S06.
+8. **Marca (manual §7 y §9):** el logo compacto aparece en la cabecera (en móvil), en el menú lateral, en la portada (arriba y en el pie) y en los pies con «© 2026 Serbaros Developing Technology». El favicon (SVG e ICO) y el icono de iPhone salen del paquete de marca.
+   - **Un solo SVG para los dos temas:** el componente `shared/ui/brand-logo` es el SVG del paquete con los colores cambiados por las variables `--tr-*`.
+   - **Revisión de seguridad:** los SVG solo contienen trazados, sin scripts ni referencias externas.
+   - **Para S07:** el `manifest.json`, los iconos de la PWA y las imágenes para redes; los marcadores del mapa, para S04.
+9. **El espacio del viaje** (`/viajes/:tripId/planificador|reservas|agenda|balance`) existe como destino de los enlaces internos, con páginas provisionales hasta S04–S06.
 
 ## 3. Comandos y resultados (en local, 25-nov-2026, dentro de `app/`)
 
@@ -37,7 +41,9 @@
 | `npm run check:cases` | 18 casos; 17 bloques `net` suman 0,00 |
 | `npm run test:ci` | 12 archivos y 80 tests, incluido el contrato de `TravelerProfileRepository` en memoria y en Dexie con fake-indexeddb |
 | `npm run build` | **Aviso de presupuesto:** 619 kB iniciales (153 kB transferidos) frente al aviso de 500 kB (ver §4) |
-| `npm run e2e` | 20 pruebas (10 escenarios en escritorio y móvil): 19 pasan y 1 se omite en móvil a propósito (teclado). Cubren portada, onboarding con persistencia, navegación y foco, «Saltar al contenido», cerrar sesión (cancelar y confirmar), renombrar, notificaciones vacías, enlace interno, tema con `theme-color` y ausencia de cookies |
+| `npm run e2e` | 20 pruebas (incluyen el logo y el favicon de la marca) (10 escenarios en escritorio y móvil): 19 pasan y 1 se omite en móvil a propósito (teclado). Cubren portada, onboarding con persistencia, navegación y foco, «Saltar al contenido», cerrar sesión (cancelar y confirmar), renombrar, notificaciones vacías, enlace interno, tema con `theme-color` y ausencia de cookies |
+
+**Avisos locales de `ng lint`:** en este equipo `ng lint` muestra 4 avisos «Unused eslint-disable directive» en líneas sin ninguna directiva. ESLint directo y la CI no dan ninguno. No vienen de los cambios del sprint.
 
 **Memoria del equipo local:** con la memoria virtual del equipo casi agotada por otras aplicaciones, el build y la E2E en paralelo fallaron una vez por falta de heap. Con `--workers=1` pasan todas. En la CI no aplica.
 

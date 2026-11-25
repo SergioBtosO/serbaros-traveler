@@ -44,6 +44,19 @@ test('sin Viajero se muestra la portada, sin violaciones de CSP ni errores', asy
       name: 'Una app para planificar, reservar y repartir tu viaje en grupo',
     }),
   ).toBeVisible();
+  // Marca (manual §7 y §9): logo compacto en la portada y favicon e icono de iPhone del paquete de marca.
+  await expect(
+    page.getByRole('link', { name: 'Traveler by Serbaros' }).locator('svg'),
+  ).toBeVisible();
+  for (const [rel, href] of [
+    ['icon', 'favicon.ico'],
+    ['icon', 'favicon.svg'],
+    ['apple-touch-icon', 'apple-touch-icon.png'],
+  ]) {
+    const link = page.locator(`link[rel="${rel}"][href="${href}"]`);
+    await expect(link).toHaveCount(1);
+    expect((await page.request.get(href)).status()).toBe(200);
+  }
   // Fuentes autoalojadas cargadas.
   await page.evaluate(() => document.fonts.ready);
   expect(await page.evaluate(() => document.fonts.check('16px "Inter Variable"'))).toBe(true);
@@ -60,6 +73,14 @@ test('onboarding: valida el nombre, crea el perfil y lo conserva al recargar (J0
 
   await startAs(page, 'Viajera E2E');
   await expect(page.getByRole('button', { name: 'Menú del Viajero' })).toBeVisible();
+  // Logo compacto en la cabecera (móvil) o en el menú lateral (escritorio), enlazado al inicio.
+  await expect(
+    page
+      .getByRole('link', { name: 'Traveler, ir al inicio' })
+      .filter({ visible: true })
+      .first()
+      .locator('svg'),
+  ).toBeVisible();
   await expect(page.getByText('Aún no tienes viajes creados.')).toBeVisible();
 
   await page.reload();
