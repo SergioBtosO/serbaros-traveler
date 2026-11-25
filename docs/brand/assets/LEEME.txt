@@ -1,0 +1,23 @@
+Traveler by Serbaros - paquete de marca (v2 · app v33)
+Colores, tamaños mínimos y reglas de uso: ver el manual de marca.
+
+logo/         Logo completo y compacto, claro y oscuro (SVG + PNG 1200 px transparente)
+simbolo/      Símbolo T completo y simplificado, claro y oscuro (SVG + PNG 512 px)
+web/          favicon.svg, favicon.ico (16/32/48), favicon-32.png, apple-touch-icon.png (180),
+              icon-192/512.png, icon-maskable-512.png, manifest.json
+app-icons/ios/      AppIcon 1024 claro, oscuro y tintado (iOS 18+)
+app-icons/android/  Icono adaptativo (fondo, figura y monocromo) en SVG y PNG por densidad,
+                    ic_launcher.xml, icono clásico 48 dp y icono de Play Store 512
+redes/        Imagen para compartir 1200x630 (claro/oscuro), imagen de la portada
+              og-image-inicio (claro/oscuro) y avatar 1024
+animado/      Loader SVG animado (claro/oscuro); respeta "reducir movimiento"
+ui/mapa/      Marcadores de origen (casa), destino (estrella) y parada (SVG 48 + PNG 96)
+              y leyenda del mapa (claro/oscuro)
+ui/avatar/    Avatar del Viajero con iniciales en Rubik Bold (claro/oscuro, SVG + PNG 256)
+
+En el <head> de la web:
+  <link rel="icon" href="favicon.ico" sizes="48x48">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="manifest" href="manifest.json">
+  <meta property="og:image" content="https://TU-DOMINIO/og-image-inicio-light.png">

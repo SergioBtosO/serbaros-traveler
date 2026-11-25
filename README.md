@@ -2,9 +2,11 @@
 
 Repositorio de **Traveler by Serbaros**: la reconstrucción en Angular + Zard UI del prototipo publicado en traveler.serbaros.com, con arquitectura Hexagonal, DDD ligero y enfoque local-first (V1 → V3).
 
-- La planificación está fuera de Git, en `planning/`. Empieza por `planning/00_guia_consolidada/`.
+- Documentación: empieza por [`docs/README.md`](docs/README.md) (orden de lectura) y [`AGENTS.md`](AGENTS.md).
+- Fuente funcional legacy: [`legacy/`](legacy/).
+- Prompts para agentes: [`docs/prompts/`](docs/prompts/).
 - Seguimiento del plan: https://claude.ai/artifact/L4seNSuQotkWGN9nCkU8ak
-- Prompts para agentes: `planning/06_prompts/`.
+- El material de trabajo y el histórico están en la carpeta local `planning/`, que no está en Git.
 
 ## Flujo de trabajo
 
