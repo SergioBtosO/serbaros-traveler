@@ -10,10 +10,15 @@
     <z-sidebar-header>
       <a
         routerLink="/"
-        class="flex items-center px-2 py-1.5 group-data-[collapsible=icon]:hidden"
+        class="flex items-center px-1 py-1 group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0"
         aria-label="Traveler, ir al inicio"
       >
-        <tr-brand-logo [height]="32" decorative />
+        <span class="inline-flex group-data-[collapsible=icon]:hidden">
+          <tr-brand-logo variant="full" [height]="52" decorative />
+        </span>
+        <span class="hidden group-data-[collapsible=icon]:inline-flex">
+          <tr-brand-logo variant="mark-small" [height]="26" decorative />
+        </span>
       </a>
     </z-sidebar-header>
     <z-sidebar-content>
@@ -45,7 +50,7 @@
     </z-sidebar-content>
     <z-sidebar-footer class="group-data-[collapsible=icon]:hidden">
       <div class="text-muted-foreground flex flex-col gap-1 px-2 py-2 text-xs">
-        <tr-brand-logo [height]="20" decorative />
+        <tr-brand-logo variant="full" [height]="36" decorative />
         <span>© 2026 Serbaros Developing Technology</span>
       </div>
     </z-sidebar-footer>
@@ -57,7 +62,7 @@
     >
       <button z-sidebar-trigger type="button" aria-label="Mostrar u ocultar el menú"></button>
       <a routerLink="/" class="flex items-center md:hidden" aria-label="Traveler, ir al inicio">
-        <tr-brand-logo [height]="28" decorative />
+        <tr-brand-logo variant="compact" [height]="46" decorative />
       </a>
       <h1
         #headingEl
@@ -109,7 +114,7 @@
     <footer
       class="text-muted-foreground hidden items-center gap-3 border-t px-4 py-3 text-xs md:flex"
     >
-      <tr-brand-logo [height]="20" decorative />
+      <tr-brand-logo variant="full" [height]="36" decorative />
       <span>© 2026 Serbaros Developing Technology</span>
     </footer>
 

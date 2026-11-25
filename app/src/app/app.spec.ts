@@ -117,4 +117,22 @@ describe('App: rutas y shell', () => {
       text(root.querySelector('nav[aria-label="Fases del viaje"] [aria-current="page"]')),
     ).toBe('Reservas');
   });
+
+  it('el menú lateral incluye el logo completo al expandir y el símbolo T al replegarse', async () => {
+    const { go } = await boot();
+    const root = await go('/');
+    const sidebarLogo = root.querySelector(
+      'z-sidebar-header a[aria-label="Traveler, ir al inicio"]',
+    );
+    const expanded = sidebarLogo?.querySelector(
+      '.group-data-\\[collapsible\\=icon\\]\\:hidden svg',
+    );
+    const collapsed = sidebarLogo?.querySelector(
+      '.hidden.group-data-\\[collapsible\\=icon\\]\\:inline-flex svg',
+    );
+    expect(expanded?.getAttribute('viewBox')).toBe('-4 2.17 427.2 98.95');
+    expect(expanded?.getAttribute('height')).toBe('52');
+    expect(collapsed?.getAttribute('viewBox')).toBe('0 3 76 62');
+    expect(collapsed?.getAttribute('height')).toBe('26');
+  });
 });
