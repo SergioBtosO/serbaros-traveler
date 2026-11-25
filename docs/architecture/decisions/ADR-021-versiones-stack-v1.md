@@ -49,6 +49,11 @@ ADR-002 pide fijar en S01, con lockfile, las versiones exactas de Angular 22.x, 
 - En producción, `optimization.styles.inlineCritical` queda desactivado: el CSS crítico incrustado añade un `<style>` y un `<script>` en línea que la CSP bloquea (ver ADR-016).
 - Presupuesto inicial: el build queda en unos 536 kB sin comprimir (unos 122 kB transferidos), por encima del aviso de 500 kB y lejos del error de 1 MB. Lo explican el overlay de CDK y el sidebar. Se revisa en S07 (calidad y rendimiento) antes de cambiar el presupuesto.
 
+### Lockfile
+- El `package-lock.json` de referencia se genera con **npm de Linux** (el de la CI). npm resuelve distinto en Windows las dependencias `@emnapi/*` de los paquetes opcionales wasm (`@tailwindcss/oxide-wasm32-wasi`, que las incluye como `bundleDependencies`), y `npm ci` en Linux rechaza un lockfile generado en Windows. Al revés no pasa: Windows acepta con `npm ci` el lockfile de Linux sin modificarlo (verificado).
+- En el día a día, en Windows se instala con **`npm ci`**, no con `npm install`.
+- Para añadir o actualizar dependencias: `npm install <paquete>` en Windows para probar y, antes del commit, regenerar el lockfile con npm de Linux (WSL o contenedor `node:24`): `npm install --package-lock-only`. La CI falla si el lockfile no es válido en Linux.
+
 ## Alternativas
 1. Rangos `^`/`~`: impiden builds reproducibles, como ya advertía el informe 04.
 2. pnpm: no está instalado en el entorno y npm 11 cubre lo necesario (lockfile y `save-exact`).

@@ -71,14 +71,9 @@ jobs:
       - name: npm de packageManager (ADR-021)
         run: npm install -g "npm@$(node -p "require('./package.json').packageManager.split('@')[1]")" && npm -v
 
-      # npm ci falla en Linux con las dependencias incluidas (bundleDependencies) del paquete opcional
-      # @tailwindcss/oxide-wasm32-wasi en un lockfile generado en Windows. npm install respeta el
-      # lockfile; el paso siguiente garantiza que no lo cambia (build reproducible, ADR-021).
+      # El lockfile de referencia se genera con npm de Linux (ADR-021): npm ci lo valida tal cual.
       - name: Dependencias (lockfile)
-        run: npm install --no-audit --no-fund
-
-      - name: El lockfile no cambia
-        run: git diff --exit-code package-lock.json package.json
+        run: npm ci --no-audit --no-fund
 
       - name: Lint (incluye DR-03, DR-12, DR-13)
         run: npm run lint
