@@ -18,14 +18,16 @@ Requisitos: Node 24 (`app/.nvmrc`) y npm 11. Los comandos se ejecutan dentro de 
 cd app
 npm ci                 # dependencias exactas del lockfile
 npm start              # servidor de desarrollo en http://localhost:4200
-npm run verify         # lint, typecheck, arquitectura, casos financieros, tests, build y E2E
+npm run verify         # lint, formato, typecheck, arquitectura y su autoprueba, casos financieros, tests, build y E2E
 ```
 
 | Script | Qué comprueba |
 |---|---|
 | `npm run lint` | ESLint, incluidas las reglas DR-03, DR-12 y DR-13 |
-| `npm run typecheck` | TypeScript strict (app y tests) |
-| `npm run arch` | Límites hexagonales DR-01, 02, 04–11 y ciclos (dependency-cruiser) |
+| `npm run typecheck` | TypeScript strict (app, tests y E2E) |
+| `npm run format:check` | Formato con Prettier (excluye el código de Zard) |
+| `npm run arch` | Límites hexagonales DR-01, 02, 04–11, 15 y ciclos (dependency-cruiser) |
+| `npm run arch:selftest` | Autoprueba de las reglas: infracciones sembradas en `tools/arch-selftest/` |
 | `npm run check:cases` | Esquema y suma 0,00 de `docs/testing/casos-financieros-S00.json` |
 | `npm run test:ci` | Tests unitarios, de contrato y de componentes (Vitest) |
 | `npm run e2e` | Playwright contra el build de producción servido con la CSP de ADR-016 (antes, `npm run build` y `npx playwright install chromium`) |

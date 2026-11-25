@@ -48,5 +48,12 @@ createServer(async (req, res) => {
     return;
   }
   const body = await readFile(file);
-  res.writeHead(200, { ...headers, 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream' }).end(body);
-}).listen(PORT, '127.0.0.1', () => console.log(`serve-dist en http://127.0.0.1:${PORT} (CSP activa)`));
+  res
+    .writeHead(200, {
+      ...headers,
+      'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream',
+    })
+    .end(body);
+}).listen(PORT, '127.0.0.1', () =>
+  console.log(`serve-dist en http://127.0.0.1:${PORT} (CSP activa)`),
+);

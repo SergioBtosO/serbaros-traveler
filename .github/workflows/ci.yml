@@ -83,11 +83,17 @@ jobs:
       - name: Lint (incluye DR-03, DR-12, DR-13)
         run: npm run lint
 
-      - name: Typecheck
+      - name: Formato (Prettier)
+        run: npm run format:check
+
+      - name: Typecheck (app, tests y E2E)
         run: npm run typecheck
 
-      - name: Límites de arquitectura (DR-01, 02, 04–11, sin ciclos)
+      - name: Límites de arquitectura (DR-01, 02, 04–11, 15, sin ciclos)
         run: npm run arch
+
+      - name: Autoprueba de las reglas de arquitectura
+        run: npm run arch:selftest
 
       - name: Casos financieros S00 (esquema y suma 0,00)
         run: npm run check:cases

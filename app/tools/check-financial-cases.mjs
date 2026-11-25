@@ -21,7 +21,8 @@ const DECISION = /^D-\d{2}$/;
 const RULE = /^RN-\d{2}$/;
 const AMOUNT = /^-?\d+\.\d{2}$/;
 
-if (!data.meta || !Array.isArray(data.cases)) fail('El archivo debe tener "meta" y "cases" (array).');
+if (!data.meta || !Array.isArray(data.cases))
+  fail('El archivo debe tener "meta" y "cases" (array).');
 const cases = Array.isArray(data.cases) ? data.cases : [];
 if (cases.length === 0) fail('No hay casos.');
 
@@ -42,9 +43,15 @@ function walkNets(node, path, id) {
       netChecks++;
       const amounts = Object.entries(v);
       for (const [who, amount] of amounts) {
-        if (typeof amount !== 'string' || !AMOUNT.test(amount)) fail(`${id} ${path}.net.${who}: importe "${amount}" no es una cadena decimal con 2 decimales.`);
+        if (typeof amount !== 'string' || !AMOUNT.test(amount))
+          fail(
+            `${id} ${path}.net.${who}: importe "${amount}" no es una cadena decimal con 2 decimales.`,
+          );
       }
-      const total = amounts.reduce((s, [, a]) => s + (typeof a === 'string' && AMOUNT.test(a) ? cents(a) : 0), 0);
+      const total = amounts.reduce(
+        (s, [, a]) => s + (typeof a === 'string' && AMOUNT.test(a) ? cents(a) : 0),
+        0,
+      );
       if (total !== 0) fail(`${id} ${path}.net suma ${(total / 100).toFixed(2)} en lugar de 0.00.`);
     } else {
       walkNets(v, `${path}.${k}`, id);
@@ -58,8 +65,10 @@ for (const c of cases) {
   if (!ID.test(id)) fail(`${id}: el id debe tener el formato XXX-00.`);
   if (seen.has(id)) fail(`${id}: id duplicado.`);
   seen.add(id);
-  if (!Array.isArray(c.decisions) || !c.decisions.every((d) => DECISION.test(d))) fail(`${id}: "decisions" debe ser una lista de D-xx.`);
-  if (!Array.isArray(c.rules) || !c.rules.every((r) => RULE.test(r))) fail(`${id}: "rules" debe ser una lista de RN-xx.`);
+  if (!Array.isArray(c.decisions) || !c.decisions.every((d) => DECISION.test(d)))
+    fail(`${id}: "decisions" debe ser una lista de D-xx.`);
+  if (!Array.isArray(c.rules) || !c.rules.every((r) => RULE.test(r)))
+    fail(`${id}: "rules" debe ser una lista de RN-xx.`);
   walkNets(c.v1Expected, 'v1Expected', id);
 }
 
@@ -68,4 +77,6 @@ if (errors.length) {
   for (const e of errors) console.error(`  - ${e}`);
   process.exit(1);
 }
-console.log(`✓ ${file}: ${cases.length} casos con esquema válido; ${netChecks} bloques "net" suman 0.00.`);
+console.log(
+  `✓ ${file}: ${cases.length} casos con esquema válido; ${netChecks} bloques "net" suman 0.00.`,
+);

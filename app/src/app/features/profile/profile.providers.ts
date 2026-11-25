@@ -12,8 +12,16 @@ import { ThemeStore } from './presentation/theme.store';
 export function provideProfileFeature(): EnvironmentProviders {
   return makeEnvironmentProviders([
     { provide: ThemePreferenceStore, useClass: LocalStorageThemeStore },
-    { provide: GetThemeQuery, useFactory: (s: ThemePreferenceStore) => new GetThemeQuery(s), deps: [ThemePreferenceStore] },
-    { provide: SetTheme, useFactory: (s: ThemePreferenceStore) => new SetTheme(s), deps: [ThemePreferenceStore] },
+    {
+      provide: GetThemeQuery,
+      useFactory: (s: ThemePreferenceStore) => new GetThemeQuery(s),
+      deps: [ThemePreferenceStore],
+    },
+    {
+      provide: SetTheme,
+      useFactory: (s: ThemePreferenceStore) => new SetTheme(s),
+      deps: [ThemePreferenceStore],
+    },
     ThemeStore,
   ]);
 }

@@ -10,7 +10,14 @@ import { ThemeStore } from './theme.store';
   viewProviders: [provideIcons({ lucideMoon, lucideSun })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <button z-button zType="ghost" zSize="sm" type="button" (click)="store.toggle()" [attr.aria-label]="label()">
+    <button
+      z-button
+      zType="ghost"
+      zSize="sm"
+      type="button"
+      (click)="store.toggle()"
+      [attr.aria-label]="label()"
+    >
       <ng-icon [name]="icon()" aria-hidden="true" />
       <span class="hidden sm:inline">{{ short() }}</span>
     </button>
@@ -21,5 +28,7 @@ export class ThemeToggleComponent {
   protected readonly isDaylight = computed(() => this.store.theme() === 'daylight');
   protected readonly icon = computed(() => (this.isDaylight() ? 'lucideMoon' : 'lucideSun'));
   protected readonly short = computed(() => (this.isDaylight() ? 'Oscuro' : 'Claro'));
-  protected readonly label = computed(() => (this.isDaylight() ? 'Cambiar a tema oscuro' : 'Cambiar a tema claro'));
+  protected readonly label = computed(() =>
+    this.isDaylight() ? 'Cambiar a tema oscuro' : 'Cambiar a tema claro',
+  );
 }

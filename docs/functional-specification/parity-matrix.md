@@ -108,7 +108,7 @@
 | `RN-65`–`RN-67` | Renombrar Viajero propaga `viajeroId`, notificaciones (`RN-66`), marcar vistas (`RN-67`) | `profile` / `notifications` | S02/S03 | Paridad | Pendiente |
 | `RN-68` | Cerrar sesión (solo perfil) / Borrar todo (deja claves v3/v2) | `profile` | S02/S03 | Cerrar sesión: paridad `D-20`. Borrar todo: pendiente PO (`F-Q11`) | Pendiente |
 | `RN-69` | Estadísticas de perfil cuentan paradas de ruta de agenda (no pintados) | `reporting` / `profile` | S02/S06 | Paridad por defecto (pendiente validar `01 §9.11`) | Pendiente |
-| `RN-70` | Tema `obsidian` (defecto) / `daylight` | `profile` | S01/S02 | Cambio `D-11` (`ThemePort` propio, sin `dark-mode` de Zard) | Pendiente |
+| `RN-70` | Tema `obsidian` (defecto) / `daylight` | `profile` | S01/S02 | Cambio `D-11` (`ThemePort` propio, sin `dark-mode` de Zard) | Parcial (S01: `ThemePort`, arranque y selector en el shell; S02: UI de perfil) |
 
 ---
 
@@ -122,6 +122,6 @@
 | `D1c-4` (`ADR-005/014`) | Export unificado (`trips` v4 + 5 campos del viaje activo) y portadas JPEG 1280×800 | **Sí se lee** en ACL `LegacyFormatReader`; export V1 excluye PII por defecto (`D-07`) | S03 | Pendiente |
 | `D1c-5` (`ADR-008`) | `manifest.json` 404, sin Service Worker (no es PWA real) | **Corregido (`D-08`).** PWA instalable y offline con Angular SW y assets autoalojados | S07 | Pendiente |
 | `D1c-6` (`ADR-015`) | Nominatim sin throttle 1 req/s, sin caché, sin atribución visible ni kill switch | **Corregido (`D-12`).** `NominatimGeocoder` con cola 1/s, caché 30 días, atribución OSM y `/config/features.json` | S04 | Pendiente |
-| `D1c-7` (`ADR-016`) | `innerHTML`, `escapeHtml` sin `'`, `document.write`, `javascript:` en URLs, CDN sin SRI | **Corregido.** Plantillas Angular + lint `DR-12` + `SafeUrl` + CSP estricta + ruta `/print` | S01–S06 | Pendiente |
+| `D1c-7` (`ADR-016`) | `innerHTML`, `escapeHtml` sin `'`, `document.write`, `javascript:` en URLs, CDN sin SRI | **Corregido.** Plantillas Angular + lint `DR-12` + `SafeUrl` + CSP estricta + ruta `/print` | S01–S06 | Parcial (S01: `DR-12` y CSP verificadas por E2E; `DR-12` endurecida en S02; pendientes `SafeUrl` y `/print`) |
 | `D1c-8` (`ADR-007`) | `DEFAULT_USER_BACKUP` y preset Eurotrip con datos reales | **NO portar.** Datos sintéticos; eventual demo solo sintética (`F-Q16`, `T-Q6`) | S03/S04 | Pendiente |
 | `D1c-9` (`ADR-019`) | Duplicar ruta comparte IDs de parada (`C7`); IDs con `Math.random` | **Corregido.** UUID nuevo por `IdGenerator` (`crypto.randomUUID`), conservando `legacyId` | S03/S04 | Pendiente |
