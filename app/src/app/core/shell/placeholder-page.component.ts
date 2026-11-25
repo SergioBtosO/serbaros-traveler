@@ -1,17 +1,21 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ZardEmptyComponent } from '@/shared/components/empty';
 
-/** Página provisional para cada destino de la navegación (S01). El título llega por los datos de la ruta. */
+/**
+ * Página provisional para destinos que construyen sprints posteriores (creación de viajes en S03,
+ * fases del viaje en S04–S06). El texto llega por `data.pending` de la ruta.
+ */
 @Component({
   selector: 'tr-placeholder-page',
+  imports: [ZardEmptyComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="mx-auto flex max-w-3xl flex-col gap-3 p-6">
-      <h1 class="text-3xl font-bold">{{ title() }}</h1>
-      <p class="text-muted-foreground">Esta vista se construye en un sprint posterior.</p>
-    </section>
+    <div class="mx-auto max-w-3xl p-4 md:p-6">
+      <z-empty zTitle="Todavía no disponible" [zDescription]="pending()" />
+    </div>
   `,
 })
 export default class PlaceholderPageComponent {
-  /** Vinculado desde `data.title` de la ruta (withComponentInputBinding). */
-  readonly title = input('');
+  /** Vinculado desde `data.pending` de la ruta (withComponentInputBinding). */
+  readonly pending = input('Esta vista se construye en un sprint posterior.');
 }

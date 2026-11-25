@@ -1,14 +1,26 @@
 import type { Routes } from '@angular/router';
-import { NAV_ITEMS } from './core/shell/nav-items';
+import { NOTIFICATIONS_ROUTES } from '@/features/notifications/notifications.routes';
+import { PROFILE_ROUTES, WELCOME_ROUTES } from '@/features/profile/profile.routes';
+import { requireTraveler } from '@/features/profile/ui';
+import { DASHBOARD_ROUTES } from '@/features/reporting/reporting.routes';
+import { TRIP_WORKSPACE_ROUTES } from './core/trip-workspace/trip-workspace.routes';
 
-/** Rutas lazy. En S01 todas apuntan a la página provisional; cada feature aportará las suyas. */
+/**
+ * Rutas de la app (TV1-015). La portada va fuera del shell; el resto exige un Viajero (requireTraveler).
+ * Cada feature aporta sus rutas lazy por su `<feature>.routes.ts` (DR-15).
+ */
 export const routes: Routes = [
-  { path: '', pathMatch: 'full', redirectTo: 'inicio' },
-  ...NAV_ITEMS.map((item) => ({
-    path: item.path,
-    title: `${item.label} · Traveler`,
-    data: { title: item.label },
-    loadComponent: () => import('./core/shell/placeholder-page.component'),
-  })),
-  { path: '**', redirectTo: 'inicio' },
+  ...WELCOME_ROUTES,
+  {
+    path: '',
+    canActivate: [requireTraveler],
+    loadComponent: () => import('./core/shell/shell.component'),
+    children: [
+      ...DASHBOARD_ROUTES,
+      ...TRIP_WORKSPACE_ROUTES,
+      ...NOTIFICATIONS_ROUTES,
+      ...PROFILE_ROUTES,
+    ],
+  },
+  { path: '**', redirectTo: '' },
 ];

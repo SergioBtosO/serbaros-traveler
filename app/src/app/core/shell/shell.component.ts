@@ -1,0 +1,120 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  type ElementRef,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import {
+  type ActivatedRouteSnapshot,
+  NavigationEnd,
+  Router,
+  RouterLink,
+  RouterLinkActive,
+  RouterOutlet,
+} from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import {
+  lucideBell,
+  lucideChartColumn,
+  lucideChevronDown,
+  lucideHouse,
+  lucideLogOut,
+  lucidePlane,
+  lucidePlus,
+  lucideUser,
+  lucideWallet,
+} from '@ng-icons/lucide';
+import { filter } from 'rxjs';
+import { ZardAvatarComponent } from '@/shared/components/avatar';
+import { ZardButtonComponent } from '@/shared/components/button';
+import { ZardDropdownImports } from '@/shared/components/dropdown';
+import { ZardSidebarImports, ZardSidebarProviderComponent } from '@/shared/components/sidebar';
+import { NotificationBellComponent, NotificationsStore } from '@/features/notifications/ui';
+import { ProfileStore, SignOutDialogComponent, ThemeToggleComponent } from '@/features/profile/ui';
+import { DASHBOARD_NAV, MOBILE_NAV } from './nav-items';
+
+/**
+ * Shell de la app (TV1-015): barra lateral (cajón en móvil), cabecera con el título de la página
+ * (D-22: sin breadcrumb), campana, tema y menú del Viajero, y barra inferior en móvil.
+ * Accesibilidad: enlace «Saltar al contenido», `aria-current` y foco en el título tras cada navegación.
+ */
+@Component({
+  selector: 'tr-shell',
+  imports: [
+    RouterOutlet,
+    RouterLink,
+    RouterLinkActive,
+    NgIcon,
+    ZardAvatarComponent,
+    ZardButtonComponent,
+    ...ZardSidebarImports,
+    ...ZardDropdownImports,
+    NotificationBellComponent,
+    SignOutDialogComponent,
+    ThemeToggleComponent,
+  ],
+  viewProviders: [
+    provideIcons({
+      lucideHouse,
+      lucidePlane,
+      lucideWallet,
+      lucideChartColumn,
+      lucideBell,
+      lucideUser,
+      lucidePlus,
+      lucideChevronDown,
+      lucideLogOut,
+    }),
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './shell.component.html',
+})
+export default class ShellComponent {
+  protected readonly nav = DASHBOARD_NAV;
+  protected readonly mobileNav = MOBILE_NAV;
+  protected readonly profile = inject(ProfileStore);
+  protected readonly heading = signal('');
+
+  private readonly router = inject(Router);
+  private readonly notifications = inject(NotificationsStore);
+  private readonly sidebar = viewChild.required(ZardSidebarProviderComponent);
+  private readonly headingEl = viewChild.required<ElementRef<HTMLElement>>('headingEl');
+  private readonly mainEl = viewChild.required<ElementRef<HTMLElement>>('main');
+  private navigations = 0;
+
+  constructor() {
+    this.updateHeading();
+    void this.notifications.refresh();
+    this.router.events
+      .pipe(
+        filter((e) => e instanceof NavigationEnd),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => {
+        this.updateHeading();
+        void this.notifications.refresh();
+        // En móvil el menú es un cajón: se cierra al completar cada navegación.
+        this.sidebar().sidebarService.setOpenMobile(false);
+        // Tras navegar (no en la carga inicial), el foco va al título para lectores de pantalla.
+        if (++this.navigations > 1) queueMicrotask(() => this.headingEl().nativeElement.focus());
+      });
+  }
+
+  protected skipToContent(event: Event): void {
+    event.preventDefault();
+    this.mainEl().nativeElement.focus();
+  }
+
+  private updateHeading(): void {
+    let route: ActivatedRouteSnapshot | null = this.router.routerState.snapshot.root;
+    let heading = '';
+    while (route) {
+      heading = (route.data['heading'] as string | undefined) ?? heading;
+      route = route.firstChild;
+    }
+    this.heading.set(heading);
+  }
+}

@@ -1,36 +1,111 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
-import { provideZard } from '@/shared/core/provider/providezard';
+import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { provideNotificationsFeature } from '@/features/notifications/notifications.providers';
+import { TravelerProfileRepository } from '@/features/profile/application/traveler-profile-repository';
 import { provideProfileFeature } from '@/features/profile/profile.providers';
-import { App } from './app';
+import { InMemoryTravelerProfileRepository } from '@/features/profile/testing/in-memory-traveler-profile-repository';
+import { SAMPLE_PROFILE } from '@/features/profile/testing/traveler-profile-repository.contract';
+import { provideReportingFeature } from '@/features/reporting/reporting.providers';
+import { provideZard } from '@/shared/core/provider/providezard';
+import { Clock } from '@/shared/kernel/application/clock';
+import { IdGenerator } from '@/shared/kernel/application/id-generator';
+import { FixedClock } from '@/shared/kernel/testing/fixed-clock';
+import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-generator';
 import { routes } from './app.routes';
 
-describe('App (shell)', () => {
-  beforeEach(async () => {
-    localStorage.clear();
-    await TestBed.configureTestingModule({
-      imports: [App],
-      providers: [provideRouter(routes), provideZard(), provideProfileFeature()],
-    }).compileComponents();
+/** App completa con el perfil en memoria (sin IndexedDB). */
+async function boot(profile = SAMPLE_PROFILE as typeof SAMPLE_PROFILE | null) {
+  localStorage.clear();
+  const repository = new InMemoryTravelerProfileRepository(profile);
+  TestBed.configureTestingModule({
+    providers: [
+      provideRouter(routes, withComponentInputBinding()),
+      provideZard(),
+      provideProfileFeature(),
+      provideReportingFeature(),
+      provideNotificationsFeature(),
+      { provide: TravelerProfileRepository, useValue: repository },
+      { provide: Clock, useClass: FixedClock },
+      { provide: IdGenerator, useClass: SequentialIdGenerator },
+    ],
   });
+  const harness = await RouterTestingHarness.create();
+  /** Navega y deja estable la vista (el título se actualiza en NavigationEnd). */
+  const go = async (url: string) => {
+    await harness.navigateByUrl(url);
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    return harness.routeNativeElement!;
+  };
+  return { harness, repository, go };
+}
 
-  it('pinta la navegación principal con las seis secciones', async () => {
-    const fixture = TestBed.createComponent(App);
-    await fixture.whenStable();
-    const nav = fixture.nativeElement.querySelector(
-      'nav[aria-label="Navegación principal"]',
-    ) as HTMLElement;
-    const labels = [...nav.querySelectorAll('a')].map((a) => a.textContent?.trim());
-    expect(labels).toEqual(['Inicio', 'Planner', 'Reservas', 'Agenda', 'Balance', 'Perfil']);
-  });
+const text = (el: Element | null) => el?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
 
-  it('incluye el botón de tema y el menú del Viajero', async () => {
-    const fixture = TestBed.createComponent(App);
-    await fixture.whenStable();
-    const el = fixture.nativeElement as HTMLElement;
-    expect(el.querySelector('tr-theme-toggle button')?.getAttribute('aria-label')).toBe(
-      'Cambiar a tema claro',
+describe('App: rutas y shell', () => {
+  it('sin Viajero, cualquier ruta lleva a la portada (requireTraveler)', async () => {
+    const { harness } = await boot(null);
+    await harness.navigateByUrl('/viajes');
+    expect(text(harness.routeNativeElement?.querySelector('h1') ?? null)).toBe(
+      'Una app para planificar, reservar y repartir tu viaje en grupo',
     );
-    expect(el.textContent).toContain('Viajero');
+  });
+
+  it('con Viajero, la portada redirige al inicio', async () => {
+    const { harness } = await boot();
+    await harness.navigateByUrl('/bienvenida');
+    expect(text(harness.routeNativeElement?.querySelector('h1') ?? null)).toBe('Inicio');
+  });
+
+  it('el menú principal tiene las secciones del dashboard del legacy', async () => {
+    const { harness } = await boot();
+    await harness.navigateByUrl('/');
+    const nav = harness.routeNativeElement?.querySelector('nav[aria-label="Menú principal"]');
+    expect([...(nav?.querySelectorAll('a') ?? [])].map(text)).toEqual([
+      'Inicio',
+      'Viajes',
+      'Finanzas',
+      'Estadísticas',
+      'Notificaciones',
+      'Mi perfil',
+    ]);
+  });
+
+  it('la barra inferior de móvil tiene Inicio, Viajes, Notificaciones y Perfil', async () => {
+    const { harness } = await boot();
+    await harness.navigateByUrl('/');
+    const nav = harness.routeNativeElement?.querySelector('nav[aria-label="Navegación inferior"]');
+    expect([...(nav?.querySelectorAll('a') ?? [])].map(text)).toEqual([
+      'Inicio',
+      'Viajes',
+      'Notificaciones',
+      'Perfil',
+    ]);
+  });
+
+  it('el título de la cabecera sigue a la ruta y marca la sección activa', async () => {
+    const { go } = await boot();
+    const root = await go('/notificaciones');
+    expect(text(root.querySelector('header h1'))).toBe('Notificaciones');
+    const active = root.querySelector('nav[aria-label="Menú principal"] [aria-current="page"]');
+    expect(text(active)).toBe('Notificaciones');
+  });
+
+  it('el inicio muestra el estado vacío sin viajes', async () => {
+    const { harness } = await boot();
+    await harness.navigateByUrl('/');
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    expect(text(harness.routeNativeElement)).toContain('Aún no tienes viajes creados.');
+  });
+
+  it('un enlace interno al espacio del viaje abre su fase', async () => {
+    const { go } = await boot();
+    const root = await go('/viajes/t1/reservas');
+    expect(text(root.querySelector('header h1'))).toBe('Reservas');
+    expect(
+      text(root.querySelector('nav[aria-label="Fases del viaje"] [aria-current="page"]')),
+    ).toBe('Reservas');
   });
 });
