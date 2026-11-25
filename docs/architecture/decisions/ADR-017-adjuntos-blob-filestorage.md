@@ -1,6 +1,6 @@
 # ADR-017: Adjuntos binarios (portadas, fotos, recibos) como Blob tras `FileStorage`
 
-- **Estado:** Propuesto
+- **Estado:** Aceptado por el PO el 25-nov-2026 (decisión D-19). Ver `docs/agent-work/S00-decisiones-po.md`.
 
 ## Contexto
 Portadas (1280×800, JPEG 0,8), fotos (960 px, 0,72) y recibos (`image/*`, `.pdf`, sin límite ni compresión) se guardan como dataURL dentro del almacén JSON. Si se llena la cuota, se borran portadas en silencio (01 RN-07/50/64, 02 §5.3).

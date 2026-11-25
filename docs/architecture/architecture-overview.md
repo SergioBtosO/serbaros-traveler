@@ -1,6 +1,6 @@
 # Traveler by Serbaros: visión general de la arquitectura (V1)
 
-> Estado: **Propuesto** (S00 · TVA-001/002/003). Autor: `solution-architect`, 25-nov-2026.
+> Estado: **Aceptado por el PO** el 25-nov-2026 (S00 · TVA-001/002/003; decisiones D-01 a D-19 en `docs/agent-work/S00-decisiones-po.md`). Autor: `solution-architect`, 25-nov-2026.
 > Fuentes: `AGENTS.md`, guía consolidada §1/§3/§6, `docs/analysis/00`, `01` y `02`. La fuente legacy es `legacy/index.html` (`5279957d…8001`).
 > Notación: F-Qn es la pregunta n al PO del informe 01 (§10) y T-Qn la pregunta n del informe 02. RN-xx son las reglas del informe 01 §6.
 > Documentos hermanos: `hexagonal-architecture.md` (puertos, adaptadores, capas, CI) y `domain-model.md` (glosario, agregados, VOs).
@@ -170,24 +170,24 @@ Notas de los ADR reservados (no se redactan ahora):
 
 | ADR | Título | Estado | ¿PO? |
 |---|---|---|---|
-| 001 | Producto único: Traveler (Tracker vive en Planning) | Propuesto | Sí (ratificar) |
-| 002 | Angular + Zard UI real por CLI | Propuesto | No |
-| 003 | Tailwind CSS v4 y tokens centralizados | Propuesto | No |
+| 001 | Producto único: Traveler (Tracker vive en Planning) | **Aceptado** (D-19) | Sí (ratificar) |
+| 002 | Angular + Zard UI real por CLI | **Aceptado** (D-19) | No |
+| 003 | Tailwind CSS v4 y tokens centralizados | **Aceptado** (D-19) | No |
 | 004 | Motor del mapa: D3 encapsulado tras un puerto; Zard Map (MapLibre) aplazado a mapas de calle futuros | **Aceptado** (PO, D-10: sin spike) | Hecho; queda T-Q8 (PNG) |
-| 005 | Migración LocalStorage → IndexedDB sin pérdida | Propuesto | Sí |
-| 006 | Hexagonal + DDD ligero, reglas de dependencia y CI | Propuesto | Sí (contextos y glosario) |
-| 007 | Privacidad y minimización de PII | Propuesto | Sí |
-| 008 | V1 local-first, PWA y matriz offline | Propuesto | Sí |
-| 009 | Dexie detrás de repositorios | Propuesto | No |
+| 005 | Migración LocalStorage → IndexedDB sin pérdida | **Aceptado** (D-19) | Sí |
+| 006 | Hexagonal + DDD ligero, reglas de dependencia y CI | **Aceptado** (D-19) | Sí (contextos y glosario) |
+| 007 | Privacidad y minimización de PII | **Aceptado** (D-19) | Sí |
+| 008 | V1 local-first, PWA y matriz offline | **Aceptado** (D-19) | Sí |
+| 009 | Dexie detrás de repositorios | **Aceptado** (D-19) | No |
 | 010–012 | V2 / V2.x / V3 | Reservado (nota §8) | — |
-| 013 | Fuente legacy de producción y comportamientos no replicados | Propuesto | Sí |
-| 014 | Política de importación segura y respaldo | Propuesto | Sí |
-| 015 | Geocodificación tras el puerto `Geocoder` (Nominatim) | Propuesto | Sí |
-| 016 | Renderizado seguro: saneamiento, CSP y dependencias autoalojadas | Propuesto | No |
-| 017 | Adjuntos binarios como Blob tras `FileStorage` | Propuesto | Sí |
-| 018 | Dinero, monedas y tasas de cambio | Propuesto | Sí |
-| 019 | Identificadores, tiempo y versionado sync-ready | Propuesto | No |
-| 020 | Integración entre contextos y estado de UI (eventos in-process, Signals, sin NgRx) | Propuesto | No |
+| 013 | Fuente legacy de producción y comportamientos no replicados | **Aceptado** (D-19) | Sí |
+| 014 | Política de importación segura y respaldo | **Aceptado** (D-19) | Sí |
+| 015 | Geocodificación tras el puerto `Geocoder` (Nominatim) | **Aceptado** (D-19) | Sí |
+| 016 | Renderizado seguro: saneamiento, CSP y dependencias autoalojadas | **Aceptado** (D-19) | No |
+| 017 | Adjuntos binarios como Blob tras `FileStorage` | **Aceptado** (D-19) | Sí |
+| 018 | Dinero, monedas y tasas de cambio | **Aceptado** (D-19) | Sí |
+| 019 | Identificadores, tiempo y versionado sync-ready | **Aceptado** (D-19) | No |
+| 020 | Integración entre contextos y estado de UI (eventos in-process, Signals, sin NgRx) | **Aceptado** (D-19) | No |
 | 0xx | Versiones exactas de Angular, Node, Zard, Tailwind y gestor de paquetes | Pendiente (S01) | No |
 
 ## 11. Riesgos de la arquitectura

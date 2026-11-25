@@ -1,6 +1,6 @@
 # Modelo de dominio (DDD ligero) de Traveler V1
 
-> Estado: **Propuesto** (TVA-001/002). El glosario y las reglas marcadas "PO" las tiene que validar el Product Owner.
+> Estado: **Aceptado por el PO** el 25-nov-2026 (TVA-001/002; decisiones D-01 a D-18). El glosario y las reglas marcadas "PO" las tiene que validar el Product Owner.
 > Criterio: hay **entidad** si existe identidad o ciclo de vida; hay **VO** si es un valor validado; hay **agregado** solo si una invariante exige consistencia transaccional sobre más de un objeto. Toda entidad persistida de forma independiente es una "raíz simple": un agregado de una entidad, sin pretensión de ser más.
 
 ## 1. Agregados en resumen

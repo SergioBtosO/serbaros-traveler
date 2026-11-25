@@ -1,6 +1,6 @@
 # ADR-018: Dinero, monedas y tasas de cambio
 
-- **Estado:** Propuesto
+- **Estado:** Aceptado por el PO el 25-nov-2026 (decisión D-19 y D-13: redondeo R1–R7; 2 decimales en EUR y USD, 0 en COP). Ver `docs/agent-work/S00-decisiones-po.md`.
 
 ## Contexto
 Los importes se guardan como `number` en coma flotante con su código de moneda, se convierten a EUR con tasas fijas (1 / 1,08 / 4650), se redondean a entero al mostrar y la liquidación tiene un umbral de 0,5 € (RN-04, RN-58; 02 §3.3). La guía pide precisión validada y prohíbe la cotización en tiempo real.

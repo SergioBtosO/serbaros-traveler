@@ -1,6 +1,6 @@
 # Arquitectura hexagonal de Traveler V1
 
-> Estado: **Propuesto**. Complementa `architecture-overview.md` y `domain-model.md`. Decisiones: ADR-006, 009, 016, 019 y 020.
+> Estado: **Aceptado por el PO** el 25-nov-2026 (D-19). Complementa `architecture-overview.md` y `domain-model.md`. Decisiones: ADR-006, 009, 016, 019 y 020.
 
 ## 1. Capas y responsabilidades
 

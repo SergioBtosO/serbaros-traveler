@@ -1,6 +1,6 @@
 # ADR-006: Hexagonal obligatoria + DDD ligero selectivo + feature-first
 
-- **Estado:** Propuesto
+- **Estado:** Aceptado por el PO el 25-nov-2026 (decisión D-19). Ver `docs/agent-work/S00-decisiones-po.md`.
 
 ## Contexto
 El legacy mezcla dominio, DOM y persistencia en ámbito global, con monkey-patching por versiones (02 §2.4, §7.5). AGENTS.md exige Hexagonal desde V1, DDD ligero y tests de boundaries en CI.

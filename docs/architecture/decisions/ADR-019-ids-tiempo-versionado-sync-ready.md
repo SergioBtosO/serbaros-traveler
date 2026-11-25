@@ -1,6 +1,6 @@
 # ADR-019: Identificadores, tiempo y versionado preparados para sync
 
-- **Estado:** Propuesto
+- **Estado:** Aceptado por el PO el 25-nov-2026 (decisión D-19). Ver `docs/agent-work/S00-decisiones-po.md`.
 
 ## Contexto
 Los IDs legacy (`Date.now()` + `Math.random`) pueden colisionar. Al duplicar una ruta se repiten los IDs de parada, y las claves de agenda dependen de ellos (02 §3.3, §7.1). V2.x necesitará `aggregateId`, `baseVersion`, `payloadVersion` y `actor/device` (AGENTS.md). TVA-006 pide convenciones sin implementar sync.
