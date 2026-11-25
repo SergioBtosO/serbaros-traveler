@@ -1,6 +1,6 @@
 # ADR-014: Política de importación segura y respaldo
 
-- **Estado:** Propuesto
+- **Estado:** Aceptado por el PO el 25-nov-2026, decisión D-06 (importar como copia con vista previa; reemplazo opcional con backup). Ver `docs/agent-work/S00-decisiones-po.md`.
 
 ## Contexto
 Producción reemplaza todos los viajes al importar un archivo con `trips[]` (solo confirma con un texto ambiguo) y sobrescribe por título al importar un solo viaje, sin confirmación. No valida el tamaño, el MIME, el esquema ni la versión. Las portadas importadas acaban en `style` sin validar (01 §7.3, 02 §5.2, §7.1).

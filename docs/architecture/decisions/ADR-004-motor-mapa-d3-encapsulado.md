@@ -1,6 +1,6 @@
-# ADR-004: Motor del mapa. D3 encapsulado como base de paridad; Zard Map (MapLibre) se adopta solo si supera un spike
+# ADR-004: Motor del mapa. D3 encapsulado tras un puerto (Zard Map aplazado a mapas de calle futuros)
 
-- **Estado:** Propuesto
+- **Estado:** Aceptado con modificación del PO (25-nov-2026): **D3 sin spike en V1**. Ver la sección "Decisión del PO" al final.
 - **Fecha:** 2026-11-25
 - **Revisión:** sustituye a la versión "D3/TopoJSON se preserva, encapsulado en presentación". El PO pidió reconsiderarla porque Zard UI ofrece componentes de mapa.
 
@@ -108,3 +108,18 @@ Fuentes: https://zardui.com/maps, https://zardui.com/docs/components/map y https
 - fidelidad del PNG y tema de exportación (T-Q8).
 
 Preguntas relacionadas: T-Q8, T-Q9 (offline) y T-Q10 (red de terceros).
+
+## Decisión del PO (25-nov-2026, S00 · D-10)
+
+El PO aprueba el puerto independiente del motor, pero **descarta el spike**:
+
+- **V1 usa solo D3 encapsulado** (`D3WorldMapRenderer`) con las tres proyecciones. No se evalúa ni se instala Zard Map en V1, y no se reservan los 2 días de S04 para el spike.
+- Se mantienen:
+  - el puerto `WorldMapRenderer` + `MapViewModel` y sus tests de contrato;
+  - el cálculo de distancias en el dominio;
+  - la regla DR-11 (librerías del motor solo en `planning/presentation/map` y `reporting/infrastructure/map-image`);
+  - sin mapa base de teselas.
+- Zard Map (MapLibre) queda como opción para **funcionalidades nuevas de mapa de calle** (agenda, alojamientos) en V1.x/V2, con su propio ADR. Gracias al puerto, añadirlo no toca el dominio.
+- Los criterios S1–S13 se conservan como referencia para ese ADR futuro. En V1 aplican al adaptador D3 los que no dependen de MapLibre: S1–S8, S10 y S13.
+- Se documenta como **excepción justificada a ADR-002**: el mapa no es un componente Zard.
+
