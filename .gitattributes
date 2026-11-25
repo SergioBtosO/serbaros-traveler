@@ -6,3 +6,6 @@
 *.zip binary
 *.docx binary
 *.xlsx binary
+
+# Fuente legacy: se guarda byte a byte (sin normalizar saltos de línea) para que el SHA-256 no cambie
+legacy/** -text -diff
