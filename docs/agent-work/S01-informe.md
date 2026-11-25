@@ -18,7 +18,7 @@
 
 ## 2. Comandos y resultados (ejecutados en local el 25-nov-2026)
 
-`npm run verify` en Windows 11, Node 24.22.3 y npm 11.19.1:
+`npm run verify` (dentro de `app/` desde ADR-022) en Windows 11, Node 24.22.3 y npm 11.19.1:
 
 | Paso | Resultado |
 |---|---|
@@ -27,7 +27,7 @@
 | `npm run arch` | No dependency violations found (115 módulos, 324 dependencias) |
 | `npm run check:cases` | 18 casos con esquema válido; 17 bloques `net` suman 0.00 |
 | `npm run test:ci` | 6 archivos, 28 tests: todos pasan |
-| `npm run build` | Compila. **Aviso de presupuesto**: 536,6 kB iniciales (unos 122 kB transferidos) frente al aviso de 500 kB |
+| `npm run build` | Compila. Antes de ADR-022 daba 536,6 kB iniciales y un aviso de presupuesto (límite de aviso: 500 kB). Desde `app/` da **473,6 kB** (116,5 kB transferidos) y ya no hay aviso (ver §6) |
 | `npm run e2e` | 8 tests pasan (4 en escritorio y 4 en móvil, Pixel 7), sin violaciones de CSP ni errores de consola |
 
 Pruebas negativas de las reglas (archivos temporales, ya borrados):
@@ -67,7 +67,7 @@ Pruebas negativas de las reglas (archivos temporales, ya borrados):
 
 | Tipo | Descripción | Cuándo |
 |---|---|---|
-| Riesgo | Presupuesto inicial superado en unos 37 kB (aviso, no error) | Revisar en S07 (rendimiento) |
+| Riesgo | Presupuesto inicial con poco margen (473,6 kB frente al aviso de 500 kB) | Revisar en S07 (rendimiento) |
 | Riesgo | `style-src 'unsafe-inline'` | Aceptado en ADR-016; revisar si se adopta un hosting con nonces |
 | Pendiente | Cabeceras CSP en el hosting real | S07 (release V1), reutilizando `tools/csp.mjs` |
 | Pendiente | Licencias en el build (`3rdpartylicenses.txt` con fuentes y atlas) y `license-checker` en CI | S07 (informe 04 §5) |
@@ -75,7 +75,22 @@ Pruebas negativas de las reglas (archivos temporales, ya borrados):
 | Pendiente | `.gitattributes` para normalizar finales de línea (avisos CRLF en Windows) | Tarea `chore` menor |
 | Pendiente | Segunda opinión de S01 y aprobación del PO | Antes de fusionar |
 
-## 6. Recomendación para S02
+## 6. Cambio de estructura pedido por el PO (ADR-022)
+
+Durante la revisión, el PO pidió separar el frontend y el backend en carpetas:
+- **`app/`:** todo el proyecto Angular se movió aquí con `git mv`, así que el historial se conserva.
+- **`api/`:** queda reservada para V2.
+- **Ajustes:**
+  - el job `web` de la CI trabaja en `app/`;
+  - `tools/check-financial-cases.mjs` resuelve `docs/` desde la raíz del repo;
+  - la documentación indica que las rutas de código son relativas a `app/`.
+- **Lockfile:** no cambia de contenido, solo de ubicación.
+- **Efecto en el CSS:**
+  - Tailwind v4 detecta las clases en el directorio desde el que se ejecuta. Desde la raíz recorría también `legacy/index.html` y `docs/`, y generaba utilidades que la app no usa.
+  - Desde `app/`, el CSS baja de 124,8 kB a 61,7 kB. El JavaScript queda idéntico.
+  - El build inicial baja de 536,6 kB a 473,6 kB, y desaparece el aviso de presupuesto.
+
+## 7. Recomendación para S02
 
 - Empezar con la mini-ronda del PO prevista: T-Q11, F-Q9, breadcrumb y F-Q7 (notas de TV1-015, TV1-017 y TV1-018).
 - Instalar los componentes de Zard de S02 (informe 03 §5) con `npx zard-cli@1.13.1 add …`.

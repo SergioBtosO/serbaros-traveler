@@ -8,6 +8,11 @@
 - V2.x: Sync Engine incremental con outbox/inbox, idempotencia y conflictos por agregado.
 - V3: Angular + Capacitor para Android/iOS. La web/PWA sigue siendo cliente de primera clase.
 
+## Estructura del repositorio (ADR-022)
+- `app/`: proyecto Angular (V1, y base de V3). Los comandos se ejecutan dentro (`cd app && npm ci`), y las rutas de código de la documentación (`src/app/...`, `tools/...`, `e2e/...`) son relativas a `app/`.
+- `api/`: backend NestJS de V2. Está reservada; de momento solo tiene un README.
+- En la raíz: documentación, `legacy/`, reglas de agentes y configuración común (`.githooks/`, `.github/`, `.editorconfig`, `.gitattributes`).
+
 ## Arquitectura obligatoria
 **Hexagonal (Ports & Adapters) desde V1 + DDD ligero selectivo + feature-first + local-first.**
 1. `domain`: TypeScript puro; entidades, value objects, invariantes y servicios de dominio justificados. Sin Angular, RxJS, DOM, Zard, Dexie, HTTP, SDKs nativos ni infraestructura.

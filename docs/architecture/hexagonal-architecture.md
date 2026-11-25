@@ -15,6 +15,8 @@ Dejo `application` sin Angular a propósito, por tres motivos: los tests unitari
 
 ## 2. Estructura de carpetas
 
+El proyecto Angular vive en `app/` (ADR-022). Las rutas de este documento son relativas a esa carpeta.
+
 ```text
 src/app/
   app.config.ts               # composición raíz: provideRouter, provideZard, provide<Feature>()

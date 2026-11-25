@@ -3,6 +3,8 @@
 - **Estado:** Propuesto en S01 (25-nov-2026), pendiente de la revisión del PO al cerrar el sprint. Desarrolla ADR-002 (Angular 22, D-09) y ADR-003 (Tailwind v4).
 - **Historias:** TV1-009, TV1-010, TV1-011, TV1-014, TVA-004.
 
+> Desde ADR-022, todos los archivos que cita este ADR (`package.json`, `.npmrc`, `.nvmrc`, `package-lock.json`, `components.json`, `src/...`) están en `app/`.
+
 ## Contexto
 ADR-002 pide fijar en S01, con lockfile, las versiones exactas de Angular 22.x, Node, Zard, Tailwind v4 y el gestor de paquetes. La segunda opinión de S00 (#3) pide además verificar en real la compatibilidad con zard-cli, sus dependencias transitivas, la licencia OFL de las fuentes y la CSP.
 
@@ -47,7 +49,10 @@ ADR-002 pide fijar en S01, con lockfile, las versiones exactas de Angular 22.x, 
 ### Ajustes al scaffold
 - Se descarta `noUncheckedIndexedAccess`: el código copiado de Zard no compila con esa opción, y ese código no se modifica.
 - En producción, `optimization.styles.inlineCritical` queda desactivado: el CSS crítico incrustado añade un `<style>` y un `<script>` en línea que la CSP bloquea (ver ADR-016).
-- Presupuesto inicial: el build queda en unos 536 kB sin comprimir (unos 122 kB transferidos), por encima del aviso de 500 kB y lejos del error de 1 MB. Lo explican el overlay de CDK y el sidebar. Se revisa en S07 (calidad y rendimiento) antes de cambiar el presupuesto.
+- Presupuesto inicial: 473,6 kB sin comprimir (116,5 kB transferidos), por debajo del aviso de 500 kB.
+  - Con el proyecto en la raíz eran 536,6 kB, porque Tailwind generaba también las clases de `legacy/` y `docs/` (ADR-022).
+  - El JavaScript (unos 412 kB) se debe sobre todo al overlay de CDK y al sidebar.
+  - Se revisa en S07 (calidad y rendimiento).
 
 ### Lockfile
 - El `package-lock.json` de referencia se genera con **npm de Linux** (el de la CI). npm resuelve distinto en Windows las dependencias `@emnapi/*` de los paquetes opcionales wasm (`@tailwindcss/oxide-wasm32-wasi`, que las incluye como `bundleDependencies`), y `npm ci` en Linux rechaza un lockfile generado en Windows. Al revés no pasa: Windows acepta con `npm ci` el lockfile de Linux sin modificarlo (verificado).

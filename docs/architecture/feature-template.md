@@ -1,5 +1,6 @@
 # Plantilla de feature hexagonal (TVA-005)
 
+> Las rutas son relativas a `app/` (ADR-022), y los comandos `npm run …` se ejecutan dentro de esa carpeta.
 > Referencia ejecutable: `src/app/features/profile/` (tema con `ThemePort`, D-11). Normas: `hexagonal-architecture.md` §1, §2, §6 y §9. Las comprueban `npm run lint` y `npm run arch` en la CI.
 
 ## 1. Estructura

@@ -174,6 +174,8 @@ Las dependencias apuntan **hacia el núcleo**. La composición DI conecta puerto
 
 ### 3.3 Estructura de código objetivo
 
+El frontend vive en `app/` y el backend V2 en `api/` (ADR-022). Lo que sigue es `app/src/app/`.
+
 ```text
 src/app/
   core/                # composición, configuración, errores, logging sin PII, guards

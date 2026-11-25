@@ -3,11 +3,14 @@
  * TV1-014 (segunda opinión S00, #4): esquema mínimo e invariante de suma 0,00 de los casos
  * financieros aprobados (docs/testing/casos-financieros-S00.json). Los tests de dominio contra
  * estos casos llegan en S04–S06; esto protege el archivo mientras tanto.
- * Uso: node tools/check-financial-cases.mjs [ruta]
+ * Uso: node tools/check-financial-cases.mjs [ruta]. Sin ruta, lee el archivo de docs/ de la raíz del repo.
  */
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
-const file = process.argv[2] ?? 'docs/testing/casos-financieros-S00.json';
+const file =
+  process.argv[2] ??
+  fileURLToPath(new URL('../../docs/testing/casos-financieros-S00.json', import.meta.url));
 const data = JSON.parse(readFileSync(file, 'utf8'));
 const errors = [];
 const fail = (msg) => errors.push(msg);

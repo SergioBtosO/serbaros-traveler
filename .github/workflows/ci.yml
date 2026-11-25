@@ -1,4 +1,5 @@
-# CI de Traveler. Guardarraíles del repo (TV1-008, S00) y app web V1 (TV1-014, TVA-004, S01).
+# CI de Traveler. Guardarraíles del repo (TV1-008, S00) y app web V1 en app/ (TV1-014, TVA-004, S01).
+# El backend V2 vivirá en api/ con su propio job (ADR-022).
 name: CI
 
 on:
@@ -60,13 +61,17 @@ jobs:
     name: App web (lint, typecheck, arquitectura, tests, build, E2E)
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: app
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
         with:
-          node-version-file: .nvmrc
+          node-version-file: app/.nvmrc
           cache: npm
+          cache-dependency-path: app/package-lock.json
 
       - name: npm de packageManager (ADR-021)
         run: npm install -g "npm@$(node -p "require('./package.json').packageManager.split('@')[1]")" && npm -v
@@ -104,5 +109,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report
-          path: playwright-report/
+          path: app/playwright-report/
           retention-days: 7
