@@ -1,0 +1,237 @@
+{
+  "activeTripId": "trip_1804000000000_cv01",
+  "trips": [
+    {
+      "id": "trip_1804000000000_cv01",
+      "createdAt": "2027-04-01T10:00:00.000Z",
+      "updatedAt": "2027-04-01T10:00:00.000Z",
+      "tripMeta": {
+        "title": "Viaje Ejemplo Portada",
+        "startDate": "2027-10-01",
+        "endDate": "2027-10-05",
+        "membersMin": 1,
+        "membersMax": 2,
+        "baseCurrency": "USD",
+        "coverImage": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
+        "estimatedBudget": {
+          "scope": "person",
+          "amount": 0,
+          "currency": "USD"
+        },
+        "travelers": [
+          {
+            "id": "trv_1801500000000_me",
+            "name": "Viajera Ejemplo 1",
+            "birthDate": "",
+            "document": "",
+            "city": "",
+            "country": "",
+            "phone": "",
+            "email": "",
+            "role": "Organizador",
+            "status": "confirmed",
+            "color": "#22d3ee",
+            "viajeroId": "vjr_1800900000000_ab12",
+            "livesIn": "",
+            "originCity": "",
+            "joinCity": "",
+            "leaveCity": "",
+            "returnTo": "",
+            "arrivalMode": "",
+            "departureMode": ""
+          }
+        ],
+        "origins": [],
+        "memberFieldsConfig": {
+          "birthDate": "optional",
+          "document": "optional",
+          "city": "optional",
+          "country": "optional",
+          "phone": "optional",
+          "email": "optional"
+        }
+      },
+      "selectedCountries": {},
+      "pinnedCities": [],
+      "routes": [
+        {
+          "id": "route_1",
+          "name": "Ruta 1",
+          "createdAt": "2027-02-01T15:46:40.000Z",
+          "pinnedCities": []
+        }
+      ],
+      "agendaRouteId": "route_1",
+      "activeRouteId": "route_1",
+      "showRoutes": true,
+      "routeConfig": {
+        "curveStyle": "arc",
+        "dashStyle": "animated",
+        "width": 2.2,
+        "curvature": 35,
+        "colorMode": "custom",
+        "color": "#38bdf8",
+        "opacity": 0.9,
+        "showArrows": true
+      },
+      "budgetTier": "mid",
+      "budgetCurrency": "USD",
+      "booking": {
+        "approved": false,
+        "routeApproved": false,
+        "budgetApproved": false,
+        "membersConfirmed": false,
+        "items": [],
+        "payments": [],
+        "fund": {
+          "closed": false,
+          "contributions": []
+        },
+        "subgroups": [],
+        "checklist": [
+          {
+            "id": "chk_1",
+            "text": "Verificar vigencia de pasaportes y visados",
+            "done": false
+          },
+          {
+            "id": "chk_2",
+            "text": "Contratar seguro médico de viaje",
+            "done": false
+          },
+          {
+            "id": "chk_3",
+            "text": "Activar eSIM / roaming internacional",
+            "done": false
+          },
+          {
+            "id": "chk_4",
+            "text": "Confirmar equipaje permitido en vuelos y trenes",
+            "done": false
+          }
+        ]
+      },
+      "agenda": {
+        "entries": [],
+        "meta": {}
+      },
+      "history": []
+    },
+    {
+      "id": "trip_1804000100000_cv02",
+      "createdAt": "2027-04-01T10:00:00.000Z",
+      "updatedAt": "2027-04-01T10:00:00.000Z",
+      "tripMeta": {
+        "title": "Viaje Ejemplo Portada Vaciada",
+        "startDate": "2027-10-01",
+        "endDate": "2027-10-05",
+        "membersMin": 1,
+        "membersMax": 2,
+        "baseCurrency": "USD",
+        "coverImage": "",
+        "estimatedBudget": {
+          "scope": "person",
+          "amount": 0,
+          "currency": "USD"
+        },
+        "travelers": [
+          {
+            "id": "trv_1801500000000_me",
+            "name": "Viajera Ejemplo 1",
+            "birthDate": "",
+            "document": "",
+            "city": "",
+            "country": "",
+            "phone": "",
+            "email": "",
+            "role": "Organizador",
+            "status": "confirmed",
+            "color": "#22d3ee",
+            "viajeroId": "vjr_1800900000000_ab12",
+            "livesIn": "",
+            "originCity": "",
+            "joinCity": "",
+            "leaveCity": "",
+            "returnTo": "",
+            "arrivalMode": "",
+            "departureMode": ""
+          }
+        ],
+        "origins": [],
+        "memberFieldsConfig": {
+          "birthDate": "optional",
+          "document": "optional",
+          "city": "optional",
+          "country": "optional",
+          "phone": "optional",
+          "email": "optional"
+        }
+      },
+      "selectedCountries": {},
+      "pinnedCities": [],
+      "routes": [
+        {
+          "id": "route_1",
+          "name": "Ruta 1",
+          "createdAt": "2027-02-01T15:46:40.000Z",
+          "pinnedCities": []
+        }
+      ],
+      "agendaRouteId": "route_1",
+      "activeRouteId": "route_1",
+      "showRoutes": true,
+      "routeConfig": {
+        "curveStyle": "arc",
+        "dashStyle": "animated",
+        "width": 2.2,
+        "curvature": 35,
+        "colorMode": "custom",
+        "color": "#38bdf8",
+        "opacity": 0.9,
+        "showArrows": true
+      },
+      "budgetTier": "mid",
+      "budgetCurrency": "USD",
+      "booking": {
+        "approved": false,
+        "routeApproved": false,
+        "budgetApproved": false,
+        "membersConfirmed": false,
+        "items": [],
+        "payments": [],
+        "fund": {
+          "closed": false,
+          "contributions": []
+        },
+        "subgroups": [],
+        "checklist": [
+          {
+            "id": "chk_1",
+            "text": "Verificar vigencia de pasaportes y visados",
+            "done": false
+          },
+          {
+            "id": "chk_2",
+            "text": "Contratar seguro médico de viaje",
+            "done": false
+          },
+          {
+            "id": "chk_3",
+            "text": "Activar eSIM / roaming internacional",
+            "done": false
+          },
+          {
+            "id": "chk_4",
+            "text": "Confirmar equipaje permitido en vuelos y trenes",
+            "done": false
+          }
+        ]
+      },
+      "agenda": {
+        "entries": [],
+        "meta": {}
+      },
+      "history": []
+    }
+  ]
+}

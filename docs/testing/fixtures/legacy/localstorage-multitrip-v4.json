@@ -1,0 +1,873 @@
+{
+  "activeTripId": "trip_1801000000000_qa7x",
+  "trips": [
+    {
+      "id": "trip_1801000000000_qa7x",
+      "createdAt": "2027-01-26T08:53:20.000Z",
+      "updatedAt": "2027-05-21T18:00:00.000Z",
+      "tripMeta": {
+        "title": "Viaje Ejemplo Italia 2027",
+        "startDate": "2027-05-10",
+        "endDate": "2027-05-24",
+        "membersMin": 2,
+        "membersMax": 6,
+        "baseCurrency": "EUR",
+        "coverImage": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
+        "estimatedBudget": {
+          "scope": "person",
+          "amount": 2500,
+          "currency": "EUR"
+        },
+        "travelers": [
+          {
+            "id": "trv_1801000100000_t1aa",
+            "name": "Viajera Ejemplo 1",
+            "birthDate": "1990-01-01",
+            "document": "X0000000T",
+            "city": "Ciudad Ficticia 1",
+            "country": "México",
+            "phone": "+00 000 000 000",
+            "email": "viajera1@example.com",
+            "role": "Organizador",
+            "status": "confirmed",
+            "color": "#22d3ee",
+            "viajeroId": "vjr_1800900000000_ab12",
+            "livesIn": "org_1801000500000_oa11",
+            "originCity": "",
+            "joinCity": "",
+            "leaveCity": "",
+            "returnTo": "",
+            "arrivalMode": "",
+            "departureMode": ""
+          },
+          {
+            "id": "trv_1801000200000_t2bb",
+            "name": "Viajero Ejemplo 2",
+            "birthDate": "",
+            "document": "X0000001T",
+            "city": "",
+            "country": "",
+            "phone": "",
+            "email": "viajero2@example.com",
+            "role": "Viajero",
+            "status": "confirmed",
+            "color": "#fbbf24",
+            "viajeroId": "",
+            "livesIn": "org_1801000500000_oa11",
+            "originCity": "",
+            "joinCity": "",
+            "leaveCity": "Florencia",
+            "returnTo": "",
+            "arrivalMode": "",
+            "departureMode": ""
+          },
+          {
+            "id": "trv_1801000300000_t3cc",
+            "name": "Viajera Ejemplo 3",
+            "birthDate": "",
+            "document": "",
+            "city": "",
+            "country": "",
+            "phone": "",
+            "email": "viajera3@example.com",
+            "role": "Pareja",
+            "status": "pending",
+            "color": "#10b981",
+            "viajeroId": "",
+            "livesIn": "__dest__",
+            "originCity": "",
+            "joinCity": "Florencia",
+            "leaveCity": "",
+            "returnTo": "",
+            "arrivalMode": "",
+            "departureMode": ""
+          },
+          {
+            "id": "trv_1801000400000_t4dd",
+            "name": "Viajero Ejemplo 4",
+            "birthDate": "",
+            "document": "",
+            "city": "",
+            "country": "",
+            "phone": "+00 000 000 000",
+            "email": "viajero4@example.com",
+            "role": "Invitado",
+            "status": "confirmed",
+            "color": "#f43f5e",
+            "viajeroId": "",
+            "livesIn": "org_1801000600000_ob22",
+            "originCity": "",
+            "joinCity": "",
+            "leaveCity": "",
+            "returnTo": "",
+            "arrivalMode": "train",
+            "departureMode": "train"
+          }
+        ],
+        "origins": [
+          {
+            "id": "org_1801000500000_oa11",
+            "name": "Ciudad de México",
+            "countryEs": "México",
+            "lat": 19.4326,
+            "lon": -99.1332,
+            "joinCity": "",
+            "leaveCity": "",
+            "arrivalMode": "plane",
+            "departureMode": "plane"
+          },
+          {
+            "id": "org_1801000600000_ob22",
+            "name": "Viena",
+            "countryEs": "Austria",
+            "lat": 48.2082,
+            "lon": 16.3738,
+            "joinCity": "",
+            "leaveCity": "",
+            "arrivalMode": "train",
+            "departureMode": "train"
+          }
+        ],
+        "memberFieldsConfig": {
+          "birthDate": "optional",
+          "document": "required",
+          "city": "optional",
+          "country": "optional",
+          "phone": "optional",
+          "email": "required"
+        }
+      },
+      "selectedCountries": {
+        "380": {
+          "color": "#10b981",
+          "category": "visited",
+          "nameEs": "Italia",
+          "nameEn": "Italy"
+        },
+        "040": {
+          "color": "#f59e0b",
+          "category": "wishlist",
+          "nameEs": "Austria",
+          "nameEn": "Austria"
+        }
+      },
+      "pinnedCities": [
+        {
+          "id": "stop_1801001000000_rm001",
+          "name": "Roma",
+          "countryEs": "Italia",
+          "countryEn": "Italy",
+          "lat": 41.9028,
+          "lon": 12.4964,
+          "color": "#10b981",
+          "category": "visited",
+          "connectFromPrev": true,
+          "transportFromPrev": "plane",
+          "nights": 3,
+          "customLodgingCostEur": 95,
+          "customFoodCostEur": 40
+        },
+        {
+          "id": "stop_1801001100000_fl001",
+          "name": "Florencia",
+          "countryEs": "Italia",
+          "countryEn": "Italy",
+          "lat": 43.7696,
+          "lon": 11.2558,
+          "color": "#10b981",
+          "category": "visited",
+          "connectFromPrev": true,
+          "transportFromPrev": "train",
+          "nights": 2,
+          "customLegCostEur": 35
+        },
+        {
+          "id": "stop_1801001200000_vn001",
+          "name": "Venecia",
+          "countryEs": "Italia",
+          "countryEn": "Italy",
+          "lat": 45.4408,
+          "lon": 12.3155,
+          "color": "#10b981",
+          "category": "visited",
+          "connectFromPrev": true,
+          "transportFromPrev": "train",
+          "nights": 2
+        },
+        {
+          "id": "stop_1801001300000_fl002",
+          "name": "Florencia",
+          "countryEs": "Italia",
+          "countryEn": "Italy",
+          "lat": 43.7696,
+          "lon": 11.2558,
+          "color": "#10b981",
+          "category": "visited",
+          "connectFromPrev": true,
+          "transportFromPrev": "train",
+          "nights": 1
+        },
+        {
+          "id": "stop_1801001400000_rm002",
+          "name": "Roma",
+          "countryEs": "Italia",
+          "countryEn": "Italy",
+          "lat": 41.9028,
+          "lon": 12.4964,
+          "color": "#10b981",
+          "category": "visited",
+          "connectFromPrev": true,
+          "transportFromPrev": "train",
+          "nights": 1
+        }
+      ],
+      "routes": [
+        {
+          "id": "route_1",
+          "name": "Ruta 1",
+          "createdAt": "2027-01-26T09:00:00.000Z",
+          "pinnedCities": [
+            {
+              "id": "stop_1801000800000_rm000",
+              "name": "Roma",
+              "countryEs": "Italia",
+              "countryEn": "Italy",
+              "lat": 41.9028,
+              "lon": 12.4964,
+              "color": "#10b981",
+              "category": "visited",
+              "connectFromPrev": true,
+              "transportFromPrev": "plane",
+              "nights": 2
+            },
+            {
+              "id": "stop_1801000900000_np001",
+              "name": "Nápoles",
+              "countryEs": "Italia",
+              "countryEn": "Italia",
+              "lat": 40.8518,
+              "lon": 14.2681,
+              "color": "#10b981",
+              "category": "visited",
+              "connectFromPrev": true,
+              "transportFromPrev": "train",
+              "nights": 2
+            },
+            {
+              "id": "stop_1801000950000_rm003",
+              "name": "Roma",
+              "countryEs": "Italia",
+              "countryEn": "Italy",
+              "lat": 41.9028,
+              "lon": 12.4964,
+              "color": "#10b981",
+              "category": "visited",
+              "connectFromPrev": true,
+              "transportFromPrev": "train",
+              "nights": 1
+            }
+          ]
+        },
+        {
+          "id": "route_1801002500000_r2xx",
+          "name": "Ruta 2",
+          "createdAt": "2027-01-27T10:00:00.000Z",
+          "pinnedCities": [
+            {
+              "id": "stop_1801001000000_rm001",
+              "name": "Roma",
+              "countryEs": "Italia",
+              "countryEn": "Italy",
+              "lat": 41.9028,
+              "lon": 12.4964,
+              "color": "#10b981",
+              "category": "visited",
+              "connectFromPrev": true,
+              "transportFromPrev": "plane",
+              "nights": 3,
+              "customLodgingCostEur": 95,
+              "customFoodCostEur": 40
+            },
+            {
+              "id": "stop_1801001100000_fl001",
+              "name": "Florencia",
+              "countryEs": "Italia",
+              "countryEn": "Italy",
+              "lat": 43.7696,
+              "lon": 11.2558,
+              "color": "#10b981",
+              "category": "visited",
+              "connectFromPrev": true,
+              "transportFromPrev": "train",
+              "nights": 2,
+              "customLegCostEur": 35
+            },
+            {
+              "id": "stop_1801001200000_vn001",
+              "name": "Venecia",
+              "countryEs": "Italia",
+              "countryEn": "Italy",
+              "lat": 45.4408,
+              "lon": 12.3155,
+              "color": "#10b981",
+              "category": "visited",
+              "connectFromPrev": true,
+              "transportFromPrev": "train",
+              "nights": 2
+            },
+            {
+              "id": "stop_1801001300000_fl002",
+              "name": "Florencia",
+              "countryEs": "Italia",
+              "countryEn": "Italy",
+              "lat": 43.7696,
+              "lon": 11.2558,
+              "color": "#10b981",
+              "category": "visited",
+              "connectFromPrev": true,
+              "transportFromPrev": "train",
+              "nights": 1
+            },
+            {
+              "id": "stop_1801001400000_rm002",
+              "name": "Roma",
+              "countryEs": "Italia",
+              "countryEn": "Italy",
+              "lat": 41.9028,
+              "lon": 12.4964,
+              "color": "#10b981",
+              "category": "visited",
+              "connectFromPrev": true,
+              "transportFromPrev": "train",
+              "nights": 1
+            }
+          ]
+        },
+        {
+          "id": "route_1801002600000_r3yy",
+          "name": "Ruta 2 (copia)",
+          "createdAt": "2027-01-28T11:00:00.000Z",
+          "pinnedCities": [
+            {
+              "id": "stop_1801001000000_rm001",
+              "name": "Roma",
+              "countryEs": "Italia",
+              "countryEn": "Italy",
+              "lat": 41.9028,
+              "lon": 12.4964,
+              "color": "#10b981",
+              "category": "visited",
+              "connectFromPrev": true,
+              "transportFromPrev": "plane",
+              "nights": 3,
+              "customLodgingCostEur": 95,
+              "customFoodCostEur": 40
+            },
+            {
+              "id": "stop_1801001100000_fl001",
+              "name": "Florencia",
+              "countryEs": "Italia",
+              "countryEn": "Italy",
+              "lat": 43.7696,
+              "lon": 11.2558,
+              "color": "#10b981",
+              "category": "visited",
+              "connectFromPrev": true,
+              "transportFromPrev": "train",
+              "nights": 2
+            },
+            {
+              "id": "stop_1801001200000_vn001",
+              "name": "Venecia",
+              "countryEs": "Italia",
+              "countryEn": "Italy",
+              "lat": 45.4408,
+              "lon": 12.3155,
+              "color": "#10b981",
+              "category": "visited",
+              "connectFromPrev": true,
+              "transportFromPrev": "train",
+              "nights": 2
+            },
+            {
+              "id": "stop_1801002000000_ml001",
+              "name": "Milán",
+              "countryEs": "Italia",
+              "countryEn": "Italy",
+              "lat": 45.4642,
+              "lon": 9.19,
+              "color": "#10b981",
+              "category": "visited",
+              "connectFromPrev": true,
+              "transportFromPrev": "train",
+              "nights": 2
+            }
+          ]
+        }
+      ],
+      "agendaRouteId": "route_1801002500000_r2xx",
+      "activeRouteId": "route_1801002600000_r3yy",
+      "showRoutes": true,
+      "routeConfig": {
+        "curveStyle": "arc",
+        "dashStyle": "animated",
+        "width": 2.2,
+        "curvature": 35,
+        "colorMode": "transport",
+        "color": "#38bdf8",
+        "opacity": 0.9,
+        "showArrows": true
+      },
+      "budgetTier": "mid",
+      "budgetCurrency": "EUR",
+      "booking": {
+        "approved": true,
+        "routeApproved": true,
+        "budgetApproved": true,
+        "membersConfirmed": true,
+        "items": [
+          {
+            "id": "bki_1801003000000_lg01",
+            "sourceId": "lodging_stop_1801001000000_rm001",
+            "routeStopId": "stop_1801001000000_rm001",
+            "category": "lodging",
+            "title": "Alojamiento en Roma (3 noches)",
+            "location": "Roma, Italia",
+            "code": "TEST01",
+            "startDate": "2027-05-10",
+            "endDate": "2027-05-13",
+            "status": "paid",
+            "cost": 540,
+            "currency": "EUR",
+            "payerId": "trv_1801000100000_t1aa",
+            "participantIds": [
+              "trv_1801000100000_t1aa",
+              "trv_1801000200000_t2bb",
+              "trv_1801000400000_t4dd"
+            ],
+            "autoParticipants": true,
+            "url": "",
+            "notes": "Generado desde la ruta (3 noches · 3 personas)"
+          },
+          {
+            "id": "bki_1801003000001_tr01",
+            "sourceId": "transport_stop_1801001000000_rm001_stop_1801001100000_fl001",
+            "routeStopId": "stop_1801001100000_fl001",
+            "category": "transport",
+            "title": "Tren: Roma → Florencia",
+            "location": "Roma → Florencia",
+            "code": "TEST02",
+            "startDate": "2027-05-13",
+            "endDate": "",
+            "status": "reserved",
+            "cost": 70,
+            "currency": "EUR",
+            "payerId": "trv_1801000200000_t2bb",
+            "participantIds": [
+              "trv_1801000100000_t1aa",
+              "trv_1801000200000_t2bb"
+            ],
+            "autoParticipants": false,
+            "participantsManual": true,
+            "url": "",
+            "notes": "Reparto editado a mano"
+          },
+          {
+            "id": "bki_1801003000002_ow01",
+            "sourceId": "ownleg_arr_ciudad-de-mexico_roma_plane",
+            "category": "transport",
+            "title": "Avión: Ciudad de México → Roma (llegada)",
+            "location": "Ciudad de México → Roma",
+            "code": "",
+            "startDate": "",
+            "endDate": "",
+            "status": "pending",
+            "cost": 1700,
+            "currency": "EUR",
+            "payerId": "trv_1801000100000_t1aa",
+            "participantIds": [
+              "trv_1801000100000_t1aa",
+              "trv_1801000200000_t2bb"
+            ],
+            "autoParticipants": true,
+            "url": "",
+            "notes": "Trayecto propio de Viajera Ejemplo 1, Viajero Ejemplo 2. Estimación ficticia"
+          },
+          {
+            "id": "bki_1801003100000_ac01",
+            "category": "activities",
+            "status": "reserved",
+            "title": "Visita guiada ficticia",
+            "location": "Florencia",
+            "code": "TEST03",
+            "startDate": "2027-05-14",
+            "endDate": "",
+            "cost": 120,
+            "currency": "EUR",
+            "payerId": "__fund__",
+            "participantIds": [
+              "trv_1801000100000_t1aa",
+              "trv_1801000200000_t2bb",
+              "trv_1801000300000_t3cc",
+              "trv_1801000400000_t4dd"
+            ],
+            "url": "https://example.com/reserva-ficticia",
+            "notes": ""
+          },
+          {
+            "id": "bki_1801003200000_fd01",
+            "category": "food",
+            "status": "paid",
+            "title": "Cena de ejemplo",
+            "location": "Venecia",
+            "code": "",
+            "startDate": "2027-05-16",
+            "endDate": "",
+            "cost": 85.5,
+            "currency": "EUR",
+            "payerId": "trv_1801000400000_t4dd",
+            "participantIds": [
+              "trv_1801000100000_t1aa",
+              "trv_1801000200000_t2bb",
+              "trv_1801000300000_t3cc",
+              "trv_1801000400000_t4dd"
+            ],
+            "url": "",
+            "notes": ""
+          },
+          {
+            "id": "bki_1801003300000_ot01",
+            "category": "other",
+            "status": "pending",
+            "title": "Tarjetas SIM de ejemplo",
+            "location": "",
+            "code": "",
+            "startDate": "",
+            "endDate": "",
+            "cost": 40,
+            "currency": "USD",
+            "payerId": "",
+            "participantIds": [],
+            "url": "",
+            "notes": "Sin pagador asignado"
+          }
+        ],
+        "payments": [
+          {
+            "id": "pay_1801004000000_py01",
+            "fromId": "trv_1801000200000_t2bb",
+            "toId": "trv_1801000100000_t1aa",
+            "amount": 150,
+            "currency": "EUR",
+            "type": "partial",
+            "date": "2027-05-20",
+            "method": "Bizum / Nequi",
+            "notes": "",
+            "receiptName": "",
+            "receiptDataUrl": ""
+          },
+          {
+            "id": "pay_1801004100000_py02",
+            "fromId": "trv_1801000400000_t4dd",
+            "toId": "trv_1801000100000_t1aa",
+            "amount": 180,
+            "currency": "EUR",
+            "type": "full",
+            "date": "2027-05-21",
+            "method": "Transferencia",
+            "notes": "Referencia TEST04",
+            "receiptName": "comprobante-ejemplo.png",
+            "receiptDataUrl": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="
+          }
+        ],
+        "fund": {
+          "closed": false,
+          "contributions": [
+            {
+              "id": "fc_1801004500000_fc01",
+              "memberId": "trv_1801000100000_t1aa",
+              "amount": 100,
+              "currency": "EUR",
+              "date": "2027-05-01",
+              "method": "Transferencia",
+              "notes": ""
+            },
+            {
+              "id": "fc_1801004600000_fc02",
+              "memberId": "trv_1801000300000_t3cc",
+              "amount": 50,
+              "currency": "EUR",
+              "date": "2027-05-02",
+              "method": "Efectivo",
+              "notes": "Aporte de ejemplo"
+            }
+          ]
+        },
+        "subgroups": [
+          {
+            "id": "sg_1801004800000_sg01",
+            "name": "Pareja Ejemplo",
+            "types": [
+              "Pareja",
+              "Habitación"
+            ],
+            "memberIds": [
+              "trv_1801000100000_t1aa",
+              "trv_1801000300000_t3cc"
+            ]
+          }
+        ],
+        "checklist": [
+          {
+            "id": "chk_1",
+            "text": "Verificar vigencia de pasaportes y visados",
+            "done": true
+          },
+          {
+            "id": "chk_2",
+            "text": "Contratar seguro médico de viaje",
+            "done": true
+          },
+          {
+            "id": "chk_3",
+            "text": "Activar eSIM / roaming internacional",
+            "done": false
+          },
+          {
+            "id": "chk_4",
+            "text": "Confirmar equipaje permitido en vuelos y trenes",
+            "done": false
+          },
+          {
+            "id": "chk_1801004900000",
+            "text": "Imprimir reservas de ejemplo",
+            "done": false
+          }
+        ]
+      },
+      "agenda": {
+        "entries": [
+          {
+            "id": "ag_1801005000000_ag01",
+            "date": "2027-05-11",
+            "time": "10:00",
+            "type": "activity",
+            "location": "Plaza Ficticia",
+            "title": "Paseo por el centro",
+            "notes": ""
+          },
+          {
+            "id": "ag_1801005100000_ag02",
+            "date": "2027-05-12",
+            "time": "21:00",
+            "type": "food",
+            "location": "Calle de Ejemplo 1",
+            "title": "Cena de bienvenida",
+            "notes": "Reserva TEST05"
+          },
+          {
+            "id": "ag_1801005200000_ag03",
+            "date": "2027-05-15",
+            "time": "",
+            "type": "note",
+            "location": "",
+            "title": "Día libre",
+            "notes": ""
+          }
+        ],
+        "meta": {
+          "leg_stop_1801001100000_fl001": {
+            "done": true,
+            "rating": 4,
+            "review": "Trayecto cómodo",
+            "photo": ""
+          },
+          "hotel_stop_1801001000000_rm001_0": {
+            "done": true,
+            "rating": 5,
+            "review": "Alojamiento de ejemplo",
+            "photo": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="
+          },
+          "hotel_stop_1801001000000_rm001_1": {
+            "done": true,
+            "rating": 0,
+            "review": "",
+            "photo": ""
+          },
+          "bk_bki_1801003100000_ac01": {
+            "done": false,
+            "rating": 0,
+            "review": "",
+            "photo": ""
+          },
+          "ent_ag_1801005000000_ag01": {
+            "done": true,
+            "rating": 3,
+            "review": "",
+            "photo": ""
+          }
+        }
+      },
+      "history": [
+        {
+          "id": "hist_1801006400000_h07",
+          "ts": "2027-05-21T18:00:00.000Z",
+          "category": "balance",
+          "message": "Pago registrado: Viajero Ejemplo 4 → Viajera Ejemplo 1 (180 EUR)"
+        },
+        {
+          "id": "hist_1801006300000_h06",
+          "ts": "2027-05-11T20:00:00.000Z",
+          "category": "agenda",
+          "message": "Calificación (5/5 ★ + foto) en Alojamiento en Roma"
+        },
+        {
+          "id": "hist_1801006200000_h05",
+          "ts": "2027-04-01T12:00:00.000Z",
+          "category": "booking",
+          "message": "Nueva reserva/gasto: Visita guiada ficticia (120 EUR)"
+        },
+        {
+          "id": "hist_1801006100000_h04",
+          "ts": "2027-02-01T12:00:00.000Z",
+          "category": "member",
+          "message": "Nuevo integrante añadido: Viajero Ejemplo 4 (Invitado)"
+        },
+        {
+          "id": "hist_1801006050000_h03",
+          "ts": "2027-01-28T11:00:00.000Z",
+          "category": "route",
+          "message": "Ruta duplicada: Ruta 2 (copia)"
+        },
+        {
+          "id": "hist_1801006020000_h02",
+          "ts": "2027-01-27T10:30:00.000Z",
+          "category": "budget",
+          "message": "Estilo de presupuesto: mid"
+        },
+        {
+          "id": "hist_1801006000000_h01",
+          "ts": "2027-01-26T09:00:00.000Z",
+          "category": "trip",
+          "message": "Se actualizó la definición del viaje \"Viaje Ejemplo Italia 2027\""
+        }
+      ]
+    },
+    {
+      "id": "trip_1801500000000_mn3k",
+      "createdAt": "2027-02-01T15:46:40.000Z",
+      "updatedAt": "2027-02-01T15:46:40.000Z",
+      "tripMeta": {
+        "title": "Viaje Ejemplo Mínimo",
+        "startDate": "2027-10-01",
+        "endDate": "2027-10-05",
+        "membersMin": 1,
+        "membersMax": 2,
+        "baseCurrency": "USD",
+        "coverImage": "",
+        "estimatedBudget": {
+          "scope": "person",
+          "amount": 0,
+          "currency": "USD"
+        },
+        "travelers": [
+          {
+            "id": "trv_1801500000000_me",
+            "name": "Viajera Ejemplo 1",
+            "birthDate": "",
+            "document": "",
+            "city": "",
+            "country": "",
+            "phone": "",
+            "email": "",
+            "role": "Organizador",
+            "status": "confirmed",
+            "color": "#22d3ee",
+            "viajeroId": "vjr_1800900000000_ab12",
+            "livesIn": "",
+            "originCity": "",
+            "joinCity": "",
+            "leaveCity": "",
+            "returnTo": "",
+            "arrivalMode": "",
+            "departureMode": ""
+          }
+        ],
+        "origins": [],
+        "memberFieldsConfig": {
+          "birthDate": "optional",
+          "document": "optional",
+          "city": "optional",
+          "country": "optional",
+          "phone": "optional",
+          "email": "optional"
+        }
+      },
+      "selectedCountries": {},
+      "pinnedCities": [],
+      "routes": [
+        {
+          "id": "route_1",
+          "name": "Ruta 1",
+          "createdAt": "2027-02-01T15:46:40.000Z",
+          "pinnedCities": []
+        }
+      ],
+      "agendaRouteId": "route_1",
+      "activeRouteId": "route_1",
+      "showRoutes": true,
+      "routeConfig": {
+        "curveStyle": "arc",
+        "dashStyle": "animated",
+        "width": 2.2,
+        "curvature": 35,
+        "colorMode": "custom",
+        "color": "#38bdf8",
+        "opacity": 0.9,
+        "showArrows": true
+      },
+      "budgetTier": "mid",
+      "budgetCurrency": "USD",
+      "booking": {
+        "approved": false,
+        "routeApproved": false,
+        "budgetApproved": false,
+        "membersConfirmed": false,
+        "items": [],
+        "payments": [],
+        "fund": {
+          "closed": false,
+          "contributions": []
+        },
+        "subgroups": [],
+        "checklist": [
+          {
+            "id": "chk_1",
+            "text": "Verificar vigencia de pasaportes y visados",
+            "done": false
+          },
+          {
+            "id": "chk_2",
+            "text": "Contratar seguro médico de viaje",
+            "done": false
+          },
+          {
+            "id": "chk_3",
+            "text": "Activar eSIM / roaming internacional",
+            "done": false
+          },
+          {
+            "id": "chk_4",
+            "text": "Confirmar equipaje permitido en vuelos y trenes",
+            "done": false
+          }
+        ]
+      },
+      "agenda": {
+        "entries": [],
+        "meta": {}
+      },
+      "history": []
+    }
+  ]
+}

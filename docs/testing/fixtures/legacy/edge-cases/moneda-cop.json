@@ -1,0 +1,229 @@
+{
+  "activeTripId": "trip_1805000000000_cp01",
+  "trips": [
+    {
+      "id": "trip_1805000000000_cp01",
+      "createdAt": "2027-05-01T10:00:00.000Z",
+      "updatedAt": "2027-05-02T10:00:00.000Z",
+      "tripMeta": {
+        "title": "Viaje Ejemplo COP",
+        "startDate": "2027-11-05",
+        "endDate": "2027-11-09",
+        "membersMin": 1,
+        "membersMax": 2,
+        "baseCurrency": "COP",
+        "coverImage": "",
+        "estimatedBudget": {
+          "scope": "group",
+          "amount": 4650000,
+          "currency": "COP"
+        },
+        "travelers": [
+          {
+            "id": "trv_1805000100000_c1aa",
+            "name": "Viajera Ejemplo 1",
+            "birthDate": "",
+            "document": "",
+            "city": "",
+            "country": "",
+            "phone": "",
+            "email": "",
+            "role": "Organizador",
+            "status": "confirmed",
+            "color": "#22d3ee",
+            "viajeroId": "",
+            "livesIn": "",
+            "originCity": "",
+            "joinCity": "",
+            "leaveCity": "",
+            "returnTo": "",
+            "arrivalMode": "",
+            "departureMode": ""
+          }
+        ],
+        "origins": [],
+        "memberFieldsConfig": {
+          "birthDate": "optional",
+          "document": "optional",
+          "city": "optional",
+          "country": "optional",
+          "phone": "optional",
+          "email": "optional"
+        }
+      },
+      "selectedCountries": {
+        "484": {
+          "color": "#ec4899",
+          "category": "custom",
+          "nameEs": "México",
+          "nameEn": "Mexico"
+        }
+      },
+      "pinnedCities": [
+        {
+          "id": "stop_1805000200000_cm001",
+          "name": "Ciudad de México",
+          "countryEs": "México",
+          "countryEn": "Mexico",
+          "lat": 19.4326,
+          "lon": -99.1332,
+          "color": "#10b981",
+          "category": "visited",
+          "connectFromPrev": true,
+          "transportFromPrev": "plane",
+          "nights": 2
+        },
+        {
+          "id": "stop_1805000300000_gd001",
+          "name": "Guadalajara",
+          "countryEs": "México",
+          "countryEn": "Mexico",
+          "lat": 20.6597,
+          "lon": -103.3496,
+          "color": "#10b981",
+          "category": "visited",
+          "connectFromPrev": true,
+          "transportFromPrev": "bus",
+          "nights": 2
+        }
+      ],
+      "routes": [
+        {
+          "id": "route_1",
+          "name": "Ruta 1",
+          "createdAt": "2027-05-01T10:00:00.000Z",
+          "pinnedCities": [
+            {
+              "id": "stop_1805000200000_cm001",
+              "name": "Ciudad de México",
+              "countryEs": "México",
+              "countryEn": "Mexico",
+              "lat": 19.4326,
+              "lon": -99.1332,
+              "color": "#10b981",
+              "category": "visited",
+              "connectFromPrev": true,
+              "transportFromPrev": "plane",
+              "nights": 2
+            },
+            {
+              "id": "stop_1805000300000_gd001",
+              "name": "Guadalajara",
+              "countryEs": "México",
+              "countryEn": "Mexico",
+              "lat": 20.6597,
+              "lon": -103.3496,
+              "color": "#10b981",
+              "category": "visited",
+              "connectFromPrev": true,
+              "transportFromPrev": "bus",
+              "nights": 2
+            }
+          ]
+        }
+      ],
+      "agendaRouteId": "route_1",
+      "activeRouteId": "route_1",
+      "showRoutes": true,
+      "routeConfig": {
+        "curveStyle": "arc",
+        "dashStyle": "animated",
+        "width": 2.2,
+        "curvature": 35,
+        "colorMode": "custom",
+        "color": "#38bdf8",
+        "opacity": 0.9,
+        "showArrows": true
+      },
+      "budgetTier": "budget",
+      "budgetCurrency": "COP",
+      "booking": {
+        "approved": false,
+        "routeApproved": false,
+        "budgetApproved": false,
+        "membersConfirmed": false,
+        "items": [
+          {
+            "id": "bki_1805001000000_cp01",
+            "category": "lodging",
+            "status": "paid",
+            "title": "Hostal de ejemplo",
+            "location": "Ciudad de México",
+            "code": "TEST07",
+            "startDate": "2027-11-05",
+            "endDate": "2027-11-07",
+            "cost": 697500,
+            "currency": "COP",
+            "payerId": "trv_1805000100000_c1aa",
+            "participantIds": [
+              "trv_1805000100000_c1aa"
+            ],
+            "url": "",
+            "notes": ""
+          },
+          {
+            "id": "bki_1805001100000_cp02",
+            "category": "transport",
+            "status": "pending",
+            "title": "Bus: Ciudad de México → Guadalajara",
+            "location": "Ciudad de México → Guadalajara",
+            "code": "",
+            "startDate": "",
+            "endDate": "",
+            "cost": 42.5,
+            "currency": "EUR",
+            "payerId": "trv_1805000100000_c1aa",
+            "participantIds": [
+              "trv_1805000100000_c1aa"
+            ],
+            "url": "",
+            "notes": "Gasto en otra moneda dentro de un viaje COP"
+          }
+        ],
+        "payments": [],
+        "fund": {
+          "closed": false,
+          "contributions": [
+            {
+              "id": "fc_1805002000000_cp01",
+              "memberId": "trv_1805000100000_c1aa",
+              "amount": 200000,
+              "currency": "COP",
+              "date": "2027-10-30",
+              "method": "Bizum / Nequi",
+              "notes": ""
+            }
+          ]
+        },
+        "subgroups": [],
+        "checklist": [
+          {
+            "id": "chk_1",
+            "text": "Verificar vigencia de pasaportes y visados",
+            "done": false
+          },
+          {
+            "id": "chk_2",
+            "text": "Contratar seguro médico de viaje",
+            "done": false
+          },
+          {
+            "id": "chk_3",
+            "text": "Activar eSIM / roaming internacional",
+            "done": false
+          },
+          {
+            "id": "chk_4",
+            "text": "Confirmar equipaje permitido en vuelos y trenes",
+            "done": false
+          }
+        ]
+      },
+      "agenda": {
+        "entries": [],
+        "meta": {}
+      },
+      "history": []
+    }
+  ]
+}
