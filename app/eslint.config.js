@@ -82,6 +82,16 @@ const STORAGE_ALLOWED = {
   indexedDB: ['src/app/shared/infrastructure/**'],
 };
 
+/**
+ * DR-12: el servicio de alert-dialog de Zard pinta la descripción con [innerHTML]. Solo se usa la
+ * variante declarativa, envuelta en tr-confirm-dialog (shared/ui, D-21).
+ */
+const ZARD_ALERT_SERVICE = {
+  importNames: ['ZardAlertDialogService', 'ZardAlertDialogContainerComponent'],
+  message:
+    'DR-12: usa tr-confirm-dialog de shared/ui; el servicio de Zard pinta la descripción con [innerHTML].',
+};
+
 /** DR-03: el núcleo no usa reloj, azar ni temporizadores del sistema (ADR-019). */
 const CORE_PROPERTIES = [
   { object: 'Date', property: 'now', message: 'DR-03: el tiempo viene de Clock (ADR-019).' },
@@ -122,6 +132,18 @@ module.exports = defineConfig([
         { type: 'element', prefix: ['tr', 'app'], style: 'kebab-case' },
       ],
       'no-restricted-syntax': ['error', ...UNSAFE_HTML],
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            { name: '@/shared/components/alert-dialog', ...ZARD_ALERT_SERVICE },
+            {
+              name: '@/shared/components/alert-dialog/alert-dialog.service',
+              ...ZARD_ALERT_SERVICE,
+            },
+          ],
+        },
+      ],
       ...storageRules(),
     },
   },
@@ -181,6 +203,7 @@ module.exports = defineConfig([
       '@angular-eslint/no-output-native': 'off',
       '@angular-eslint/no-input-rename': 'off',
       '@angular-eslint/no-output-rename': 'off',
+      'no-restricted-imports': 'off',
       '@typescript-eslint/no-unused-vars': 'off',
       '@typescript-eslint/no-explicit-any': 'off',
       '@typescript-eslint/no-empty-function': 'off',
@@ -210,5 +233,12 @@ module.exports = defineConfig([
         },
       ],
     },
+  },
+  {
+    // DR-12, excepción con justificación (hexagonal-architecture §9): el contenedor del servicio de
+    // alert-dialog de Zard usa [innerHTML] para la descripción. Es código de terceros que no se edita,
+    // Angular sanea ese binding y el servicio está prohibido por no-restricted-imports (ZARD_ALERT_SERVICE).
+    files: ['src/app/shared/components/alert-dialog/alert-dialog-container.component.ts/**/*.html'],
+    rules: { 'no-restricted-syntax': 'off' },
   },
 ]);

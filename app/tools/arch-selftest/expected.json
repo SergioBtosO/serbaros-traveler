@@ -1,7 +1,7 @@
 {
   "$comment": [
     "Infracciones que deben salir de tools/arch-selftest/fixtures. Los archivos que no aparecen son válidos y no deben dar ninguna.",
-    "Sin fixture todavía: DR-11 (D3/TopoJSON llegan en S04) y DR-15c (Dexie llega en S03); se añaden al instalar cada paquete."
+    "Sin fixture todavía: DR-11 (D3/TopoJSON llegan en S04); se añade al instalar el paquete."
   ],
   "violations": {
     "src/app/core/bad-dr10.ts": [
@@ -9,6 +9,7 @@
       "dc:DR-15a-shell-solo-entradas-de-feature"
     ],
     "src/app/core/bad-dr15a.ts": ["dc:DR-15a-shell-solo-entradas-de-feature"],
+    "src/app/core/bad-dr15c.ts": ["dc:DR-13b-dexie-solo-en-su-sitio", "dc:DR-15c-shell-sin-dexie"],
     "src/app/features/alpha/application/bad-dr02b.ts": ["dc:DR-02b-nucleo-npm-en-lista-blanca"],
     "src/app/features/alpha/application/bad-dr04.ts": [
       "dc:DR-04-application-sin-adaptadores-ni-ui",
@@ -30,6 +31,7 @@
     "src/app/features/alpha/infrastructure/bad-dr06.ts": [
       "dc:DR-06-infrastructure-sin-presentation"
     ],
+    "src/app/features/alpha/infrastructure/bad-dr13b.ts": ["dc:DR-13b-dexie-solo-en-su-sitio"],
     "src/app/features/alpha/presentation/bad-dr05.ts": [
       "dc:DR-05-presentation-sin-infrastructure",
       "dc:DR-10-adaptadores-solo-en-composicion"
@@ -49,6 +51,7 @@
       "eslint:DR-13"
     ],
     "src/app/features/alpha/presentation/bad-testing.ts": ["dc:testing-fuera-de-produccion"],
+    "src/app/features/alpha/presentation/bad-zard-alert.ts": ["eslint:DR-12"],
     "src/app/features/beta/application/bad-dr07b.ts": [
       "dc:DR-07b-public-api-solo-desde-infra-o-composicion"
     ],
