@@ -2,7 +2,7 @@
 
 ## Producto y alcance
 - Traveler by Serbaros es el único producto. Las capacidades históricas de Tracker forman parte de Planner; no crear un producto Tracker separado.
-- Fuente funcional legacy: `traveler-zardui-v33.html`, SHA-256 `8fd7003c7232012d2a4301e20bad32c30200d9c453594026be7ef59e58e87618`. Mantenerla inmutable bajo `legacy/`.
+- Fuente funcional legacy: `legacy/index.html`, captura de producción de https://traveler.serbaros.com del 25-nov-2026 (v33 TailAdmin + parches de producción). SHA-256 `5279957d444f335b423baef5505614f165c748113024bbb80c02faf40b228001`. Es inmutable: no se edita. Procedencia y verificación en `legacy/README.md` y `legacy/SHA256SUMS`. `legacy/reference/index-diseno.html` es solo referencia de diseño.
 - Stack V1: Angular + TypeScript strict + Zard UI real + Tailwind CSS v4 + Signals/RxJS + Dexie/IndexedDB + D3/TopoJSON + Playwright.
 - V2: NestJS modular + REST/OpenAPI + PostgreSQL + Prisma + OIDC/OAuth 2.0.
 - V2.x: Sync Engine incremental con outbox/inbox, idempotencia y conflictos por agregado.
@@ -20,8 +20,16 @@
 8. No Event Sourcing, CQRS completo, CRDT, microservicios ni NgRx por defecto. Requieren necesidad y ADR.
 9. Añadir tests de arquitectura/import boundaries a CI para detectar dependencias prohibidas y ciclos.
 
-## Regla crítica v33 / Zard
-La v33 registra hosts con `customElements.define` y clona `<template>`: son Custom Elements nativos, no componentes Angular ni componentes oficiales `zard/ui`. Los tokens `--z-*` no prueban integración real. Reconstruir con componentes standalone Angular y componentes Zard instalados selectivamente mediante CLI.
+## Regla crítica: legacy ≠ Angular ni Zard
+La fuente legacy registra hosts con `customElements.define` (`registerTravelerTailAdminV33Components`) y clona `<template>`: son Custom Elements nativos, no componentes Angular ni componentes oficiales `zard/ui`. Esta fuente (diseño TailAdmin) ni siquiera lleva tokens `--z-*`. Reconstruir con componentes standalone Angular y componentes Zard instalados selectivamente mediante CLI.
+
+## Comportamientos de producción que NO se replican
+Están observados en `legacy/index.html` y son contrarios a "no borrar ni reescribir datos sin backup":
+- Al llenarse LocalStorage, borra sin aviso las portadas de más de 500 KB.
+- Importar varios viajes reemplaza todos los existentes sin pedir un backup previo.
+- Importar un viaje sobrescribe el que tenga el mismo título.
+
+Sí es un formato de datos real que hay que leer: el export unificado (`trips` v4 + `selectedCountries/pinnedCities/budgetTier/budgetCurrency/tripMeta` del viaje activo) y las portadas comprimidas a JPEG 1280×800. El script `/.netlify/scripts/hud` lo inyecta el hosting y no forma parte de la fuente.
 
 ## Puertos y adaptadores
 - Puertos de entrada: casos de uso como CreateTrip, AddRouteStop, ApproveBooking, RegisterExpense, SettleTrip.
@@ -61,6 +69,7 @@ La v33 registra hosts con `customElements.define` y clona `<template>`: son Cust
 - Leer la skill asignada y ADR antes de cambiar arquitectura.
 - Entregar estado por ID, archivos, comandos, pruebas reales, riesgos y pendientes.
 - No hacer push, merge, release, publicar ni cambios destructivos sin aprobación humana.
+- `main` está protegida (hooks en `.githooks/`; activarlos con `git config core.hooksPath .githooks`). Se trabaja en una rama por tarea (`feature/<ID>-…`, `chore/…`) y se integra mediante Pull Request. No usar `--no-verify`.
 
 ## Sprints y fuentes de verdad
 - Roadmap: `Traveler_Roadmap_Arquitectura_Hexagonal_DDD_Ligero_V1_V3.docx`
