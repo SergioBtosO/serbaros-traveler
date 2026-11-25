@@ -153,3 +153,12 @@ serbaros-traveler/
   - El mensaje de error ahora indica subir la rama y abrir un Pull Request, en lugar de hacer merge local en `main`.
   - Nueva comprobación: si el commit incluye cambios en `legacy/`, verifica que los archivos preparados (*staged*) coinciden con `legacy/SHA256SUMS`, y rechaza el commit si no.
   - Para reemplazar la fuente a propósito hay que actualizar también `SHA256SUMS` en el mismo commit y registrar la decisión en un ADR.
+
+## 13. Cambios posteriores
+
+- 25-nov (PR "Configuración de Claude Code"):
+  - las skills pasan de `.agents/skills/` a `.claude/skills/`;
+  - se añade `CLAUDE.md`, que importa `AGENTS.md`;
+  - las 5 skills de V2/V3 reciben su frontmatter `name`/`description`.
+
+  La estructura de §3 refleja el estado del día de la auditoría.

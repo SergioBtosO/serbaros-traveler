@@ -66,7 +66,7 @@ Sí es un formato de datos real que hay que leer: el export unificado (`trips` v
 ## Trabajo con agentes
 - Coordinador/Tech Lead asigna IDs, define archivos permitidos y resuelve dependencias.
 - Un agente dueño por archivo o conjunto claramente delimitado; no editar simultáneamente.
-- Leer la skill asignada y ADR antes de cambiar arquitectura.
+- Leer la skill asignada (`.claude/skills/<nombre>/SKILL.md`) y los ADR antes de cambiar arquitectura. Los subagentes están en `.claude/agents/`.
 - Entregar estado por ID, archivos, comandos, pruebas reales, riesgos y pendientes.
 - No hacer push, merge, release, publicar ni cambios destructivos sin aprobación humana.
 - `main` está protegida (hooks en `.githooks/`; activarlos con `git config core.hooksPath .githooks`). Se trabaja en una rama por tarea (`feature/<ID>-…`, `chore/…`) y se integra mediante Pull Request. No usar `--no-verify`.

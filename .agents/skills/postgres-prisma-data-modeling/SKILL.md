@@ -1,2 +1,0 @@
-# Skill: PostgreSQL + Prisma Data Modeling
-Modela agregados de Traveler con PostgreSQL y Prisma. Define constraints, claves, índices, transacciones y migraciones versionadas. Mantén precisión monetaria con tipos adecuados; no usar float para dinero. No acoplar entidades de dominio al cliente Prisma. Incluye backup/restore y pruebas de migración.
