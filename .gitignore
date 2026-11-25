@@ -26,8 +26,8 @@ test-results/
 Thumbs.db
 
 # Angular (scaffold)
-/out-tsc/
-/tmp/
+out-tsc/
+tmp/
 __screenshots__/
 .vscode/*
 !.vscode/extensions.json

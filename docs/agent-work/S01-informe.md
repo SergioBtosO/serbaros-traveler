@@ -1,7 +1,7 @@
 # Sprint 1: informe de cierre técnico
 
 > Fundaciones Angular, Zard UI y arquitectura ejecutable. Rama `feature/S01-fundaciones`, 25-nov-2026.
-> Estado: **listo para revisión**. Falta la segunda opinión (`second-reviewer`) y la aprobación del PO para fusionar.
+> Estado: **segunda opinión hecha** (aprobar con cambios, sin bloqueantes). Los cambios previos a la fusión están aplicados: ver `docs/second-reviews/S01/`. Falta la aprobación del PO para fusionar.
 
 ## 1. Estado por historia
 
@@ -34,7 +34,7 @@ Pruebas negativas de las reglas (archivos temporales, ya borrados):
 - **ESLint:** detectó 9 de 9 infracciones. `Date.now`, `new Date()`, `localStorage` y `window` en domain; `innerHTML`, `insertAdjacentHTML`, `document.write` y `globalThis.localStorage` en presentation; `[innerHTML]` en una plantilla.
 - **dependency-cruiser:** detectó las 13 infracciones sembradas, con DR-01, 02, 04, 05, 07a, 07b, 09 y 10.
 
-**CI de GitHub (Ubuntu, Node 24.22.3, npm 11.19.1)**: run `45646213687` del PR #14, en verde en los dos jobs. Incluye arquitectura (115 módulos, sin violaciones), casos (18, suma 0.00), tests unitarios y E2E (8 pasan con la CSP activa).
+**CI de GitHub (Ubuntu, Node 24.22.3, npm 11.19.1)**: run `45680270451` del PR #14 (commit `120a69c`, ya con ADR-022), en verde en los dos jobs. Incluye arquitectura (115 módulos, sin violaciones), casos (18, suma 0.00), tests unitarios y E2E (8 pasan con la CSP activa).
 
 ## 3. Verificación arquitectónica
 
@@ -59,7 +59,7 @@ Pruebas negativas de las reglas (archivos temporales, ya borrados):
 2. **Cookie del sidebar de Zard:** por defecto escribe `sidebar_state`. Se desactiva con `[zDefaultOpen]="true"`, y la E2E comprueba que no queda ninguna cookie.
 3. **Drawer móvil:** no se cerraba al navegar (lo detectó la E2E). El shell lo cierra en cada `NavigationEnd`.
 4. **`noUncheckedIndexedAccess` descartado:** el código de Zard no compila con esa opción (ADR-021).
-5. **Zard en `shared/components`, `shared/core` y `shared/utils`**, con los alias por defecto de la CLI. Es código de terceros: ESLint le aplica solo las reglas de seguridad, y no se edita a mano.
+5. **Zard en `shared/components`, `shared/core` y `shared/utils`**, con los alias por defecto de la CLI. Es código de terceros y no se edita a mano. ESLint no le aplica las reglas de estilo ni de selectores; sí las de seguridad (DR-12), las recomendadas y las de accesibilidad de plantillas.
 6. **Lockfile:** `npm ci` en Linux rechazaba el lockfile generado en Windows por las `@emnapi/*` de los paquetes wasm opcionales. Por eso el lockfile de referencia se genera con npm de Linux, y en Windows se instala con `npm ci` (ADR-021).
 7. **Códigos de error:** en MAYÚSCULAS (`THEME_INVALID`), como indica hexagonal-architecture §11.
 
@@ -72,8 +72,8 @@ Pruebas negativas de las reglas (archivos temporales, ya borrados):
 | Pendiente | Cabeceras CSP en el hosting real | S07 (release V1), reutilizando `tools/csp.mjs` |
 | Pendiente | Licencias en el build (`3rdpartylicenses.txt` con fuentes y atlas) y `license-checker` en CI | S07 (informe 04 §5) |
 | Pendiente | Renovate/Dependabot con `minimumReleaseAge` | S07 |
-| Pendiente | `.gitattributes` para normalizar finales de línea (avisos CRLF en Windows) | Tarea `chore` menor |
-| Pendiente | Segunda opinión de S01 y aprobación del PO | Antes de fusionar |
+| Pendiente | Hallazgos de la segunda opinión para S02 (DR-15 del shell, autoprueba de reglas, endurecimiento de DR-02/03, alcance de calidad, locale, `theme-color`) y DR-13/Dexie antes de S03 | S02 (ver `s01-resolucion.md`) |
+| Pendiente | Aprobación del PO para fusionar | Antes de fusionar |
 
 ## 6. Cambio de estructura pedido por el PO (ADR-022)
 

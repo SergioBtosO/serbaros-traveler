@@ -7,7 +7,7 @@ const { defineConfig, globalIgnores } = require('eslint/config');
 const tseslint = require('typescript-eslint');
 const angular = require('angular-eslint');
 
-/** Código copiado por zard-cli: no se reescribe (se actualiza con la CLI). Solo se le aplican las reglas de seguridad. */
+/** Código copiado por zard-cli: no se reescribe (se actualiza con la CLI). No se le aplican las reglas de estilo ni de selectores; sí las de seguridad, las recomendadas y las de accesibilidad. */
 const ZARD_VENDORED = ['src/app/shared/components/**', 'src/app/shared/core/**', 'src/app/shared/utils/**'];
 
 const CORE = ['src/app/**/domain/**/*.ts', 'src/app/**/application/**/*.ts'];
@@ -15,6 +15,7 @@ const CORE = ['src/app/**/domain/**/*.ts', 'src/app/**/application/**/*.ts'];
 /** DR-12: APIs que inyectan HTML sin saneamiento (ADR-016). */
 const UNSAFE_HTML = [
   { selector: "AssignmentExpression > MemberExpression[property.name=/^(innerHTML|outerHTML)$/]", message: 'DR-12: prohibido asignar innerHTML/outerHTML (ADR-016).' },
+  { selector: "AssignmentExpression > MemberExpression[computed=true][property.value=/^(innerHTML|outerHTML)$/]", message: 'DR-12: prohibido asignar innerHTML/outerHTML (ADR-016).' },
   { selector: "CallExpression[callee.property.name='insertAdjacentHTML']", message: 'DR-12: prohibido insertAdjacentHTML (ADR-016).' },
   { selector: "CallExpression[callee.object.name='document'][callee.property.name=/^(write|writeln)$/]", message: 'DR-12: prohibido document.write (ADR-016).' },
   { selector: "CallExpression[callee.property.name=/^bypassSecurityTrust/]", message: 'DR-12: prohibido bypassSecurityTrust* (ADR-016).' },
@@ -101,10 +102,12 @@ module.exports = defineConfig([
     files: ['**/*.html'],
     extends: [angular.configs.templateRecommended, angular.configs.templateAccessibility],
     rules: {
-      // DR-12 en plantillas: sin [innerHTML]/[outerHTML].
+      // DR-12 en plantillas: sin [innerHTML]/[outerHTML] ni srcdoc. Sin distinguir mayúsculas,
+      // porque Angular remapea [innerHtml] a innerHTML (segunda opinión S01, M1).
       'no-restricted-syntax': [
         'error',
-        { selector: 'BoundAttribute[name=/^(innerHTML|outerHTML)$/]', message: 'DR-12: prohibido [innerHTML] en plantillas (ADR-016).' },
+        { selector: 'BoundAttribute[name=/^(innerhtml|outerhtml|srcdoc)$/i]', message: 'DR-12: prohibido [innerHTML]/[outerHTML]/[srcdoc] en plantillas (ADR-016).' },
+        { selector: 'TextAttribute[name=/^srcdoc$/i]', message: 'DR-12: prohibido srcdoc en plantillas (ADR-016).' },
       ],
     },
   },

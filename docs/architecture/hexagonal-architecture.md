@@ -185,7 +185,7 @@ El dominio solo recibe `PlaceCandidate` → `Stop`.
 
 ## 9. Reglas de dependencia verificables en CI
 
-Herramienta propuesta: **dependency-cruiser** (reglas y ciclos) más reglas de **ESLint** (`no-restricted-imports`, `no-restricted-globals`, `no-restricted-syntax`). Se valida en S01 (TVA-004).
+Herramientas: **dependency-cruiser** (reglas y ciclos) más reglas de **ESLint** (`no-restricted-imports`, `no-restricted-globals`, `no-restricted-syntax`). Implementadas en S01 (TVA-004). La segunda opinión de S01 detectó huecos en el shell (M2) y en DR-13 (M3), que se cierran en S02, antes de S03 (`docs/second-reviews/S01/`).
 
 | ID | Regla |
 |---|---|

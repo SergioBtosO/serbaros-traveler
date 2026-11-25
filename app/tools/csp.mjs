@@ -1,7 +1,7 @@
 /**
  * Content-Security-Policy de V1 (ADR-016). Fuente única para el servidor de pruebas E2E
  * y para las cabeceras del hosting (pendiente de configurar en S07, release V1).
- * Verificado en S01 con Playwright contra el build de producción (e2e/csp.spec.ts).
+ * Verificado en S01 con Playwright contra el build de producción (e2e/smoke.spec.ts).
  */
 export const CSP_DIRECTIVES = {
   'default-src': ["'self'"],

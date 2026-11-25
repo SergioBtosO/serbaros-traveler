@@ -10,7 +10,7 @@ El legacy usa Custom Elements nativos (`registerTravelerTailAdminV33Components`)
 - **Zard UI** se instala de forma selectiva con `zard-cli` según la matriz feature → componente (TV1-005). Las composiciones de marca van en `shared/ui`; los componentes Zard no se duplican.
 - Las plantillas `tpl-app-*` se usan solo como referencia de marcado y de estilo.
 - El componente `map` de Zard no se instala en V1: el mapa es D3 encapsulado (ADR-004, decisión del PO D-10). Es una excepción justificada a esta regla.
-- Las versiones exactas (Angular 22.x, Node, Zard, Tailwind v4 y gestor de paquetes) se fijan en un ADR-0xx en S01, con lockfile.
+- Las versiones exactas (Angular 22.x, Node, Zard, Tailwind v4 y gestor de paquetes) se fijan en S01, con lockfile, en ADR-021.
 
 ## Alternativas
 1. Portar los Custom Elements tal cual: no hay ciclo de vida, encapsulación ni pruebas.

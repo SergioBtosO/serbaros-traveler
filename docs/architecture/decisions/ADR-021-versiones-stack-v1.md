@@ -1,6 +1,6 @@
 # ADR-021: Versiones fijadas del stack V1
 
-- **Estado:** Propuesto en S01 (25-nov-2026), pendiente de la revisión del PO al cerrar el sprint. Desarrolla ADR-002 (Angular 22, D-09) y ADR-003 (Tailwind v4).
+- **Estado:** Aceptado en S01 (25-nov-2026). Es una decisión técnica: se informa al PO al cerrar el sprint. Desarrolla ADR-002 (Angular 22, D-09) y ADR-003 (Tailwind v4).
 - **Historias:** TV1-009, TV1-010, TV1-011, TV1-014, TVA-004.
 
 > Desde ADR-022, todos los archivos que cita este ADR (`package.json`, `.npmrc`, `.nvmrc`, `package-lock.json`, `components.json`, `src/...`) están en `app/`.
@@ -41,7 +41,7 @@ ADR-002 pide fijar en S01, con lockfile, las versiones exactas de Angular 22.x, 
 
 ### Zard UI
 - **zard-cli 1.13.1**, `init` en modo Angular Application, base `neutral`, sin RTL. Se invoca siempre con versión fija (`npx zard-cli@1.13.1 …`), no con `@latest`.
-- Alias por defecto de la CLI (`components.json`): el código de Zard se copia a `src/app/shared/components`, `shared/core` y `shared/utils`. Es código de terceros: no se edita a mano, se actualiza con la CLI y ESLint solo le aplica las reglas de seguridad.
+- Alias por defecto de la CLI (`components.json`): el código de Zard se copia a `src/app/shared/components`, `shared/core` y `shared/utils`. Es código de terceros: no se edita a mano, se actualiza con la CLI. ESLint no le aplica las reglas de estilo ni de selectores; sí las de seguridad (DR-12), las recomendadas y las de accesibilidad de plantillas.
 - Set mínimo de S01: `button sidebar dropdown tabs`. La CLI instaló también las transitivas `tooltip`, `skeleton` y `separator`, lo que confirma el informe 03 §5.
 - No se instalan `dark-mode` (D-11) ni `map` (ADR-004 / D-10).
 - El `z-sidebar-provider` se usa con `[zDefaultOpen]="true"`, que desactiva la cookie `sidebar_state` que Zard escribe por defecto (verificado por E2E: no hay cookies).
