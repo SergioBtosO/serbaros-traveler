@@ -17,7 +17,7 @@
 ### Qué es Zard Map (documentación oficial leída por el coordinador el 25-nov-2026)
 Fuentes: https://zardui.com/maps, https://zardui.com/docs/components/map y https://zardui.com/docs/version-support.
 
-- Se instala con `npx zard-cli@latest add map`, que copia el código fuente a `shared/components/map/`.
+- Se instala con `npx zard-cli@1.13.1 add map` (versión fijada en ADR-021), que copia el código fuente a `shared/components/map/`.
 - `provideZardMap(...)` se registra **solo en rutas lazy**, porque no es tree-shakeable y MapLibre pesa unos 1 MB.
 - El motor es **MapLibre GL (WebGL2)**, a través de `ng-mapcn@22.0.0-beta.9` (versión **beta** fijada; upstream sigue por debajo de 1.0) y `maplibre-gl@^6.11.2`. Licencias: MIT y BSD-3-Clause.
 - Componentes confirmados: `ng-map`, `ng-map-controls`, `ng-map-marker` (con contenido, tooltip y popup). Hay un bloque de ejemplo "Choropleth".

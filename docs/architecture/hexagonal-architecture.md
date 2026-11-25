@@ -15,6 +15,8 @@ Dejo `application` sin Angular a propósito, por tres motivos: los tests unitari
 
 ## 2. Estructura de carpetas
 
+El proyecto Angular vive en `app/` (ADR-022). Las rutas de este documento son relativas a esa carpeta.
+
 ```text
 src/app/
   app.config.ts               # composición raíz: provideRouter, provideZard, provide<Feature>()
@@ -31,6 +33,7 @@ src/app/
                               # CryptoIdGenerator, IndexedDbFileStorage, CanvasImageCompressor,
                               # InProcessEventPublisher, DexieActivityLog, DexieDataEraser
     ui/                       # composiciones de marca sobre Zard (sin lógica de negocio)
+    components/ core/ utils/  # código de Zard copiado por zard-cli (ADR-021): no se edita a mano
   features/
     trips/
       domain/ application/ infrastructure/ presentation/
@@ -182,7 +185,7 @@ El dominio solo recibe `PlaceCandidate` → `Stop`.
 
 ## 9. Reglas de dependencia verificables en CI
 
-Herramienta propuesta: **dependency-cruiser** (reglas y ciclos) más reglas de **ESLint** (`no-restricted-imports`, `no-restricted-globals`, `no-restricted-syntax`). Se valida en S01 (TVA-004).
+Herramientas: **dependency-cruiser** (reglas y ciclos) más reglas de **ESLint** (`no-restricted-imports`, `no-restricted-globals`, `no-restricted-syntax`). Implementadas en S01 (TVA-004). La segunda opinión de S01 detectó huecos en el shell (M2) y en DR-13 (M3), que se cierran en S02, antes de S03 (`docs/second-reviews/S01/`).
 
 | ID | Regla |
 |---|---|
@@ -210,7 +213,7 @@ Herramienta propuesta: **dependency-cruiser** (reglas y ciclos) más reglas de *
 | infrastructure | Contrato por puerto (la misma batería contra el doble en memoria y contra Dexie con `fake-indexeddb`). ACL legacy con round-trip. Nominatim con HTTP simulado (cola de 1/s, abort, `!ok`) | Fixtures sintéticos sin PII |
 | presentation | TestBed y tests de componente; tests de contrato de `WorldMapRenderer`; teardown del mapa verificado | — |
 | e2e | Playwright: migración desde LocalStorage sembrado, import/restore, offline | — |
-| arquitectura | dependency-cruiser + ESLint en CI | DR-01…DR-14 |
+| arquitectura | dependency-cruiser (`.dependency-cruiser.cjs`) + ESLint (`eslint.config.js`) en CI | DR-01, 02, 04–11 en dependency-cruiser; DR-03, 12, 13 en ESLint; DR-14 en el job de guardarraíles. Plantilla: `feature-template.md` |
 
 ## 11. Errores y logging
 

@@ -27,5 +27,13 @@ El informe 02 §7.1 describe:
 - (+) Se cierran todas las rutas XSS conocidas y desaparecen los terceros pasivos.
 - (−) Algunas cosas de Angular y Zard pueden exigir ajustar la CSP (por ejemplo los estilos inline); se verifica en S01.
 
+## Verificación en S01 (25-nov-2026)
+Se comprobó con Playwright contra el build de producción servido con la CSP (`e2e/smoke.spec.ts`, `tools/serve-dist.mjs`). Hay una sola fuente de la política: `tools/csp.mjs`, que se reutilizará para las cabeceras del hosting en S07.
+- **`script-src 'self'` se mantiene.** El CSS crítico incrustado de Angular (`inlineCritical`) añadía un `<script>` y un `<style>` en línea, así que se desactiva en `angular.json` (ADR-021). El tema se aplica antes del primer pintado con un script **externo**, `theme-boot.js`, que vive en `profile/infrastructure/theme` (DR-13).
+- **`style-src` necesita `'unsafe-inline'`.** Angular (estilos de componentes), `@angular/cdk` (overlay) y Zard inyectan elementos `<style>` y atributos `style` en tiempo de ejecución. Un nonce exigiría un servidor que lo genere en cada petición, lo que no encaja con un hosting estático. Además, los nonces no cubren los atributos `style`.
+- **Riesgo aceptado:** con `'unsafe-inline'` solo en estilos, alguien podría inyectar CSS, pero no ejecutar scripts. La mitigación principal sigue siendo DR-12: no hay HTML de usuario en el DOM.
+- Política resultante: `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`.
+- La E2E falla si aparece cualquier violación de CSP o un error de consola.
+
 ## Requiere aprobación del PO
 **No**.

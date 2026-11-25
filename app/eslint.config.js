@@ -1,0 +1,114 @@
+// @ts-check
+// ESLint de Traveler. Reglas de arquitectura en código (DR-03, DR-12, DR-13 de
+// docs/architecture/hexagonal-architecture.md §9). Las reglas de imports entre capas
+// (DR-01, 02, 04–11) y los ciclos (DR-09) viven en .dependency-cruiser.cjs.
+const eslint = require('@eslint/js');
+const { defineConfig, globalIgnores } = require('eslint/config');
+const tseslint = require('typescript-eslint');
+const angular = require('angular-eslint');
+
+/** Código copiado por zard-cli: no se reescribe (se actualiza con la CLI). No se le aplican las reglas de estilo ni de selectores; sí las de seguridad, las recomendadas y las de accesibilidad. */
+const ZARD_VENDORED = ['src/app/shared/components/**', 'src/app/shared/core/**', 'src/app/shared/utils/**'];
+
+const CORE = ['src/app/**/domain/**/*.ts', 'src/app/**/application/**/*.ts'];
+
+/** DR-12: APIs que inyectan HTML sin saneamiento (ADR-016). */
+const UNSAFE_HTML = [
+  { selector: "AssignmentExpression > MemberExpression[property.name=/^(innerHTML|outerHTML)$/]", message: 'DR-12: prohibido asignar innerHTML/outerHTML (ADR-016).' },
+  { selector: "AssignmentExpression > MemberExpression[computed=true][property.value=/^(innerHTML|outerHTML)$/]", message: 'DR-12: prohibido asignar innerHTML/outerHTML (ADR-016).' },
+  { selector: "CallExpression[callee.property.name='insertAdjacentHTML']", message: 'DR-12: prohibido insertAdjacentHTML (ADR-016).' },
+  { selector: "CallExpression[callee.object.name='document'][callee.property.name=/^(write|writeln)$/]", message: 'DR-12: prohibido document.write (ADR-016).' },
+  { selector: "CallExpression[callee.property.name=/^bypassSecurityTrust/]", message: 'DR-12: prohibido bypassSecurityTrust* (ADR-016).' },
+];
+
+/** DR-13: almacenamiento del navegador solo en los adaptadores autorizados. */
+const STORAGE_GLOBALS = ['localStorage', 'sessionStorage', 'indexedDB'].map(name => ({
+  name,
+  message: 'DR-13: localStorage solo en profile/infrastructure/theme y data-portability/infrastructure/legacy-storage; indexedDB solo en shared/infrastructure.',
+}));
+const STORAGE_PROPS = ['window', 'globalThis', 'self'].flatMap(object =>
+  ['localStorage', 'sessionStorage', 'indexedDB'].map(property => ({ object, property, message: 'DR-13: acceso a almacenamiento fuera de su adaptador.' })),
+);
+const STORAGE_ALLOWED = [
+  'src/app/features/profile/infrastructure/theme/**',
+  'src/app/features/data-portability/infrastructure/legacy-storage/**',
+  'src/app/shared/infrastructure/**',
+  'src/app/**/*.spec.ts',
+];
+
+module.exports = defineConfig([
+  globalIgnores(['dist/**', '.angular/**', 'node_modules/**', 'planning/**', 'legacy/**', 'coverage/**', 'playwright-report/**', 'test-results/**']),
+  {
+    files: ['**/*.ts'],
+    extends: [
+      eslint.configs.recommended,
+      tseslint.configs.recommended,
+      tseslint.configs.stylistic,
+      angular.configs.tsRecommended,
+    ],
+    processor: angular.processInlineTemplates,
+    rules: {
+      '@angular-eslint/directive-selector': ['error', { type: 'attribute', prefix: ['tr', 'app'], style: 'camelCase' }],
+      '@angular-eslint/component-selector': ['error', { type: 'element', prefix: ['tr', 'app'], style: 'kebab-case' }],
+      'no-restricted-syntax': ['error', ...UNSAFE_HTML],
+      'no-restricted-globals': ['error', ...STORAGE_GLOBALS],
+      'no-restricted-properties': ['error', ...STORAGE_PROPS],
+    },
+  },
+  {
+    // DR-13: excepciones autorizadas (el resto de reglas sigue aplicando).
+    files: STORAGE_ALLOWED,
+    rules: { 'no-restricted-globals': 'off', 'no-restricted-properties': 'off' },
+  },
+  {
+    // DR-02/DR-03: domain y application son TypeScript puro, sin globales del navegador ni reloj del sistema.
+    files: CORE,
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        ...['window', 'document', 'localStorage', 'sessionStorage', 'indexedDB', 'fetch', 'crypto', 'navigator', 'globalThis', 'self', 'location', 'XMLHttpRequest'].map(name => ({
+          name,
+          message: 'DR-03: domain/application no usan globales del navegador; usa un puerto de salida.',
+        })),
+      ],
+      'no-restricted-properties': ['error', { object: 'Date', property: 'now', message: 'DR-03: el tiempo viene de Clock (ADR-019).' }],
+      'no-restricted-syntax': [
+        'error',
+        ...UNSAFE_HTML,
+        { selector: "NewExpression[callee.name='Date'][arguments.length=0]", message: 'DR-03: el tiempo viene de Clock (ADR-019).' },
+      ],
+    },
+  },
+  {
+    files: ZARD_VENDORED.map(g => `${g}/*.ts`),
+    rules: {
+      '@angular-eslint/directive-selector': 'off',
+      '@angular-eslint/component-selector': 'off',
+      '@angular-eslint/no-output-native': 'off',
+      '@angular-eslint/no-input-rename': 'off',
+      '@angular-eslint/no-output-rename': 'off',
+      '@typescript-eslint/no-unused-vars': 'off',
+      '@typescript-eslint/no-explicit-any': 'off',
+      '@typescript-eslint/no-empty-function': 'off',
+      '@typescript-eslint/consistent-indexed-object-style': 'off',
+      '@typescript-eslint/consistent-type-definitions': 'off',
+      '@typescript-eslint/no-inferrable-types': 'off',
+      '@typescript-eslint/array-type': 'off',
+      '@typescript-eslint/class-literal-property-style': 'off',
+      'no-useless-escape': 'off',
+    },
+  },
+  {
+    files: ['**/*.html'],
+    extends: [angular.configs.templateRecommended, angular.configs.templateAccessibility],
+    rules: {
+      // DR-12 en plantillas: sin [innerHTML]/[outerHTML] ni srcdoc. Sin distinguir mayúsculas,
+      // porque Angular remapea [innerHtml] a innerHTML (segunda opinión S01, M1).
+      'no-restricted-syntax': [
+        'error',
+        { selector: 'BoundAttribute[name=/^(innerhtml|outerhtml|srcdoc)$/i]', message: 'DR-12: prohibido [innerHTML]/[outerHTML]/[srcdoc] en plantillas (ADR-016).' },
+        { selector: 'TextAttribute[name=/^srcdoc$/i]', message: 'DR-12: prohibido srcdoc en plantillas (ADR-016).' },
+      ],
+    },
+  },
+]);

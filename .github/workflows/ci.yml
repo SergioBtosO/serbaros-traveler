@@ -1,5 +1,5 @@
-# CI base de Traveler (TV1-008, Sprint 0).
-# Aún no hay código Angular: los jobs de build, lint, typecheck, test, boundaries y E2E se añaden en S01 (TV1-014, TVA-004).
+# CI de Traveler. Guardarraíles del repo (TV1-008, S00) y app web V1 en app/ (TV1-014, TVA-004, S01).
+# El backend V2 vivirá en api/ con su propio job (ADR-022).
 name: CI
 
 on:
@@ -56,3 +56,58 @@ jobs:
             echo "::error::Posible PII en docs/testing (usa datos sintéticos: @example.com, X000000nT)"
             echo "$emails"; echo "$dni"; exit 1
           fi
+
+  web:
+    name: App web (lint, typecheck, arquitectura, tests, build, E2E)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: app/.nvmrc
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: npm de packageManager (ADR-021)
+        run: npm install -g "npm@$(node -p "require('./package.json').packageManager.split('@')[1]")" && npm -v
+
+      # El lockfile de referencia se genera con npm de Linux (ADR-021): npm ci lo valida tal cual.
+      - name: Dependencias (lockfile)
+        run: npm ci --no-audit --no-fund
+
+      - name: Lint (incluye DR-03, DR-12, DR-13)
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Límites de arquitectura (DR-01, 02, 04–11, sin ciclos)
+        run: npm run arch
+
+      - name: Casos financieros S00 (esquema y suma 0,00)
+        run: npm run check:cases
+
+      - name: Tests unitarios, de contrato y de componentes
+        run: npm run test:ci
+
+      - name: Build de producción
+        run: npm run build
+
+      - name: Navegador de Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: E2E smoke con la CSP de ADR-016
+        run: npm run e2e
+
+      - name: Informe de Playwright
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: app/playwright-report/
+          retention-days: 7

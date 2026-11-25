@@ -174,6 +174,8 @@ Las dependencias apuntan **hacia el núcleo**. La composición DI conecta puerto
 
 ### 3.3 Estructura de código objetivo
 
+El frontend vive en `app/` y el backend V2 en `api/` (ADR-022). Lo que sigue es `app/src/app/`.
+
 ```text
 src/app/
   core/                # composición, configuración, errores, logging sin PII, guards
@@ -371,14 +373,14 @@ Entrega: resumen, archivos, comandos, pruebas ejecutadas (con evidencia), decisi
 4. Inicializar Zard UI y **revisar el diff** antes de aceptarlo:
 
    ```powershell
-   npx zard-cli@latest init
+   npx zard-cli@1.13.1 init
    ```
 
    Elegir *Angular Application*, el color base y los aliases acordados. Verificar `components.json`, `provideZard()` en `app.config.ts`, el stylesheet con tokens, PostCSS/Tailwind v4 y los paths de TypeScript.
 5. Instalar componentes de forma selectiva, ajustando la lista a la matriz aprobada:
 
    ```powershell
-   npx zard-cli@latest add button sidebar dropdown tabs
+   npx zard-cli@1.13.1 add button sidebar dropdown tabs
    ```
 
 6. Configurar el Router lazy, la DI, Signals para el estado de UI y RxJS para IO.
@@ -621,7 +623,9 @@ macOS/Xcode + Apple Developer · bundle id, certificados y provisioning · texto
 | 018 | Dinero, monedas y tasas de cambio | S00 · Aceptado (D-13/D-19) |
 | 019 | Identificadores, tiempo y versionado sync-ready | S00 · Aceptado (D-19) |
 | 020 | Integración entre contextos y estado de UI (eventos in-process, Signals, sin NgRx) | S00 · Aceptado (D-19) |
-| 0xx | Versiones exactas Angular 22/Node/Zard/Tailwind (lockfile) · proveedor OIDC · motor de mapas futuro · plugins nativos · push | S01 y cuando aplique |
+| 021 | Versiones exactas del stack V1 (Angular 22, Node 24, npm 11, Zard 1.13.1, Tailwind v4) y política del lockfile | S01 · Aceptado (decisión técnica) |
+| 022 | Estructura del repositorio: `app/` (frontend) y `api/` (backend V2) | S01 · Aceptado (pedido por el PO) |
+| 0xx | Proveedor OIDC · motor de mapas futuro · plugins nativos · push | Cuando aplique |
 
 Formato de cada ADR: estado, contexto, decisión, alternativas, consecuencias y si requiere aprobación del PO. **Es obligatorio** crear un ADR al cambiar persistencia, límites de contexto, sync, seguridad, mapa o plugins nativos.
 
