@@ -34,7 +34,7 @@ Pruebas negativas de las reglas (archivos temporales, ya borrados):
 - **ESLint:** detectó 9 de 9 infracciones. `Date.now`, `new Date()`, `localStorage` y `window` en domain; `innerHTML`, `insertAdjacentHTML`, `document.write` y `globalThis.localStorage` en presentation; `[innerHTML]` en una plantilla.
 - **dependency-cruiser:** detectó las 13 infracciones sembradas, con DR-01, 02, 04, 05, 07a, 07b, 09 y 10.
 
-La CI de GitHub se ejecuta en el PR. Su resultado se registra allí.
+**CI de GitHub (Ubuntu, Node 24.22.3, npm 11.19.1)**: run `45646213687` del PR #14, en verde en los dos jobs. Incluye arquitectura (115 módulos, sin violaciones), casos (18, suma 0.00), tests unitarios y E2E (8 pasan con la CSP activa).
 
 ## 3. Verificación arquitectónica
 
@@ -60,7 +60,8 @@ La CI de GitHub se ejecuta en el PR. Su resultado se registra allí.
 3. **Drawer móvil:** no se cerraba al navegar (lo detectó la E2E). El shell lo cierra en cada `NavigationEnd`.
 4. **`noUncheckedIndexedAccess` descartado:** el código de Zard no compila con esa opción (ADR-021).
 5. **Zard en `shared/components`, `shared/core` y `shared/utils`**, con los alias por defecto de la CLI. Es código de terceros: ESLint le aplica solo las reglas de seguridad, y no se edita a mano.
-6. **Códigos de error:** en MAYÚSCULAS (`THEME_INVALID`), como indica hexagonal-architecture §11.
+6. **Lockfile:** `npm ci` en Linux rechazaba el lockfile generado en Windows por las `@emnapi/*` de los paquetes wasm opcionales. Por eso el lockfile de referencia se genera con npm de Linux, y en Windows se instala con `npm ci` (ADR-021).
+7. **Códigos de error:** en MAYÚSCULAS (`THEME_INVALID`), como indica hexagonal-architecture §11.
 
 ## 5. Riesgos y pendientes
 
