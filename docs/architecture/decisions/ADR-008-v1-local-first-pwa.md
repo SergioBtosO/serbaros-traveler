@@ -1,6 +1,6 @@
 # ADR-008: V1 local-first sin backend, PWA y matriz offline
 
-- **Estado:** Propuesto
+- **Estado:** Aceptado por el PO el 25-nov-2026, decisión D-08 (PWA instalable y offline). Ver `docs/agent-work/S00-decisiones-po.md`.
 
 ## Contexto
 Producción no es PWA: manifest 404, sin service worker, y D3 y el atlas vienen de CDN (02 §6). La guía incluye una PWA en S07 (TV1-038). La única red funcional es Nominatim.

@@ -1,6 +1,6 @@
 # ADR-007: Privacidad y minimización de PII
 
-- **Estado:** Propuesto
+- **Estado:** Aceptado por el PO el 25-nov-2026, decisión D-07 (PII opcional; export sin PII por defecto; F-Q7 «Líder» abierta). Ver `docs/agent-work/S00-decisiones-po.md`.
 
 ## Contexto
 Hay datos personales de terceros en claro: documento, fecha de nacimiento, teléfono, correo, localizadores, recibos y fotos (02 §7.2). Viajan en el export. El historial guarda nombres. "Cerrar sesión" no borra los viajes y "Borrar todo" deja las claves v3/v2. El código incrusta historial real (`DEFAULT_USER_BACKUP`). AGENTS.md y la guía sitúan la PII en el perfil, pero en realidad está en los integrantes (C1).

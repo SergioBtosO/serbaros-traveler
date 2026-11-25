@@ -1,6 +1,6 @@
 # ADR-015: Geocodificación tras el puerto `Geocoder` (Nominatim)
 
-- **Estado:** Propuesto
+- **Estado:** Aceptado por el PO el 25-nov-2026, decisión D-12 (Nominatim directo cumpliendo la política; proxy en V2). Ver `docs/agent-work/S00-decisiones-po.md`.
 
 ## Contexto
 El legacy llama a `nominatim.openstreetmap.org/search` con `fetch` directo: sin límite de frecuencia, caché, cancelación, comprobación de `res.ok` ni atribución "© OpenStreetMap contributors". El nombre del resultado entra sin escapar en `innerHTML` (02 §4.2, §7.1). Al escribir solo se filtra `POPULAR_CITIES`; Nominatim se consulta al pulsar Buscar.

@@ -162,7 +162,7 @@ Notas de los ADR reservados (no se redactan ahora):
 | Moneda bloqueada en estado "borrador" | F-Q8 | domain-model §4.1 | S03 |
 | Informes: contenido, ruta usada, Word real | F-Q13, T-Q8 | ADR-016, hexagonal §8.5 | S06 |
 | Fin del calendario: fecha de regreso o suma de noches | F-Q15 | domain-model §4.4 | S05 |
-| Motor del mapa: aceptar el spike; pérdida de Natural Earth si gana Zard Map; sin mapa base de teselas en V1 | T-Q8, T-Q9, T-Q10 | ADR-004 | S04 (planteamiento en S00) |
+| Motor del mapa: **decidido** (D-10): D3 sin spike en V1; sin mapa base de teselas | T-Q8, T-Q9, T-Q10 | ADR-004 | — |
 | PWA offline en V1 | T-Q9 | ADR-008 | S07 (decisión en S00) |
 | Nominatim directo desde el cliente | T-Q10 | ADR-015 | S04 |
 
@@ -173,7 +173,7 @@ Notas de los ADR reservados (no se redactan ahora):
 | 001 | Producto único: Traveler (Tracker vive en Planning) | Propuesto | Sí (ratificar) |
 | 002 | Angular + Zard UI real por CLI | Propuesto | No |
 | 003 | Tailwind CSS v4 y tokens centralizados | Propuesto | No |
-| 004 | Motor del mapa: D3 como base de paridad; Zard Map (MapLibre) solo si supera el spike de S04 | Propuesto | Sí (proyecciones, sin mapa base, PNG; T-Q8) |
+| 004 | Motor del mapa: D3 encapsulado tras un puerto; Zard Map (MapLibre) aplazado a mapas de calle futuros | **Aceptado** (PO, D-10: sin spike) | Hecho; queda T-Q8 (PNG) |
 | 005 | Migración LocalStorage → IndexedDB sin pérdida | Propuesto | Sí |
 | 006 | Hexagonal + DDD ligero, reglas de dependencia y CI | Propuesto | Sí (contextos y glosario) |
 | 007 | Privacidad y minimización de PII | Propuesto | Sí |
@@ -199,4 +199,4 @@ Notas de los ADR reservados (no se redactan ahora):
 | Cambiar a `Money` en unidades menores altera los resultados respecto al legacy | Fixtures financieros aprobados por el PO. Las diferencias se documentan y se aprueban (ADR-018) |
 | Escribir en varios agregados a la vez (RN-17, RN-24) complica el sync de V2.x | Inventario explícito de los casos de uso multiagregado (domain-model §6) |
 | La API de Zard cambia | Wrappers de marca en `shared/ui` y versiones fijadas (ADR-002) |
-| Motor de mapa: dependencia beta (`ng-mapcn`), WebGL2, teselas de terceros | Puerto `WorldMapRenderer` con tests de contrato; spike con criterios S1–S13; sin mapa base en V1 (ADR-004) |
+| Motor de mapa: dependencia beta (`ng-mapcn`), WebGL2, teselas de terceros | V1 usa solo D3 (D-10). Puerto `WorldMapRenderer` con tests de contrato, para poder añadir MapLibre más adelante con su propio ADR. Sin mapa base en V1 (ADR-004) |
