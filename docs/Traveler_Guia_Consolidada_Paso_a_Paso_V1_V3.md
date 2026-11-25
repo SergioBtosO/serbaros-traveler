@@ -58,7 +58,7 @@
 
 | Versión | Stack | Regla arquitectónica | Sprints |
 |---|---|---|---|
-| **V1 · Local-First Web/PWA** | Angular (20+, recomendado 21+) + TypeScript strict + Zard UI real + Tailwind CSS v4 + Signals/RxJS + Dexie/IndexedDB + D3/TopoJSON + Playwright. Iconos `@ng-icons/core` + `@ng-icons/lucide` (vía CLI Zard; sin Font Awesome CDN). | Hexagonal real, DDD ligero, **sin backend**. | S00–S07 |
+| **V1 · Local-First Web/PWA** | **Angular 22** (D-09; Zard soporta 20+, pero `@ng-icons` 36.x exige 22) + TypeScript strict + Zard UI real + Tailwind CSS v4 + Signals/RxJS + Dexie/IndexedDB + D3/TopoJSON + Playwright. Iconos `@ng-icons/core` + `@ng-icons/lucide` (vía CLI Zard; sin Font Awesome CDN). | Hexagonal real, DDD ligero, **sin backend**. | S00–S07 |
 | **V2 · Backend y colaboración** | NestJS modular (monolito) + REST/OpenAPI + PostgreSQL + Prisma + OIDC/OAuth 2.0 + S3 compatible + Docker + GitHub Actions. Redis/BullMQ solo si se mide la necesidad. | Módulos alineados a contextos; revalidar invariantes en servidor. | S08–S10, S12 |
 | **V2.x · Sync** | Outbox/inbox, change journal, cursor, idempotencia, versiones, tombstones, conflictos por agregado. | Sync como adaptador/capa de aplicación; IndexedDB sigue siendo local-first. | S11 |
 | **V3 · Móvil** | Angular + Capacitor (Android/iOS), plugins nativos, almacenamiento seguro. | Solo se añaden adaptadores; no duplicar dominio; UX móvil adaptada. Web/PWA sigue siendo cliente de primera clase. | S13–S16 |
@@ -332,7 +332,7 @@ Entrega: resumen, archivos, comandos, pruebas ejecutadas (con evidencia), decisi
 3. Inventariar pantallas, templates, Custom Elements, eventos, estados, flujos, formularios y modales. Etiquetar cada hallazgo.
 4. Documentar que los Custom Elements TailAdmin no son Angular. Mapear el diseño TailAdmin a componentes Zard equivalentes (la fuente no trae tokens Zard).
 5. Construir la matriz Zard. Shell: Sidebar, Navigation Menu, Breadcrumb, Tabs, Sheet. Formularios: Field, Input, Textarea, Select, Combobox, Date Picker, Checkbox, Switch. Feedback: Sonner, Alert, Dialog, Alert Dialog, Progress, Spinner. Datos: Card, Badge, Data Table, Chart, Skeleton, Empty. Agenda: Calendar, Popover. Seleccionar solo lo que se use.
-6. Validar versiones en https://zardui.com/docs/version-support (Angular 20+, recomendado 21+), además de Node y el gestor de paquetes.
+6. Validar versiones en https://zardui.com/docs/version-support, además de Node y el gestor de paquetes. *(Hecho en S00: informe 03 y D-09 → Angular 22.)*
 7. Documentar LocalStorage v4, los mapas v3/v2, el tema y el perfil. Crear fixtures anonimizados y backups de prueba **exportados desde producción** (formato unificado de D1c), además de backups antiguos v3 y v4 si existen.
 8. Aprobar ejemplos de negocio: rutas, viajeros, reservas, pagos parciales, monedas, fondo común, subgrupos y liquidaciones.
 9. Auditar D3, TopoJSON, world-atlas, Nominatim, exportadores, licencias, CDN y atribución.
@@ -355,7 +355,7 @@ Entrega: resumen, archivos, comandos, pruebas ejecutadas (con evidencia), decisi
 
 - `TV1-009 · P0 · 1 · TV1-008` — Scaffold Angular CLI + TS strict; build y lockfile; versión soportada por Zard.
 - `TV1-010 · P0 · 0.5 · TV1-009` — `zard-cli init`: components.json, provideZard, aliases, tokens y Tailwind v4.
-- `TV1-011 · P0 · 1 · TV1-010, TV1-005` — Set mínimo Zard (solo lo usado); el build pasa.
+- `TV1-011 · P0 · 1 · TV1-010, TV1-005` — Set mínimo Zard (solo lo usado): `button sidebar dropdown tabs` (informe 03 §5); el build pasa.
 - `TV1-012 · P0 · 1 · TV1-009` — Router lazy, DI, Signals/RxJS, feature-first; dominio independiente; sin ciclos.
 - `TV1-013 · P1 · 1 · TV1-010` — Tokens de marca + obsidian/daylight; contraste revisado; sin overrides masivos.
 - `TV1-014 · P0 · 1 · TV1-009, TV1-010` — Build, lint, typecheck, unit y Playwright smoke en CI.
@@ -377,14 +377,14 @@ Entrega: resumen, archivos, comandos, pruebas ejecutadas (con evidencia), decisi
 5. Instalar componentes de forma selectiva, ajustando la lista a la matriz aprobada:
 
    ```powershell
-   npx zard-cli add button card field input dialog sheet tabs sidebar sonner
+   npx zard-cli@latest add button sidebar dropdown tabs
    ```
 
 6. Configurar el Router lazy, la DI, Signals para el estado de UI y RxJS para IO.
 7. Crear la estructura feature-first (§3.3) con las 4 capas y un shared-kernel mínimo.
 8. Definir los tipos base (IDs, Result/Error si se adopta, Clock, IdGenerator) sin abstraer antes de tiempo.
 9. Crear los puertos de salida como interfaces. Las implementaciones van solo en `infrastructure`.
-10. Configurar tokens Traveler (`--tr-ink`, `--tr-acc`, `--tr-gold`, `--tr-bg`, `--tr-muted`), temas obsidian/daylight sin flash, accesibilidad y un shell responsive con navegación placeholder (dashboard, profile, notifications, trip-workspace, planner, bookings, agenda, balance, reports).
+10. Configurar tokens Traveler (`--tr-ink`, `--tr-acc`, `--tr-gold`, `--tr-bg`, `--tr-muted`), temas obsidian/daylight sin flash mediante un `ThemePort` propio que lee y migra `serbaros_traveler_theme_v1` (D-11; **no** instalar `dark-mode` de Zard), accesibilidad y un shell responsive con navegación placeholder (dashboard, profile, notifications, trip-workspace, planner, bookings, agenda, balance, reports).
 11. Configurar lint, typecheck, unit/component, Playwright smoke y una CI reproducible.
 12. Añadir tests de arquitectura/import boundaries.
 13. Documentar versiones, comandos, decisiones y capturas, y abrir el PR para revisión humana.
