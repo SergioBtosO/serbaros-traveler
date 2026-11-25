@@ -16,3 +16,12 @@ export function parseLocalDate(value: string): LocalDate | null {
 export function parseInstant(value: string): Instant | null {
   return INSTANT.test(value) && !Number.isNaN(Date.parse(value)) ? (value as Instant) : null;
 }
+
+/** Días naturales de `from` a `to` (negativo si `to` es anterior). Sin zona horaria: son fechas de negocio. */
+export function daysBetween(from: LocalDate, to: LocalDate): number {
+  const utc = (date: LocalDate): number => {
+    const [y, m, d] = date.split('-').map(Number) as [number, number, number];
+    return Date.UTC(y, m - 1, d);
+  };
+  return Math.round((utc(to) - utc(from)) / 86_400_000);
+}
