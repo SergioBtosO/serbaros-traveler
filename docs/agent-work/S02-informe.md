@@ -1,0 +1,53 @@
+# Sprint 2: informe de cierre técnico
+
+> Shell, onboarding y experiencia global. Rama `feature/S02-shell-perfil-dashboard`, 25-nov-2026.
+> Estado: **listo para revisión**. Faltan la segunda opinión (`second-reviewer`) y la aprobación del PO para fusionar.
+> El primer PR del sprint (#15, ya fusionado) recogió la mini-ronda del PO (D-20 a D-23) y los guardarraíles de la segunda opinión de S01.
+
+## 1. Estado por historia
+
+| ID | Historia | Estado | Evidencia |
+|---|---|---|---|
+| TV1-015 | Shell, cabecera, barra lateral y navegación móvil | Hecho | `core/shell`: barra lateral con las secciones del dashboard del legacy y cajón en móvil; barra inferior en móvil (Inicio, Viajes, Notificaciones, Perfil); cabecera con título de página (D-22, sin breadcrumb), «Nuevo viaje», campana, tema y menú del Viajero. Accesibilidad: «Saltar al contenido», `aria-current` y foco en el título tras navegar |
+| TV1-016 | Onboarding y bienvenida | Hecho | Portada `/bienvenida` (P01) con los textos del legacy y el formulario dos veces; guards `requireTraveler` y `requireNoTraveler`; transición al inicio |
+| TV1-017 | Dashboard: recientes, lista y tabs | Hecho con alcance S02 | Inicio (5 KPI con el cálculo del legacy, recientes y módulos), Mis viajes (buscador, rejilla y estados vacío, sin coincidencias, carga y error), Finanzas y Estadísticas en estado vacío. Sin viajes hasta S03: crear abre una página provisional, y editar, duplicar y eliminar (con confirmación, D-21) llegan con trips |
+| TV1-018 | Perfil local y apariencia | Hecho | Perfil en IndexedDB (Dexie) tras `TravelerProfileRepository`; renombrar (RN-65), tema y cerrar sesión con confirmación (D-20, D-21); `theme-color` según el tema elegido (m6). Pendiente de S03: KPI del Viajero, respaldo JSON y «Borrar todos los datos» (F-Q11) |
+| TV1-019 | Pendientes, actividad y enlaces internos | Hecho con alcance S02 | Política RN-66 con las claves del legacy (`start_`, `pend_`, `nohome_`, `trvpend_`), vistas en el perfil (RN-67), badge «9+», enlaces internos al espacio del viaje (J24). Sin viajes hasta S03: estados vacíos |
+
+## 2. Decisiones técnicas del sprint
+
+1. **Dexie entra en S02, solo para el perfil.** Sin persistencia, la portada saldría en cada recarga. `TravelerDb` v1 solo tiene la tabla `profile`; S03 añade viajes y la migración del legacy en una versión nueva del esquema.
+2. **M3, dónde vive Dexie (DR-13b):** el esquema `TravelerDb` está en `shared/infrastructure/db/`, y los repositorios de cada feature en `features/<x>/infrastructure/dexie/`. Lo hace cumplir dependency-cruiser y lo prueba la autoprueba.
+3. **El perfil legacy no se migra todavía.** Con la clave `serbaros_traveler_profile_v1` el Viajero vuelve a escribir su nombre. La migración (T-Q3) es de S03.
+4. **Puertos de lectura de viajes con adaptadores provisionales:** `TripMetricsSource` (reporting) y `TripAlertSource` (notifications) devuelven listas vacías (`NoTripsYet*`). S03 los sustituye por ACL sobre la public-api de trips sin tocar dominio ni presentación.
+5. **Notificaciones vistas por ACL:** notifications lee y marca las vistas mediante la public-api de profile (`GetProfileQuery`, `MarkNotificationsSeen`), porque viven en el perfil (C1).
+6. **Confirmación única (D-21):** `shared/ui/confirm-dialog` envuelve el `alert-dialog` declarativo de Zard. Su servicio pinta la descripción con `[innerHTML]`. DR-12 lo detectó al instalarlo, así que ESLint prohíbe importar el servicio, y la plantilla del contenedor queda como excepción documentada.
+7. **Ciclo interno de Zard:** `alert-dialog-ref` ↔ contenedor. DR-09 excluye el código copiado de Zard.
+8. **El espacio del viaje** (`/viajes/:tripId/planificador|reservas|agenda|balance`) existe como destino de los enlaces internos, con páginas provisionales hasta S04–S06.
+
+## 3. Comandos y resultados (en local, 25-nov-2026, dentro de `app/`)
+
+| Paso | Resultado |
+|---|---|
+| `npm run lint` | Sin errores |
+| `npm run format:check` | Sin diferencias |
+| `npm run typecheck` | Sin errores (app, tests y E2E) |
+| `npm run arch` | Sin violaciones (207 módulos) |
+| `npm run arch:selftest` | 43 infracciones sembradas en 21 reglas, sin falsos positivos |
+| `npm run check:cases` | 18 casos; 17 bloques `net` suman 0,00 |
+| `npm run test:ci` | 12 archivos y 80 tests, incluido el contrato de `TravelerProfileRepository` en memoria y en Dexie con fake-indexeddb |
+| `npm run build` | **Aviso de presupuesto:** 619 kB iniciales (153 kB transferidos) frente al aviso de 500 kB (ver §4) |
+| `npm run e2e` | 20 pruebas (10 escenarios en escritorio y móvil): 19 pasan y 1 se omite en móvil a propósito (teclado). Cubren portada, onboarding con persistencia, navegación y foco, «Saltar al contenido», cerrar sesión (cancelar y confirmar), renombrar, notificaciones vacías, enlace interno, tema con `theme-color` y ausencia de cookies |
+
+**Memoria del equipo local:** con la memoria virtual del equipo casi agotada por otras aplicaciones, el build y la E2E en paralelo fallaron una vez por falta de heap. Con `--workers=1` pasan todas. En la CI no aplica.
+
+## 4. Riesgos y pendientes
+
+| Tipo | Descripción | Cuándo |
+|---|---|---|
+| Riesgo | Bundle inicial de 619 kB, por encima del aviso. Dexie entra en el arranque porque los guards necesitan el perfil antes de la primera pantalla | S07 (rendimiento): separar Dexie del bundle inicial, o medir y ajustar el presupuesto con ADR |
+| Pendiente | ACL de trips para `TripMetricsSource` y `TripAlertSource`; acciones de la tarjeta de viaje; «Nuevo viaje» real (M02) | S03 |
+| Pendiente | Migración del perfil legacy (T-Q3), respaldo JSON, «Borrar todos los datos» (F-Q11), KPI del perfil (RN-69) | S03 |
+| Pendiente | Propagar el nombre a las fichas de integrante (RN-65, `LinkedMemberRenamer`) | S03 |
+| Pendiente | Finanzas y Estadísticas del dashboard | S06 |
+| Pendiente | Segunda opinión de S02 y aprobación del PO | Antes de fusionar |

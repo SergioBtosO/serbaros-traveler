@@ -15,13 +15,13 @@
 
 | ID | Pantalla / Subvista | Contexto / Módulo | Sprint | Tratamiento | Estado |
 |---|---|---|---|---|---|
-| `P01` | Portada / onboarding (sin perfil) | `profile` | S02 (`TV1-016`) | Paridad (sin datos reales ni `DEFAULT_USER_BACKUP`, `ADR-007`) | Pendiente |
-| `P02` | Dashboard · Inicio | `reporting` | S02 (`TV1-017`) | Paridad de KPIs (5 tarjetas, recientes máx. 4) | Pendiente |
-| `P03` | Dashboard · Viajes | `reporting` / `trips` | S02 (`TV1-017`), S03 | Paridad con cambio `D-21` (confirmar siempre al eliminar, `ADR-013`) | Pendiente |
-| `P04` | Dashboard · Finanzas | `reporting` | S02 (`TV1-017`), S06 | Paridad + precisión `Money` (`D-13`, `ADR-018`) | Pendiente |
-| `P05` | Dashboard · Estadísticas | `reporting` | S02 (`TV1-017`), S06 | Paridad (pendiente decisión `chart` vs CSS/D3, informe 03) | Pendiente |
-| `P06` | Notificaciones | `notifications` | S02 (`TV1-019`) | Paridad (política `RN-66/67` sin gateway en V1, C6) | Pendiente |
-| `P07` | Perfil | `profile` / `data-portability` | S02 (`TV1-018`), S03 | Cambio `D-11` (`ThemePort`); cerrar sesión con paridad `D-20`; pendiente `F-Q11` | Pendiente |
+| `P01` | Portada / onboarding (sin perfil) | `profile` | S02 (`TV1-016`) | Paridad (sin datos reales ni `DEFAULT_USER_BACKUP`, `ADR-007`) | Parcial (S02: portada, formulario x2 y perfil en IndexedDB; migración del perfil legacy en S03, T-Q3) |
+| `P02` | Dashboard · Inicio | `reporting` | S02 (`TV1-017`) | Paridad de KPIs (5 tarjetas, recientes máx. 4) | Parcial (S02: 5 KPI, recientes y módulos con el cálculo del legacy; datos reales al llegar trips en S03) |
+| `P03` | Dashboard · Viajes | `reporting` / `trips` | S02 (`TV1-017`), S03 | Paridad con cambio `D-21` (confirmar siempre al eliminar, `ADR-013`) | Parcial (S02: buscador, rejilla y estados vacío y sin coincidencias; acciones de tarjeta en S03) |
+| `P04` | Dashboard · Finanzas | `reporting` | S02 (`TV1-017`), S06 | Paridad + precisión `Money` (`D-13`, `ADR-018`) | Pendiente (S02: solo el estado vacío) |
+| `P05` | Dashboard · Estadísticas | `reporting` | S02 (`TV1-017`), S06 | Paridad (pendiente decisión `chart` vs CSS/D3, informe 03) | Pendiente (S02: solo el estado vacío) |
+| `P06` | Notificaciones | `notifications` | S02 (`TV1-019`) | Paridad (política `RN-66/67` sin gateway en V1, C6) | Parcial (S02: RN-66/67 con claves del legacy, badge y enlaces internos; datos reales con trips en S03) |
+| `P07` | Perfil | `profile` / `data-portability` | S02 (`TV1-018`), S03 | Cambio `D-11` (`ThemePort`); cerrar sesión con paridad `D-20`; pendiente `F-Q11` | Parcial (S02: nombre, tema y cerrar sesión D-20; KPI, respaldo y borrar todo en S03) |
 | `P08` | Planificador · Resumen | `planning` / `trips` | S04 (`TV1-028/029`) | Paridad (preparación 0/3, cuenta regresiva, bitácora) | Pendiente |
 | `P09` | Planificador · Definición | `trips` | S03 (`TV1-020`) | Paridad (`MemberFieldsConfig`, `ADR-007`) | Pendiente |
 | `P10` | Planificador · Rutas | `planning` | S04 (`TV1-028`) | Paridad (≤3 rutas, `agendaRouteId` / `editingRouteId`, C2) | Pendiente |
