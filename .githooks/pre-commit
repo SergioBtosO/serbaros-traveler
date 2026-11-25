@@ -1,10 +1,39 @@
 #!/bin/sh
-# Protección local de main: no se permiten commits directos.
+# 1) Protección local de main: no se permiten commits directos.
 branch=$(git symbolic-ref --short HEAD 2>/dev/null)
 if [ "$branch" = "main" ]; then
   echo "✗ main está protegida: no se hacen commits directos." >&2
   echo "  Crea una rama de trabajo:  git switch -c feature/<id-tarea>" >&2
-  echo "  y luego intégrala con:      git switch main && git merge --no-ff feature/<id-tarea>" >&2
+  echo "  súbela:                    git push -u origin feature/<id-tarea>" >&2
+  echo "  e intégrala abriendo un Pull Request en GitHub." >&2
   exit 1
+fi
+
+# 2) Fuente legacy inmutable: lo que se va a commitear en legacy/ debe coincidir con legacy/SHA256SUMS.
+if git diff --cached --name-only -- legacy/ | grep -q .; then
+  if command -v sha256sum >/dev/null 2>&1; then hash_cmd="sha256sum"; else hash_cmd="shasum -a 256"; fi
+  sums=$(git show :legacy/SHA256SUMS 2>/dev/null)
+  if [ -z "$sums" ]; then
+    echo "✗ Falta legacy/SHA256SUMS en el commit: la fuente legacy debe tener sus hashes." >&2
+    exit 1
+  fi
+  fail=0
+  tmp=$(mktemp)
+  printf '%s\n' "$sums" > "$tmp"
+  while read -r expected file; do
+    [ -z "$expected" ] && continue
+    file=${file#\*}
+    actual=$(git show ":legacy/$file" 2>/dev/null | $hash_cmd | cut -d' ' -f1)
+    if [ "$actual" != "$expected" ]; then
+      echo "✗ legacy/$file no coincide con legacy/SHA256SUMS (la fuente legacy es inmutable)." >&2
+      fail=1
+    fi
+  done < "$tmp"
+  rm -f "$tmp"
+  if [ "$fail" -ne 0 ]; then
+    echo "  Deshaz el cambio: git restore --staged --worktree legacy/" >&2
+    echo "  Si de verdad hay que reemplazar la fuente, actualiza SHA256SUMS en el mismo commit y regístralo en un ADR." >&2
+    exit 1
+  fi
 fi
 exit 0
