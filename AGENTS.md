@@ -33,7 +33,8 @@ Sí es un formato de datos real que hay que leer: el export unificado (`trips` v
 
 ## Puertos y adaptadores
 - Puertos de entrada: casos de uso como CreateTrip, AddRouteStop, ApproveBooking, RegisterExpense, SettleTrip.
-- Puertos de salida: repositorios por necesidad, Clock, IdGenerator, Geocoder, FileStorage, NotificationGateway.
+- Puertos de salida: repositorios por necesidad, Clock, IdGenerator, Geocoder, FileStorage. En V1 no hay `NotificationGateway`: las notificaciones son un módulo de consulta interno, y el gateway llega con push en V3 (C6).
+- Reserva y gasto son la misma partida (`BookingItem`, cuyo dueño es Booking). Finance la consume como `Expense` a través de un ACL. En V1 no existe `ExpenseRepository` (C3).
 - V1: IndexedDB/Dexie detrás de repositorios. Ningún componente accede a LocalStorage/IndexedDB.
 - V2: añadir adaptadores HTTP/API y SyncCoordinator; no reemplazar IndexedDB por un caché descartable.
 - V2.x: operationId/idempotencyKey, aggregateId, payloadVersion, actor/device, createdAt, baseVersion, cursor y tombstones cuando aplique. Reintentos idempotentes.
@@ -50,9 +51,9 @@ Sí es un formato de datos real que hay que leer: el export unificado (`trips` v
 ## Datos, migraciones y privacidad
 - Claves legacy: `serbaros_tracker_multitrip_v4`, `geotracker_saved_map_v3`, `geotracker_saved_map_v2`, `serbaros_traveler_theme_v1`, `serbaros_traveler_profile_v1`.
 - No borrar ni reescribir datos legacy sin fixtures, backup, migrador idempotente, round-trip y restauración probada.
-- No usar PII real en fixtures/logs. Perfil puede contener documento, fecha de nacimiento, teléfono y correo.
+- No usar PII real en fixtures/logs. La PII está en los integrantes del viaje (`tripMeta.travelers[]`: documento, fecha de nacimiento, teléfono, correo). El perfil (`serbaros_traveler_profile_v1`) solo guarda id, nombre, fecha de alta y notificaciones vistas (C1).
 - Recibos/fotos: controlar tipo, tamaño, permisos, retención y backup.
-- Máximo tres rutas alternativas por viaje; ruta activa consistente en Reservas/Agenda/Balance.
+- Máximo tres rutas alternativas por viaje. La **ruta de agenda** (`agendaRouteId`) gobierna Reservas, Agenda y Balance y debe ser consistente en las tres. La **ruta en edición** (`activeRouteId`) es la que se modifica en el Planner. Se evita el término ambiguo "ruta activa" (C2).
 
 ## Calidad
 - Domain/application: unit tests puros.
