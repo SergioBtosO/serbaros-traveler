@@ -92,7 +92,7 @@ Debe seguir siendo `"861caa296d422db38d78d847db326815-ssl"`. Si cambió, volver 
 ### Paso 2 — Instalar el kit de agentes y skills
 
 1. Descomprimir `Traveler_Claude_Code_Starter_Kit.zip` en la raíz del repo, conservando las carpetas. Instala `AGENTS.md`, `.agents/skills/` (3 skills de arquitectura) y `.claude/agents/` (5 subagentes).
-2. Copiar además desde `Traveler_Kit_Agentes_Skills_V1_V3.zip` **solo** la carpeta `.agents/skills/`. **No** sobrescribir `AGENTS.md`: el del Starter Kit es el vigente.
+2. Copiar además desde `Traveler_Kit_Agentes_Skills_V1_V3.zip` **solo** la carpeta `.agents/skills/`. *(Actualización del 25-nov: en el repo, las 21 skills se movieron a `.claude/skills/`, que es donde Claude Code las descubre. Además, `CLAUDE.md` importa `AGENTS.md`.)* **No** sobrescribir `AGENTS.md`: el del Starter Kit es el vigente.
 
 **Skills resultantes (21):**
 
