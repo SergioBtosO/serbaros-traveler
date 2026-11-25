@@ -55,6 +55,8 @@ src/app/
 
 Convención: hay un caso de uso por intención. Los comandos devuelven `Promise<Result<…>>`. Las consultas devuelven DTOs y llevan el sufijo `Query`.
 
+**Excepción: puertos síncronos para el arranque previo al primer pintado.** El tema (`ThemePreferenceStore`, `GetThemeQuery`, `SetTheme`) es síncrono: se lee antes de que Angular pinte, y la escritura es una sola clave. En V3, si se usa un almacenamiento nativo asíncrono, se mantiene un espejo síncrono en `localStorage`, que también funciona en el WebView de Capacitor. Cualquier otra excepción necesita justificación en la revisión.
+
 | Feature | Comandos | Consultas |
 |---|---|---|
 | trips | `CreateTrip`, `UpdateTripDefinition`, `DuplicateTrip`, `DeleteTrip`, `SetTripCover`, `AddMember`, `UpdateMember`, `ToggleMemberStatus`, `DeactivateMember` (baja D-16; borrado físico solo sin referencias), `ConfigureMemberFields`, `AddOrigin`, `UpdateOrigin`, `RemoveOrigin`, `SaveGroup`, `RemoveGroup`, `ClearTripHistory` | `ListTripsQuery`, `GetTripQuery`, `GetTripHistoryQuery`, `GetAutoOriginGroupsQuery` |
@@ -185,13 +187,15 @@ El dominio solo recibe `PlaceCandidate` → `Stop`.
 
 ## 9. Reglas de dependencia verificables en CI
 
-Herramientas: **dependency-cruiser** (reglas y ciclos) más reglas de **ESLint** (`no-restricted-imports`, `no-restricted-globals`, `no-restricted-syntax`). Implementadas en S01 (TVA-004). La segunda opinión de S01 detectó huecos en el shell (M2) y en DR-13 (M3), que se cierran en S02, antes de S03 (`docs/second-reviews/S01/`).
+Herramientas: **dependency-cruiser** (reglas y ciclos) más reglas de **ESLint** (`no-restricted-imports`, `no-restricted-globals`, `no-restricted-syntax`). Implementadas en S01 (TVA-004) y endurecidas en S02 tras la segunda opinión de S01 (`docs/second-reviews/S01/`).
+
+**Autoprueba:** `npm run arch:selftest` ejecuta las dos herramientas sobre `tools/arch-selftest/fixtures/`, con infracciones sembradas, y exige exactamente las de `expected.json`. Si una regla se rompe o se abre un hueco, la CI falla. Al añadir o cambiar una regla, añade su fixture.
 
 | ID | Regla |
 |---|---|
-| DR-01 | `features/*/domain/**` solo importa su `domain` y `shared/kernel/domain`. |
-| DR-02 | `domain` y `application` no importan `@angular/*`, `rxjs`, `dexie`, `d3*`, `topojson*`, `maplibre-gl`, `ng-mapcn`, el paquete o alias de Zard, `zod` ni `legacy/**`. |
-| DR-03 | `domain` y `application` no usan los globales `window`, `document`, `localStorage`, `sessionStorage`, `indexedDB`, `fetch`, `crypto`, `navigator` ni `Date.now` (el tiempo viene de `Clock`). |
+| DR-01 | `features/*/domain/**` solo importa su `domain` y `shared/kernel/domain`. `shared/kernel/domain` solo importa `shared/kernel/domain` (DR-01b). Los `*.spec.ts` pueden usar los dobles de `testing/`. |
+| DR-02 | `domain` y `application` no importan `@angular/*`, `rxjs`, `dexie`, `d3*`, `topojson*`, `maplibre-gl`, `ng-mapcn`, el paquete o alias de Zard, `zod` ni `legacy/**`. Además, solo pueden importar los paquetes npm o módulos de Node de la lista blanca `NUCLEO_NPM_PERMITIDO`, vacía en S02 (DR-02b). Añadir uno exige un ADR. |
+| DR-03 | `domain` y `application` no usan los globales `window`, `document`, `localStorage`, `sessionStorage`, `indexedDB`, `fetch`, `crypto`, `navigator`, `performance`, `setTimeout` ni `setInterval`, ni `Date.now`, `new Date()`, `Date()` o `Math.random` (el tiempo viene de `Clock` y los IDs de `IdGenerator`). |
 | DR-04 | `application` no importa `infrastructure` ni `presentation`. |
 | DR-05 | `presentation` no importa `infrastructure` ni `dexie`. |
 | DR-06 | `infrastructure` no importa `presentation`. |
@@ -200,9 +204,11 @@ Herramientas: **dependency-cruiser** (reglas y ciclos) más reglas de **ESLint**
 | DR-09 | Sin ciclos (`no-circular`), ni entre features ni dentro de una feature. |
 | DR-10 | Las referencias a adaptadores (`Dexie*`, `Nominatim*`, `Browser*`, `Canvas*`) solo están permitidas en `infrastructure/**` y en `*.providers.ts`. |
 | DR-11 | Las librerías del motor de mapa (`d3*`, `topojson*`, y preventivamente `maplibre-gl`, `ng-mapcn` prohibidas en V1 salvo nuevo ADR) solo se permiten en `features/planning/presentation/map/**` y `features/reporting/infrastructure/map-image/**`. |
-| DR-12 | Están prohibidos `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `bypassSecurityTrust*` y `[innerHTML]` en plantillas. Excepción: lista blanca con justificación. |
-| DR-13 | `localStorage` solo en `profile/infrastructure/theme` y `data-portability/infrastructure/legacy-storage`; `indexedDB` y Dexie solo en `shared/infrastructure`. |
+| DR-12 | Están prohibidos `innerHTML`, `outerHTML` (también con acceso computado, `el['innerHTML']`), `insertAdjacentHTML`, `document.write`, `bypassSecurityTrust*` y, en plantillas, `[innerHTML]`, `[outerHTML]` y `srcdoc`, sin distinguir mayúsculas (Angular remapea `[innerHtml]`). Excepción: lista blanca con justificación. |
+| DR-13 | `localStorage` solo en `profile/infrastructure/theme` y `data-portability/infrastructure/legacy-storage`; `indexedDB` solo en `shared/infrastructure`; `sessionStorage` en ningún sitio. ESLint libera cada global solo en su carpeta. Dónde se importa Dexie se precisa antes de S03 (segunda opinión S01, M3). |
 | DR-14 | La CI verifica `legacy/SHA256SUMS`. |
+| DR-15 | El shell (`core/**` y `src/app/*.ts`) solo importa de cada feature `public-api.ts`, `ui.ts`, `<x>.providers.ts` y `<x>.routes.ts` (DR-15a). `ui.ts` solo reexporta componentes de su propia `presentation` (DR-15b). El shell no importa Dexie (DR-15c). |
+| testing | Los dobles de `testing/` solo se importan desde `*.spec.ts` u otros archivos de `testing/`. |
 
 ## 10. Estrategia de pruebas por capa
 
@@ -213,7 +219,7 @@ Herramientas: **dependency-cruiser** (reglas y ciclos) más reglas de **ESLint**
 | infrastructure | Contrato por puerto (la misma batería contra el doble en memoria y contra Dexie con `fake-indexeddb`). ACL legacy con round-trip. Nominatim con HTTP simulado (cola de 1/s, abort, `!ok`) | Fixtures sintéticos sin PII |
 | presentation | TestBed y tests de componente; tests de contrato de `WorldMapRenderer`; teardown del mapa verificado | — |
 | e2e | Playwright: migración desde LocalStorage sembrado, import/restore, offline | — |
-| arquitectura | dependency-cruiser (`.dependency-cruiser.cjs`) + ESLint (`eslint.config.js`) en CI | DR-01, 02, 04–11 en dependency-cruiser; DR-03, 12, 13 en ESLint; DR-14 en el job de guardarraíles. Plantilla: `feature-template.md` |
+| arquitectura | dependency-cruiser (`.dependency-cruiser.cjs`) + ESLint (`eslint.config.js`) en CI | DR-01, 02, 04–11, 15 y `testing` en dependency-cruiser; DR-03, 12, 13 en ESLint; DR-14 en el job de guardarraíles; `npm run arch:selftest` prueba las reglas con infracciones sembradas. Plantilla: `feature-template.md` |
 
 ## 11. Errores y logging
 

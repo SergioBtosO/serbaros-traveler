@@ -1,7 +1,9 @@
 # Plantilla de feature hexagonal (TVA-005)
 
 > Las rutas son relativas a `app/` (ADR-022), y los comandos `npm run …` se ejecutan dentro de esa carpeta.
-> Referencia ejecutable: `src/app/features/profile/` (tema con `ThemePort`, D-11). Normas: `hexagonal-architecture.md` §1, §2, §6 y §9. Las comprueban `npm run lint` y `npm run arch` en la CI.
+> Referencia ejecutable: `src/app/features/profile/` (tema con `ThemePort`, D-11). Normas: `hexagonal-architecture.md` §1, §2, §6 y §9. Las comprueban `npm run lint`, `npm run arch` y `npm run arch:selftest` en la CI.
+>
+> **No confundir:** `src/app/core/` es el código transversal de Angular de la app (shell, guards, logger), y `src/app/shared/core/` es código de Zard copiado por la CLI.
 
 ## 1. Estructura
 
@@ -26,6 +28,8 @@ src/app/features/<feature>/
     <puerto>.contract.ts
   <feature>.providers.ts       # Composición DI: puerto → adaptador, casos de uso con useFactory + deps.
   public-api.ts                # Lo único que otras features pueden importar (DR-07): tipos y contratos de lectura.
+  ui.ts                        # Componentes que el shell monta (DR-15): solo reexporta de su presentation.
+  <feature>.routes.ts          # Rutas lazy de la feature, si las tiene (el shell las carga).
 ```
 
 No crees capas vacías por simetría. `notifications` y `reporting`, por ejemplo, no tienen `domain` propio (§2).
@@ -48,7 +52,7 @@ No crees capas vacías por simetría. `notifications` y `reporting`, por ejemplo
    ```
    Regístrala en `app.config.ts` o, si la feature es lazy, en `providers` de su ruta.
 7. **Presentación**: un store con Signals que inyecta casos de uso (nunca puertos ni adaptadores) y componentes standalone `OnPush` con prefijo `tr-`. Usa componentes Zard de `@/shared/components/*`. Las composiciones de marca van en `shared/ui`.
-8. **public-api.ts**: exporta solo lo que otra feature necesite consultar.
+8. **public-api.ts y ui.ts**: `public-api.ts` exporta solo lo que otra feature necesite consultar. Si el shell monta componentes de la feature (por ejemplo el selector de tema en la cabecera), se exportan en `ui.ts`, nunca importando `presentation/` directamente.
 9. **Verifica**: `npm run verify` (lint, typecheck, arch, casos, tests, build, E2E).
 
 ## 3. Lo que bloquea la CI
@@ -56,11 +60,14 @@ No crees capas vacías por simetría. `notifications` y `reporting`, por ejemplo
 | Si haces esto… | Falla | Regla |
 |---|---|---|
 | `import { signal } from '@angular/core'` en domain o application | `npm run arch` | DR-02 |
-| `Date.now()`, `new Date()`, `window` o `crypto` en domain o application | `npm run lint` | DR-03 |
+| `Date.now()`, `new Date()`, `Math.random()`, `window` o `crypto` en domain o application | `npm run lint` | DR-03 |
 | Importar un adaptador desde presentation o application | `npm run arch` | DR-04, DR-05, DR-10 |
 | Importar el interior de otra feature | `npm run arch` | DR-07 |
+| Importar desde el shell algo de una feature que no sea `public-api.ts`, `ui.ts`, `*.providers.ts` o `*.routes.ts` | `npm run arch` | DR-15 |
+| Importar un doble de `testing/` fuera de los tests | `npm run arch` | testing |
+| Un paquete npm en domain o application | `npm run arch` | DR-02b |
 | Un ciclo de imports | `npm run arch` | DR-09 |
-| `innerHTML`, `[innerHTML]`, `document.write` o `bypassSecurityTrust*` | `npm run lint` | DR-12 |
+| `innerHTML`, `[innerHTML]` (o `[innerHtml]`), `srcdoc`, `document.write` o `bypassSecurityTrust*` | `npm run lint` | DR-12 |
 | `localStorage` o `indexedDB` fuera de sus adaptadores | `npm run lint` | DR-13 |
 
 ## 4. Ejemplo: profile (tema)
@@ -68,10 +75,10 @@ No crees capas vacías por simetría. `notifications` y `reporting`, por ejemplo
 | Pieza | Archivo |
 |---|---|
 | Dominio | `domain/theme.ts`: `ThemeName`, `parseTheme`, `toggleTheme` |
-| Puerto | `application/theme-preference-store.ts`: `ThemePreferenceStore` (lectura síncrona) |
+| Puerto | `application/theme-preference-store.ts`: `ThemePreferenceStore` (síncrono: excepción documentada en `hexagonal-architecture.md` §3) |
 | Casos de uso | `application/get-theme.query.ts`, `application/set-theme.use-case.ts` |
 | Adaptador | `infrastructure/theme/local-storage-theme-store.ts` (clave legacy `serbaros_traveler_theme_v1`) |
 | Arranque sin parpadeo | `infrastructure/theme/theme-boot.js`, externo por la CSP y copiado al build desde `angular.json` |
 | Composición | `profile.providers.ts` |
-| Presentación | `presentation/theme.store.ts` (Signals) y `presentation/theme-toggle.component.ts` |
+| Presentación | `presentation/theme.store.ts` (Signals) y `presentation/theme-toggle.component.ts`, que el shell monta a través de `ui.ts` |
 | Pruebas | dominio, casos de uso, contrato (memoria y localStorage), store con TestBed y E2E |
