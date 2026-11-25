@@ -1,0 +1,14 @@
+import { domainError } from '@/shared/kernel/domain/domain-error';
+
+/** Errores de aplicación de profile (códigos estables, hexagonal-architecture §11). */
+export const PROFILE_ERRORS = {
+  alreadyStarted: () =>
+    domainError('TRAVELER_ALREADY_STARTED', 'Ya hay un Viajero en este dispositivo'),
+  notStarted: () =>
+    domainError('TRAVELER_NOT_STARTED', 'No hay ningún Viajero en este dispositivo'),
+  notPersisted: (cause: unknown) =>
+    domainError(
+      'PROFILE_NOT_PERSISTED',
+      `No se pudo guardar el perfil: ${cause instanceof Error ? cause.name : 'error'}`,
+    ),
+};

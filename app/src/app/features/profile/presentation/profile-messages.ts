@@ -1,0 +1,19 @@
+import type { DomainError } from '@/shared/kernel/domain/domain-error';
+
+/** Traduce los códigos de error de profile a textos para el Viajero (hexagonal-architecture §11). */
+export function profileErrorMessage(error: DomainError): string {
+  switch (error.code) {
+    case 'TRAVELER_NAME_REQUIRED':
+      return 'Escribe tu nombre para empezar.';
+    case 'TRAVELER_NAME_TOO_LONG':
+      return 'El nombre admite 60 caracteres como máximo.';
+    case 'TRAVELER_ALREADY_STARTED':
+      return 'Ya hay un Viajero en este dispositivo.';
+    case 'TRAVELER_NOT_STARTED':
+      return 'No hay ningún Viajero en este dispositivo.';
+    case 'PROFILE_NOT_PERSISTED':
+      return 'No se pudo guardar en este dispositivo. Revisa el espacio disponible o el modo privado del navegador.';
+    default:
+      return 'No se pudo completar la acción.';
+  }
+}
