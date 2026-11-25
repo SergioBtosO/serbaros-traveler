@@ -1,0 +1,14 @@
+# Generado o de terceros: no se formatea.
+dist/
+.angular/
+coverage/
+playwright-report/
+test-results/
+.arch-selftest/
+package-lock.json
+# Código de Zard copiado por zard-cli (ADR-021): se actualiza con la CLI, no se reformatea.
+src/app/shared/components/
+src/app/shared/core/
+src/app/shared/utils/
+src/app/shared/services/
+src/app/shared/blocks/

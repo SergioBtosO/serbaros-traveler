@@ -29,7 +29,7 @@
 | Definición del viaje | `TripDefinition` | Trip Mgmt | Título, fechas, mín./máx., moneda base, meta y portada |
 | **Integrante** | `Member` | Trip Mgmt | Persona del viaje (legacy: `tripMeta.travelers[]`). **No confundir con Viajero** |
 | **Viajero** | `TravelerProfile` | Profile | Usuario local del dispositivo (legacy: `vjr_…`). "Viajero" también es un **rol** de integrante: término **ambiguo** (PO) |
-| Organizador / "Líder" | `MemberRole.Organizer` | Trip Mgmt | No consta que "Líder" sea un rol (RN-12, F-Q7) |
+| Organizador / "Líder" | `MemberRole.Organizer` | Trip Mgmt | No es un rol en V1 (D-23); se define en V2 |
 | Origen | `Origin` | Trip Mgmt | Ciudad donde viven integrantes; no forma parte de la ruta |
 | Grupo (por origen / personalizado) | `Group` / auto-grupo | Trip Mgmt | El grupo por origen es derivado; el personalizado se persiste (legacy: `subgroups`) |
 | Datos solicitados | `MemberFieldsConfig` | Trip Mgmt | Obligatorio u opcional por campo (RN-11) |
@@ -87,7 +87,7 @@
   - `removeOrigin` deja a sus integrantes sin origen (RN-16);
   - `deactivateMember` (**D-16**, sustituye el borrado físico con referencias huérfanas de RN-20): si el integrante tiene referencias (o al solicitar baja), no se borra; pasa a estado `baja`, desaparece de nuevas asignaciones (pagador, participante o nuevo aporte) y conserva su historial, sus grupos y su saldo hasta que se liquide (puede recibir o hacer pagos de liquidación). Si no tiene referencias, puede eliminarse del agregado limpiando grupos.
 - **Servicios**: `HeadcountPolicy` (un único punto para el criterio confirmados → registrados → mínimo, **decidido en D-01**; la meta de grupo deja de usar el máximo) y `AutoOriginGroups` (derivado: por origen, "Destino" y "Sin origen").
-- **Pendientes del PO**: moneda bloqueada en borrador (RN-05, F-Q8); qué rol es el "Líder" (RN-12, F-Q7).
+- **Pendientes del PO**: moneda bloqueada en borrador (RN-05, F-Q8). El "Líder" no es un rol en V1: el texto se sustituye por uno honesto (D-23, RN-12).
 
 ### 4.2 Planning
 
@@ -137,7 +137,7 @@
 
 - **TravelerProfile** (raíz simple): `name` de 1 a 60 caracteres (RN-65), `createdAt`, `seenNotificationKeys` (RN-67). El tema es una preferencia aparte (`ThemePreferenceStore`, RN-70).
 - **Renombrar** propaga el nombre a los integrantes con `travelerProfileId` en todos los viajes, a través de `LinkedMemberRenamer` (RN-65).
-- **Cerrar sesión** y **borrar todo**: RN-68, con la semántica pendiente (T-Q11, F-Q11).
+- **Cerrar sesión** y **borrar todo**: RN-68. Cerrar sesión borra solo el perfil (D-20); el alcance de borrar todo está pendiente (F-Q11).
 - **Estadísticas**: países por las paradas de la ruta de agenda (RN-69, paridad) frente a países pintados (01 §9.11). Requiere validación.
 
 ### 4.7 Módulos sin dominio propio
@@ -161,7 +161,7 @@ No hay otros eventos. La bitácora no es un evento de dominio: la escribe cada c
 | **Conservar (paridad)** | RN-01–04, 06–11, 13–19, 21–23, 25–33, 35, 37, 39–44, 46–53, 55, 57–62, 65–67, 70 |
 | **Corregir por ADR (no se replica)** | Borrado silencioso de portadas por cuota (02 §3.5) → ADR-013/017. Importación que reemplaza o sobrescribe (01 §7.3) → ADR-014. IDs de parada compartidos al duplicar (C7) → ADR-019. URL sin esquema validado, XSS → ADR-016. Recibos sin límite (RN-64) → ADR-017 |
 | **Decidido en S00** | RN-34 → D-02/D-17, RN-36/RN-06 → D-01/D-18, RN-54 → D-03/D-14, RN-56/RN-62 → D-04/D-15, RN-20 → D-16, RN-04 → D-13 (`docs/agent-work/S00-decisiones-po.md`) |
-| **Decidir con el PO** | RN-05 (F-Q8), RN-12 (F-Q7), RN-24/38 (F-Q1), RN-45, RN-63, RN-52, RN-10 sin confirmación (F-Q9), RN-68 (F-Q11, T-Q11), RN-69, RN-47 (F-Q15) |
+| **Decidir con el PO** | RN-05 (F-Q8), RN-24/38 (F-Q1), RN-45, RN-68 (F-Q11), RN-69, RN-47 (F-Q15). Decididas en S02: RN-12 (D-23), RN-10/52/63 (D-21, confirmar siempre), RN-68 cerrar sesión (D-20) |
 
 ## 7. Correspondencia legacy → modelo (para el ACL)
 

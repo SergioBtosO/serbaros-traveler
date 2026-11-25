@@ -17,8 +17,10 @@ describe('App (shell)', () => {
   it('pinta la navegación principal con las seis secciones', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
-    const nav = fixture.nativeElement.querySelector('nav[aria-label="Navegación principal"]') as HTMLElement;
-    const labels = [...nav.querySelectorAll('a')].map(a => a.textContent?.trim());
+    const nav = fixture.nativeElement.querySelector(
+      'nav[aria-label="Navegación principal"]',
+    ) as HTMLElement;
+    const labels = [...nav.querySelectorAll('a')].map((a) => a.textContent?.trim());
     expect(labels).toEqual(['Inicio', 'Planner', 'Reservas', 'Agenda', 'Balance', 'Perfil']);
   });
 
@@ -26,7 +28,9 @@ describe('App (shell)', () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.querySelector('tr-theme-toggle button')?.getAttribute('aria-label')).toBe('Cambiar a tema claro');
+    expect(el.querySelector('tr-theme-toggle button')?.getAttribute('aria-label')).toBe(
+      'Cambiar a tema claro',
+    );
     expect(el.textContent).toContain('Viajero');
   });
 });

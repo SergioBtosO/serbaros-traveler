@@ -10,8 +10,16 @@ function setup(initial: string | null, failWrites = false) {
   TestBed.configureTestingModule({
     providers: [
       { provide: ThemePreferenceStore, useValue: memory },
-      { provide: GetThemeQuery, useFactory: (s: ThemePreferenceStore) => new GetThemeQuery(s), deps: [ThemePreferenceStore] },
-      { provide: SetTheme, useFactory: (s: ThemePreferenceStore) => new SetTheme(s), deps: [ThemePreferenceStore] },
+      {
+        provide: GetThemeQuery,
+        useFactory: (s: ThemePreferenceStore) => new GetThemeQuery(s),
+        deps: [ThemePreferenceStore],
+      },
+      {
+        provide: SetTheme,
+        useFactory: (s: ThemePreferenceStore) => new SetTheme(s),
+        deps: [ThemePreferenceStore],
+      },
       ThemeStore,
     ],
   });

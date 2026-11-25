@@ -17,11 +17,11 @@
 |---|---|---|---|---|---|
 | `P01` | Portada / onboarding (sin perfil) | `profile` | S02 (`TV1-016`) | Paridad (sin datos reales ni `DEFAULT_USER_BACKUP`, `ADR-007`) | Pendiente |
 | `P02` | Dashboard · Inicio | `reporting` | S02 (`TV1-017`) | Paridad de KPIs (5 tarjetas, recientes máx. 4) | Pendiente |
-| `P03` | Dashboard · Viajes | `reporting` / `trips` | S02 (`TV1-017`), S03 | Paridad con matiz `F-Q9` (confirmar al eliminar, `ADR-013`) | Pendiente |
+| `P03` | Dashboard · Viajes | `reporting` / `trips` | S02 (`TV1-017`), S03 | Paridad con cambio `D-21` (confirmar siempre al eliminar, `ADR-013`) | Pendiente |
 | `P04` | Dashboard · Finanzas | `reporting` | S02 (`TV1-017`), S06 | Paridad + precisión `Money` (`D-13`, `ADR-018`) | Pendiente |
 | `P05` | Dashboard · Estadísticas | `reporting` | S02 (`TV1-017`), S06 | Paridad (pendiente decisión `chart` vs CSS/D3, informe 03) | Pendiente |
 | `P06` | Notificaciones | `notifications` | S02 (`TV1-019`) | Paridad (política `RN-66/67` sin gateway en V1, C6) | Pendiente |
-| `P07` | Perfil | `profile` / `data-portability` | S02 (`TV1-018`), S03 | Cambio `D-11` (`ThemePort`) + pendiente `T-Q11`, `F-Q11` | Pendiente |
+| `P07` | Perfil | `profile` / `data-portability` | S02 (`TV1-018`), S03 | Cambio `D-11` (`ThemePort`); cerrar sesión con paridad `D-20`; pendiente `F-Q11` | Pendiente |
 | `P08` | Planificador · Resumen | `planning` / `trips` | S04 (`TV1-028/029`) | Paridad (preparación 0/3, cuenta regresiva, bitácora) | Pendiente |
 | `P09` | Planificador · Definición | `trips` | S03 (`TV1-020`) | Paridad (`MemberFieldsConfig`, `ADR-007`) | Pendiente |
 | `P10` | Planificador · Rutas | `planning` | S04 (`TV1-028`) | Paridad (≤3 rutas, `agendaRouteId` / `editingRouteId`, C2) | Pendiente |
@@ -75,9 +75,9 @@
 | `RN-06` | Meta de presupuesto por persona o grupo | `trips` / `planning` | S04 | Cambio `D-01` (meta de grupo usa `HeadcountPolicy`, no `membersMax`; caso `PRE-03`) | Pendiente |
 | `RN-07` | Portada JPEG 1280×800 máx., calidad 0,8 | `trips` / `kernel` | S03 | Corregido `ADR-017` (`Blob` en `FileStorage`, límite de entrada, sin borrado silencioso) | Pendiente |
 | `RN-08`–`RN-09` | Estado temporal y preparación 0/3 indicativa | `planning` / `trips` | S04 | Paridad | Pendiente |
-| `RN-10` | Bitácora máx. 50 entradas; borrar sin confirmar | `trips` | S03 | Paridad de límite (sin PII `ADR-007`); borrado pendiente `F-Q9` | Pendiente |
+| `RN-10` | Bitácora máx. 50 entradas; borrar sin confirmar | `trips` | S03 | Paridad de límite (sin PII `ADR-007`); cambio aprobado `D-21` (confirmar al borrar) | Pendiente |
 | `RN-11` | `MemberFieldsConfig` obligatorio/opcional | `trips` | S03 | Paridad + `D-07` (`PersonalData` opcional por defecto) | Pendiente |
-| `RN-12` | Texto "Solo el Líder ve estos datos" sin control | `trips` | S02/S03 | Pendiente PO (`F-Q7`) | Pendiente |
+| `RN-12` | Texto "Solo el Líder ve estos datos" sin control | `trips` | S02/S03 | Cambio aprobado `D-23` (texto honesto sin roles en V1) | Pendiente |
 | `RN-13`–`RN-19` | Roles, paleta 8 colores, orígenes únicos, convertir parada, presencia, grupos | `trips` / `planning` | S03/S04 | Paridad (`StopId` sustituye a nombre de parada en `C11`) | Pendiente |
 | `RN-20` | Eliminar integrante sin confirmar ni limpiar referencias | `trips` | S03/S06 | Cambio `D-16` (estado `baja`, conserva historial/saldo, sin nuevas asignaciones; caso `LIM-01`) | Pendiente |
 | `RN-21` | Migración V30 de orígenes | `data-portability` | S03 | Paridad en ACL `LegacyFormatReader` | Pendiente |
@@ -96,19 +96,19 @@
 | `RN-46` | "Ver estado de aprobación" reabre puerta sin borrar | `bookings` | S05 | Paridad | Pendiente |
 | `RN-47` | Calendario empieza en `startDate` y avanza por noches (regreso no limita) | `agenda` | S05 | Paridad mientras no cambie `F-Q15` (pendiente PO) | Pendiente |
 | `RN-48`–`RN-51` | Entradas agenda, calificación 1–5, foto 960px/0,72, % avance | `agenda` | S05 | Paridad (`FileStorage` `ADR-017`; cruce por `routeStopRef` `C11`) | Pendiente |
-| `RN-52` | Eliminar entrada de agenda sin confirmar | `agenda` | S05 | Pendiente PO (`F-Q9`) | Pendiente |
+| `RN-52` | Eliminar entrada de agenda sin confirmar | `agenda` | S05 | Cambio aprobado `D-21` (confirmar al borrar) | Pendiente |
 | `RN-53` | Reparto a partes iguales con pagador y coste > 0 | `finance` | S06 | Paridad + `D-13` (céntimos sobrantes por orden de alta) | Pendiente |
 | `RN-54` | Todas las reservas cuentan como gasto (incluidas `pending`) | `finance` / `bookings` | S05/S06 | Cambios `D-03` y `D-14` (`pending` o sin pagador = previsto; `reserved`/`paid` con pagador = real) | Pendiente |
 | `RN-55` | Gastos sin pagador suman al total pero no se reparten | `finance` | S06 | Cambio `D-14` (cuentan como **previsto**, no entran en gasto real ni saldos; caso `LIM-02`) | Pendiente |
 | `RN-56` | Gastos del fondo no se reparten y aportes no entran en saldo | `finance` | S06 | Cambios `D-04` y `D-15` (integrados en saldo único en vivo, reparto proporcional de déficit con aviso; `FON-01..04`) | Pendiente |
 | `RN-57`–`RN-61` | Fórmula saldo, greedy/1a1 con umbral 0,50 €, banner saldado, pagos ≥2 integrantes, aportes > 0 | `finance` | S06 | Paridad + `D-04`/`D-13`/`D-15` (pre-rellenado exacto `R7`, "Saldado" < 0,50 €) | Pendiente |
 | `RN-62` | Cierre del fondo y devolución proporcional (> 0,5 €) | `finance` | S06 | Cambios `D-04`, `D-13`, `D-15` (mayor resto en céntimos; saldo en vivo evita doble conteo; `FON-01..04`) | Pendiente |
-| `RN-63` | Eliminar gasto, pago o aporte sin confirmar | `bookings` / `finance` | S05/S06 | Pendiente PO (`F-Q9`) | Pendiente |
+| `RN-63` | Eliminar gasto, pago o aporte sin confirmar | `bookings` / `finance` | S05/S06 | Cambio aprobado `D-21` (confirmar al borrar) | Pendiente |
 | `RN-64` | Comprobante dataURL sin límite de tamaño ni compresión | `finance` | S06 | Corregido `ADR-017` (`Blob` en `FileStorage` con límite y validación MIME) | Pendiente |
 | `RN-65`–`RN-67` | Renombrar Viajero propaga `viajeroId`, notificaciones (`RN-66`), marcar vistas (`RN-67`) | `profile` / `notifications` | S02/S03 | Paridad | Pendiente |
-| `RN-68` | Cerrar sesión (solo perfil) / Borrar todo (deja claves v3/v2) | `profile` | S02/S03 | Pendiente PO (`T-Q11`, `F-Q11`) | Pendiente |
+| `RN-68` | Cerrar sesión (solo perfil) / Borrar todo (deja claves v3/v2) | `profile` | S02/S03 | Cerrar sesión: paridad `D-20`. Borrar todo: pendiente PO (`F-Q11`) | Pendiente |
 | `RN-69` | Estadísticas de perfil cuentan paradas de ruta de agenda (no pintados) | `reporting` / `profile` | S02/S06 | Paridad por defecto (pendiente validar `01 §9.11`) | Pendiente |
-| `RN-70` | Tema `obsidian` (defecto) / `daylight` | `profile` | S01/S02 | Cambio `D-11` (`ThemePort` propio, sin `dark-mode` de Zard) | Pendiente |
+| `RN-70` | Tema `obsidian` (defecto) / `daylight` | `profile` | S01/S02 | Cambio `D-11` (`ThemePort` propio, sin `dark-mode` de Zard) | Parcial (S01: `ThemePort`, arranque y selector en el shell; S02: UI de perfil) |
 
 ---
 
@@ -122,6 +122,6 @@
 | `D1c-4` (`ADR-005/014`) | Export unificado (`trips` v4 + 5 campos del viaje activo) y portadas JPEG 1280×800 | **Sí se lee** en ACL `LegacyFormatReader`; export V1 excluye PII por defecto (`D-07`) | S03 | Pendiente |
 | `D1c-5` (`ADR-008`) | `manifest.json` 404, sin Service Worker (no es PWA real) | **Corregido (`D-08`).** PWA instalable y offline con Angular SW y assets autoalojados | S07 | Pendiente |
 | `D1c-6` (`ADR-015`) | Nominatim sin throttle 1 req/s, sin caché, sin atribución visible ni kill switch | **Corregido (`D-12`).** `NominatimGeocoder` con cola 1/s, caché 30 días, atribución OSM y `/config/features.json` | S04 | Pendiente |
-| `D1c-7` (`ADR-016`) | `innerHTML`, `escapeHtml` sin `'`, `document.write`, `javascript:` en URLs, CDN sin SRI | **Corregido.** Plantillas Angular + lint `DR-12` + `SafeUrl` + CSP estricta + ruta `/print` | S01–S06 | Pendiente |
+| `D1c-7` (`ADR-016`) | `innerHTML`, `escapeHtml` sin `'`, `document.write`, `javascript:` en URLs, CDN sin SRI | **Corregido.** Plantillas Angular + lint `DR-12` + `SafeUrl` + CSP estricta + ruta `/print` | S01–S06 | Parcial (S01: `DR-12` y CSP verificadas por E2E; `DR-12` endurecida en S02; pendientes `SafeUrl` y `/print`) |
 | `D1c-8` (`ADR-007`) | `DEFAULT_USER_BACKUP` y preset Eurotrip con datos reales | **NO portar.** Datos sintéticos; eventual demo solo sintética (`F-Q16`, `T-Q6`) | S03/S04 | Pendiente |
 | `D1c-9` (`ADR-019`) | Duplicar ruta comparte IDs de parada (`C7`); IDs con `Math.random` | **Corregido.** UUID nuevo por `IdGenerator` (`crypto.randomUUID`), conservando `legacyId` | S03/S04 | Pendiente |

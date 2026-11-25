@@ -1,13 +1,21 @@
 /**
- * Reglas de dependencias de Traveler (TVA-004). Implementan DR-01, 02, 04–11 de
+ * Reglas de dependencias de Traveler (TVA-004). Implementan DR-01, 02, 04–11 y 15 de
  * docs/architecture/hexagonal-architecture.md §9. DR-03, DR-12 y DR-13 están en eslint.config.js;
  * DR-14 en la CI (legacy/SHA256SUMS).
- * Ejecutar: npm run arch
+ * Ejecutar: npm run arch. Autoprueba con infracciones sembradas: npm run arch:selftest.
  */
 const F = '^src/app/features/([^/]+)/';
 const CORE_LAYERS = '^src/app/(features/[^/]+|shared/kernel)/(domain|application)/';
-const ZARD = '^src/app/shared/(components|core|utils)/';
-const FRAMEWORKS = 'node_modules/(@angular|rxjs|dexie|d3[^/]*|topojson[^/]*|maplibre-gl|ng-mapcn|zod|@ng-icons|@angular/cdk)/';
+const ZARD = '^src/app/shared/(components|core|utils|services|blocks)/';
+/** Shell: lo que no es feature ni shared (core/ y los archivos de src/app/). */
+const SHELL = '^src/app/(core/|[^/]+\.ts$)';
+/**
+ * Paquetes npm o módulos de Node que domain y application pueden importar (DR-02). Vacía en S01:
+ * añadir uno (por ejemplo una librería decimal para Money, ADR-018) exige un ADR.
+ */
+const NUCLEO_NPM_PERMITIDO = [];
+const FRAMEWORKS =
+  'node_modules/(@angular|rxjs|dexie|d3[^/]*|topojson[^/]*|maplibre-gl|ng-mapcn|zod|@ng-icons|@angular/cdk)/';
 const MAP_ENGINES = 'node_modules/(d3[^/]*|topojson[^/]*|maplibre-gl|ng-mapcn)/';
 
 /** @type {import('dependency-cruiser').IConfiguration} */
@@ -17,15 +25,46 @@ module.exports = {
       name: 'DR-01-domain-solo-su-domain',
       comment: 'features/*/domain solo importa su propio domain y shared/kernel/domain.',
       severity: 'error',
-      from: { path: `${F}domain/` },
-      to: { path: '^src/', pathNot: ['^src/app/features/$1/domain/', '^src/app/shared/kernel/domain/'] },
+      from: { path: `${F}domain/`, pathNot: '\.spec\.ts$' },
+      to: {
+        path: '^src/',
+        pathNot: ['^src/app/features/$1/domain/', '^src/app/shared/kernel/domain/'],
+      },
+    },
+    {
+      name: 'DR-01b-kernel-domain-solo-kernel-domain',
+      comment: 'shared/kernel/domain solo importa shared/kernel/domain.',
+      severity: 'error',
+      from: { path: '^src/app/shared/kernel/domain/', pathNot: '\.spec\.ts$' },
+      to: { path: '^src/', pathNot: '^src/app/shared/kernel/domain/' },
     },
     {
       name: 'DR-02-nucleo-sin-frameworks',
-      comment: 'domain y application no importan Angular, RxJS, Dexie, D3/TopoJSON, MapLibre, Zard, zod ni legacy.',
+      comment:
+        'domain y application no importan Angular, RxJS, Dexie, D3/TopoJSON, MapLibre, Zard, zod ni legacy.',
       severity: 'error',
       from: { path: CORE_LAYERS },
       to: { path: [FRAMEWORKS, ZARD, '^legacy/'] },
+    },
+    {
+      name: 'DR-02b-nucleo-npm-en-lista-blanca',
+      comment:
+        'domain y application solo importan paquetes npm o módulos de Node de NUCLEO_NPM_PERMITIDO.',
+      severity: 'error',
+      from: { path: CORE_LAYERS, pathNot: '\.spec\.ts$' },
+      to: {
+        dependencyTypes: [
+          'npm',
+          'npm-dev',
+          'npm-optional',
+          'npm-peer',
+          'npm-bundled',
+          'npm-no-pkg',
+          'npm-unknown',
+          'core',
+        ],
+        ...(NUCLEO_NPM_PERMITIDO.length ? { pathNot: NUCLEO_NPM_PERMITIDO } : {}),
+      },
     },
     {
       name: 'DR-04-application-sin-adaptadores-ni-ui',
@@ -50,7 +89,10 @@ module.exports = {
       comment: 'Entre features solo se importa features/<x>/public-api.ts.',
       severity: 'error',
       from: { path: F },
-      to: { path: '^src/app/features/', pathNot: ['^src/app/features/$1/', '^src/app/features/[^/]+/public-api\\.ts$'] },
+      to: {
+        path: '^src/app/features/',
+        pathNot: ['^src/app/features/$1/', '^src/app/features/[^/]+/public-api\\.ts$'],
+      },
     },
     {
       name: 'DR-07b-public-api-solo-desde-infra-o-composicion',
@@ -79,17 +121,63 @@ module.exports = {
     },
     {
       name: 'DR-10-adaptadores-solo-en-composicion',
-      comment: 'Los adaptadores (infrastructure) solo se referencian desde infrastructure, *.providers.ts o app.config.ts.',
+      comment:
+        'Los adaptadores (infrastructure) solo se referencian desde infrastructure, *.providers.ts o app.config.ts.',
       severity: 'error',
-      from: { pathNot: ['/infrastructure/', '\\.providers\\.ts$', '^src/app/app\\.config\\.ts$', '\\.spec\\.ts$'] },
+      from: {
+        pathNot: [
+          '/infrastructure/',
+          '\\.providers\\.ts$',
+          '^src/app/app\\.config\\.ts$',
+          '\\.spec\\.ts$',
+        ],
+      },
       to: { path: '^src/app/(features/[^/]+|shared)/infrastructure/' },
     },
     {
       name: 'DR-11-motor-de-mapa-encapsulado',
-      comment: 'D3/TopoJSON (y MapLibre/ng-mapcn, prohibidos en V1) solo en planning/presentation/map y reporting/infrastructure/map-image.',
+      comment:
+        'D3/TopoJSON (y MapLibre/ng-mapcn, prohibidos en V1) solo en planning/presentation/map y reporting/infrastructure/map-image.',
       severity: 'error',
-      from: { pathNot: ['^src/app/features/planning/presentation/map/', '^src/app/features/reporting/infrastructure/map-image/'] },
+      from: {
+        pathNot: [
+          '^src/app/features/planning/presentation/map/',
+          '^src/app/features/reporting/infrastructure/map-image/',
+        ],
+      },
       to: { path: MAP_ENGINES },
+    },
+    {
+      name: 'DR-15a-shell-solo-entradas-de-feature',
+      comment:
+        'El shell (core/ y src/app/*.ts) solo importa de cada feature public-api.ts, ui.ts, <x>.providers.ts y <x>.routes.ts.',
+      severity: 'error',
+      from: { path: SHELL },
+      to: {
+        path: '^src/app/features/',
+        pathNot: '^src/app/features/[^/]+/(public-api|ui|[^/]+\.providers|[^/]+\.routes)\.ts$',
+      },
+    },
+    {
+      name: 'DR-15b-ui-solo-su-presentation',
+      comment: 'features/<x>/ui.ts expone al shell solo componentes de su propia presentation.',
+      severity: 'error',
+      from: { path: `${F}ui\.ts$` },
+      to: { path: '^src/', pathNot: '^src/app/features/$1/presentation/' },
+    },
+    {
+      name: 'DR-15c-shell-sin-dexie',
+      severity: 'error',
+      from: { path: SHELL },
+      to: { path: 'node_modules/dexie/' },
+    },
+    {
+      name: 'testing-fuera-de-produccion',
+      comment:
+        'Los dobles de testing/ solo se importan desde *.spec.ts u otros archivos de testing/.',
+      severity: 'error',
+      from: { pathNot: ['\.spec\.ts$', '/testing/'] },
+      to: { path: '/testing/' },
     },
     {
       name: 'no-resolubles',

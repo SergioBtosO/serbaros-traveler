@@ -4,7 +4,10 @@ import type { ThemePreferenceStore } from '../application/theme-preference-store
  * Test de contrato del puerto ThemePreferenceStore: todo adaptador (memoria, localStorage,
  * Capacitor Preferences en V3) debe pasarlo. `create` recibe un estado limpio.
  */
-export function themePreferenceStoreContract(name: string, create: () => ThemePreferenceStore): void {
+export function themePreferenceStoreContract(
+  name: string,
+  create: () => ThemePreferenceStore,
+): void {
   describe(`ThemePreferenceStore · contrato · ${name}`, () => {
     it('sin valor guardado devuelve null', () => {
       expect(create().read()).toBeNull();

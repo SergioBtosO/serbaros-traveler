@@ -1,0 +1,69 @@
+{
+  "$comment": [
+    "Infracciones que deben salir de tools/arch-selftest/fixtures. Los archivos que no aparecen son válidos y no deben dar ninguna.",
+    "Sin fixture todavía: DR-11 (D3/TopoJSON llegan en S04) y DR-15c (Dexie llega en S03); se añaden al instalar cada paquete."
+  ],
+  "violations": {
+    "src/app/core/bad-dr10.ts": [
+      "dc:DR-10-adaptadores-solo-en-composicion",
+      "dc:DR-15a-shell-solo-entradas-de-feature"
+    ],
+    "src/app/core/bad-dr15a.ts": ["dc:DR-15a-shell-solo-entradas-de-feature"],
+    "src/app/features/alpha/application/bad-dr02b.ts": ["dc:DR-02b-nucleo-npm-en-lista-blanca"],
+    "src/app/features/alpha/application/bad-dr04.ts": [
+      "dc:DR-04-application-sin-adaptadores-ni-ui",
+      "dc:DR-10-adaptadores-solo-en-composicion"
+    ],
+    "src/app/features/alpha/domain/bad-dr01.ts": ["dc:DR-01-domain-solo-su-domain"],
+    "src/app/features/alpha/domain/bad-dr02.ts": [
+      "dc:DR-02-nucleo-sin-frameworks",
+      "dc:DR-02b-nucleo-npm-en-lista-blanca"
+    ],
+    "src/app/features/alpha/domain/bad-dr03.ts": [
+      "eslint:DR-03",
+      "eslint:DR-03",
+      "eslint:DR-03",
+      "eslint:DR-03",
+      "eslint:DR-03"
+    ],
+    "src/app/features/alpha/domain/cycle-a.ts": ["dc:DR-09-sin-ciclos"],
+    "src/app/features/alpha/infrastructure/bad-dr06.ts": [
+      "dc:DR-06-infrastructure-sin-presentation"
+    ],
+    "src/app/features/alpha/presentation/bad-dr05.ts": [
+      "dc:DR-05-presentation-sin-infrastructure",
+      "dc:DR-10-adaptadores-solo-en-composicion"
+    ],
+    "src/app/features/alpha/presentation/bad-dr12.component.ts": [
+      "eslint:DR-12",
+      "eslint:DR-12",
+      "eslint:DR-12",
+      "eslint:DR-12",
+      "eslint:DR-12",
+      "eslint:DR-12",
+      "eslint:DR-12"
+    ],
+    "src/app/features/alpha/presentation/bad-dr13.ts": [
+      "eslint:DR-13",
+      "eslint:DR-13",
+      "eslint:DR-13"
+    ],
+    "src/app/features/alpha/presentation/bad-testing.ts": ["dc:testing-fuera-de-produccion"],
+    "src/app/features/beta/application/bad-dr07b.ts": [
+      "dc:DR-07b-public-api-solo-desde-infra-o-composicion"
+    ],
+    "src/app/features/beta/infrastructure/bad-dr07a.ts": [
+      "dc:DR-07a-entre-features-solo-public-api"
+    ],
+    "src/app/features/beta/ui.ts": ["dc:DR-15b-ui-solo-su-presentation"],
+    "src/app/features/profile/infrastructure/theme/bad-dr13-theme.ts": ["eslint:DR-13"],
+    "src/app/shared/infrastructure/bad-dr08a.ts": ["dc:DR-08a-shared-sin-features"],
+    "src/app/shared/infrastructure/bad-dr13-shared.ts": ["eslint:DR-13"],
+    "src/app/shared/kernel/application/bad-dr08b.ts": [
+      "dc:DR-02-nucleo-sin-frameworks",
+      "dc:DR-02b-nucleo-npm-en-lista-blanca",
+      "dc:DR-08b-kernel-sin-angular-ni-dexie"
+    ],
+    "src/app/shared/kernel/domain/bad-dr01b.ts": ["dc:DR-01b-kernel-domain-solo-kernel-domain"]
+  }
+}

@@ -27,6 +27,7 @@ Thumbs.db
 
 # Angular (scaffold)
 out-tsc/
+.arch-selftest/
 tmp/
 __screenshots__/
 .vscode/*
