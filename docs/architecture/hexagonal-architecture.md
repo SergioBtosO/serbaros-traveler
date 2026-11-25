@@ -65,7 +65,7 @@ Convención: hay un caso de uso por intención. Los comandos devuelven `Promise<
 | agenda | `AddAgendaEntry`, `UpdateAgendaEntry`, `RemoveAgendaEntry`, `MarkExperienceDone`, `RateExperience`, `ClearExperienceRating` | `GetScheduleQuery` (día, semana, mes), `GetReviewsQuery`, `GetTripProgressQuery` |
 | finance | `RegisterPayment`, `RemovePayment`, `ContributeToFund`, `RemoveContribution`, `CloseFund`, `ReopenFund` | `GetSettlementQuery` (simplificado o uno a uno), `GetExpenseControlQuery`, `GetFundStatusQuery`, `GetGroupBalancesQuery` |
 | profile | `StartAsTraveler`, `RenameTraveler`, `SetTheme`, `SignOut` (T-Q11), `EraseAllData` (F-Q11), `MarkNotificationsSeen` | `GetProfileQuery`, `GetProfileStatsQuery` |
-| notifications | — (delega en `MarkNotificationsSeen`) | `GetNotificationsQuery` (RN-66) |
+| notifications | `MarkPendingAsSeen` (delega en `MarkNotificationsSeen`) | `GetNotificationsQuery` (RN-66) |
 | reporting | `ExportTripReport` (doc, html, print), `ExportMapImage` | `GetDashboardSummaryQuery`, `GetFinanceOverviewQuery`, `GetTravelStatsQuery` |
 | data-portability | `ExportBackup` (opciones de PII y adjuntos), `PreviewImport`, `ApplyImport`, `MigrateLegacyStorage`, `RestoreBackup` | `ListLocalBackupsQuery`, `GetMigrationStatusQuery` |
 
@@ -80,6 +80,9 @@ Convención: hay un caso de uso por intención. Los comandos devuelven `Promise<
 | `PaymentRepository`, `CommonFundRepository` (finance) | Pagos y fondo | Dexie | API |
 | `TravelerProfileRepository` (profile) | Perfil local | Dexie | API + OIDC |
 | `ThemePreferenceStore` (profile) | Tema con lectura síncrona | `LocalStorageThemeStore` (`serbaros_traveler_theme_v1`) | Capacitor Preferences |
+| `SeenNotificationsStore` (notifications) | Notificaciones vistas en el perfil (RN-67) | `ProfileSeenNotificationsStore` (ACL sobre `profile`) | API |
+| `TripAlertSource` (notifications) | Alertas y actividad de viajes (RN-66) | `NoTripsYetAlertSource` (S02); ACL sobre `trips`/`bookings` (S03) | API |
+| `TripMetricsSource` (reporting) | Métricas de viajes para el dashboard | `NoTripsYetMetricsSource` (S02); ACL sobre `trips`/`planning`/`finance` (S03) | API |
 | `Clock` (kernel) | `now(): Instant`, `today(): LocalDate` | `SystemClock` | — |
 | `IdGenerator` (kernel) | UUID | `CryptoIdGenerator` (`crypto.randomUUID`) | — |
 | `TransactionRunner` (kernel) | Atomicidad local entre raíces | `DexieTransactionRunner` | — |
@@ -112,7 +115,8 @@ Convención: hay un caso de uso por intención. Los comandos devuelven `Promise<
 | bookings | `RoutePlanReader`, `PresenceReader`, `BudgetEstimateReader`, `MembersReader` | planning, trips |
 | agenda | `RoutePlanReader`, `BookingItemsReader`, `PresenceReader` | planning, bookings |
 | finance | `ExpenseSource`, `MembersReader`, `GroupsReader` | bookings, trips |
-| reporting, notifications | Lectores de proyección | todas |
+| notifications | `SeenNotificationsStore` (RN-67) | profile |
+| reporting, notifications | `TripMetricsSource`, `TripAlertSource` (lectores de proyección) | todas (S02: `NoTripsYet*`; S03–S06: ACL sobre `trips` y derivados) |
 | data-portability | `TripSnapshotStore` (lee y escribe el snapshot completo de un viaje) | adaptador en `shared/infrastructure` sobre `TravelerDb` |
 
 ## 5. Integración entre contextos
@@ -207,7 +211,7 @@ Herramientas: **dependency-cruiser** (reglas y ciclos) más reglas de **ESLint**
 | DR-12 | Están prohibidos `innerHTML`, `outerHTML` (también con acceso computado, `el['innerHTML']`, con `Object.assign` y con `setProperty`/`setAttribute`, igual que `srcdoc`), `insertAdjacentHTML`, `document.write`, `bypassSecurityTrust*` y, en plantillas, `[innerHTML]`, `[outerHTML]` y `srcdoc`, sin distinguir mayúsculas (Angular remapea `[innerHtml]`). Excepción: lista blanca con justificación. Excepción vigente (S02): la plantilla de `alert-dialog-container` de Zard, porque el servicio y el contenedor que la usan están prohibidos: dependency-cruiser los vigila por ruta (DR-12b) y ESLint por nombre en el barril, con cualquier ruta de import y las confirmaciones van por `tr-confirm-dialog` (D-21). |
 | DR-13 | `localStorage` solo en `profile/infrastructure/theme` y `data-portability/infrastructure/legacy-storage`; `indexedDB` solo en `shared/infrastructure`; `sessionStorage` en ningún sitio. ESLint libera cada global solo en su carpeta. **Dexie (DR-13b, decidido en S02, segunda opinión S01 M3):** el esquema `TravelerDb` vive en `shared/infrastructure/db/` y es el único sitio que declara tablas; los repositorios de cada feature viven en `features/<x>/infrastructure/dexie/` y reciben `TravelerDb` por DI. Dexie no se importa en ningún otro sitio. |
 | DR-14 | La CI verifica `legacy/SHA256SUMS`. |
-| DR-15 | El shell (`core/**` y `src/app/*.ts`) solo importa de cada feature `public-api.ts`, `ui.ts`, `<x>.providers.ts` y `<x>.routes.ts` (DR-15a). `ui.ts` solo reexporta componentes de su propia `presentation` (DR-15b). El shell no importa Dexie (DR-15c). |
+| DR-15 | El shell (`core/**` y `src/app/*.ts`) solo importa de cada feature `public-api.ts`, `ui.ts`, `<x>.providers.ts` y `<x>.routes.ts` (DR-15a). `ui.ts` solo reexporta componentes y su estado o guards de UI de su propia `presentation` (DR-15b). El shell no importa Dexie (DR-15c). |
 | testing | Los dobles de `testing/` solo se importan desde `*.spec.ts` u otros archivos de `testing/`. |
 
 ## 10. Estrategia de pruebas por capa

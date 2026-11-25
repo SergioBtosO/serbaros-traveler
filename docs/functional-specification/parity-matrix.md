@@ -61,7 +61,7 @@
 | `M09` | Nueva actividad del día | `agenda` | S05 | Paridad | Pendiente |
 | `M10` | Calificar y reseñar | `agenda` | S05 | Paridad + foto en `FileStorage` (`ADR-017`) | Pendiente |
 | `M11` | Lightbox de foto | `agenda` | S05 | Paridad (dialog + `blob:` `ADR-016/017`) | Pendiente |
-| `M12` | `askConfirm` genérico | `shared/ui` | S02 | Paridad (`ConfirmService` sobre `ZardAlertDialogService`) | Pendiente |
+| `M12` | `askConfirm` genérico | `shared/ui` | S02 | Cambio `D-21` (`ConfirmDialogComponent` declarativo sobre `alert-dialog` de Zard, sin `ZardAlertDialogService`) | Hecho (S02: `tr-confirm-dialog` en `shared/ui/confirm-dialog`) |
 
 ---
 
@@ -105,10 +105,12 @@
 | `RN-62` | Cierre del fondo y devolución proporcional (> 0,5 €) | `finance` | S06 | Cambios `D-04`, `D-13`, `D-15` (mayor resto en céntimos; saldo en vivo evita doble conteo; `FON-01..04`) | Pendiente |
 | `RN-63` | Eliminar gasto, pago o aporte sin confirmar | `bookings` / `finance` | S05/S06 | Cambio aprobado `D-21` (confirmar al borrar) | Pendiente |
 | `RN-64` | Comprobante dataURL sin límite de tamaño ni compresión | `finance` | S06 | Corregido `ADR-017` (`Blob` en `FileStorage` con límite y validación MIME) | Pendiente |
-| `RN-65`–`RN-67` | Renombrar Viajero propaga `viajeroId`, notificaciones (`RN-66`), marcar vistas (`RN-67`) | `profile` / `notifications` | S02/S03 | Paridad | Pendiente |
-| `RN-68` | Cerrar sesión (solo perfil) / Borrar todo (deja claves v3/v2) | `profile` | S02/S03 | Cerrar sesión: paridad `D-20`. Borrar todo: pendiente PO (`F-Q11`) | Pendiente |
+| `RN-65` | Nombre del perfil ≤60 chars; al renombrar propaga `viajeroId` | `profile` / `trips` | S02/S03 | Paridad | Parcial (S02: validación y renombrado en IndexedDB con `RenameTraveler`; propagación con `LinkedMemberRenamer` en S03) |
+| `RN-66` | Notificaciones pendientes (0–30 días, reservas, sin origen, sin confirmar) y actividad (15/viaje, máx. 30) | `notifications` | S02/S03 | Paridad | Parcial (S02: política pura `NotificationPolicy` con claves `start_`/`pend_`/`nohome_`/`trvpend_`; datos reales con `trips` en S03) |
+| `RN-67` | Abrir Notificaciones marca todas las pendientes como vistas (`seenNotifications`) | `notifications` / `profile` | S02 | Paridad | Hecho (S02: `MarkPendingAsSeen` → ACL `ProfileSeenNotificationsStore` → `MarkNotificationsSeen`) |
+| `RN-68` | Cerrar sesión (solo perfil) / Borrar todo (deja claves v3/v2) | `profile` | S02/S03 | Cerrar sesión: paridad `D-20`. Borrar todo: pendiente PO (`F-Q11`) | Parcial (S02: cerrar sesión `D-20` con confirmación `D-21`; «Borrar todo» en S03) |
 | `RN-69` | Estadísticas de perfil cuentan paradas de ruta de agenda (no pintados) | `reporting` / `profile` | S02/S06 | Paridad por defecto (pendiente validar `01 §9.11`) | Pendiente |
-| `RN-70` | Tema `obsidian` (defecto) / `daylight` | `profile` | S01/S02 | Cambio `D-11` (`ThemePort` propio, sin `dark-mode` de Zard) | Parcial (S01: `ThemePort`, arranque y selector en el shell; S02: UI de perfil) |
+| `RN-70` | Tema `obsidian` (defecto) / `daylight` | `profile` | S01/S02 | Cambio `D-11` (`ThemePort` propio, sin `dark-mode` de Zard) | Hecho (S01: `ThemePort`, arranque y selector en el shell; S02: UI de perfil y `theme-color`) |
 
 ---
 
