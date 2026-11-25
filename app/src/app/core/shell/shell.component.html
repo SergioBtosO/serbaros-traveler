@@ -6,15 +6,17 @@
 >
 
 <z-sidebar-provider [zDefaultOpen]="true">
-  <z-sidebar zCollapsible="icon">
-    <z-sidebar-header>
+  <z-sidebar zVariant="floating" zCollapsible="icon">
+    <z-sidebar-header
+      class="border-sidebar-border/70 h-[72px] justify-center border-b group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:p-2"
+    >
       <a
         routerLink="/"
         class="flex items-center px-1 py-1 group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0"
         aria-label="Traveler, ir al inicio"
       >
         <span class="inline-flex group-data-[collapsible=icon]:hidden">
-          <tr-brand-logo variant="full" [height]="52" decorative />
+          <tr-brand-logo variant="full" [height]="48" decorative />
         </span>
         <span class="hidden group-data-[collapsible=icon]:inline-flex">
           <tr-brand-logo variant="mark-small" [height]="26" decorative />
@@ -22,10 +24,10 @@
       </a>
     </z-sidebar-header>
     <z-sidebar-content>
-      <z-sidebar-group>
+      <z-sidebar-group class="group-data-[collapsible=icon]:pt-3">
         <z-sidebar-group-content>
           <nav aria-label="Menú principal">
-            <ul z-sidebar-menu>
+            <ul z-sidebar-menu class="gap-1.5 group-data-[collapsible=icon]:items-center">
               @for (item of nav; track item.path) {
                 <li z-sidebar-menu-item>
                   <a
@@ -58,21 +60,30 @@
 
   <div z-sidebar-inset class="flex min-h-dvh flex-col">
     <header
-      class="bg-background sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b px-3 py-2 md:h-14 md:flex-nowrap md:py-0"
+      class="bg-background/95 border-border/80 sticky top-0 z-20 flex flex-wrap items-center gap-2.5 border-b px-4 py-3 shadow-sm backdrop-blur-md md:h-20 md:flex-nowrap md:gap-3 md:px-6 md:py-0"
     >
-      <button z-sidebar-trigger type="button" aria-label="Mostrar u ocultar el menú"></button>
+      <button
+        z-sidebar-trigger
+        type="button"
+        class="border-border/80 bg-card/70 hover:bg-muted size-10 rounded-xl border"
+        aria-label="Mostrar u ocultar el menú"
+      ></button>
       <a routerLink="/" class="flex items-center md:hidden" aria-label="Traveler, ir al inicio">
         <tr-brand-logo variant="compact" [height]="46" decorative />
       </a>
       <h1
         #headingEl
         tabindex="-1"
-        class="font-display text-lg font-bold outline-none max-md:order-last max-md:basis-full max-md:border-t max-md:pt-2 md:truncate"
+        class="font-display max-md:border-border/70 text-lg font-bold outline-none max-md:order-last max-md:basis-full max-md:border-t max-md:pt-2.5 md:truncate md:text-xl"
       >
         {{ heading() }}
       </h1>
       <span class="flex-1"></span>
-      <a z-button routerLink="/viajes/nuevo" zSize="sm" class="hidden sm:inline-flex">
+      <a
+        z-button
+        routerLink="/viajes/nuevo"
+        class="hidden h-10 rounded-xl px-4 text-xs font-bold sm:inline-flex"
+      >
         <ng-icon name="lucidePlus" aria-hidden="true" />
         <span>Nuevo viaje</span>
       </a>
@@ -82,9 +93,9 @@
         <button
           dropdown-trigger
           z-button
-          zType="ghost"
-          zSize="sm"
+          zType="outline"
           type="button"
+          class="bg-card/70 h-10 gap-2 rounded-xl ps-1.5 pe-3 text-xs font-semibold"
           aria-label="Menú del Viajero"
         >
           <z-avatar zSize="sm" [zFallback]="profile.initial()" />

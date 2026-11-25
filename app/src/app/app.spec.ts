@@ -118,9 +118,10 @@ describe('App: rutas y shell', () => {
     ).toBe('Reservas');
   });
 
-  it('el menú lateral incluye el logo completo al expandir y el símbolo T al replegarse', async () => {
+  it('el menú lateral flotante incluye el logo completo al expandir y el símbolo T al replegarse', async () => {
     const { go } = await boot();
     const root = await go('/');
+    const sidebar = root.querySelector('z-sidebar');
     const sidebarLogo = root.querySelector(
       'z-sidebar-header a[aria-label="Traveler, ir al inicio"]',
     );
@@ -130,8 +131,9 @@ describe('App: rutas y shell', () => {
     const collapsed = sidebarLogo?.querySelector(
       '.hidden.group-data-\\[collapsible\\=icon\\]\\:inline-flex svg',
     );
+    expect(sidebar?.getAttribute('data-variant')).toBe('floating');
     expect(expanded?.getAttribute('viewBox')).toBe('-4 2.17 427.2 98.95');
-    expect(expanded?.getAttribute('height')).toBe('52');
+    expect(expanded?.getAttribute('height')).toBe('48');
     expect(collapsed?.getAttribute('viewBox')).toBe('0 3 76 62');
     expect(collapsed?.getAttribute('height')).toBe('26');
   });
