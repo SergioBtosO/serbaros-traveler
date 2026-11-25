@@ -46,7 +46,7 @@ No inicialices Angular ni modifiques legacy/ hasta que el informe esté revisado
 Usa el subagente functional-analyst. Lee AGENTS.md y docs/analysis/00-repository-assessment.md.
 Analiza legacy/index.html (captura de producción de traveler.serbaros.com del 25-nov-2026, SHA-256 5279957d444f335b423baef5505614f165c748113024bbb80c02faf40b228001) sin modificarlo. Describe qué hace Traveler usando evidencia de la aplicación actual.
 Inventaría pantallas, navegación, módulos, acciones, formularios, recorridos y estados visibles (vacío, carga, error).
-Mapea las relaciones entre viajes, viajeros, grupos, orígenes, rutas (máximo 3 alternativas y ruta activa), reservas, agenda, experiencias, balance e informes.
+Mapea las relaciones entre viajes, viajeros, grupos, orígenes, rutas (máximo 3 alternativas, ruta en edición y ruta de agenda), reservas, agenda, experiencias, balance e informes.
 Registra reglas de negocio y validaciones que aparezcan en el código o la UI, y los flujos de import/export/backup. Incluye como "observado en producción" estos comportamientos: export unificado (trips v4 + campos v3 del viaje activo), importación que reemplaza todos los viajes sin backup previo, importación de un viaje que sobrescribe por coincidencia de título, y borrado de portadas de más de 500 KB cuando se llena LocalStorage.
 Para cada hallazgo importante anota la evidencia (selector, template, función o símbolo) y márcalo como verified, inferred o requires validation. No inventes requisitos ni deduzcas una regla solo por una etiqueta. No expongas datos personales de registros de ejemplo.
 Cuando te autorice, crea docs/analysis/01-functional-inventory.md con inventario, navegación, recorridos, reglas, conceptos de datos visibles, import/export, ambigüedades y preguntas para el Product Owner.
@@ -62,7 +62,7 @@ Audita en solo lectura legacy/index.html (captura de producción de traveler.ser
 Documenta las claves LocalStorage (serbaros_tracker_multitrip_v4, geotracker_saved_map_v3, geotracker_saved_map_v2, serbaros_traveler_theme_v1, serbaros_traveler_profile_v1), la forma real de los datos, el formato de export/import y la compresión de imágenes.
 Inventaría librerías y versiones con su origen (D3 7 y topojson-client 3 desde jsDelivr sin versión menor fija, world-atlas, Font Awesome 6.4 desde cdnjs, Google Fonts), la integración con Nominatim (atribución y límites) y los exportadores Word/PDF/HTML y PNG del mapa.
 Verifica las capacidades PWA reales: manifest.json responde 404 en producción y no hay service worker. No afirmes soporte offline solo por un link al manifest.
-Identifica riesgos de seguridad, privacidad (perfil con documento, fecha de nacimiento, teléfono y correo), accesibilidad, rendimiento y mantenibilidad. No copies datos personales, credenciales ni secretos. Separa comportamiento confirmado de interpretación y recomendaciones.
+Identifica riesgos de seguridad, privacidad (integrantes del viaje con documento, fecha de nacimiento, teléfono y correo), accesibilidad, rendimiento y mantenibilidad. No copies datos personales, credenciales ni secretos. Separa comportamiento confirmado de interpretación y recomendaciones.
 Cuando te autorice, crea docs/analysis/02-technical-inventory.md: runtime y dependencias, estructura del código, estado y persistencia, integraciones, import/export, verificación PWA, deuda técnica y notas de migración.
 ```
 
@@ -74,7 +74,7 @@ Cuando te autorice, crea docs/analysis/02-technical-inventory.md: runtime y depe
 Usa el subagente solution-architect y las skills hexagonal-architecture y ddd-light-modeling. Lee AGENTS.md, el roadmap, el inventario y los informes docs/analysis/00, 01 y 02.
 Concilia el inventario funcional y el técnico antes de proponer nada. Define una arquitectura objetivo pragmática para Traveler V1: Angular, Hexagonal obligatoria, DDD ligero selectivo, feature-first y local-first.
 Propón bounded contexts a validar (Trip Management, Planning, Booking, Agenda & Experiences, Finance, Identity & Profile, Reporting, Notifications), con su lenguaje, límites y dependencias. Identifica agregados solo donde haya invariantes reales, y entidades y value objects candidatos (Money, Currency, DateRange, IDs).
-Define puertos de entrada (casos de uso) y de salida (repositorios, Clock, IdGenerator, Geocoder, FileStorage, NotificationGateway), los adaptadores V1 y los puntos de composición DI. Deja V2, sync y móvil para más adelante.
+Define puertos de entrada (casos de uso) y de salida (repositorios, Clock, IdGenerator, Geocoder, FileStorage; en V1 no hay NotificationGateway ni ExpenseRepository), los adaptadores V1 y los puntos de composición DI. Deja V2, sync y móvil para más adelante.
 No implementes código. No introduzcas microservicios, Event Sourcing, CQRS completo, CRDT ni agregados artificiales sin necesidad demostrada. Mantén Angular y las APIs del navegador fuera del dominio. Marca cada decisión que requiera aprobación del Product Owner.
 Cuando te autorice, crea docs/architecture/architecture-overview.md, hexagonal-architecture.md, domain-model.md y docs/architecture/decisions/ADR-NNN-*.md. Cada ADR lleva estado, contexto, decisión, alternativas, consecuencias y si requiere aprobación.
 ```
@@ -198,14 +198,14 @@ Respeta la arquitectura Hexagonal obligatoria y el DDD ligero selectivo. Domain/
 
 ```text
 Actúa como Tech Lead y coordinador de Sprint 5 — Reservas y agenda de Traveler. Lee AGENTS.md, las skills pertinentes, roadmap, ADR, inventario y backlog. Ejecuta solo S05 (F5); historias: TV1-031, TV1-032, TV1-033, TV1-034. Objetivo: Migrar reservas, aprobaciones y agenda vinculadas a la ruta activa.
-Antes de empezar, verifica los prerrequisitos: Rutas y ruta activa persistidas; reglas de costes y estados validadas.
+Antes de empezar, verifica los prerrequisitos: Rutas, ruta en edición y ruta de agenda persistidas; reglas de costes y estados validadas.
 Historias del sprint:
 - TV1-031 (P0, 2 d): Migrar aprobación, estados por área y checklist
 - TV1-032 (P0, 3 d): Migrar alojamiento, transporte y actividades
 - TV1-033 (P0, 3 d): Migrar calendario día/semana/mes, entradas y valoraciones
 - TV1-034 (P1, 1 d): Migrar fotos, compresión y lightbox
 Fuera de alcance: No introducir almacenamiento S3 en V1; no implementar notificaciones push.
-Definition of Done: Estados válidos; costes reconciliados; agenda coherente con ruta activa; fotos limitadas y errores recuperables.
+Definition of Done: Estados válidos; costes reconciliados; agenda coherente con la ruta de agenda; fotos limitadas y errores recuperables.
 Respeta la arquitectura Hexagonal obligatoria y el DDD ligero selectivo. Domain/application no dependen de Angular, Zard, Dexie, HTTP ni plugins. No inventes reglas, contratos ni versiones: inspecciona el repositorio y registra decisiones. Asigna un dueño por archivo y evita ediciones concurrentes. Al cerrar, comprueba la verificación arquitectónica (domain puro, presentation sin persistencia ni reglas, puertos y adaptadores, límites documentados, tests de dominio y contrato, boundaries en CI). Entrega el estado por TV-ID/TVA-ID, los archivos, los comandos, los resultados reales de build/tests/CI, los riesgos, las decisiones pendientes y la recomendación del siguiente sprint. No hagas merge, push, publicación ni cambios destructivos sin autorización humana.
 ```
 

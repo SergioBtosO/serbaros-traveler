@@ -194,7 +194,7 @@ src/app/
 | Tipo | Ejemplos |
 |---|---|
 | Puertos de entrada | CreateTrip, UpdateTrip, AddRouteStop, ApproveBooking, RegisterExpense, SettleTrip |
-| Puertos de salida | TripRepository, BookingRepository, ExpenseRepository, Clock, IdGenerator, Geocoder, FileStorage, NotificationGateway |
+| Puertos de salida | TripRepository, BookingRepository, Clock, IdGenerator, Geocoder, FileStorage. *(Corregido el 25-nov: no hay `ExpenseRepository`, porque reserva y gasto son la misma partida (C3), ni `NotificationGateway` en V1 (C6). Ver `docs/architecture/`.)* |
 | Adaptadores V1 | Angular presentation, repositorios Dexie, File APIs del navegador, cliente Nominatim, renderer D3 |
 | Adaptadores V2 | Controladores NestJS, proveedor OIDC, repositorios Prisma, almacenamiento S3, jobs asíncronos |
 | Adaptadores V3 | Capacitor secure storage, cámara, filesystem, share, deep links, push |
@@ -221,12 +221,12 @@ Unit puros (domain/application) · contrato/integración (adaptadores, IndexedDB
 | `serbaros_tracker_multitrip_v4` | Fuente multi-viaje primaria → fixtures anonimizados, backup, migración idempotente a IndexedDB |
 | `geotracker_saved_map_v3` / `_v2` | Analizar la relación con v4, evitar duplicados y conservarlas hasta verificar |
 | `serbaros_traveler_theme_v1` | Mantener obsidian/daylight y aplicarlo antes del primer render |
-| `serbaros_traveler_profile_v1` | Minimizar la PII (documento, fecha de nacimiento, teléfono, correo) y proteger exportaciones y logs |
+| `serbaros_traveler_profile_v1` | Perfil mínimo: solo id, nombre, fecha de alta y notificaciones vistas. *(Corregido el 25-nov (C1): la PII, es decir documento, fecha de nacimiento, teléfono y correo, está en los integrantes del viaje, `tripMeta.travelers[]`, dentro de la clave v4. Hay que minimizarla y protegerla en exportaciones y logs.)* |
 
 **Reglas de negocio críticas:**
 
 - Monedas EUR/USD/COP, con precisión y redondeos validados y sin cotización en tiempo real.
-- **Máximo 3 rutas alternativas** por viaje. La **ruta activa** gobierna Reservas, Agenda y Balance.
+- **Máximo 3 rutas alternativas** por viaje. La **ruta de agenda** (`agendaRouteId`) gobierna Reservas, Agenda y Balance. La **ruta en edición** (`activeRouteId`) es la del Planner (C2).
 - Fechas: distinguir la fecha local del instante UTC.
 - Recibos y fotos: tipo MIME, tamaño, compresión, retención y backup.
 - Import/export JSON versionado con validación, preview, confirmación, backup previo y round-trip probado.
@@ -448,18 +448,18 @@ Entrega: resumen, archivos, comandos, pruebas ejecutadas (con evidencia), decisi
 - `TV1-025` — D3/TopoJSON en un componente Angular con lifecycle y teardown correctos.
 - `TV1-026` — Proyecciones, zoom, globo y gestos táctiles.
 - `TV1-027` — Países por categoría/color, ciudades y pins.
-- `TV1-028` — Hasta 3 rutas alternativas, paradas, conexiones, transporte y ruta activa.
+- `TV1-028` — Hasta 3 rutas alternativas, paradas, conexiones, transporte, ruta en edición y ruta de agenda.
 - `TV1-029` — Orígenes, grupos y presencia de viajeros por ruta.
 - `TV1-030` — Presupuesto estimado EUR/USD/COP que coincide con los fixtures.
 
-**Pasos:** D3 controla un subárbol SVG aislado; Angular controla el host y limpia listeners, observers y transiciones (DestroyRef) → TopoJSON/world-atlas con licencias verificadas → proyecciones y gestos con fallback ante fallos de recursos → países, ciudades y pins vía casos de uso → rutas y ruta activa → grupos y orígenes → Nominatim como **puerto de salida** (rate limit, atribución, cache, fallback) → presupuesto → pruebas de paridad visual y funcional y de rendimiento.
+**Pasos:** D3 controla un subárbol SVG aislado; Angular controla el host y limpia listeners, observers y transiciones (DestroyRef) → TopoJSON/world-atlas con licencias verificadas → proyecciones y gestos con fallback ante fallos de recursos → países, ciudades y pins vía casos de uso → rutas, ruta en edición y ruta de agenda → grupos y orígenes → Nominatim como **puerto de salida** (rate limit, atribución, cache, fallback) → presupuesto → pruebas de paridad visual y funcional y de rendimiento.
 **Fuera de alcance:** cambiar el motor de mapas sin spike + ADR; más de 3 rutas; llamar a Nominatim desde el dominio.
 **DoD:** el mapa se desmonta limpio; rutas y selección consistentes; presupuesto igual a los fixtures; atribución visible.
 **Marca:** marcadores origen/destino/parada y leyenda en `traveler-by-serbaros-marca/ui/mapa/`.
 
 ### S05 — Reservas y agenda (V1 · F5)
 
-**Objetivo:** reservas, aprobaciones y agenda ligadas a la ruta activa.
+**Objetivo:** reservas, aprobaciones y agenda ligadas a la ruta de agenda.
 
 **Historias:**
 
@@ -468,9 +468,9 @@ Entrega: resumen, archivos, comandos, pruebas ejecutadas (con evidencia), decisi
 - `TV1-033` — Calendario día/semana/mes, entradas y valoraciones (candidatos: Zard Calendar y Date Picker).
 - `TV1-034` — Fotos, compresión y lightbox, con límites y manejo de fallos.
 
-**Pasos:** modelar estados y transiciones → casos de uso aprobar/rechazar/checklist → reservas con costes → la ruta activa gobierna las vistas → agenda → fechas y zonas horarias explícitas → fotos vía el puerto FileStorage → tests de transiciones, fechas límite, ruta alternativa, offline y accesibilidad.
+**Pasos:** modelar estados y transiciones → casos de uso aprobar/rechazar/checklist → reservas con costes → la ruta de agenda gobierna las vistas → agenda → fechas y zonas horarias explícitas → fotos vía el puerto FileStorage → tests de transiciones, fechas límite, ruta alternativa, offline y accesibilidad.
 **Fuera de alcance:** S3 y push.
-**DoD:** estados válidos; costes reconciliados; agenda coherente con la ruta activa; errores de fotos recuperables.
+**DoD:** estados válidos; costes reconciliados; agenda coherente con la ruta de agenda; errores de fotos recuperables.
 
 ### S06 — Finanzas, liquidaciones e informes (V1 · F6)
 
