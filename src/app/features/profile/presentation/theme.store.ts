@@ -1,0 +1,39 @@
+import { DOCUMENT, inject, Injectable, signal } from '@angular/core';
+import { GetThemeQuery } from '../application/get-theme.query';
+import { SetTheme } from '../application/set-theme.use-case';
+import { toggleTheme, type ThemeName } from '../domain/theme';
+
+/**
+ * Estado de UI del tema con Signals. Invoca los casos de uso y refleja el tema en <html>
+ * (data-theme y la clase .dark que usa el variant de Zard). No toca el almacenamiento.
+ */
+@Injectable()
+export class ThemeStore {
+  private readonly document = inject(DOCUMENT);
+  private readonly getTheme = inject(GetThemeQuery);
+  private readonly setTheme = inject(SetTheme);
+
+  private readonly _theme = signal<ThemeName>(this.getTheme.execute());
+  readonly theme = this._theme.asReadonly();
+
+  constructor() {
+    this.apply(this._theme());
+  }
+
+  toggle(): void {
+    this.select(toggleTheme(this._theme()));
+  }
+
+  select(theme: ThemeName): void {
+    // Aunque no se pueda persistir, el tema se aplica en la sesión actual (igual que el legacy).
+    this.setTheme.execute(theme);
+    this._theme.set(theme);
+    this.apply(theme);
+  }
+
+  private apply(theme: ThemeName): void {
+    const root = this.document.documentElement;
+    root.setAttribute('data-theme', theme);
+    root.classList.toggle('dark', theme === 'obsidian');
+  }
+}

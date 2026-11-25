@@ -9,6 +9,27 @@ Repositorio de **Traveler by Serbaros**: la reconstrucción en Angular + Zard UI
 - Seguimiento del plan: https://claude.ai/artifact/L4seNSuQotkWGN9nCkU8ak
 - El material de trabajo y el histórico están en la carpeta local `planning/`, que no está en Git.
 
+## Desarrollo
+
+Requisitos: Node 24 (`.nvmrc`) y npm 11.
+
+```sh
+npm ci                 # dependencias exactas del lockfile
+npm start              # servidor de desarrollo en http://localhost:4200
+npm run verify         # lint, typecheck, arquitectura, casos financieros, tests, build y E2E
+```
+
+| Script | Qué comprueba |
+|---|---|
+| `npm run lint` | ESLint, incluidas las reglas DR-03, DR-12 y DR-13 |
+| `npm run typecheck` | TypeScript strict (app y tests) |
+| `npm run arch` | Límites hexagonales DR-01, 02, 04–11 y ciclos (dependency-cruiser) |
+| `npm run check:cases` | Esquema y suma 0,00 de `docs/testing/casos-financieros-S00.json` |
+| `npm run test:ci` | Tests unitarios, de contrato y de componentes (Vitest) |
+| `npm run e2e` | Playwright contra el build de producción servido con la CSP de ADR-016 (antes, `npm run build` y `npx playwright install chromium`) |
+
+Versiones fijadas: [ADR-021](docs/architecture/decisions/ADR-021-versiones-stack-v1.md). Cómo crear una feature: [plantilla hexagonal](docs/architecture/feature-template.md).
+
 ## Flujo de trabajo
 
 `main` está protegida en local mediante hooks versionados en `.githooks/`:

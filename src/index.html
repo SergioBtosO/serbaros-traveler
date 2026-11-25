@@ -1,11 +1,15 @@
 <!doctype html>
-<html lang="en">
+<html lang="es" data-theme="obsidian" class="dark">
 <head>
   <meta charset="utf-8">
-  <title>SerbarosTraveler</title>
+  <title>Traveler by Serbaros</title>
   <base href="/">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#09090B" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F7F5F0" media="(prefers-color-scheme: light)">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <!-- Tema antes del primer pintado (D-11). Externo para cumplir la CSP script-src 'self' (ADR-016). -->
+  <script src="theme-boot.js"></script>
 </head>
 <body>
   <app-root></app-root>

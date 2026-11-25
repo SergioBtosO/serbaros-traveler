@@ -1,6 +1,8 @@
 @layer ng-icon, theme, base, components, utilities;
 @import 'tailwindcss';
 @import './app/shared/core/css/zard';
+@import './styles/fonts.css';
+@import './styles/traveler-tokens.css';
 @plugin "tailwindcss-animate";
 
 @custom-variant dark (&:is(.dark *));

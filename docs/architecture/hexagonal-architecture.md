@@ -31,6 +31,7 @@ src/app/
                               # CryptoIdGenerator, IndexedDbFileStorage, CanvasImageCompressor,
                               # InProcessEventPublisher, DexieActivityLog, DexieDataEraser
     ui/                       # composiciones de marca sobre Zard (sin lógica de negocio)
+    components/ core/ utils/  # código de Zard copiado por zard-cli (ADR-021): no se edita a mano
   features/
     trips/
       domain/ application/ infrastructure/ presentation/
@@ -210,7 +211,7 @@ Herramienta propuesta: **dependency-cruiser** (reglas y ciclos) más reglas de *
 | infrastructure | Contrato por puerto (la misma batería contra el doble en memoria y contra Dexie con `fake-indexeddb`). ACL legacy con round-trip. Nominatim con HTTP simulado (cola de 1/s, abort, `!ok`) | Fixtures sintéticos sin PII |
 | presentation | TestBed y tests de componente; tests de contrato de `WorldMapRenderer`; teardown del mapa verificado | — |
 | e2e | Playwright: migración desde LocalStorage sembrado, import/restore, offline | — |
-| arquitectura | dependency-cruiser + ESLint en CI | DR-01…DR-14 |
+| arquitectura | dependency-cruiser (`.dependency-cruiser.cjs`) + ESLint (`eslint.config.js`) en CI | DR-01, 02, 04–11 en dependency-cruiser; DR-03, 12, 13 en ESLint; DR-14 en el job de guardarraíles. Plantilla: `feature-template.md` |
 
 ## 11. Errores y logging
 

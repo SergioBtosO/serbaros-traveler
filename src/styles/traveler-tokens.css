@@ -1,0 +1,107 @@
+/*
+ * Tokens de marca Traveler sobre las variables de Zard (manual de marca §5 y §6).
+ * Dos temas: obsidian (oscuro, por defecto, con la clase .dark para el variant de Zard)
+ * y daylight (claro). El tema lo fija el ThemePort de profile (D-11); Zard dark-mode no se usa.
+ */
+@theme inline {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Rubik Variable', 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --color-tr-ink: var(--tr-ink);
+  --color-tr-acc: var(--tr-acc);
+  --color-tr-gold: var(--tr-gold);
+  --color-tr-bg: var(--tr-bg);
+  --color-tr-muted: var(--tr-muted);
+}
+
+:root[data-theme='daylight'] {
+  color-scheme: light;
+  --tr-ink: #16233f;
+  --tr-acc: #0f766e;
+  --tr-gold: #a97a2b;
+  --tr-bg: #f7f5f0;
+  --tr-muted: #57534e;
+
+  --background: var(--tr-bg);
+  --foreground: var(--tr-ink);
+  --card: #ffffff;
+  --card-foreground: var(--tr-ink);
+  --popover: #ffffff;
+  --popover-foreground: var(--tr-ink);
+  --primary: var(--tr-acc);
+  --primary-foreground: #ffffff;
+  --secondary: #ece8df;
+  --secondary-foreground: var(--tr-ink);
+  --muted: #ece8df;
+  --muted-foreground: var(--tr-muted);
+  --accent: #e3efe9;
+  --accent-foreground: var(--tr-ink);
+  --border: #ddd8cc;
+  --input: #ddd8cc;
+  --ring: var(--tr-acc);
+  --sidebar: #fbfaf6;
+  --sidebar-foreground: var(--tr-ink);
+  --sidebar-primary: var(--tr-acc);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #ece8df;
+  --sidebar-accent-foreground: var(--tr-ink);
+  --sidebar-border: #ddd8cc;
+  --sidebar-ring: var(--tr-acc);
+}
+
+:root[data-theme='obsidian'],
+:root.dark {
+  color-scheme: dark;
+  --tr-ink: #f4f1ea;
+  --tr-acc: #2dd4bf;
+  --tr-gold: #e3b865;
+  --tr-bg: #09090b;
+  --tr-muted: #a1a1aa;
+
+  --background: var(--tr-bg);
+  --foreground: var(--tr-ink);
+  --card: #111114;
+  --card-foreground: var(--tr-ink);
+  --popover: #111114;
+  --popover-foreground: var(--tr-ink);
+  --primary: var(--tr-acc);
+  --primary-foreground: #09090b;
+  --secondary: #1c1c21;
+  --secondary-foreground: var(--tr-ink);
+  --muted: #1c1c21;
+  --muted-foreground: var(--tr-muted);
+  --accent: #1c1c21;
+  --accent-foreground: var(--tr-ink);
+  --border: #27272a;
+  --input: #27272a;
+  --ring: var(--tr-acc);
+  --sidebar: #0e0e11;
+  --sidebar-foreground: var(--tr-ink);
+  --sidebar-primary: var(--tr-acc);
+  --sidebar-primary-foreground: #09090b;
+  --sidebar-accent: #1c1c21;
+  --sidebar-accent-foreground: var(--tr-ink);
+  --sidebar-border: #27272a;
+  --sidebar-ring: var(--tr-acc);
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+  }
+  h1,
+  h2,
+  .font-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
