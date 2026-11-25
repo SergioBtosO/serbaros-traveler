@@ -1,0 +1,255 @@
+{
+  "activeTripId": "trip_1803000000000_or01",
+  "trips": [
+    {
+      "id": "trip_1803000000000_or01",
+      "createdAt": "2027-03-10T10:00:00.000Z",
+      "updatedAt": "2027-03-12T10:00:00.000Z",
+      "tripMeta": {
+        "title": "Viaje Ejemplo Huérfano",
+        "startDate": "2027-07-01",
+        "endDate": "2027-07-04",
+        "membersMin": 2,
+        "membersMax": 3,
+        "baseCurrency": "EUR",
+        "coverImage": "",
+        "estimatedBudget": {
+          "scope": "group",
+          "amount": 1500,
+          "currency": "EUR"
+        },
+        "travelers": [
+          {
+            "id": "trv_1803000100000_k1aa",
+            "name": "Viajera Ejemplo 1",
+            "birthDate": "",
+            "document": "",
+            "city": "",
+            "country": "",
+            "phone": "",
+            "email": "",
+            "role": "Organizador",
+            "status": "confirmed",
+            "color": "#22d3ee",
+            "viajeroId": "",
+            "livesIn": "",
+            "originCity": "",
+            "joinCity": "",
+            "leaveCity": "",
+            "returnTo": "",
+            "arrivalMode": "",
+            "departureMode": ""
+          },
+          {
+            "id": "trv_1803000200000_k2bb",
+            "name": "Viajero Ejemplo 2",
+            "birthDate": "",
+            "document": "",
+            "city": "",
+            "country": "",
+            "phone": "",
+            "email": "",
+            "role": "Viajero",
+            "status": "confirmed",
+            "color": "#fbbf24",
+            "viajeroId": "",
+            "livesIn": "",
+            "originCity": "",
+            "joinCity": "",
+            "leaveCity": "",
+            "returnTo": "",
+            "arrivalMode": "",
+            "departureMode": ""
+          }
+        ],
+        "origins": [],
+        "memberFieldsConfig": {
+          "birthDate": "optional",
+          "document": "optional",
+          "city": "optional",
+          "country": "optional",
+          "phone": "optional",
+          "email": "optional"
+        }
+      },
+      "selectedCountries": {},
+      "pinnedCities": [
+        {
+          "id": "stop_1803000300000_at001",
+          "name": "Atenas",
+          "countryEs": "Grecia",
+          "countryEn": "Greece",
+          "lat": 37.9838,
+          "lon": 23.7275,
+          "color": "#10b981",
+          "category": "visited",
+          "connectFromPrev": true,
+          "transportFromPrev": "plane",
+          "nights": 3
+        }
+      ],
+      "routes": [
+        {
+          "id": "route_1",
+          "name": "Ruta 1",
+          "createdAt": "2027-03-10T10:00:00.000Z",
+          "pinnedCities": [
+            {
+              "id": "stop_1803000300000_at001",
+              "name": "Atenas",
+              "countryEs": "Grecia",
+              "countryEn": "Greece",
+              "lat": 37.9838,
+              "lon": 23.7275,
+              "color": "#10b981",
+              "category": "visited",
+              "connectFromPrev": true,
+              "transportFromPrev": "plane",
+              "nights": 3
+            }
+          ]
+        }
+      ],
+      "agendaRouteId": "route_1",
+      "activeRouteId": "route_1",
+      "showRoutes": true,
+      "routeConfig": {
+        "curveStyle": "arc",
+        "dashStyle": "animated",
+        "width": 2.2,
+        "curvature": 35,
+        "colorMode": "custom",
+        "color": "#38bdf8",
+        "opacity": 0.9,
+        "showArrows": true
+      },
+      "budgetTier": "mid",
+      "budgetCurrency": "EUR",
+      "booking": {
+        "approved": true,
+        "routeApproved": true,
+        "budgetApproved": true,
+        "membersConfirmed": true,
+        "items": [
+          {
+            "id": "bki_1803001000000_or01",
+            "sourceId": "lodging_stop_1803000300000_at001",
+            "routeStopId": "stop_1803000300000_at001",
+            "category": "lodging",
+            "title": "Alojamiento en Atenas (3 noches)",
+            "location": "Atenas, Grecia",
+            "code": "TEST06",
+            "startDate": "2027-07-01",
+            "endDate": "2027-07-04",
+            "status": "paid",
+            "cost": 450,
+            "currency": "EUR",
+            "payerId": "trv_1803000900000_gone",
+            "participantIds": [
+              "trv_1803000100000_k1aa",
+              "trv_1803000200000_k2bb",
+              "trv_1803000900000_gone"
+            ],
+            "autoParticipants": true,
+            "url": "",
+            "notes": "Pagado por un integrante ya eliminado"
+          },
+          {
+            "id": "bki_1803001100000_or02",
+            "category": "food",
+            "status": "reserved",
+            "title": "Comida de ejemplo",
+            "location": "Atenas",
+            "code": "",
+            "startDate": "2027-07-02",
+            "endDate": "",
+            "cost": 60,
+            "currency": "EUR",
+            "payerId": "trv_1803000100000_k1aa",
+            "participantIds": [
+              "trv_1803000900000_gone"
+            ],
+            "url": "",
+            "notes": ""
+          }
+        ],
+        "payments": [
+          {
+            "id": "pay_1803002000000_or01",
+            "fromId": "trv_1803000200000_k2bb",
+            "toId": "trv_1803000900000_gone",
+            "amount": 100,
+            "currency": "EUR",
+            "type": "partial",
+            "date": "2027-07-05",
+            "method": "Efectivo",
+            "notes": "",
+            "receiptName": "",
+            "receiptDataUrl": ""
+          }
+        ],
+        "fund": {
+          "closed": true,
+          "contributions": [
+            {
+              "id": "fc_1803003000000_or01",
+              "memberId": "trv_1803000900000_gone",
+              "amount": 80,
+              "currency": "EUR",
+              "date": "2027-06-20",
+              "method": "Tarjeta",
+              "notes": ""
+            }
+          ]
+        },
+        "subgroups": [
+          {
+            "id": "sg_1803004000000_or01",
+            "name": "Habitación Ejemplo",
+            "types": [
+              "Habitación"
+            ],
+            "memberIds": [
+              "trv_1803000100000_k1aa",
+              "trv_1803000900000_gone"
+            ]
+          }
+        ],
+        "checklist": [
+          {
+            "id": "chk_1",
+            "text": "Verificar vigencia de pasaportes y visados",
+            "done": false
+          },
+          {
+            "id": "chk_2",
+            "text": "Contratar seguro médico de viaje",
+            "done": false
+          },
+          {
+            "id": "chk_3",
+            "text": "Activar eSIM / roaming internacional",
+            "done": false
+          },
+          {
+            "id": "chk_4",
+            "text": "Confirmar equipaje permitido en vuelos y trenes",
+            "done": false
+          }
+        ]
+      },
+      "agenda": {
+        "entries": [],
+        "meta": {}
+      },
+      "history": [
+        {
+          "id": "hist_1803005000000_o01",
+          "ts": "2027-03-12T10:00:00.000Z",
+          "category": "member",
+          "message": "Integrante eliminado: Viajero Ejemplo 3"
+        }
+      ]
+    }
+  ]
+}

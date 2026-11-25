@@ -1,0 +1,535 @@
+{
+  "meta": {
+    "task": "TV1-004",
+    "sprint": "S00",
+    "date": "2026-11-25",
+    "status": "Propuesta pendiente de aprobación del PO",
+    "legacySource": "legacy/index.html (SHA-256 5279957d444f335b423baef5505614f165c748113024bbb80c02faf40b228001)",
+    "decisions": ["D-01", "D-02", "D-03", "D-04"],
+    "conventions": {
+      "rates": { "EUR": 1, "USD": 1.08, "COP": 4650, "source": "CURRENCY_RATES l. 5435" },
+      "people": "Persona A, B, C, D = ids A, B, C, D. El orden de alta es el orden de la lista travelers.",
+      "legacyNumbers": "Valores internos del legacy en coma flotante (EUR), escritos con 4 decimales. 'display' = entero que muestra la UI (Math.round en la moneda de presupuesto, l. 5985).",
+      "v1Numbers": "Importes V1 como cadenas decimales exactas con 2 decimales y su moneda (Money en unidades menores, ADR-018).",
+      "v1Rounding": "R1 Money escala 2; R2 conversión half-even a céntimos, una sola vez por importe; R3 reparto: céntimo sobrante uno a uno en orden de alta; R4 devolución del fondo por mayor resto, empates en orden de alta; R5 porcentajes enteros half-up; R6 tolerancia 0.50 EUR (paridad).",
+      "netSign": "net > 0: le deben; net < 0: debe."
+    }
+  },
+  "cases": [
+    {
+      "id": "PRE-01",
+      "title": "Presupuesto estimado: comida por noche (legacy) frente a por día (D-02) y estilo de presupuesto",
+      "rules": ["RN-33", "RN-34", "RN-35"],
+      "decisions": ["D-02"],
+      "input": {
+        "trip": { "budgetCurrency": "EUR", "budgetTier": "mid" },
+        "route": [
+          { "id": "S0", "name": "Ciudad A", "countryEs": "País Sintético", "nights": 0 },
+          { "id": "S1", "name": "Ciudad B", "countryEs": "País Sintético", "nights": 3, "connectFromPrev": true, "transportFromPrev": "train", "customLegCostEur": 60 },
+          { "id": "S2", "name": "Ciudad C", "countryEs": "País Sintético", "nights": 2, "connectFromPrev": false }
+        ],
+        "variant": { "budgetTier": "comfort" },
+        "ratesUsed": "Ciudades y país fuera de las tablas: COUNTRY_NIGHTLY_FALLBACK_EUR.default (l. 5398–5410): mid 77/38, comfort 148/67 EUR por persona"
+      },
+      "legacy": {
+        "mid": { "totalNights": 5, "daysShown": 5, "lodgingEur": 385, "foodEur": 190, "transportEur": 60, "perPersonEur": 635, "avgFoodPerDay": 38 },
+        "comfort": { "lodgingEur": 740, "foodEur": 335, "transportEur": 60, "perPersonEur": 1135 },
+        "evidence": ["l. 6018 totalFoodEur += nights * foodRateEur", "l. 7046 budget-sum-days = totalNights", "l. 5880–5885 customLegCostEur no se multiplica por el estilo"]
+      },
+      "v1Expected": {
+        "mid": { "totalNights": 5, "days": 6, "lodging": "385.00 EUR", "food": "228.00 EUR", "transport": "60.00 EUR", "perPerson": "673.00 EUR" },
+        "comfort": { "lodging": "740.00 EUR", "food": "402.00 EUR", "transport": "60.00 EUR", "perPerson": "1202.00 EUR" }
+      },
+      "difference": "La comida sube un día: +38.00 EUR (mid) y +67.00 EUR (comfort) por persona.",
+      "notes": "Todas las paradas usan la misma tarifa de comida, así que el día extra no depende de la parada. Con tarifas distintas por parada, el V1 está pendiente del PO: ¿en qué parada cae el día extra (noches + 1)? ¿Y un viaje de 0 noches cuenta 1 día? La tarifa personalizada de tramo no aplica el multiplicador de estilo (paridad)."
+    },
+    {
+      "id": "PRE-02",
+      "title": "Conversión EUR/USD/COP con tasas fijas y tarifas personalizadas introducidas en COP",
+      "rules": ["RN-04", "RN-33", "RN-34"],
+      "decisions": ["D-02", "ADR-018"],
+      "input": {
+        "trip": { "budgetCurrency": "COP", "budgetTier": "mid" },
+        "route": [ { "id": "S0", "name": "Ciudad A", "countryEs": "País Sintético", "nights": 3 } ],
+        "userTyped": { "lodgingPerNight": "100000 COP", "foodPerDay": "50000 COP" }
+      },
+      "legacy": {
+        "stored": { "customLodgingCostEur": 22, "customFoodCostEur": 11 },
+        "storedCalc": ["Math.round(100000 / 4650) = Math.round(21.5054) = 22", "Math.round(50000 / 4650) = Math.round(10.7527) = 11"],
+        "inputRedisplay": { "lodging": 102300, "food": 51150, "currency": "COP" },
+        "perPersonEur": 99,
+        "display": { "COP": 460350, "USD": 107, "EUR": 99 },
+        "evidence": ["l. 5999–6002 convertDisplayNumberToEur redondea a EUR entero", "l. 7193, 7207", "l. 5994 convertEurToDisplayNumber", "l. 5985 formatCurrencyFromEur"]
+      },
+      "v1Expected": {
+        "stored": { "customLodging": "100000.00 COP", "customFood": "50000.00 COP" },
+        "lodging": "300000.00 COP",
+        "food": "200000.00 COP",
+        "perPerson": "500000.00 COP",
+        "equivalents": { "EUR": "107.53", "USD": "116.13" },
+        "withoutD02": { "perPerson": "450000.00 COP", "EUR": "96.77", "USD": "104.52" }
+      },
+      "difference": "Legacy 460 350 COP por persona; V1 500 000 COP (450 000 COP sin D-02). En el legacy la tarifa de 100 000 COP se convierte en 102 300 COP al volver a mostrarse.",
+      "notes": "Propuesta V1 (ADR-018): la tarifa personalizada se guarda en la moneda en que se escribe. Se multiplica en esa moneda y se convierte una sola vez, con half-even a céntimos: 500000/4650 = 107.526881 → 107.53 EUR; ×1.08 = 116.129032 → 116.13 USD. Sin D-02: 450000/4650 = 96.774194 → 96.77 EUR; 96.774194×1.08 = 104.516129 → 104.52 USD. Hay que aprobar que la tarifa se guarde en la moneda original."
+    },
+    {
+      "id": "PRE-03",
+      "title": "Meta de presupuesto por grupo y por persona",
+      "rules": ["RN-06", "RN-36"],
+      "decisions": ["D-01", "D-02"],
+      "input": {
+        "trip": { "membersMin": 2, "membersMax": 6, "budgetCurrency": "EUR", "budgetTier": "mid" },
+        "route": "La de PRE-01 (mid)",
+        "travelers": [
+          { "id": "A", "name": "Persona A", "status": "confirmed" },
+          { "id": "B", "name": "Persona B", "status": "confirmed" },
+          { "id": "C", "name": "Persona C", "status": "confirmed" },
+          { "id": "D", "name": "Persona D", "status": "pending" }
+        ],
+        "goalGroup": { "scope": "group", "amount": 3240, "currency": "USD" },
+        "goalPerson": { "scope": "person", "amount": 650, "currency": "EUR" }
+      },
+      "legacy": {
+        "group": { "headcount": 6, "headcountSource": "membersMax", "label": "Meta del grupo (6 pers.)", "actualEur": 3810, "targetEur": 3000, "pct": 127, "message": "Excede tu meta estimada por 810", "bar": "rose" },
+        "person": { "actualEur": 635, "targetEur": 650, "pct": 98, "message": "Disponible dentro de tu meta: 15", "bar": "amber" },
+        "groupTotalCard": { "headcount": 3, "label": "Total grupo (3 confirmados)", "valueEur": 1905 },
+        "evidence": ["l. 8339–8340 maxM = membersMax || minM", "l. 8357–8359 targetEur = amount / rate; actualEur = grandTotal × maxM", "l. 8410–8416 tarjeta Total grupo con confirmados"]
+      },
+      "v1Expected": {
+        "group": { "headcount": 3, "headcountSource": "HeadcountPolicy (confirmados)", "actual": "2019.00 EUR", "target": "3000.00 EUR", "pct": 67, "available": "981.00 EUR" },
+        "person": { "actual": "673.00 EUR", "target": "650.00 EUR", "pct": 104, "exceeds": "23.00 EUR" },
+        "groupTotalCard": { "headcount": 3, "value": "2019.00 EUR" }
+      },
+      "difference": "La meta de grupo pasa de 6 personas (máximo) a 3 (confirmados): de 127 % excedido a 67 %. La meta por persona pasa de 98 % a 104 % por D-02.",
+      "notes": "En el legacy la tarjeta 'Total grupo' (3 personas) y la meta de grupo (6) usan cifras de personas distintas en la misma pantalla. Con D-01, V1 usa una sola cifra."
+    },
+    {
+      "id": "PER-01",
+      "title": "Personas efectivas en Dashboard, Presupuesto, Reservas, meta de grupo y Balance",
+      "rules": ["RN-36", "RN-06", "RN-41", "RN-53"],
+      "decisions": ["D-01"],
+      "input": {
+        "trip": { "membersMin": 2, "membersMax": 5, "budgetCurrency": "EUR" },
+        "route": [ { "id": "S0", "name": "Ciudad A", "countryEs": "País Sintético", "nights": 2, "customLodgingCostEur": 50, "customFoodCostEur": 0 } ],
+        "perPersonEstimateEur": 100,
+        "scenarios": {
+          "a": [ { "id": "A", "status": "confirmed" }, { "id": "B", "status": "pending" }, { "id": "C", "status": "pending" } ],
+          "b": [ { "id": "A", "status": "pending" }, { "id": "B", "status": "pending" }, { "id": "C", "status": "pending" } ],
+          "c": []
+        }
+      },
+      "legacy": {
+        "a": { "dashboard": 1, "budgetGroupCard": 1, "bookingEstimate": 1, "groupGoal": 5, "balanceSplit": 3, "groupEstimateEur": 100, "groupGoalActualEur": 500 },
+        "b": { "dashboard": 3, "budgetGroupCard": 3, "bookingEstimate": 3, "groupGoal": 5, "balanceSplit": 3, "groupEstimateEur": 300, "groupGoalActualEur": 500 },
+        "c": { "dashboard": 2, "budgetGroupCard": 2, "bookingEstimate": 2, "groupGoal": 5, "balanceSplit": "sin saldos (no hay integrantes)", "groupEstimateEur": 200, "groupGoalActualEur": 500 },
+        "evidence": ["Dashboard l. 8677 y l. 9095", "Presupuesto l. 8410", "Reservas l. 9671 y l. 10012", "meta l. 8340 y l. 8358", "Balance l. 10316–10317 (reparto entre participantes o todos los registrados)", "l. 10431: effPeople del Balance se declara pero no se usa"]
+      },
+      "v1Expected": {
+        "a": { "headcount": 1, "groupGoal": 1, "balanceSplit": 3, "groupEstimate": "100.00 EUR", "groupGoalActual": "100.00 EUR" },
+        "b": { "headcount": 3, "groupGoal": 3, "balanceSplit": 3, "groupEstimate": "300.00 EUR", "groupGoalActual": "300.00 EUR" },
+        "c": { "headcount": 2, "groupGoal": 2, "balanceSplit": "sin saldos", "groupEstimate": "200.00 EUR", "groupGoalActual": "200.00 EUR" }
+      },
+      "difference": "Solo cambia la meta de grupo, que deja de usar membersMax (5) y pasa a la HeadcountPolicy.",
+      "notes": "El Balance reparte entre los registrados en ambos casos (D-01 lo confirma). La generación de reservas usa otra variante: confirmados presentes → presentes → mínimo (l. 9497–9500). Ver RES-02."
+    },
+    {
+      "id": "RES-01",
+      "title": "Estados de reserva (pendiente/reservado/pagado) y su efecto en el Balance",
+      "rules": ["RN-43", "RN-44", "RN-53", "RN-54"],
+      "decisions": ["D-03"],
+      "input": {
+        "trip": { "budgetCurrency": "EUR" },
+        "travelers": [ { "id": "A", "status": "confirmed" }, { "id": "B", "status": "confirmed" }, { "id": "C", "status": "confirmed" } ],
+        "items": [
+          { "id": "I1", "category": "lodging", "status": "paid", "cost": 300.00, "currency": "EUR", "payerId": "A", "participantIds": ["A", "B", "C"] },
+          { "id": "I2", "category": "transport", "status": "reserved", "cost": 100.00, "currency": "EUR", "payerId": "B", "participantIds": ["A", "B", "C"] },
+          { "id": "I3", "category": "activity", "status": "pending", "cost": 50.00, "currency": "EUR", "payerId": "C", "participantIds": ["A", "B", "C"] }
+        ]
+      },
+      "legacy": {
+        "bookingStats": { "progressPct": 67, "done": 2, "total": 3, "realTotalEur": 450, "paidTotalEur": 300 },
+        "balanceTotalEur": 450,
+        "shareEach": 150,
+        "net": { "A": 150, "B": -50, "C": -100 },
+        "simplifiedTransfers": [ { "from": "C", "to": "A", "eur": 100 }, { "from": "B", "to": "A", "eur": 50 } ],
+        "evidence": ["l. 10301–10304: todas las partidas suman, sin filtrar por status", "l. 9587–9600 computeBookingStats"]
+      },
+      "v1Expected": {
+        "bookingStats": { "progressPct": 67, "done": 2, "total": 3 },
+        "balanceReal": "400.00 EUR",
+        "balanceForecast": "50.00 EUR",
+        "shares": { "A": "133.34", "B": "133.33", "C": "133.33" },
+        "net": { "A": "166.66", "B": "-33.33", "C": "-133.33" },
+        "simplifiedTransfers": [ { "from": "C", "to": "A", "amount": "133.33 EUR" }, { "from": "B", "to": "A", "amount": "33.33 EUR" } ]
+      },
+      "difference": "La reserva pendiente I3 (50 EUR) sale de los saldos y se muestra como gasto previsto. Los saldos y las transferencias cambian.",
+      "notes": "En el legacy los saldos en coma flotante equivalen a 150/−50/−100 (exactos). El V1 aplica R3: el céntimo sobrante de 400/3 va a A, el primero en orden de alta. Pregunta para el PO: el KPI 'Real' de Reservas (realTotalEur, l. 9737), ¿también debe excluir las pendientes?"
+    },
+    {
+      "id": "RES-02",
+      "title": "Reserva generada desde la ruta con un integrante pendiente presente (coste frente a reparto)",
+      "rules": ["RN-36", "RN-41", "RN-42", "RN-53"],
+      "decisions": ["D-01", "ADR-018"],
+      "input": {
+        "trip": { "budgetCurrency": "EUR", "budgetTier": "mid" },
+        "travelers": [ { "id": "A", "status": "confirmed" }, { "id": "B", "status": "confirmed" }, { "id": "C", "status": "pending" } ],
+        "route": [ { "id": "S0", "name": "Ciudad A", "countryEs": "País Sintético", "nights": 2, "customLodgingCostEur": 45 } ],
+        "action": "Aprobar y sincronizar la ruta; después A marca la reserva de alojamiento como 'paid'.",
+        "variant": { "budgetCurrency": "USD" }
+      },
+      "legacy": {
+        "EUR": { "itemCost": 180, "itemCurrency": "EUR", "effCount": 2, "participants": ["A", "B", "C"], "payer": "A", "shareEach": 60, "net": { "A": 120, "B": -60, "C": -60 } },
+        "USD": { "itemCost": 194, "itemCurrency": "USD", "itemCostCalc": "Math.round(180 × 1.08 = 194.4) = 194", "itemEur": 179.6296, "shareEachEur": 59.8765, "net": { "A": 119.7531, "B": -59.8765, "C": -59.8765 }, "displayUSD": { "A": 129, "B": -65, "C": -65 } },
+        "evidence": ["l. 9497–9500 effCount: confirmados presentes → presentes → mínimo", "l. 9518 coste = convertEurToDisplayNumber(est × effCount) redondeado a entero", "l. 9521 participantes = todos los presentes", "l. 9496 pagador por defecto = primer integrante"]
+      },
+      "v1Expected": {
+        "EUR": { "itemCost": "180.00 EUR", "participants": ["A", "B", "C"], "net": { "A": "120.00", "B": "-60.00", "C": "-60.00" } },
+        "USD": { "itemCost": "194.40 USD", "itemEur": "180.00", "net": { "A": "120.00", "B": "-60.00", "C": "-60.00" }, "displayUSD": { "A": "129.60", "B": "-64.80", "C": "-64.80" } }
+      },
+      "difference": "En EUR la regla no cambia. En USD el V1 no redondea el coste generado a entero (ADR-018): 194.40 USD frente a 194 USD.",
+      "notes": "Paridad de regla, pero hay una incoherencia que debe decidir el PO: el coste se calcula para los 2 confirmados presentes, mientras que el reparto incluye a C (pendiente). C carga con 60 de un coste que no lo contaba a él. ¿C participa en el reparto? ¿O el coste se calcula con los 3 presentes (270)?"
+    },
+    {
+      "id": "BAL-01",
+      "title": "Reparto a partes iguales, participantes parciales, pagador que no participa; liquidación simplificada frente a uno a uno",
+      "rules": ["RN-53", "RN-57", "RN-58"],
+      "decisions": [],
+      "input": {
+        "trip": { "budgetCurrency": "EUR" },
+        "travelers": [ { "id": "A" }, { "id": "B" }, { "id": "C" }, { "id": "D" } ],
+        "items": [
+          { "id": "G1", "title": "Cena", "status": "reserved", "cost": 100.00, "currency": "EUR", "payerId": "A", "participantIds": ["A", "B", "C"], "participantsManual": true },
+          { "id": "G2", "title": "Taxi", "status": "reserved", "cost": 25.00, "currency": "EUR", "payerId": "D", "participantIds": ["A", "B"], "participantsManual": true },
+          { "id": "G3", "title": "Museo", "status": "reserved", "cost": 10.00, "currency": "EUR", "payerId": "B", "participantIds": ["A", "B", "C", "D"] }
+        ]
+      },
+      "legacy": {
+        "paid": { "A": 100, "B": 10, "C": 0, "D": 25 },
+        "share": { "A": 48.3333, "B": 48.3333, "C": 35.8333, "D": 2.5 },
+        "net": { "A": 51.6667, "B": -38.3333, "C": -35.8333, "D": 22.5 },
+        "netDisplay": { "A": 52, "B": -38, "C": -36, "D": 23 },
+        "simplifiedTransfers": [ { "from": "B", "to": "A", "eur": 38.3333 }, { "from": "C", "to": "A", "eur": 13.3333 }, { "from": "C", "to": "D", "eur": 22.5 } ],
+        "totalPendingEur": 74.1667,
+        "pairwiseTransfers": [ { "from": "B", "to": "A", "eur": 30.8333 }, { "from": "C", "to": "A", "eur": 33.3333 }, { "from": "A", "to": "D", "eur": 12.5 }, { "from": "C", "to": "B", "eur": 2.5 }, { "from": "B", "to": "D", "eur": 10 } ],
+        "evidence": ["l. 10313–10320 reparto", "l. 10344–10364 greedy (orden descendente; empates en orden de alta, sort estable)", "l. 10367–10394 uno a uno por pares en orden de alta", "Math.round(22.5) = 23"]
+      },
+      "v1Expected": {
+        "shares": { "A": "48.34", "B": "48.33", "C": "35.83", "D": "2.50" },
+        "net": { "A": "51.66", "B": "-38.33", "C": "-35.83", "D": "22.50" },
+        "simplifiedTransfers": [ { "from": "B", "to": "A", "amount": "38.33 EUR" }, { "from": "C", "to": "A", "amount": "13.33 EUR" }, { "from": "C", "to": "D", "amount": "22.50 EUR" } ],
+        "totalPending": "74.16 EUR",
+        "pairwiseTransfers": [ { "from": "B", "to": "A", "amount": "30.83 EUR" }, { "from": "C", "to": "A", "amount": "33.33 EUR" }, { "from": "A", "to": "D", "amount": "12.50 EUR" }, { "from": "C", "to": "B", "amount": "2.50 EUR" }, { "from": "B", "to": "D", "amount": "10.00 EUR" } ]
+      },
+      "difference": "No cambia ninguna regla. Solo cambia la precisión: el céntimo de 100/3 va a A (R3), y el V1 da 51.66 frente a 51.6667 del legacy.",
+      "notes": "La liquidación simplificada son 3 transferencias y el uno a uno son 5. La suma de saldos es 0 en ambos. D no participa en G2, que paga él: cobra el 100 % y no se le imputa cuota."
+    },
+    {
+      "id": "BAL-02",
+      "title": "Pagos registrados, umbral de 0,50 € y pago 'total' redondeado a entero",
+      "rules": ["RN-57", "RN-58", "RN-59", "RN-60"],
+      "decisions": ["ADR-018"],
+      "input": {
+        "trip": { "budgetCurrency": "EUR" },
+        "travelers": [ { "id": "A" }, { "id": "B" }, { "id": "C" } ],
+        "items": [ { "id": "G1", "status": "paid", "cost": 100.00, "currency": "EUR", "payerId": "A", "participantIds": ["A", "B", "C"] } ],
+        "steps": [
+          "1. Sin pagos",
+          "2. B paga a A con el tipo 'total' (importe pre-rellenado)",
+          "3. C paga a A con el tipo 'total' (importe pre-rellenado)"
+        ]
+      },
+      "legacy": {
+        "step1": { "net": { "A": 66.6667, "B": -33.3333, "C": -33.3333 }, "transfers": [ { "from": "B", "to": "A", "eur": 33.3333 }, { "from": "C", "to": "A", "eur": 33.3333 } ] },
+        "step2": { "prefill": 33, "prefillCalc": "convertEurToDisplayNumber(33.3333) = 33 (l. 10927)", "net": { "A": 33.6667, "B": -0.3333, "C": -33.3333 }, "transfers": [ { "from": "C", "to": "A", "eur": 33.3333 } ] },
+        "step3": { "prefill": 33, "net": { "A": 0.6667, "B": -0.3333, "C": -0.3333 }, "transfers": [], "totalPendingEur": 0, "settledBanner": true, "memberPillA": "Le deben 1 (0.6667 >= 0.5)" },
+        "evidence": ["l. 10325–10339 pagos y neto", "l. 10344–10345 umbral 0.5", "l. 10466 banner", "l. 10474–10485 píldora por integrante"]
+      },
+      "v1Expected": {
+        "step1": { "net": { "A": "66.66", "B": "-33.33", "C": "-33.33" }, "transfers": [ { "from": "B", "to": "A", "amount": "33.33 EUR" }, { "from": "C", "to": "A", "amount": "33.33 EUR" } ] },
+        "step2": { "prefill": "33.33 EUR", "net": { "A": "33.33", "B": "0.00", "C": "-33.33" } },
+        "step3": { "prefill": "33.33 EUR", "net": { "A": "0.00", "B": "0.00", "C": "0.00" }, "transfers": [], "settledBanner": true, "memberPillA": "Saldado" }
+      },
+      "difference": "En el legacy quedan residuos de 0.33 y 0.67 €, y A aparece con 'Le deben 1' a la vez que el banner dice '¡Cuentas saldadas!'. En V1 los saldos quedan exactamente en 0.",
+      "notes": "Incoherencia del legacy: el banner mira el pendiente de las transferencias, que excluye importes por debajo de 0.5, mientras que la píldora de A usa netEur ≥ 0.5. El V1 mantiene la tolerancia de 0.50 (paridad), pero con céntimos exactos no quedan residuos."
+    },
+    {
+      "id": "BAL-03",
+      "title": "Gastos y pagos en varias monedas (EUR + COP) con presupuesto en COP",
+      "rules": ["RN-04", "RN-53", "RN-60"],
+      "decisions": ["ADR-018"],
+      "input": {
+        "trip": { "budgetCurrency": "COP" },
+        "travelers": [ { "id": "A" }, { "id": "B" } ],
+        "items": [
+          { "id": "G1", "status": "paid", "cost": 150.00, "currency": "EUR", "payerId": "A", "participantIds": ["A", "B"] },
+          { "id": "G2", "status": "paid", "cost": 100000, "currency": "COP", "payerId": "B", "participantIds": ["A", "B"] }
+        ],
+        "then": "B registra un pago 'total' a A con el importe pre-rellenado (moneda COP)"
+      },
+      "legacy": {
+        "G2Eur": 21.5054,
+        "net": { "A": 64.2473, "B": -64.2473 },
+        "transfer": { "from": "B", "to": "A", "eur": 64.2473, "displayCOP": 298750 },
+        "paymentPrefill": "298750 COP",
+        "afterPayment": { "net": { "A": 0, "B": 0 }, "settledBanner": true },
+        "evidence": ["l. 9483–9487 getBookingCostEur = cost / rate, sin redondeo", "l. 10214–10218 getAmountInEur", "l. 10975 el pago se guarda en la moneda vigente"]
+      },
+      "v1Expected": {
+        "G2Eur": "21.51",
+        "G2EurCalc": "100000 / 4650 = 21.505376 → 21.51 (R2)",
+        "shares": { "G1": { "A": "75.00", "B": "75.00" }, "G2": { "A": "10.76", "B": "10.75" } },
+        "net": { "A": "64.24", "B": "-64.24" },
+        "transfer": { "from": "B", "to": "A", "amount": "64.24 EUR", "displayCOP": "298716.00" },
+        "paymentPrefill": "298716.00 COP",
+        "afterPayment": { "net": { "A": "0.00", "B": "0.00" }, "settledBanner": true }
+      },
+      "difference": "La transferencia mostrada en COP baja de 298 750 a 298 716, porque el V1 redondea G2 a céntimos de EUR antes de repartir.",
+      "notes": "Hay que aprobar esta diferencia (ADR-018: los cálculos agregados se hacen en EUR). La alternativa, repartir en la moneda original y convertir cada cuota (50 000 COP → 10.75 EUR), descuadra el total del gasto: 21.50 frente a 21.51. Se recomienda convertir primero y repartir después, como aquí."
+    },
+    {
+      "id": "FON-01",
+      "title": "Fondo común con aportes, gastos del fondo con participantes parciales, gasto individual y cierre con sobrante",
+      "rules": ["RN-56", "RN-61", "RN-62"],
+      "decisions": ["D-04"],
+      "input": {
+        "trip": { "budgetCurrency": "EUR" },
+        "travelers": [ { "id": "A" }, { "id": "B" }, { "id": "C" } ],
+        "fund": { "closed": true, "contributions": [ { "memberId": "A", "amount": 100.00, "currency": "EUR" }, { "memberId": "B", "amount": 100.00, "currency": "EUR" }, { "memberId": "C", "amount": 50.00, "currency": "EUR" } ] },
+        "items": [
+          { "id": "F1", "title": "Supermercado", "status": "paid", "cost": 120.00, "currency": "EUR", "payerId": "__fund__", "participantIds": ["A", "B", "C"] },
+          { "id": "F2", "title": "Museo", "status": "paid", "cost": 30.00, "currency": "EUR", "payerId": "__fund__", "participantIds": ["A", "B"], "participantsManual": true },
+          { "id": "G1", "title": "Cena", "status": "paid", "cost": 90.00, "currency": "EUR", "payerId": "A", "participantIds": ["A", "B", "C"] }
+        ]
+      },
+      "legacy": {
+        "totalExpensesEur": 240,
+        "fund": { "contributedEur": 250, "spentEur": 150, "availableEur": 100 },
+        "net": { "A": 60, "B": -30, "C": -30 },
+        "simplifiedTransfers": [ { "from": "B", "to": "A", "eur": 30 }, { "from": "C", "to": "A", "eur": 30 } ],
+        "refund": { "A": { "pct": 40, "eur": 40 }, "B": { "pct": 40, "eur": 40 }, "C": { "pct": 20, "eur": 20 } },
+        "ignoredImbalance": { "A": 5, "B": 5, "C": -10 },
+        "evidence": ["l. 10295–10299 aportes solo a fundContribEur", "l. 10306–10309 gasto del fondo: return sin reparto", "l. 10763–10774 devolución proporcional solo en pantalla, con el fondo cerrado y > 0.5"]
+      },
+      "v1Expected": {
+        "refund": { "A": "40.00", "B": "40.00", "C": "20.00" },
+        "imputedContribution": { "A": "60.00", "B": "60.00", "C": "30.00" },
+        "shares": { "A": "85.00", "B": "85.00", "C": "70.00" },
+        "net": { "A": "65.00", "B": "-25.00", "C": "-40.00" },
+        "simplifiedTransfers": [ { "from": "C", "to": "A", "amount": "40.00 EUR" }, { "from": "B", "to": "A", "amount": "25.00 EUR" } ],
+        "check": "Coste final por persona = lo que pone − lo que recibe. A: 90 + 100 − 40 (devolución) − 65 (transferencias) = 85. B: 100 + 25 − 40 = 85. C: 50 + 40 − 20 = 70. Coincide con la cuota consumida por cada uno."
+      },
+      "difference": "El legacy ignora que C consumió 40 € del fondo y solo aportó 30 € netos; también ignora el museo de A y B. V1: C debe 40 y B debe 25, frente a 30 y 30.",
+      "notes": "Propuesta para evitar el doble conteo (D-04): aporte imputado = aporte − devolución proporcional del sobrante. Saldo = pagado + aporte imputado − cuota (incluidas las cuotas de gastos del fondo) + enviados − recibidos. El sobrante nunca entra en la liquidación entre personas: lo devuelve el propio fondo. Contar el aporte entero como pago y además mostrar la devolución como crédito lo contaría dos veces. La suma de saldos es 0."
+    },
+    {
+      "id": "FON-02",
+      "title": "Fondo sin gastos individuales: el legacy da '¡Cuentas saldadas!' aunque los consumos no cuadran",
+      "rules": ["RN-56", "RN-59", "RN-62"],
+      "decisions": ["D-04"],
+      "input": {
+        "trip": { "budgetCurrency": "EUR" },
+        "travelers": [ { "id": "A" }, { "id": "B" }, { "id": "C" } ],
+        "fund": { "closed": true, "contributions": [ { "memberId": "A", "amount": 60.00, "currency": "EUR" }, { "memberId": "B", "amount": 30.00, "currency": "EUR" }, { "memberId": "C", "amount": 10.00, "currency": "EUR" } ] },
+        "items": [ { "id": "F1", "status": "paid", "cost": 70.00, "currency": "EUR", "payerId": "__fund__", "participantIds": ["A", "B", "C"] } ],
+        "variant": { "fundClosed": false }
+      },
+      "legacy": {
+        "fund": { "contributedEur": 100, "spentEur": 70, "availableEur": 30 },
+        "net": { "A": 0, "B": 0, "C": 0 },
+        "simplifiedTransfers": [],
+        "settledBanner": true,
+        "refundClosed": { "A": { "pct": 60, "eur": 18 }, "B": { "pct": 30, "eur": 9 }, "C": { "pct": 10, "eur": 3 } },
+        "refundOpen": "No se muestra (solo con el fondo cerrado, l. 10760)",
+        "evidence": ["l. 10466 banner con total 70 > 0 y pendiente 0"]
+      },
+      "v1Expected": {
+        "refund": { "A": "18.00", "B": "9.00", "C": "3.00" },
+        "imputedContribution": { "A": "42.00", "B": "21.00", "C": "7.00" },
+        "shares": { "A": "23.34", "B": "23.33", "C": "23.33" },
+        "net": { "A": "18.66", "B": "-2.33", "C": "-16.33" },
+        "simplifiedTransfers": [ { "from": "C", "to": "A", "amount": "16.33 EUR" }, { "from": "B", "to": "A", "amount": "2.33 EUR" } ],
+        "settledBanner": false,
+        "fundOpen": "Mismos saldos; el sobrante (30.00 EUR) se muestra como 'por devolver' con el reparto 18/9/3 (propuesta)"
+      },
+      "difference": "Legacy: todo saldado. V1: C debe 16.33 y B debe 2.33 a A.",
+      "notes": "Hay que confirmar con el PO si con el fondo abierto los saldos ya usan el aporte imputado (liquidación virtual del sobrante) o el aporte completo."
+    },
+    {
+      "id": "FON-03",
+      "title": "Devolución del sobrante en tercios: céntimos y residuo por debajo de la tolerancia",
+      "rules": ["RN-62", "RN-58"],
+      "decisions": ["D-04", "ADR-018"],
+      "input": {
+        "trip": { "budgetCurrency": "EUR" },
+        "travelers": [ { "id": "A" }, { "id": "B" }, { "id": "C" } ],
+        "fund": { "closed": true, "contributions": [ { "memberId": "A", "amount": 100.00, "currency": "EUR" }, { "memberId": "B", "amount": 100.00, "currency": "EUR" }, { "memberId": "C", "amount": 100.00, "currency": "EUR" } ] },
+        "items": [ { "id": "F1", "status": "paid", "cost": 200.00, "currency": "EUR", "payerId": "__fund__", "participantIds": ["A", "B", "C"] } ]
+      },
+      "legacy": {
+        "fund": { "contributedEur": 300, "spentEur": 200, "availableEur": 100 },
+        "refund": { "A": { "pct": 33, "eur": 33.3333, "display": 33 }, "B": { "pct": 33, "eur": 33.3333, "display": 33 }, "C": { "pct": 33, "eur": 33.3333, "display": 33 } },
+        "refundDisplaySum": 99,
+        "net": { "A": 0, "B": 0, "C": 0 },
+        "settledBanner": true
+      },
+      "v1Expected": {
+        "refund": { "A": "33.34", "B": "33.33", "C": "33.33" },
+        "imputedContribution": { "A": "66.66", "B": "66.67", "C": "66.67" },
+        "shares": { "A": "66.67", "B": "66.67", "C": "66.66" },
+        "net": { "A": "-0.01", "B": "0.00", "C": "0.01" },
+        "simplifiedTransfers": [],
+        "settledBanner": true
+      },
+      "difference": "No cambia nada visible: en ambos todo queda saldado. El V1 reparte exactamente 100.00 y deja residuos de ±0.01 por debajo de la tolerancia.",
+      "notes": "El residuo aparece porque el céntimo de la devolución (R4) y los de la cuota (R3) caen en personas distintas. El PO tiene que aceptar este residuo o pedir que el reparto los compense."
+    },
+    {
+      "id": "PRS-01",
+      "title": "Presencia por ruta: una persona se une a mitad de ruta y otra sale antes",
+      "rules": ["RN-18", "RN-41", "RN-42", "RN-53"],
+      "decisions": [],
+      "input": {
+        "trip": { "budgetCurrency": "EUR", "budgetTier": "mid" },
+        "travelers": [
+          { "id": "A", "status": "confirmed" },
+          { "id": "B", "status": "confirmed", "leaveCity": "Ciudad B" },
+          { "id": "C", "status": "confirmed", "joinCity": "Ciudad B" }
+        ],
+        "route": [
+          { "id": "S0", "name": "Ciudad A", "countryEs": "País Sintético", "nights": 2, "customLodgingCostEur": 50 },
+          { "id": "S1", "name": "Ciudad B", "countryEs": "País Sintético", "nights": 2, "customLodgingCostEur": 40, "connectFromPrev": true, "customLegCostEur": 20 },
+          { "id": "S2", "name": "Ciudad C", "countryEs": "País Sintético", "nights": 1, "customLodgingCostEur": 30, "connectFromPrev": true, "customLegCostEur": 25 }
+        ],
+        "action": "Sincronizar la ruta y marcar después las 5 reservas como 'paid' (pagador por defecto: A)"
+      },
+      "legacy": {
+        "spans": { "A": [0, 2], "B": [0, 1], "C": [1, 2] },
+        "generatedItems": [
+          { "sourceId": "lodging_S0", "cost": 200, "participants": ["A", "B"] },
+          { "sourceId": "lodging_S1", "cost": 240, "participants": ["A", "B", "C"] },
+          { "sourceId": "lodging_S2", "cost": 60, "participants": ["A", "C"] },
+          { "sourceId": "transport_S0_S1", "cost": 40, "participants": ["A", "B"] },
+          { "sourceId": "transport_S1_S2", "cost": 50, "participants": ["A", "C"] }
+        ],
+        "total": 590,
+        "shares": { "A": 255, "B": 200, "C": 135 },
+        "net": { "A": 335, "B": -200, "C": -135 },
+        "simplifiedTransfers": [ { "from": "B", "to": "A", "eur": 200 }, { "from": "C", "to": "A", "eur": 135 } ],
+        "estimateGroupEur": 765,
+        "evidence": ["l. 13741–13759 getTravelerSpan (la salida es la última aparición desde la unión)", "l. 13761–13768 atStop/onLeg", "l. 9503–9580 sync", "l. 13828–13840 participantes: automático por presencia"]
+      },
+      "v1Expected": {
+        "generatedItems": "Igual que el legacy (importes .00 EUR)",
+        "shares": { "A": "255.00", "B": "200.00", "C": "135.00" },
+        "net": { "A": "335.00", "B": "-200.00", "C": "-135.00" },
+        "simplifiedTransfers": [ { "from": "B", "to": "A", "amount": "200.00 EUR" }, { "from": "C", "to": "A", "amount": "135.00 EUR" } ]
+      },
+      "difference": "Ninguna, siempre que las reservas estén 'paid' o 'reserved'. Si siguen 'pending', D-03 deja el gasto real en 0 y los 590 € pasan a previsto.",
+      "notes": "El estimado de grupo (255 €/pers × 3 = 765 €) supone que todos hacen la ruta completa, mientras que las reservas generadas suman 590 €. Es paridad: ninguna decisión del PO lo cambia. La presencia se calcula con state.pinnedCities; el V1 debe usar la ruta de agenda (C2)."
+    },
+    {
+      "id": "LIM-01",
+      "title": "Integrante borrado que sigue como pagador y participante (referencias huérfanas)",
+      "rules": ["RN-20", "RN-53", "RN-59"],
+      "decisions": ["F-Q6 (abierta)"],
+      "input": {
+        "trip": { "budgetCurrency": "EUR" },
+        "travelersBeforeDelete": [ { "id": "A" }, { "id": "B" }, { "id": "C" } ],
+        "travelersAfterDelete": [ { "id": "A" }, { "id": "C" } ],
+        "items": [
+          { "id": "G1", "status": "paid", "cost": 90.00, "currency": "EUR", "payerId": "B", "participantIds": ["A", "B", "C"] },
+          { "id": "G2", "status": "paid", "cost": 60.00, "currency": "EUR", "payerId": "A", "participantIds": ["A", "B"], "participantsManual": true }
+        ]
+      },
+      "legacy": {
+        "beforeDelete": { "net": { "A": 0, "B": 30, "C": -30 } },
+        "afterDelete": {
+          "totalExpensesEur": 150,
+          "G1": "Suma al total, pero B no está en statsMap: no se reparte ni se le abona (l. 10310)",
+          "G2Participants": ["A"],
+          "net": { "A": 0, "C": 0 },
+          "simplifiedTransfers": [],
+          "settledBanner": true,
+          "controlListPayerLabel": "Sin pagador"
+        },
+        "evidence": ["l. 9015–9027 borrar sin limpiar referencias", "l. 10310 return si el pagador no existe", "l. 13830–13832 participantes filtrados a integrantes existentes", "l. 10707 etiqueta 'Sin pagador'"]
+      },
+      "v1Expected": {
+        "status": "pendiente PO (F-Q6)",
+        "options": [
+          "a) Impedir el borrado mientras haya referencias (pagador, participante, pagos o aportes)",
+          "b) Baja lógica: el integrante se archiva y sigue en los saldos",
+          "c) Reasignar a otro integrante antes de borrar"
+        ]
+      },
+      "difference": "Pendiente. El legacy pierde la deuda de C con B (30 €) y muestra '¡Cuentas saldadas!'.",
+      "notes": "No se replica sin decisión (domain-model §4.1). Antes del borrado, el caso sirve de control: A 0, B +30, C −30."
+    },
+    {
+      "id": "LIM-02",
+      "title": "Importe 0, gasto sin pagador y pagos o aportes de 0",
+      "rules": ["RN-53", "RN-55", "RN-60", "RN-61"],
+      "decisions": ["D-03"],
+      "input": {
+        "trip": { "budgetCurrency": "EUR" },
+        "travelers": [ { "id": "A" }, { "id": "B" } ],
+        "items": [
+          { "id": "G1", "status": "reserved", "cost": 0, "currency": "EUR", "payerId": "A", "participantIds": ["A", "B"] },
+          { "id": "G2", "status": "reserved", "cost": 20.00, "currency": "EUR", "payerId": "B", "participantIds": ["A", "B"] },
+          { "id": "G3", "status": "reserved", "cost": 30.00, "currency": "EUR", "payerId": "", "participantIds": ["A", "B"] }
+        ],
+        "attempts": [ { "payment": { "from": "A", "to": "B", "amount": 0 } }, { "contribution": { "memberId": "A", "amount": 0 } } ]
+      },
+      "legacy": {
+        "totalExpensesEur": 50,
+        "net": { "A": -10, "B": 10 },
+        "simplifiedTransfers": [ { "from": "A", "to": "B", "eur": 10 } ],
+        "bookingProgress": "3/3 = 100 %",
+        "paymentZero": "Se rechaza en silencio (l. 10967 'if (amount <= 0) return')",
+        "contributionZero": "Se rechaza en silencio (l. 11024)",
+        "evidence": ["l. 10303–10304 suma al total y sale si coste <= 0", "l. 10310 sin pagador: no se reparte"]
+      },
+      "v1Expected": {
+        "totalReal": "50.00 EUR",
+        "net": { "A": "-10.00", "B": "10.00" },
+        "simplifiedTransfers": [ { "from": "A", "to": "B", "amount": "10.00 EUR" } ],
+        "paymentZero": "rechazado (importe > 0)",
+        "contributionZero": "rechazado (importe > 0)"
+      },
+      "difference": "Ninguna en saldos.",
+      "notes": "G3 no tiene pagador: suma al total y no se reparte (RN-55). Se mantiene por paridad. Pregunta para el PO: ¿un gasto sin pagador es gasto real o previsto en D-03?"
+    },
+    {
+      "id": "LIM-03",
+      "title": "Viaje con una sola persona: gasto propio, fondo y pagos",
+      "rules": ["RN-59", "RN-60", "RN-61", "RN-62"],
+      "decisions": ["D-04"],
+      "input": {
+        "trip": { "budgetCurrency": "EUR" },
+        "travelers": [ { "id": "A" } ],
+        "items": [
+          { "id": "G1", "status": "paid", "cost": 50.00, "currency": "EUR", "payerId": "A", "participantIds": ["A"] },
+          { "id": "F1", "status": "paid", "cost": 40.00, "currency": "EUR", "payerId": "__fund__", "participantIds": ["A"] }
+        ],
+        "fund": { "closed": true, "contributions": [ { "memberId": "A", "amount": 100.00, "currency": "EUR" } ] },
+        "attempts": [ { "openPaymentModal": true } ]
+      },
+      "legacy": {
+        "totalExpensesEur": 90,
+        "net": { "A": 0 },
+        "settledBanner": true,
+        "refund": { "A": { "pct": 100, "eur": 60 } },
+        "paymentModal": "Bloqueado: 'Necesitas al menos 2 integrantes...' (l. 10915–10918)"
+      },
+      "v1Expected": {
+        "refund": { "A": "60.00" },
+        "imputedContribution": { "A": "40.00" },
+        "net": { "A": "0.00" },
+        "settledBanner": true,
+        "paymentModal": "bloqueado (necesita 2 integrantes o más)"
+      },
+      "difference": "Ninguna visible: D-04 da el mismo saldo 0.",
+      "notes": "Sirve de control de la fórmula de D-04: 50 + 40 − (50 + 40) = 0."
+    }
+  ]
+}

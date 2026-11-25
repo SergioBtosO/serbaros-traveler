@@ -1,0 +1,10 @@
+{
+  "id": "vjr_1800900000000_ab12",
+  "name": "Viajera Ejemplo 1",
+  "createdAt": "2027-01-25T12:00:00.000Z",
+  "seenNotifications": [
+    "start_trip_1801000000000_qa7x_2027-05-10",
+    "pend_trip_1801000000000_qa7x_2",
+    "trvpend_trip_1801000000000_qa7x_1"
+  ]
+}

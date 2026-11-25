@@ -1,0 +1,58 @@
+# CI base de Traveler (TV1-008, Sprint 0).
+# Aún no hay código Angular: los jobs de build, lint, typecheck, test, boundaries y E2E se añaden en S01 (TV1-014, TVA-004).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  repo-guardrails:
+    name: Guardarraíles del repositorio
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fuente legacy intacta (legacy/SHA256SUMS)
+        working-directory: legacy
+        run: sha256sum -c SHA256SUMS
+
+      - name: Fuente legacy declarada en AGENTS.md
+        run: |
+          expected=$(awk '$2=="index.html"{print $1}' legacy/SHA256SUMS)
+          grep -q "$expected" AGENTS.md || { echo "::error::AGENTS.md no cita el SHA-256 de legacy/index.html ($expected)"; exit 1; }
+
+      - name: Sin archivos que no deben versionarse
+        run: |
+          bad=$(git ls-files | grep -E '^planning/|(^|/)\.env($|\.)|\.keystore$|\.jks$|\.p12$|\.mobileprovision$|(^|/)\.claude/settings\.local\.json$' | grep -v -E '\.env\.example$' || true)
+          if [ -n "$bad" ]; then echo "::error::Archivos prohibidos versionados:"; echo "$bad"; exit 1; fi
+
+      - name: JSON válido (fixtures y casos de prueba)
+        run: |
+          status=0
+          while IFS= read -r f; do
+            python3 -c "import json,sys; json.load(open(sys.argv[1], encoding='utf-8'))" "$f" || { echo "::error file=$f::JSON inválido"; status=1; }
+          done < <(git ls-files 'docs/testing/**/*.json' 'docs/testing/*.json')
+          exit $status
+
+      - name: Sin PII evidente en fixtures y casos de prueba
+        run: |
+          files=$(git ls-files 'docs/testing/**' 'docs/testing/*' || true)
+          [ -z "$files" ] && exit 0
+          # Correos que no sean del dominio reservado example.com/.org/.net
+          emails=$(echo "$files" | xargs grep -n -o -E '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}' 2>/dev/null | grep -v -E '@example\.(com|org|net)$' || true)
+          # DNI/NIE con formato válido fuera de la serie sintética X000000nT
+          dni=$(echo "$files" | xargs grep -n -o -E '\b[0-9XYZ][0-9]{7}[A-Z]\b' 2>/dev/null | grep -v -E 'X000000[0-9]T' || true)
+          if [ -n "$emails$dni" ]; then
+            echo "::error::Posible PII en docs/testing (usa datos sintéticos: @example.com, X000000nT)"
+            echo "$emails"; echo "$dni"; exit 1
+          fi

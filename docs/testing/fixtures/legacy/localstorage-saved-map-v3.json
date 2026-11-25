@@ -1,0 +1,92 @@
+{
+  "selectedCountries": {
+    "250": {
+      "color": "#10b981",
+      "category": "visited",
+      "nameEs": "Francia",
+      "nameEn": "France"
+    }
+  },
+  "pinnedCities": [
+    {
+      "id": "stop_1790000000000_ly001",
+      "name": "Lyon",
+      "countryEs": "Francia",
+      "countryEn": "France",
+      "lat": 45.764,
+      "lon": 4.8357,
+      "color": "#10b981",
+      "category": "visited",
+      "connectFromPrev": true,
+      "transportFromPrev": "plane",
+      "nights": 0
+    },
+    {
+      "id": "stop_1790000100000_nz001",
+      "name": "Niza",
+      "countryEs": "Francia",
+      "countryEn": "France",
+      "lat": 43.7102,
+      "lon": 7.262,
+      "color": "#10b981",
+      "category": "visited",
+      "connectFromPrev": true,
+      "transportFromPrev": "train",
+      "nights": 3,
+      "customLodgingCostEur": 110
+    },
+    {
+      "id": "stop_1790000200000_ms001",
+      "name": "Marsella",
+      "countryEs": "Francia",
+      "countryEn": "Francia",
+      "lat": 43.2965,
+      "lon": 5.3698,
+      "color": "#10b981",
+      "category": "visited",
+      "connectFromPrev": false,
+      "transportFromPrev": "car",
+      "nights": 2
+    }
+  ],
+  "showRoutes": true,
+  "routeConfig": {
+    "curveStyle": "geodesic",
+    "dashStyle": "solid",
+    "width": 2.2,
+    "curvature": 35,
+    "colorMode": "custom",
+    "color": "#38bdf8",
+    "opacity": 0.9,
+    "showArrows": true
+  },
+  "budgetTier": "budget",
+  "budgetCurrency": "EUR",
+  "tripMeta": {
+    "title": "Viaje Ejemplo Francia 2027",
+    "startDate": "2027-09-01",
+    "endDate": "2027-09-08",
+    "membersMin": 2,
+    "membersMax": 4,
+    "baseCurrency": "EUR",
+    "coverImage": "",
+    "travelers": [
+      {
+        "id": "trv_1790000300000_v3a1",
+        "name": "Viajera Ejemplo 1",
+        "role": "Organizador",
+        "status": "confirmed",
+        "email": "viajera1@example.com",
+        "color": "#22d3ee"
+      },
+      {
+        "id": "trv_1790000400000_v3b2",
+        "name": "Viajero Ejemplo 2",
+        "role": "Viajero",
+        "status": "pending",
+        "email": "",
+        "color": "#fbbf24"
+      }
+    ]
+  }
+}

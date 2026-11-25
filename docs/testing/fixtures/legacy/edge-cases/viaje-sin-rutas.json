@@ -1,0 +1,61 @@
+{
+  "activeTripId": "trip_1802000000000_nr01",
+  "trips": [
+    {
+      "id": "trip_1802000000000_nr01",
+      "createdAt": "2027-03-01T10:00:00.000Z",
+      "updatedAt": "2027-03-01T10:00:00.000Z",
+      "tripMeta": {
+        "title": "Viaje Ejemplo Sin Rutas",
+        "startDate": "2027-06-01",
+        "endDate": "2027-06-04",
+        "membersMin": 1,
+        "membersMax": 2,
+        "baseCurrency": "EUR",
+        "coverImage": "",
+        "travelers": []
+      },
+      "selectedCountries": {},
+      "pinnedCities": [
+        {
+          "id": "stop_1802000100000_ky001",
+          "name": "Kioto",
+          "countryEs": "Japón",
+          "countryEn": "Japan",
+          "lat": 35.0116,
+          "lon": 135.7681,
+          "color": "#f59e0b",
+          "category": "wishlist"
+        },
+        {
+          "id": "stop_1802000200000_tk001",
+          "name": "Tokio",
+          "countryEs": "Japón",
+          "countryEn": "Japan",
+          "lat": 35.6762,
+          "lon": 139.6503,
+          "color": "#f59e0b",
+          "category": "wishlist",
+          "connectFromPrev": true,
+          "transportFromPrev": "train",
+          "nights": 3
+        }
+      ],
+      "budgetTier": "comfort",
+      "budgetCurrency": "EUR"
+    },
+    {
+      "id": "trip_1802000300000_nr02",
+      "createdAt": "2027-03-02T10:00:00.000Z",
+      "updatedAt": "2027-03-02T10:00:00.000Z",
+      "tripMeta": {
+        "title": "Viaje Ejemplo Rutas Vacías"
+      },
+      "selectedCountries": {},
+      "pinnedCities": [],
+      "routes": [],
+      "agendaRouteId": "route_inexistente",
+      "activeRouteId": null
+    }
+  ]
+}

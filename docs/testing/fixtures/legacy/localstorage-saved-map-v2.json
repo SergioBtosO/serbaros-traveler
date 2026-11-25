@@ -1,0 +1,32 @@
+{
+  "selectedCountries": {
+    "300": {
+      "color": "#0ea5e9",
+      "category": "lived",
+      "nameEs": "Grecia",
+      "nameEn": "Greece"
+    }
+  },
+  "pinnedCities": [
+    {
+      "id": "stop_1780000000000_at001",
+      "name": "Atenas",
+      "countryEs": "Grecia",
+      "countryEn": "Greece",
+      "lat": 37.9838,
+      "lon": 23.7275,
+      "color": "#0ea5e9",
+      "category": "lived"
+    },
+    {
+      "id": "stop_1780000100000_sk001",
+      "name": "Salónica",
+      "countryEs": "Grecia",
+      "countryEn": "Grecia",
+      "lat": 40.6401,
+      "lon": 22.9444,
+      "color": "#0ea5e9",
+      "category": "lived"
+    }
+  ]
+}
