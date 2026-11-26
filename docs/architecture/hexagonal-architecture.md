@@ -28,10 +28,10 @@ src/app/
       domain/                 # VOs comunes: ids, Money, Currency, LocalDate, DateRange, Instant,
                               # SafeUrl, FileRef, Result, DomainError, DomainEvent (tipo)
       application/            # puertos transversales: Clock, IdGenerator, TransactionRunner,
-                              # DomainEventPublisher, ActivityRecorder
+                              # DomainEventPublisher, ActivityRecorder, LocalDataEraser
     infrastructure/           # TravelerDb (schema Dexie), DexieTransactionRunner, SystemClock,
                               # CryptoIdGenerator, IndexedDbFileStorage, CanvasImageCompressor,
-                              # InProcessEventPublisher, DexieActivityLog, DexieDataEraser
+                              # InProcessEventPublisher, DexieActivityLog, DexieLocalDataEraser
     ui/                       # composiciones de marca sobre Zard (sin lógica de negocio)
     components/ core/ utils/  # código de Zard copiado por zard-cli (ADR-021): no se edita a mano
   features/
@@ -64,10 +64,10 @@ Convención: hay un caso de uso por intención. Los comandos devuelven `Promise<
 | bookings | `ApproveBooking`, `ToggleApprovalCheck`, `ReopenApprovalGate`, `SyncRouteToBookings`, `AddBookingItem`, `RegisterExpense` (alta con categoría comida, J18), `UpdateBookingItem`, `ChangeBookingStatus`, `RemoveBookingItem`, `AddChecklistTask`, `ToggleChecklistTask`, `RemoveChecklistTask` | `GetBookingOverviewQuery`, `GetBookingsByStopQuery` |
 | agenda | `AddAgendaEntry`, `UpdateAgendaEntry`, `RemoveAgendaEntry`, `MarkExperienceDone`, `RateExperience`, `ClearExperienceRating` | `GetScheduleQuery` (día, semana, mes), `GetReviewsQuery`, `GetTripProgressQuery` |
 | finance | `RegisterPayment`, `RemovePayment`, `ContributeToFund`, `RemoveContribution`, `CloseFund`, `ReopenFund` | `GetSettlementQuery` (simplificado o uno a uno), `GetExpenseControlQuery`, `GetFundStatusQuery`, `GetGroupBalancesQuery` |
-| profile | `StartAsTraveler`, `RenameTraveler`, `SetTheme`, `SignOut` (T-Q11), `EraseAllData` (F-Q11), `MarkNotificationsSeen` | `GetProfileQuery`, `GetProfileStatsQuery` |
+| profile | `StartAsTraveler`, `RenameTraveler`, `SetTheme`, `SignOut` (T-Q11), `MarkNotificationsSeen`, `RestoreTravelerProfile` (interno, data-portability, m9) | `GetProfileQuery`, `GetProfileStatsQuery` |
 | notifications | `MarkPendingAsSeen` (delega en `MarkNotificationsSeen`) | `GetNotificationsQuery` (RN-66) |
 | reporting | `ExportTripReport` (doc, html, print), `ExportMapImage`, `DuplicateTripFromDashboard` y `DeleteTripFromDashboard` (acciones de la tarjeta, que delegan en trips por `TripCatalog`) | `GetDashboardSummaryQuery`, `GetFinanceOverviewQuery`, `GetTravelStatsQuery` |
-| data-portability | `ExportBackup` (opciones de PII y adjuntos), `PreviewImport`, `ApplyImport`, `MigrateLegacyStorage`, `RestoreBackup` | `ListLocalBackupsQuery`, `GetMigrationStatusQuery` |
+| data-portability | `ExportBackup` (opciones de PII y adjuntos), `PreviewImport`, `ApplyImport`, `RestoreBackup`, `ExportLegacyData` (volcado completo de las claves legacy, D-30), `DismissLegacyNotice` (D-30), `EraseAllData` (F-Q11, D-26, m11) | `ListLocalBackupsQuery`, `GetLegacyDataStatusQuery` (D-30) |
 
 ## 4. Puertos de salida y adaptadores
 
@@ -100,11 +100,14 @@ Convención: hay un caso de uso por intención. Los comandos devuelven `Promise<
 | `ImageCompressor` (kernel) | Redimensionar y recomprimir | `CanvasImageCompressor` (OffscreenCanvas si está disponible) | Cámara nativa (V3) |
 | `FileExporter` / `FilePicker` (data-portability, reporting) | Descargar y leer archivos | `BrowserFileExporter` (`<a download>`, `Blob`) | Share (V3) |
 | `LegacyStorageReader` (data-portability) | Leer claves legacy **solo lectura** | `BrowserLegacyStorageReader` | — |
-| `BackupStore` (data-portability) | Snapshots previos a importar o migrar | `DexieBackupStore` | — |
+| `BackupStore` (data-portability) | Snapshots previos a importar o restaurar, con retención de 5 por motivo (m8) | `DexieBackupStore` | — |
+| `MigrationLog` (data-portability) | `MigrationRecord`; `RestoreBackup` revoca los posteriores al respaldo (M3). Con D-30 no hay registros ligados a `localStorage` | `DexieMigrationLog` | — |
+| `PendingTripPayloadStore` (data-portability) | Lectura del payload pendiente de cada viaje (reservas, pagos, agenda, bitácora, portada, traza legacy), para S05/S06 (B1) | `DexiePendingTripPayloadStore` (tabla `legacyPayloads`) | — |
+| `LegacyNoticeState` (data-portability) | Si el aviso de datos de la versión anterior se cerró (D-30) | `DexieLegacyNoticeState` (tabla `meta`) | — |
 | `Hasher` (data-portability) | Checksum SHA-256 | `WebCryptoHasher` | — |
 | `ReportRenderer` (reporting) | Informe Word (.doc HTML), HTML e impresión | `SafeHtmlReportRenderer` y `PrintRouteRenderer` | DOCX real (T-Q8) |
 | `MapImageRenderer` (reporting) | PNG del mapa a partir del `MapViewModel` | `SvgToPngRenderer` (D3: iconos como `<path>`, fondo según tema) | — |
-| `DataEraser` (profile) | Borrar todo | `DexieDataEraser` (+ claves legacy según F-Q11) | — |
+| `LocalDataEraser` (kernel) | Borrar todo TravelerDb en una transacción (D-26). No toca las claves legacy | `DexieLocalDataEraser` (`shared/infrastructure/db`) | — |
 | `NotificationGateway` | Push | **No existe en V1** | FCM/APNs (V3) |
 
 **Puertos ACL entre contextos**: los declara el consumidor y el adaptador vive en su `infrastructure/`.
@@ -121,7 +124,8 @@ Convención: hay un caso de uso por intención. Los comandos devuelven `Promise<
 | finance | `ExpenseSource`, `MembersReader`, `GroupsReader` | bookings, trips |
 | notifications | `SeenNotificationsStore` (RN-67) | profile |
 | reporting, notifications | `TripMetricsSource`, `TripAlertSource` (lectores de proyección) | `TripsMetricsSource` y `TripsAlertSource` sobre `trips` y `planning` (S03); bookings y finance en S05–S06 |
-| data-portability | `TripSnapshotStore` / `TripDataGateway` (lee y escribe el snapshot completo de N viajes) | S03: adaptador en `data-portability/infrastructure` que compone `TransactionRunner` con `ListTripsQuery`, `GetTripQuery`, `ImportTrip` y `DeleteTrip` (trips), y con `GetTripPlanQuery` e `ImportTripPlan` (planning) |
+| data-portability | `TripSnapshotStore` / `TripDataGateway` (lee y escribe el snapshot completo de N viajes) | S03: `DexieTripDataGateway` compone `TransactionRunner` con `ListTripsQuery`, `GetTripQuery`, `ImportTrip` y `DeleteTrip` (trips), `GetTripPlanQuery` e `ImportTripPlan` (planning) y `RestoreTravelerProfile` (profile, m9). En la misma transacción escribe el payload pendiente en `legacyPayloads` (B1, opción A) y revoca `MigrationRecord` |
+| data-portability | `ProfileGateway` (perfil actual para los respaldos) | profile |
 
 ## 5. Integración entre contextos
 
@@ -132,7 +136,7 @@ Convención: hay un caso de uso por intención. Los comandos devuelven `Promise<
   - La baja de un integrante (`D-16`) se resuelve marcando `status = baja` dentro de `Trip`, por lo que las referencias históricas se conservan y en V1 no requiere emisión ni manejadores de `MemberRemoved`.
 
   Los manejadores se ejecutan dentro de la misma transacción local.
-- **Cascadas por viaje** (`DeleteTrip`, `DuplicateTrip`): se resuelven con `TripSnapshotStore` y `DataEraser` sobre el índice `tripId` de todas las tablas. No hacen falta eventos en cadena ni ciclos. `DuplicateTrip` = snapshot + "importar como copia" (ADR-014).
+- **Cascadas por viaje** (`DeleteTrip`, `DuplicateTrip`): se resuelven con `TripDependents` y `TripScopedDataEraser` sobre el índice `tripId` de todas las tablas. No hacen falta eventos en cadena ni ciclos. `DuplicateTrip` = snapshot + "importar como copia" (ADR-014).
 
 ## 6. Composición DI
 
@@ -150,7 +154,7 @@ Convención: hay un caso de uso por intención. Los comandos devuelven `Promise<
 - `TransactionRunner.run(fn)` envuelve `db.transaction('rw', db.tables, fn)`: todas las tablas, y las transacciones anidadas reutilizan la exterior.
 - Control optimista (O2): `save` exige que lo guardado tenga `meta.version − 1` (o que no exista si es 1). Si no, lanza `ConcurrencyConflictError`, que el caso de uso traduce a un error estable (`TRIP_CHANGED_ELSEWHERE`). Nunca last-write-wins. `RootRecordMeta` (registro) extiende `EntityMetadata` del kernel y solo añade `schemaVersion` y `legacyId`.
 - Regla: dentro de la transacción **no se espera IO ajeno a Dexie** (red, canvas, FileReader). Comprimir o geocodificar se hace antes de abrirla.
-- Casos de uso multiraíz admitidos en V1: `ConvertStopToOrigin` (TripPlan + Trip), `SetAgendaRoute` (TripPlan + BookingGate vía evento), `ApplyImport`, `MigrateLegacyStorage`, `DeleteTrip` y `DuplicateTrip`. Quedan inventariados para V2.x.
+- Casos de uso multiraíz admitidos en V1: `ConvertStopToOrigin` (TripPlan + Trip), `SetAgendaRoute` (TripPlan + BookingGate vía evento), `ApplyImport`, `RestoreBackup`, `EraseAllData`, `DeleteTrip` y `DuplicateTrip`. `MigrateLegacyStorage` ya no es un caso de uso activo (D-30). Quedan inventariados para V2.x.
 - Los componentes no conocen Dexie ni las tablas (lint y regla de dependencias).
 
 ### 7.1 Convenciones sincronizables sin sync (TVA-006)
@@ -167,17 +171,18 @@ Aplican ADR-019 sin cambiarlo. El código está en `shared/kernel/domain` (`ids.
 
 ## 8. Flujos clave
 
-### 8.1 Migración LocalStorage → IndexedDB (ADR-005)
+### 8.1 Datos de la versión anterior: migración manual (ADR-005, D-30)
 
-1. `MigrateLegacyStorage` se ejecuta tras el arranque si `migrations` no tiene un registro con el checksum actual.
-2. `LegacyStorageReader` lee como texto, sin modificar nada: `serbaros_tracker_multitrip_v4`, `geotracker_saved_map_v3/v2` (solo si v4 no tiene viajes, igual que el legacy) y `serbaros_traveler_profile_v1`.
-3. `Hasher` calcula el SHA-256 de cada valor. Se guarda un snapshot crudo en `BackupStore` y se ofrece descargarlo.
-4. `LegacyFormatReader` (ACL, en `data-portability/infrastructure/legacy-format`) valida el esquema y aplica los mismos defaults que `normalizeTripObject` (noches 0/2, `plane`, `connectFromPrev!==false`, máx. 3 rutas, nombres ≤40, rutas válidas) y `migrateV30Origins` (RN-21).
-5. El ACL traduce a raíces nuevas con UUID y `legacyId`. Los dataURL se validan (MIME por magic bytes, tamaño) y pasan a Blob en `FileStorage`. Las URLs se sanean; las inválidas se descartan **con aviso**.
-6. Se genera un `ImportPlan` con recuentos, avisos (referencias huérfanas, nombres de parada ambiguos, imágenes recomprimidas) y la vista previa.
-7. Tras la confirmación, se escribe todo en una sola transacción y se registra `MigrationRecord {sourceKey, checksum, appliedAt, counts, idMap}`.
-8. Verificación: recuentos posteriores a la escritura. En CI, round-trip v4 → modelo → v4 con fixtures.
-9. Las claves legacy **no se tocan**. Para borrarlas hace falta una acción explícita posterior (F-Q11).
+No hay migración automática al arrancar: la versión actual tiene 2 o 3 usuarios reales y el PO gestiona su paso a V1.
+
+1. `GetLegacyDataStatusQuery` comprueba con `LegacyStorageReader` (solo lectura) si existen `serbaros_tracker_multitrip_v4`, `geotracker_saved_map_v3/v2` o `serbaros_traveler_profile_v1`, y con `LegacyNoticeState` (tabla `meta`) si el aviso ya se cerró.
+2. Si hay datos y el aviso no se cerró, `LegacyDataNoticeComponent` (raíz, `@defer`) muestra «Hemos encontrado datos de la versión anterior» con dos opciones:
+   - **«Exportar mis datos»** → `ExportLegacyData`: tras el aviso de PII (ADR-007), descarga el volcado `serbaros-traveler-legacy-dump` v1 con las claves **tal cual**. Solo debe enviarse a Serbaros.
+   - **«Empezar de cero»** → `DismissLegacyNotice`: confirmación D-21; cierra el aviso para siempre y V1 empieza vacío.
+3. Mientras existan claves legacy, `/respaldo` mantiene «Exportar datos de la versión anterior».
+4. **Carga:** el PO importa el volcado con el flujo de §8.2. `LegacyFormatReader` (ACL, `data-portability/infrastructure/legacy-format`) lo lee con la prioridad del legacy (v4 > v3/v2; un v4 ilegible pasa a v3/v2 con el aviso `LEGACY_V4_UNREADABLE`), valida el esquema y aplica los mismos defaults que `normalizeTripObject` y `migrateV30Origins` (RN-21).
+5. `ApplyImport` asigna UUID nuevos (con `legacyId` e `idMap` en la traza), ajusta con `conform` y escribe `Trip`, `TripPlan` y el payload pendiente en una sola transacción. Los avisos se muestran en la vista previa y al terminar.
+6. Las claves legacy **no se escriben ni se borran** en ningún paso. Borrarlas queda pendiente de decisión del PO.
 
 ### 8.2 Importación de un respaldo (ADR-014)
 

@@ -35,5 +35,9 @@ Diferir `import('dexie')` dentro de `shared/infrastructure/db/` reduciría el ch
 - Medición con `ng build --stats-json`: **493,38 kB** raw (unos 124 kB transferidos).
 - En `main` queda lo que se necesita antes del primer pintado: Angular, `dexie` (134 kB), el perfil, el tema y `TravelerDb`. Nada de S03 queda fuera de la regla.
 
+## Medición tras S03 (PR 2 de migración, 26-nov-2026)
+- `ng build`: bundle inicial de **504,43 kB** raw (**126,87 kB** transferidos), dentro de 650/850 kB.
+- `/respaldo` va diferida: `data-portability-routes` 49,54 kB y `backup-page` 15,12 kB. El aviso de datos de la versión anterior va en su propio chunk de `@defer`.
+
 ## Requiere aprobación del PO
 **Sí.** Aprobado el 25-nov-2026 (`D-28`).
