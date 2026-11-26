@@ -4,6 +4,7 @@ import { IdGenerator } from '../kernel/application/id-generator';
 import { LocalStoreStatus } from '../kernel/application/local-store-status';
 import { TransactionRunner } from '../kernel/application/transaction-runner';
 import { CryptoIdGenerator } from './crypto-id-generator';
+import { DataPortabilityDbTables } from './db/data-portability-tables';
 import { DexieLocalStoreStatus } from './db/dexie-local-store-status';
 import { DexieTransactionRunner } from './db/dexie-transaction-runner';
 import { PlanningDbTables } from './db/planning-tables';
@@ -22,6 +23,7 @@ export function provideSharedInfrastructure(): EnvironmentProviders {
     { provide: ProfileDbTables, useExisting: TravelerDb },
     { provide: TripsDbTables, useExisting: TravelerDb },
     { provide: PlanningDbTables, useExisting: TravelerDb },
+    { provide: DataPortabilityDbTables, useExisting: TravelerDb },
     { provide: TransactionRunner, useClass: DexieTransactionRunner },
     { provide: LocalStoreStatus, useClass: DexieLocalStoreStatus },
   ]);

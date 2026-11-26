@@ -1,10 +1,15 @@
 import Dexie, { type DexieOptions, type Table } from 'dexie';
 import type { LocalStoreEvent } from '@/shared/kernel/application/local-store-status';
+import {
+  DataPortabilityDbTables,
+  type BackupRecord,
+  type MigrationRecord,
+} from './data-portability-tables';
 import { PlanningDbTables, type TripPlanRecord } from './planning-tables';
 import { ProfileDbTables, type ProfileRecord } from './profile-tables';
 import { TripsDbTables, type TripRecord } from './trips-tables';
 
-export type { ProfileRecord, TripPlanRecord, TripRecord };
+export type { BackupRecord, MigrationRecord, ProfileRecord, TripPlanRecord, TripRecord };
 
 /** Nombre de la base IndexedDB de Traveler V1 (ADR-009). */
 export const TRAVELER_DB_NAME = 'serbaros-traveler';
@@ -15,17 +20,23 @@ export const TRAVELER_DB_NAME = 'serbaros-traveler';
  *
  * Versiones (nunca se edita una ya publicada; se añade otra con su `upgrade` y su test):
  * - v1 (S02): `profile`.
- * - v2 (S03, TV1-021): `trips` y `tripPlans`. Solo añade tablas: no transforma datos de v1.
+ * - v2 (S03, TV1-021): `trips` y `tripPlans` (trips/planning), `backups` y `migrations`
+ *   (data-portability, TV1-022/024). Solo añade tablas: no transforma datos de v1.
  *
  * Entre pestañas (O4): si otra pestaña abre una versión más nueva, esta cierra su conexión para no
  * bloquear la actualización y avisa con `outdated`. Si es esta la que actualiza y otra con la versión
  * anterior no se cierra, avisa con `blocked`.
  */
-export class TravelerDb extends Dexie implements ProfileDbTables, TripsDbTables, PlanningDbTables {
+export class TravelerDb
+  extends Dexie
+  implements ProfileDbTables, TripsDbTables, PlanningDbTables, DataPortabilityDbTables
+{
   // `declare`: Dexie crea las tablas en el constructor; un campo inicializado las pisaría.
   declare readonly profile: Table<ProfileRecord, 'current'>;
   declare readonly trips: Table<TripRecord, string>;
   declare readonly tripPlans: Table<TripPlanRecord, string>;
+  declare readonly backups: Table<BackupRecord, string>;
+  declare readonly migrations: Table<MigrationRecord, string>;
 
   private readonly lifecycleListeners = new Set<(event: LocalStoreEvent) => void>();
 
@@ -33,7 +44,12 @@ export class TravelerDb extends Dexie implements ProfileDbTables, TripsDbTables,
   constructor(name: string = TRAVELER_DB_NAME, options?: DexieOptions) {
     super(name, options);
     this.version(1).stores({ profile: 'key' });
-    this.version(2).stores({ trips: 'id, updatedAt, legacyId', tripPlans: 'tripId' });
+    this.version(2).stores({
+      trips: 'id, updatedAt, legacyId',
+      tripPlans: 'tripId',
+      backups: 'id, createdAt, reason',
+      migrations: 'id, [sourceKey+checksum], appliedAt',
+    });
 
     this.on('versionchange', () => {
       // Sin `disableAutoOpen: false`: una consulta posterior no debe reabrir con el esquema viejo.

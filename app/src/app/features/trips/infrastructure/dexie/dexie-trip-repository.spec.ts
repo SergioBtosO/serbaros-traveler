@@ -2,6 +2,7 @@ import { Injector } from '@angular/core';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { TravelerDb } from '@/shared/infrastructure/db/traveler-db';
 import { TripsDbTables } from '@/shared/infrastructure/db/trips-tables';
+import type { Instant } from '@/shared/kernel/domain/time';
 import { InMemoryTripRepository } from '../../testing/in-memory-trip-repository';
 import { sampleTrip, tripId } from '../../testing/trip-fixtures';
 import { tripRepositoryContract } from '../../testing/trip-repository.contract';
@@ -59,7 +60,7 @@ describe('DexieTripRepository', () => {
     await db.trips.bulkPut([
       { ...good, id: tripId(3), data: { definition: { title: '' } } },
       { ...good, id: tripId(4), schemaVersion: 99 },
-      { ...good, id: tripId(5), updatedAt: 'ayer' },
+      { ...good, id: tripId(5), updatedAt: 'ayer' as Instant },
     ]);
     expect((await repo.list()).map((t) => t.id)).toEqual([tripId(1)]);
     expect(await repo.get(tripId(3))).toBeNull();

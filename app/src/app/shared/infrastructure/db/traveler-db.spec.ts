@@ -2,6 +2,7 @@ import { Injector } from '@angular/core';
 import Dexie from 'dexie';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import type { LocalStoreEvent } from '@/shared/kernel/application/local-store-status';
+import type { Instant } from '@/shared/kernel/domain/time';
 import { DexieLocalStoreStatus } from './dexie-local-store-status';
 import { DexieTransactionRunner } from './dexie-transaction-runner';
 import { TravelerDb, type TripRecord } from './traveler-db';
@@ -12,8 +13,8 @@ const trip = (id: string, updatedAt = '2026-11-25T10:00:00.000Z'): TripRecord =>
   id,
   schemaVersion: 1,
   version: 1,
-  createdAt: '2026-11-25T10:00:00.000Z',
-  updatedAt,
+  createdAt: '2026-11-25T10:00:00.000Z' as Instant,
+  updatedAt: updatedAt as Instant,
   data: { title: 'Viaje de prueba' },
 });
 
@@ -27,11 +28,18 @@ function runnerFor(db: TravelerDb) {
 }
 
 describe('TravelerDb · esquema', () => {
-  it('v2 declara profile, trips y tripPlans con sus índices', async () => {
+  it('v2 declara profile, trips, tripPlans, backups y migrations con sus índices', async () => {
     const db = new TravelerDb('schema-v2', options(new IDBFactory()));
     await db.open();
     expect(db.verno).toBe(2);
-    expect(db.tables.map((t) => t.name).sort()).toEqual(['profile', 'tripPlans', 'trips']);
+    expect(db.tables.map((t) => t.name).sort()).toEqual([
+      'backups',
+      'migrations',
+      'profile',
+      'tripPlans',
+      'trips',
+    ]);
+    expect(db.migrations.schema.indexes.map((i) => i.name)).toContain('[sourceKey+checksum]');
     expect(db.trips.schema.primKey.keyPath).toBe('id');
     expect(db.trips.schema.indexes.map((i) => i.name).sort()).toEqual(['legacyId', 'updatedAt']);
     expect(db.tripPlans.schema.primKey.keyPath).toBe('tripId');
