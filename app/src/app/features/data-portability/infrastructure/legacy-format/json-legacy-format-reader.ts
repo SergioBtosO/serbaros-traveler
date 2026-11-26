@@ -5,7 +5,12 @@ import { LegacyFormatReader } from '../../application/legacy-format-reader';
 import { LEGACY_KEYS, type LegacyStorageSnapshot } from '../../application/legacy-storage-reader';
 import { NATIVE_FORMAT, NATIVE_VERSION } from '../../domain/backup-format';
 import type { ImportWarning, ParsedSource, SourceFormat } from '../../domain/import-plan';
-import type { LegacyTrace, PortableProfile, PortableTrip } from '../../domain/portable-trip';
+import {
+  isUnsafeKey,
+  type LegacyTrace,
+  type PortableProfile,
+  type PortableTrip,
+} from '../../domain/portable-trip';
 import { isObject, normalizeLegacyTrip } from './normalize-legacy-trip';
 
 /** Los 5 campos v3 que el export unificado repite del viaje activo (l. 11759–11763). */
@@ -230,7 +235,7 @@ function parseTrace(v: unknown): LegacyTrace | null {
   const idMap: Record<string, string> = {};
   if (isObject(v['idMap'])) {
     for (const [k, value] of Object.entries(v['idMap'])) {
-      if (typeof value === 'string') idMap[k] = value;
+      if (typeof value === 'string' && !isUnsafeKey(k)) idMap[k] = value;
     }
   }
   return { id: v['id'], idMap };

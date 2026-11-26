@@ -1,5 +1,6 @@
 import {
   FUND_PAYER,
+  isUnsafeKey,
   LIVES_AT_DESTINATION,
   type PortableExperience,
   type PortableStop,
@@ -186,8 +187,17 @@ export function remapTrip(
       item: (x) => (itemIds.has(x) ? ids.get(k('bki', x))! : null),
       entry: (x) => (entryIds.has(x) ? ids.get(k('ag', x))! : null),
     });
+    const target = next ?? key;
+    if (isUnsafeKey(target)) {
+      warnings.push({
+        code: 'UNSAFE_KEY_DROPPED',
+        tripId: sourceTripId,
+        detail: `agenda.meta.${key}`,
+      });
+      continue;
+    }
     if (next === null) orphan(`agenda.meta:${key}`);
-    meta[next ?? key] = value;
+    meta[target] = value;
   }
 
   const next: PortableTrip = {

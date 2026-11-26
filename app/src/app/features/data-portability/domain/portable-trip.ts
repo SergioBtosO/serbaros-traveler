@@ -83,6 +83,13 @@ export const PERSONAL_DATA_FIELDS = [
   'email',
 ] as const satisfies readonly (keyof PortableTraveler)[];
 
+/**
+ * Claves que nunca se aceptan como clave de diccionario (`selectedCountries`, `agenda.meta`,
+ * `idMap`): asignarlas a un objeto normal cambiaría su prototipo (m1 de la segunda opinión de S03).
+ */
+export const UNSAFE_KEYS: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype']);
+export const isUnsafeKey = (key: string): boolean => UNSAFE_KEYS.has(key);
+
 export const LIVES_AT_DESTINATION = '__dest__';
 export const FUND_PAYER = '__fund__';
 

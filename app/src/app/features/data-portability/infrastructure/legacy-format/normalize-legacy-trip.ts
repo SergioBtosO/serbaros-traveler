@@ -2,6 +2,7 @@ import { inspectDataUrl, type AttachmentKind } from '../../domain/import-limits'
 import type { ImportWarning } from '../../domain/import-plan';
 import {
   CURRENCIES,
+  isUnsafeKey,
   LIVES_AT_DESTINATION,
   type CurrencyCode,
   type FieldRequirement,
@@ -332,6 +333,10 @@ export function normalizeLegacyTrip(input: unknown, ctx: NormalizeContext): Port
   // --- países ---
   const selectedCountries: Record<string, PortableCountry> = {};
   for (const [key, value] of Object.entries(obj(t['selectedCountries']))) {
+    if (isUnsafeKey(key)) {
+      warn('UNSAFE_KEY_DROPPED', `selectedCountries.${key}`);
+      continue;
+    }
     const c = obj(value);
     selectedCountries[key] = {
       color: str(c['color']),
@@ -457,6 +462,10 @@ export function normalizeLegacyTrip(input: unknown, ctx: NormalizeContext): Port
   });
   const meta: Record<string, PortableExperience> = {};
   for (const [key, value] of Object.entries(obj(agendaRaw['meta']))) {
+    if (isUnsafeKey(key)) {
+      warn('UNSAFE_KEY_DROPPED', `agenda.meta.${key}`);
+      continue;
+    }
     const m = obj(value);
     const rating = finite(m['rating']) ?? 0;
     meta[key] = {

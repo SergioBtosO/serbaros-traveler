@@ -166,6 +166,32 @@ describe('JsonLegacyFormatReader · normalización (punto fijo de normalizeTripO
     );
   });
 
+  it('m1: descarta con aviso las claves __proto__, constructor y prototype sin tocar prototipos', () => {
+    // JSON.parse crea `__proto__` como propiedad propia: el caso real de un archivo malicioso.
+    const text = raw(FIXTURES.multitripV4)
+      .replace(
+        '"selectedCountries":{',
+        '"selectedCountries":{"__proto__":{"color":"#000","polluted":true},"constructor":{},',
+      )
+      .replace('"meta":{', '"meta":{"__proto__":{"done":true},"prototype":{"done":true},');
+    expect(text).toContain('"__proto__"');
+    const result = reader.parseFile(text, NOW);
+    if (!result.ok) throw new Error(result.error.code);
+    const trip = result.value.trips[0]!;
+    expect(Object.getPrototypeOf(trip.selectedCountries)).toBe(Object.prototype);
+    expect(Object.getPrototypeOf(trip.agenda.meta)).toBe(Object.prototype);
+    expect(Object.keys(trip.selectedCountries)).not.toContain('constructor');
+    expect(Object.keys(trip.agenda.meta)).not.toContain('prototype');
+    expect(({} as Record<string, unknown>)['polluted']).toBeUndefined();
+    const dropped = result.value.warnings.filter((w) => w.code === 'UNSAFE_KEY_DROPPED');
+    expect(dropped.map((w) => w.detail).sort()).toEqual([
+      'agenda.meta.__proto__',
+      'agenda.meta.prototype',
+      'selectedCountries.__proto__',
+      'selectedCountries.constructor',
+    ]);
+  });
+
   it('avisa de campos desconocidos y monedas no soportadas', () => {
     const trip = structuredClone(FIXTURES.multitripV4.trips[1]!) as unknown as {
       tripMeta: { coverImage: string };
