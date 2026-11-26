@@ -19,12 +19,13 @@ export const MEMBER_ROLES = ['organizer', 'traveler', 'partner', 'guest'] as con
 export type MemberRole = (typeof MEMBER_ROLES)[number];
 
 /**
- * Estado del integrante (RN-13 y D-16). `inactive` es la **baja**: no recibe nuevas asignaciones
- * (pagador, participante ni nuevo aporte) pero conserva su historial, sus grupos y su saldo.
+ * Estado del integrante (RN-13, D-16 y D-32). `inactive` es la **baja**: no recibe nuevas
+ * asignaciones (pagador, participante ni nuevo aporte) pero conserva su historial, sus grupos y su
+ * saldo, y puede reactivarse a `confirmed` o `pending` con `setMemberStatus`.
  */
 export const MEMBER_STATUSES = ['confirmed', 'pending', 'inactive'] as const;
 export type MemberStatus = (typeof MEMBER_STATUSES)[number];
-/** Estados que el usuario elige (confirmado o pendiente). La baja solo llega por `deactivateMember`. */
+/** Estados activos (confirmado o pendiente). La baja llega por `deactivateMember` y se reactiva con `setMemberStatus` (D-32). */
 export type AttendanceStatus = Exclude<MemberStatus, 'inactive'>;
 
 /** Paleta rotativa de 8 colores (RN-14, `TRAVELER_PALETTE` l. 5506). */

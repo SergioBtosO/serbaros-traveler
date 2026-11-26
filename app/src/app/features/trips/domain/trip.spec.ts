@@ -426,9 +426,66 @@ describe('Integrantes (RN-03, RN-11, RN-13, D-16)', () => {
     expect(trip.groups[0].memberIds).toEqual([mid(1), mid(2)]);
     expect(balanceHeadcount(trip.members)).toBe(2);
     expect(effectiveHeadcount(trip.members, 2)).toBe(2);
-    expect(errorCode(setMemberStatus(trip, mid(2), 'confirmed'))).toBe('MEMBER_INACTIVE');
     expect(deactivateMember(trip, mid(2))).toEqual({ ok: true, value: trip });
     expect(validateTrip(trip).ok).toBe(true);
+  });
+
+  it('D-32: reactivar a un integrante dado de baja conserva grupos y datos, y aplica RN-03', () => {
+    let trip = withMembers(2, emptyTrip({ membersMin: 1, membersMax: 2 }));
+    trip = unwrap(
+      updateMember(trip, mid(2), {
+        name: 'Ana',
+        travelerProfileId: PROFILE,
+        personalData: { email: 'ana@example.com' },
+      }),
+    );
+    trip = unwrap(
+      saveGroup(trip, {
+        id: gid(1),
+        name: 'Pareja',
+        types: ['couple'],
+        memberIds: [mid(1), mid(2)],
+      }),
+    ).trip;
+    trip = unwrap(deactivateMember(trip, mid(2)));
+    // Con mid(2) de baja, añadir otro integrante mantiene membersMax en 2 (2 activos).
+    trip = unwrap(addMember(trip, { id: mid(3), name: 'Luis' }));
+    expect(trip.definition.membersMax).toBe(2);
+
+    // Reactivar a 'pending' conserva grupos/datos y sube membersMax a 3 (RN-03).
+    const asPending = unwrap(setMemberStatus(trip, mid(2), 'pending'));
+    expect(asPending.members[1]).toMatchObject({
+      name: 'Ana',
+      status: 'pending',
+      travelerProfileId: PROFILE,
+      personalData: { email: 'ana@example.com' },
+    });
+    expect(isAssignable(asPending.members[1])).toBe(true);
+    expect(asPending.groups[0].memberIds).toEqual([mid(1), mid(2)]);
+    expect(asPending.definition.membersMax).toBe(3);
+    expect(balanceHeadcount(asPending.members)).toBe(3);
+    expect(effectiveHeadcount(asPending.members, 1)).toBe(2);
+
+    // Reactivar directamente a 'confirmed' también funciona.
+    const asConfirmed = unwrap(setMemberStatus(trip, mid(2), 'confirmed'));
+    expect(asConfirmed.members[1].status).toBe('confirmed');
+    expect(effectiveHeadcount(asConfirmed.members, 1)).toBe(3);
+    expect(validateTrip(asConfirmed).ok).toBe(true);
+  });
+
+  it('D-32 + RN-03: no deja reactivar si ya hay 99 integrantes activos, pero permite confirmar ↔ pendiente', () => {
+    let trip = withMembers(99, emptyTrip({ membersMax: 99 }));
+    trip = unwrap(deactivateMember(trip, mid(1)));
+    // Vuelve a llenar hasta 99 activos añadiendo el 100.º integrante.
+    trip = unwrap(addMember(trip, { id: mid(0), name: 'Activo 99' }));
+
+    expect(errorCode(setMemberStatus(trip, mid(1), 'confirmed'))).toBe('TRIP_MEMBERS_LIMIT');
+    expect(errorCode(setMemberStatus(trip, mid(1), 'pending'))).toBe('TRIP_MEMBERS_LIMIT');
+    expect(trip.members[0].status).toBe('inactive');
+
+    // Cambiar estado entre activos con 99 activos sigue permitido.
+    const toggled = unwrap(setMemberStatus(trip, mid(2), 'pending'));
+    expect(toggled.members[1].status).toBe('pending');
   });
 
   it('D-16: no se borra un integrante con referencias; sin ellas se borra limpiando grupos (RN-19)', () => {

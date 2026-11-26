@@ -134,6 +134,19 @@ export interface AddMemberInput extends MemberInput {
 const activeCount = (members: readonly Member[]): number =>
   members.filter((m) => m.status !== 'inactive').length;
 
+function checkActiveLimit(trip: Trip): Result<true, DomainError> {
+  return activeCount(trip.members) >= MEMBERS_LIMIT
+    ? fail('TRIP_MEMBERS_LIMIT', `Un viaje admite ${MEMBERS_LIMIT} integrantes como máximo`)
+    : ok(true);
+}
+
+function withActiveMembers(trip: Trip, members: readonly Member[]): Trip {
+  const membersMax = Math.max(trip.definition.membersMax, activeCount(members));
+  return membersMax === trip.definition.membersMax
+    ? { ...trip, members }
+    : { ...trip, members, definition: { ...trip.definition, membersMax } };
+}
+
 function checkResidence(trip: Trip, livesIn: Residence): Result<true, DomainError> {
   if (livesIn === null || livesIn === LIVES_AT_DESTINATION) return ok(true);
   return trip.origins.some((o) => o.id === livesIn)
@@ -159,9 +172,8 @@ export function addMember(trip: Trip, input: AddMemberInput): Result<Trip, Domai
   if (trip.members.some((m) => m.id === input.id)) {
     return fail('MEMBER_ID_DUPLICATED', 'Ya existe un integrante con ese id');
   }
-  if (activeCount(trip.members) >= MEMBERS_LIMIT) {
-    return fail('TRIP_MEMBERS_LIMIT', `Un viaje admite ${MEMBERS_LIMIT} integrantes como máximo`);
-  }
+  const limit = checkActiveLimit(trip);
+  if (!limit.ok) return limit;
   const data = validateMemberData(input.name, input.personalData ?? {}, trip.fieldsConfig);
   if (!data.ok) return data;
   const livesIn = input.livesIn ?? null;
@@ -180,10 +192,7 @@ export function addMember(trip: Trip, input: AddMemberInput): Result<Trip, Domai
     itinerary: input.itinerary ?? EMPTY_ITINERARY,
     personalData: data.value.personalData,
   };
-  const members = [...trip.members, member];
-  const active = activeCount(members);
-  const membersMax = Math.max(trip.definition.membersMax, active);
-  return ok({ ...trip, members, definition: { ...trip.definition, membersMax } });
+  return ok(withActiveMembers(trip, [...trip.members, member]));
 }
 
 /** Edita los datos de un integrante (RN-11). El estado se cambia con `setMemberStatus`. */
@@ -218,7 +227,10 @@ export function updateMember(
   );
 }
 
-/** Confirmado o pendiente (RN-13). Un integrante de baja no cambia de estado por aquí (D-16). */
+/**
+ * Confirmado o pendiente (RN-13). También reactiva a un integrante dado de baja (D-32),
+ * conservando su historial, sus grupos y su saldo y aplicando de nuevo RN-03.
+ */
 export function setMemberStatus(
   trip: Trip,
   id: MemberId,
@@ -226,10 +238,13 @@ export function setMemberStatus(
 ): Result<Trip, DomainError> {
   const found = findMember(trip, id);
   if (!found.ok) return found;
+  if (found.value.status === status) return ok(trip);
   if (found.value.status === 'inactive') {
-    return fail('MEMBER_INACTIVE', 'El integrante está de baja');
+    const limit = checkActiveLimit(trip);
+    if (!limit.ok) return limit;
   }
-  return ok(replaceMember(trip, { ...found.value, status }));
+  const updated = replaceMember(trip, { ...found.value, status });
+  return ok(found.value.status === 'inactive' ? withActiveMembers(trip, updated.members) : updated);
 }
 
 /**

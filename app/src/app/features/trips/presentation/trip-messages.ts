@@ -12,6 +12,7 @@ export function tripErrorMessage(error: DomainError): string {
     case 'TRIP_MEMBERS_MAX_BELOW_MIN':
       return 'El máximo de integrantes no puede ser menor que el mínimo.';
     case 'TRIP_MEMBERS_MAX_TOO_HIGH':
+    case 'TRIP_MEMBERS_LIMIT':
       return 'Un viaje admite 99 integrantes como máximo.';
     case 'TRIP_BUDGET_GOAL_NEGATIVE':
     case 'MONEY_NOT_FINITE':
