@@ -106,6 +106,20 @@
 - **Multiagregado**: `ConvertStopToOrigin` modifica TripPlan (quita la parada y, si era la 1ª, la siguiente pasa a ser el destino) y Trip (añade el origen) en una transacción (RN-17).
 - **Pendiente del PO**: preset Eurotrip (F-Q16).
 
+### 4.2.1 Implementación en S03 (TV1-020, TVA-006)
+
+Código en `features/trips/domain`, `features/planning/domain` y `shared/kernel/domain`. Precisiones respecto a §4.1 y §4.2, todas de paridad con el legacy salvo que se indique:
+
+- **Inmutable y funcional.** Cada comando recibe el agregado y devuelve `Result` con uno nuevo. Ninguno toca `meta`: el caso de uso llama a `touch` (hexagonal-architecture §7.1).
+- **Códigos en inglés.** Roles `organizer | traveler | partner | guest`; estados `confirmed | pending | inactive` (`inactive` es la baja, D-16); tipos de grupo `couple | family | room | friends | group`; `livesIn: OriginId | 'destination' | null`. La traducción desde el legacy es del ACL del migrador.
+- **RN-03.** El máximo sube cuando los integrantes **activos** lo superan, con tope de 99. Editar la definición no lo exige (el legacy tampoco).
+- **RN-11.** No es retroactiva: solo se aplica al añadir o editar. El fixture v4 tiene integrantes sin el documento que el viaje exige.
+- **D-16.** `removeMember` exige que el caso de uso indique si hay referencias externas (partidas, pagos, aportes). Si las hay, se ofrece la baja. Al borrar, los grupos que quedan vacíos desaparecen y los que quedan iguales se fusionan (RN-19).
+- **RN-28.** Una parada nueva tiene 2 noches, también la 1.ª (`addCityPin`). La regla «0 en la 1.ª» solo vale al normalizar datos legacy sin `nights` (`defaultNightsWhenMissing`).
+- **RN-30.** El país de la parada lo resuelve el catálogo geográfico y llega como opción de `addStop`. El dominio no conoce el atlas.
+- **C7.** `validateTripPlan` rechaza `StopId` repetidos en el plan, también entre rutas. `duplicateRoute` pide un `StopId` nuevo por parada y devuelve el mapa original → copia.
+- **Tarifas personalizadas.** Viven en cada parada (`Stop.customRates`, `Money` en la moneda en que se escriben, D-13), no en `budget`.
+
 ### 4.3 Booking
 
 - **BookingGate** (raíz simple por viaje): `routeApproved`, `budgetApproved`, `membersConfirmed`, `approved`, `checklist: Task[]` (4 tareas por defecto). `approveAll()` marca los 3 checks y aprueba (RN-38, hoy sin exigir 3/3 → F-Q1); `reopen()` (RN-46); `invalidateRoute()` (manejador de `AgendaRouteChanged`, RN-24/25).

@@ -20,6 +20,12 @@ Los usuarios tienen datos en las claves `serbaros_tracker_multitrip_v4`, `geotra
 - Cuando hay recompresión de imágenes, se informa. Nunca se descarta una imagen sin aviso.
 - Pruebas: fixtures sintéticos (sin PII) para cada formato, migración repetida (idempotente), datos parciales y round-trip v4 → modelo → v4.
 
+## Identificadores de los datos migrados (S03, D-24)
+
+- Los ids legacy (`trip_…`, `trv_…`, `stop_…`, `vjr_…`) se convierten en **UUID v8 deterministas** (ADR-019): el mismo dato legacy produce siempre el mismo UUID. Esto refuerza la idempotencia por checksum. El id original se conserva en `legacyId` y en el `idMap`.
+- Requisito de C7: las paradas que el legacy comparte entre una ruta y su copia deben recibir un UUID distinto en cada ruta (por ejemplo, derivándolo también del id de la ruta), porque `validateTripPlan` rechaza `StopId` repetidos (`STOP_ID_DUPLICATED`).
+- **Efecto en V2.x:** dos dispositivos que migran el mismo almacén legacy obtienen los mismos `TripId`. El servidor los trata como el mismo agregado, y las diferencias se resuelven con la regla de conflictos por agregado de ADR-019, no duplicando el viaje.
+
 ## Alternativas
 1. Mantener LocalStorage: límite de 5–10 MB y serialización completa en cada cambio (02 §7.4).
 2. Migrar y borrar las claves: riesgo de pérdida irreversible.
