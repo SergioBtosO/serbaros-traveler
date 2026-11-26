@@ -15,6 +15,21 @@ const VIEW_BOXES: Record<BrandLogoVariant, string> = {
   'mark-small': '0 3 76 62',
 };
 
+/**
+ * Logo de Traveler by Serbaros (manual de marca §2, §4 y §9; decisión D-29).
+ *
+ * - **Procedencia:** los trazados son los del paquete de marca (`docs/brand/assets/logo/svg/` y
+ *   `simbolo/svg/`), con los colores cambiados por las variables de tema `--tr-*`. Así un solo SVG sirve
+ *   para claro y oscuro. No se edita a mano: se regenera desde el paquete.
+ * - **Texto en trazos:** «raveler» y «by Serbaros» no se reescriben con una fuente (manual §3).
+ * - **Variantes y mínimos en pantalla:**
+ *   - `full`: T + «raveler» + «by Serbaros», desde 36 px de alto (D-29). Pies, menú lateral y portada.
+ *   - `compact`: T + «raveler», desde 28 px de alto.
+ *   - `mark`: símbolo T detallado, desde 48 px.
+ *   - `mark-small`: símbolo T simplificado, entre 16 y 48 px. Menú lateral replegado y cabecera móvil.
+ * - **Escalado:** por la altura (`height`, o `svgClass` si cambia con el ancho), nunca deformado.
+ * - **Accesibilidad:** con `decorative`, el nombre lo da el enlace que lo contiene.
+ */
 @Component({
   selector: 'tr-brand-logo',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -26,7 +26,7 @@ interface Feature {
           <tr-brand-logo
             variant="full"
             [height]="null"
-            svgClass="h-[52px] lg:h-[60px]"
+            svgClass="h-[52px] md:h-[60px]"
             decorative
           />
         </a>
@@ -134,7 +134,7 @@ interface Feature {
       </main>
 
       <footer class="text-muted-foreground flex flex-col items-center gap-2 px-4 py-8 text-sm">
-        <tr-brand-logo variant="compact" [height]="40" decorative />
+        <tr-brand-logo variant="full" [height]="40" decorative />
         <span>© 2026 Serbaros Developing Technology</span>
       </footer>
     </div>
