@@ -1,23 +1,16 @@
 import type { Routes } from '@angular/router';
+import { PLANNER_ROUTES } from '@/features/planning/planning.routes';
 
 const placeholder = () => import('../shell/placeholder-page.component');
 
-/** Espacio del viaje con sus fases. Las fases son provisionales hasta S04–S06. */
+/** Espacio del viaje con sus fases. El Planificador llega en S04; las demás fases, en S05–S06. */
 export const TRIP_WORKSPACE_ROUTES: Routes = [
   {
     path: 'viajes/:tripId',
     loadComponent: () => import('./trip-workspace.component'),
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'planificador' },
-      {
-        path: 'planificador',
-        title: 'Planificador · Traveler',
-        data: {
-          heading: 'Planificador',
-          pending: 'El Planificador (mapa y rutas) llega en el sprint 4.',
-        },
-        loadComponent: placeholder,
-      },
+      ...PLANNER_ROUTES,
       {
         path: 'reservas',
         title: 'Reservas · Traveler',

@@ -4,7 +4,8 @@ import { defineConfig, devices } from '@playwright/test';
  * E2E smoke de V1 (TV1-014). Corre contra el build de producción servido con la CSP de ADR-016,
  * para comprobar a la vez la app y la política de seguridad. Requiere `npm run build` antes.
  */
-const PORT = 4300;
+// E2E_PORT permite correr dos copias del repo a la vez (worktrees) sin compartir servidor.
+const PORT = Number(process.env['E2E_PORT'] ?? 4300);
 
 export default defineConfig({
   testDir: 'e2e',
