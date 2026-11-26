@@ -1,7 +1,6 @@
 {
   "$comment": [
-    "Infracciones que deben salir de tools/arch-selftest/fixtures. Los archivos que no aparecen son válidos y no deben dar ninguna.",
-    "Sin fixture todavía: DR-11 (D3/TopoJSON llegan en S04); se añade al instalar el paquete."
+    "Infracciones que deben salir de tools/arch-selftest/fixtures. Los archivos que no aparecen son válidos y no deben dar ninguna."
   ],
   "violations": {
     "src/app/core/bad-dr10.ts": [
@@ -48,6 +47,10 @@
       "dc:DR-05-presentation-sin-infrastructure",
       "dc:DR-10-adaptadores-solo-en-composicion"
     ],
+    "src/app/features/alpha/presentation/bad-dr11-topojson.ts": [
+      "dc:DR-11-motor-de-mapa-encapsulado"
+    ],
+    "src/app/features/alpha/presentation/bad-dr11.ts": ["dc:DR-11-motor-de-mapa-encapsulado"],
     "src/app/features/alpha/presentation/bad-dr12-api.ts": [
       "eslint:DR-12",
       "eslint:DR-12",
