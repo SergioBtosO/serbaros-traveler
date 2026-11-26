@@ -531,7 +531,7 @@ describe('copyTripPlan (DuplicateTrip, C7)', () => {
     const ids = new SequentialIdGenerator();
     const newId = () => `00000000-0000-4000-b000-${ids.next().slice(-12)}`;
     const meta = newMetadata('2026-11-26T09:00:00.000Z' as Instant);
-    const tripId = '00000000-0000-4000-c000-000000000001' as TripId;
+    const tripId = '00000000-0000-4000-a000-000000000001' as TripId;
     const { plan: copy, stopIdMap } = unwrap(copyTripPlan(plan, { tripId, meta, newId }));
     expect(copy.tripId).toBe(tripId);
     expect(copy.meta).toBe(meta);
@@ -566,5 +566,51 @@ describe('copyTripPlan (DuplicateTrip, C7)', () => {
       newId: () => 'mismo',
     });
     expect(errorCode(result)).toBe('ROUTE_ID_DUPLICATED');
+  });
+});
+
+describe('validateTripPlan: forma de los datos externos (M4)', () => {
+  const code = (plan: TripPlan): string | null => errorCode(validateTripPlan(plan));
+  const withStop = (plan: TripPlan, patch: Record<string, unknown>): TripPlan =>
+    ({
+      ...plan,
+      routes: plan.routes.map((r, i) =>
+        i === 1 ? { ...r, stops: [{ ...r.stops[0], ...patch }, ...r.stops.slice(1)] } : r,
+      ),
+    }) as TripPlan;
+
+  it('exige UUID en el viaje, las rutas y las paradas (los ids legacy no valen)', () => {
+    const { plan } = planFromFixture();
+    expect(code(plan)).toBeNull();
+    expect(code({ ...plan, tripId: 'trip_1801000000000_qa7x' as TripId })).toBe('TRIP_ID_INVALID');
+    const legacyRoute = plan.routes.map((r, i) =>
+      i === 0 ? { ...r, id: 'route_1' as RouteId } : r,
+    );
+    expect(code({ ...plan, routes: legacyRoute })).toBe('ROUTE_ID_INVALID');
+    expect(code(withStop(plan, { id: 'stop_1801001000000_rm001' }))).toBe('STOP_ID_INVALID');
+    const badDate = plan.routes.map((r, i) =>
+      i === 0 ? { ...r, createdAt: 'ayer' as Instant } : r,
+    );
+    expect(code({ ...plan, routes: badDate })).toBe('ROUTE_CREATED_AT_INVALID');
+  });
+
+  it('exige enumerados, colores y monedas conocidos', () => {
+    const { plan } = planFromFixture();
+    expect(code(withStop(plan, { transportFromPrev: 'rocket' }))).toBe('TRANSPORT_MODE_INVALID');
+    expect(code(withStop(plan, { paint: { color: '#10b981', category: 'otra' } }))).toBe(
+      'PAINT_STYLE_INVALID',
+    );
+    expect(code(withStop(plan, { paint: { color: 'verde', category: 'visited' } }))).toBe(
+      'PAINT_STYLE_INVALID',
+    );
+    expect(
+      code(withStop(plan, { customRates: { food: { amountMinor: 100, currency: 'GBP' } } })),
+    ).toBe('CUSTOM_RATE_INVALID');
+    expect(
+      code({ ...plan, budget: { tier: 'mid', displayCurrency: 'GBP' } } as unknown as TripPlan),
+    ).toBe('CURRENCY_INVALID');
+    expect(
+      code({ ...plan, budget: { tier: 'lujo', displayCurrency: 'EUR' } } as unknown as TripPlan),
+    ).toBe('BUDGET_TIER_INVALID');
   });
 });

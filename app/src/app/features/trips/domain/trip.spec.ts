@@ -177,6 +177,8 @@ const emptyTrip = (overrides: Partial<TripDefinitionInput> = {}): Trip =>
   );
 const mid = (n: number) =>
   `00000000-0000-4000-8000-0000000001${String(n).padStart(2, '0')}` as MemberId;
+const gid = (n: number) =>
+  `00000000-0000-4000-8000-0000000003${String(n).padStart(2, '0')}` as GroupId;
 const withMembers = (count: number, trip = emptyTrip()): Trip => {
   let t = trip;
   for (let i = 1; i <= count; i += 1)
@@ -411,7 +413,7 @@ describe('Integrantes (RN-03, RN-11, RN-13, D-16)', () => {
     let trip = withMembers(3);
     trip = unwrap(
       saveGroup(trip, {
-        id: 'g1' as GroupId,
+        id: gid(1),
         name: 'Pareja',
         types: ['couple'],
         memberIds: [mid(1), mid(2)],
@@ -433,18 +435,16 @@ describe('Integrantes (RN-03, RN-11, RN-13, D-16)', () => {
     let trip = withMembers(3);
     trip = unwrap(
       saveGroup(trip, {
-        id: 'g1' as GroupId,
+        id: gid(1),
         name: 'A',
         types: ['couple'],
         memberIds: [mid(1), mid(2)],
       }),
     ).trip;
     trip = unwrap(
-      saveGroup(trip, { id: 'g2' as GroupId, name: 'B', types: ['room'], memberIds: [mid(1)] }),
+      saveGroup(trip, { id: gid(2), name: 'B', types: ['room'], memberIds: [mid(1)] }),
     ).trip;
-    trip = unwrap(
-      saveGroup(trip, { id: 'g3' as GroupId, name: 'C', types: [], memberIds: [mid(3)] }),
-    ).trip;
+    trip = unwrap(saveGroup(trip, { id: gid(3), name: 'C', types: [], memberIds: [mid(3)] })).trip;
     expect(errorCode(removeMember(trip, mid(2), { hasExternalReferences: true }))).toBe(
       'MEMBER_HAS_REFERENCES',
     );
@@ -453,11 +453,11 @@ describe('Integrantes (RN-03, RN-11, RN-13, D-16)', () => {
     expect(without2.members.map((m) => m.id)).toEqual([mid(1), mid(3)]);
     // A se queda con las mismas personas que B: se fusionan en A.
     expect(without2.groups.map((g) => [g.id, g.types, g.memberIds])).toEqual([
-      ['g1', ['couple', 'room'], [mid(1)]],
-      ['g3', ['group'], [mid(3)]],
+      [gid(1), ['couple', 'room'], [mid(1)]],
+      [gid(3), ['group'], [mid(3)]],
     ]);
     const without3 = unwrap(removeMember(without2, mid(3), { hasExternalReferences: false }));
-    expect(without3.groups.map((g) => g.id)).toEqual(['g1']);
+    expect(without3.groups.map((g) => g.id)).toEqual([gid(1)]);
   });
 
   it('RN-65: renombrar el perfil propaga el nombre a los integrantes enlazados', () => {
@@ -505,20 +505,16 @@ describe('Grupos (RN-19)', () => {
   it('exige nombre e integrantes existentes, y sin tipo asigna «Grupo»', () => {
     const trip = withMembers(2);
     expect(
-      errorCode(
-        saveGroup(trip, { id: 'g1' as GroupId, name: ' ', types: [], memberIds: [mid(1)] }),
-      ),
+      errorCode(saveGroup(trip, { id: gid(1), name: ' ', types: [], memberIds: [mid(1)] })),
     ).toBe('GROUP_INCOMPLETE');
+    expect(errorCode(saveGroup(trip, { id: gid(1), name: 'G', types: [], memberIds: [] }))).toBe(
+      'GROUP_INCOMPLETE',
+    );
     expect(
-      errorCode(saveGroup(trip, { id: 'g1' as GroupId, name: 'G', types: [], memberIds: [] })),
-    ).toBe('GROUP_INCOMPLETE');
-    expect(
-      errorCode(
-        saveGroup(trip, { id: 'g1' as GroupId, name: 'G', types: [], memberIds: [mid(7)] }),
-      ),
+      errorCode(saveGroup(trip, { id: gid(1), name: 'G', types: [], memberIds: [mid(7)] })),
     ).toBe('GROUP_MEMBER_NOT_FOUND');
     const saved = unwrap(
-      saveGroup(trip, { id: 'g1' as GroupId, name: 'G', types: [], memberIds: [mid(1), mid(1)] }),
+      saveGroup(trip, { id: gid(1), name: 'G', types: [], memberIds: [mid(1), mid(1)] }),
     );
     expect(saved.trip.groups[0]).toMatchObject({ types: ['group'], memberIds: [mid(1)] });
   });
@@ -527,7 +523,7 @@ describe('Grupos (RN-19)', () => {
     let trip = withMembers(3);
     trip = unwrap(
       saveGroup(trip, {
-        id: 'g1' as GroupId,
+        id: gid(1),
         name: 'Pareja',
         types: ['couple'],
         memberIds: [mid(1), mid(2)],
@@ -535,13 +531,13 @@ describe('Grupos (RN-19)', () => {
     ).trip;
     const merged = unwrap(
       saveGroup(trip, {
-        id: 'g2' as GroupId,
+        id: gid(2),
         name: 'Habitación 1',
         types: ['room', 'couple'],
         memberIds: [mid(2), mid(1)],
       }),
     );
-    expect(merged).toMatchObject({ groupId: 'g1', merged: true });
+    expect(merged).toMatchObject({ groupId: gid(1), merged: true });
     expect(merged.trip.groups).toHaveLength(1);
     expect(merged.trip.groups[0].types).toEqual(['couple', 'room']);
   });
@@ -550,31 +546,33 @@ describe('Grupos (RN-19)', () => {
     let trip = withMembers(3);
     trip = unwrap(
       saveGroup(trip, {
-        id: 'g1' as GroupId,
+        id: gid(1),
         name: 'A',
         types: ['family'],
         memberIds: [mid(1), mid(2)],
       }),
     ).trip;
     trip = unwrap(
-      saveGroup(trip, { id: 'g2' as GroupId, name: 'B', types: ['friends'], memberIds: [mid(3)] }),
+      saveGroup(trip, { id: gid(2), name: 'B', types: ['friends'], memberIds: [mid(3)] }),
     ).trip;
     const edited = unwrap(
       saveGroup(trip, {
-        id: 'g2' as GroupId,
+        id: gid(2),
         name: 'B',
         types: ['friends'],
         memberIds: [mid(1), mid(2)],
       }),
     );
-    expect(edited.trip.groups.map((g) => [g.id, g.types])).toEqual([['g1', ['family', 'friends']]]);
+    expect(edited.trip.groups.map((g) => [g.id, g.types])).toEqual([
+      [gid(1), ['family', 'friends']],
+    ]);
     // Editar sin conflicto conserva el id.
     const renamed = unwrap(
-      saveGroup(trip, { id: 'g2' as GroupId, name: 'B2', types: ['friends'], memberIds: [mid(3)] }),
+      saveGroup(trip, { id: gid(2), name: 'B2', types: ['friends'], memberIds: [mid(3)] }),
     );
     expect(renamed.trip.groups.map((g) => g.name)).toEqual(['A', 'B2']);
-    expect(unwrap(removeGroup(trip, 'g1' as GroupId)).groups.map((g) => g.id)).toEqual(['g2']);
-    expect(errorCode(removeGroup(trip, 'g9' as GroupId))).toBe('GROUP_NOT_FOUND');
+    expect(unwrap(removeGroup(trip, gid(1))).groups.map((g) => g.id)).toEqual([gid(2)]);
+    expect(errorCode(removeGroup(trip, gid(9)))).toBe('GROUP_NOT_FOUND');
   });
 });
 
@@ -587,14 +585,14 @@ describe('validateTrip (rehidratación)', () => {
     expect(errorCode(validateTrip(orphanOrigin))).toBe('MEMBER_ORIGIN_NOT_FOUND');
     const orphanGroup = {
       ...trip,
-      groups: [{ id: 'g' as GroupId, name: 'G', types: ['group' as const], memberIds: [mid(9)] }],
+      groups: [{ id: gid(0), name: 'G', types: ['group' as const], memberIds: [mid(9)] }],
     };
     expect(errorCode(validateTrip(orphanGroup))).toBe('GROUP_MEMBER_NOT_FOUND');
     const twins = {
       ...trip,
       groups: [
-        { id: 'g1' as GroupId, name: 'A', types: ['group' as const], memberIds: [mid(1)] },
-        { id: 'g2' as GroupId, name: 'B', types: ['room' as const], memberIds: [mid(1)] },
+        { id: gid(1), name: 'A', types: ['group' as const], memberIds: [mid(1)] },
+        { id: gid(2), name: 'B', types: ['room' as const], memberIds: [mid(1)] },
       ],
     };
     expect(errorCode(validateTrip(twins))).toBe('GROUP_DUPLICATED');
@@ -625,7 +623,7 @@ describe('copyTrip (DuplicateTrip, ADR-019)', () => {
     const meta = newMetadata('2026-11-26T09:00:00.000Z' as Instant);
     const copy = unwrap(
       copyTrip(trip, {
-        id: '00000000-0000-4000-c000-000000000001' as TripId,
+        id: '00000000-0000-4000-a000-000000000001' as TripId,
         title: `${trip.definition.title} (Copia)`,
         meta,
         newId,
@@ -668,5 +666,85 @@ describe('copyTrip (DuplicateTrip, ADR-019)', () => {
       stopIdMap: new Map(),
     });
     expect(errorCode(result)).toBe('TRIP_TITLE_REQUIRED');
+  });
+});
+
+describe('validateTrip: forma de los datos externos (M4)', () => {
+  const base = (): Trip => {
+    let trip = withMembers(2);
+    trip = unwrap(
+      addOrigin(trip, { id: '00000000-0000-4000-8000-000000000201' as OriginId, name: 'Viena' }),
+    );
+    return unwrap(
+      saveGroup(trip, { id: gid(1), name: 'G', types: ['couple'], memberIds: [mid(1), mid(2)] }),
+    ).trip;
+  };
+  const withMember = (trip: Trip, patch: Record<string, unknown>): Trip =>
+    ({ ...trip, members: [{ ...trip.members[0], ...patch }, ...trip.members.slice(1)] }) as Trip;
+  const code = (trip: Trip): string | null => errorCode(validateTrip(trip));
+
+  it('acepta el viaje base', () => {
+    expect(code(base())).toBeNull();
+  });
+
+  it('rechaza la sonda de la segunda opinión: estado, rol e id no válidos', () => {
+    expect(code(withMember(base(), { status: 'zzz' }))).toBe('MEMBER_STATUS_INVALID');
+    expect(code(withMember(base(), { role: 'admin' }))).toBe('MEMBER_ROLE_INVALID');
+    expect(code(withMember(base(), { id: 'not-a-uuid' }))).toBe('MEMBER_ID_INVALID');
+    expect(code({ ...base(), id: 'trip_1801000000000_qa7x' as TripId })).toBe('TRIP_ID_INVALID');
+  });
+
+  it('exige UUID en perfil enlazado, paradas del itinerario, orígenes y grupos', () => {
+    const trip = base();
+    expect(code(withMember(trip, { travelerProfileId: 'vjr_1800900000000_ab12' }))).toBe(
+      'MEMBER_PROFILE_ID_INVALID',
+    );
+    expect(
+      code(withMember(trip, { itinerary: { ...trip.members[0].itinerary, joinStopId: 'stop_1' } })),
+    ).toBe('MEMBER_STOP_REF_INVALID');
+    expect(
+      code(
+        withMember(trip, { itinerary: { ...trip.members[0].itinerary, leaveStopId: 'Florencia' } }),
+      ),
+    ).toBe('MEMBER_STOP_REF_INVALID');
+    expect(code({ ...trip, origins: [{ ...trip.origins[0], id: 'org_1' as OriginId }] })).toBe(
+      'ORIGIN_ID_INVALID',
+    );
+    const badPref = {
+      ...trip.origins[0],
+      preferences: { ...trip.origins[0].preferences, joinStopId: 'x' as StopId },
+    };
+    expect(code({ ...trip, origins: [badPref] })).toBe('ORIGIN_STOP_REF_INVALID');
+    expect(code({ ...trip, groups: [{ ...trip.groups[0], id: 'sg_1' as GroupId }] })).toBe(
+      'GROUP_ID_INVALID',
+    );
+  });
+
+  it('exige enumerados, colores, fechas y monedas conocidos', () => {
+    const trip = base();
+    expect(code({ ...trip, groups: [{ ...trip.groups[0], types: ['Pareja' as GroupType] }] })).toBe(
+      'GROUP_TYPE_INVALID',
+    );
+    expect(code(withMember(trip, { color: 'rojo' }))).toBe('MEMBER_COLOR_INVALID');
+    expect(
+      code(
+        withMember(trip, { itinerary: { ...trip.members[0].itinerary, arrivalMode: 'rocket' } }),
+      ),
+    ).toBe('TRANSPORT_MODE_INVALID');
+    expect(code(withMember(trip, { personalData: { birthDate: '1990-02-30' } }))).toBe(
+      'MEMBER_BIRTHDATE_INVALID',
+    );
+    const def = trip.definition;
+    expect(
+      code({ ...trip, definition: { ...def, dates: { start: '2027-13-01', end: null } } } as Trip),
+    ).toBe('TRIP_DATE_INVALID');
+    expect(code({ ...trip, definition: { ...def, baseCurrency: 'GBP' } } as unknown as Trip)).toBe(
+      'CURRENCY_INVALID',
+    );
+    expect(
+      code({ ...trip, fieldsConfig: { ...trip.fieldsConfig, email: 'maybe' } } as unknown as Trip),
+    ).toBe('FIELDS_CONFIG_INVALID');
+    const badPoint = { ...trip.origins[0], point: { lat: 120, lon: 0 } };
+    expect(code({ ...trip, origins: [badPoint] })).toBe('GEO_LAT_OUT_OF_RANGE');
   });
 });
