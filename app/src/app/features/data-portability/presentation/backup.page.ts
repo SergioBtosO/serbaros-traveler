@@ -76,6 +76,39 @@ const REASON_TEXT: Readonly<Record<BackupReason, string>> = {
           </z-card>
         }
       }
+      @if (store.migration(); as migration) {
+        @if (migration.status === 'blocked') {
+          <z-card data-testid="migration-blocked">
+            <z-card-header>
+              <h3 data-slot="card-title" class="font-heading text-base/snug font-medium">
+                Datos de la versión anterior dañados
+              </h3>
+            </z-card-header>
+            <z-card-content class="flex flex-col gap-3">
+              <p class="text-sm" role="alert">
+                Los viajes guardados por la versión anterior en este navegador están dañados y no se
+                pueden leer. No se ha migrado nada y no se ha borrado nada.
+              </p>
+              @if (migration.olderAvailable) {
+                <p class="text-muted-foreground text-sm">
+                  Hay además un mapa guardado más antiguo (v3/v2). Puedes migrarlo en su lugar, pero
+                  quizá no tenga tus últimos cambios.
+                </p>
+                <button
+                  z-button
+                  type="button"
+                  zType="outline"
+                  class="self-start"
+                  [disabled]="store.busy()"
+                  (click)="confirmOlder.set(true)"
+                >
+                  Migrar el mapa antiguo
+                </button>
+              }
+            </z-card-content>
+          </z-card>
+        }
+      }
       @if (store.lastMigration(); as done) {
         <p class="text-sm" role="status">
           Migración completada: {{ done.migratedTrips }}
@@ -283,6 +316,14 @@ const REASON_TEXT: Readonly<Record<BackupReason, string>> = {
       (confirmed)="applyReplace()"
     />
     <tr-confirm-dialog
+      [(visible)]="confirmOlder"
+      title="¿Migrar el mapa antiguo?"
+      description="Los datos más recientes (v4) están dañados. Se migrará el mapa guardado más antiguo; antes se guarda un respaldo con el valor exacto de todas las claves."
+      confirmLabel="Migrar mapa antiguo"
+      [destructive]="false"
+      (confirmed)="store.migrate({ useOlderFormats: true })"
+    />
+    <tr-confirm-dialog
       [(visible)]="confirmRestore"
       title="¿Restaurar este respaldo?"
       description="Tus viajes volverán a ese momento. Antes se guarda un respaldo de lo que tienes ahora."
@@ -298,6 +339,7 @@ export class BackupPage {
   protected readonly strategy = signal<StrategyKind>('copy');
   protected readonly confirmReplace = signal(false);
   protected readonly confirmRestore = signal(false);
+  protected readonly confirmOlder = signal(false);
   private readonly restoreId = signal<string | null>(null);
   protected readonly formatText = FORMAT_TEXT;
   protected readonly warningText = WARNING_TEXT;

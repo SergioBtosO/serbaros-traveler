@@ -70,12 +70,34 @@ export class JsonLegacyFormatReader extends LegacyFormatReader {
     return err(PORTABILITY_ERRORS.formatUnknown());
   }
 
-  parseStorage(snapshot: LegacyStorageSnapshot, now: string): ParsedSource | null {
+  parseStorage(
+    snapshot: LegacyStorageSnapshot,
+    now: string,
+    options: { readonly useOlderFormats?: boolean } = {},
+  ): ParsedSource | null {
     const warnings: ImportWarning[] = [];
     const profile = parseLegacyProfile(snapshot[LEGACY_KEYS.profileV1], warnings);
     let parsed: Omit<ParsedSource, 'profile' | 'warnings'> | null = null;
 
-    const v4 = safeParse(snapshot[LEGACY_KEYS.multitripV4]);
+    const v4Raw = snapshot[LEGACY_KEYS.multitripV4];
+    const v4 = safeParse(v4Raw);
+    // M2: una clave v4 presente pero ilegible (truncada, JSON roto o sin `trips[]`) no se trata como
+    // «sin viajes»: el legacy perdería sus datos de vista y caería a v3/v2. Se bloquea y se avisa.
+    const v4Unreadable =
+      v4Raw !== null && v4Raw !== '' && !(isObject(v4) && Array.isArray(v4['trips']));
+    if (v4Unreadable) {
+      warnings.push({ code: 'LEGACY_V4_UNREADABLE' });
+      if (!options.useOlderFormats) {
+        return {
+          format: 'multitrip-v4',
+          trips: [],
+          activeTripId: null,
+          profile,
+          warnings,
+          blocked: 'LEGACY_V4_UNREADABLE',
+        };
+      }
+    }
     if (isObject(v4) && Array.isArray(v4['trips']) && v4['trips'].length > 0) {
       const fromV4 = this.fromTrips('multitrip-v4', v4['trips'], v4['activeTripId'], now, warnings);
       parsed = fromV4;

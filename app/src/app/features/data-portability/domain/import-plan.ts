@@ -49,6 +49,8 @@ export type ImportWarningCode =
   | 'STOP_WITHOUT_COORDINATES'
   | 'LEGACY_V3_IGNORED_IN_UNIFIED'
   | 'LEGACY_V3_NOT_READ'
+  | 'LEGACY_V4_UNREADABLE'
+  | 'UNSAFE_KEY_DROPPED'
   | 'PROFILE_INVALID'
   | 'PROFILE_KEPT_V1'
   | 'POSSIBLE_DUPLICATE_TITLE'
@@ -63,6 +65,11 @@ export interface ParsedSource {
   readonly activeTripId: string | null;
   readonly profile: PortableProfile | null;
   readonly warnings: readonly ImportWarning[];
+  /**
+   * La fuente no se puede migrar sin una decisión del usuario: hoy, que la clave v4 exista pero sea
+   * ilegible (M2 de la segunda opinión de S03). No se cae a v3/v2 en silencio.
+   */
+  readonly blocked?: 'LEGACY_V4_UNREADABLE';
 }
 
 /** Viaje ya guardado en V1, tal como lo necesita el plan para detectar conflictos. */

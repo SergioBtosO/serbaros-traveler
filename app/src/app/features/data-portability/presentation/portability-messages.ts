@@ -45,6 +45,8 @@ export const WARNING_TEXT: Readonly<Record<ImportWarningCode, string>> = {
     'Se usan los viajes del respaldo; los campos de la versión 3 se ignoran.',
   LEGACY_V3_NOT_READ:
     'Hay datos de una versión aún más antigua que no se migran (posibles duplicados).',
+  LEGACY_V4_UNREADABLE: 'Los datos de la versión anterior (v4) están dañados y no se pueden leer.',
+  UNSAFE_KEY_DROPPED: 'Se han descartado claves no válidas del archivo.',
   PROFILE_INVALID: 'El perfil antiguo no tenía nombre y no se migra.',
   PROFILE_KEPT_V1: 'Se conserva tu perfil actual y los viajes se vinculan a él.',
   POSSIBLE_DUPLICATE_TITLE: 'Ya tienes un viaje con el mismo título (no se sobrescribe).',

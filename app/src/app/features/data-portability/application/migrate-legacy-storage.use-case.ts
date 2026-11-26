@@ -44,6 +44,16 @@ const CHECKSUM_KEYS = LEGACY_KEY_ORDER.filter((k) => k !== LEGACY_KEYS.themeV1);
 export type MigrationPreview =
   | { readonly status: 'nothing-to-migrate' }
   | { readonly status: 'already-migrated'; readonly record: MigrationRecord }
+  /**
+   * M2: la clave v4 existe pero es ilegible. No se migra nada hasta que el usuario elija leer v3/v2
+   * (`useOlderFormats`); el snapshot crudo de v4 se guardará igualmente en el respaldo previo.
+   */
+  | {
+      readonly status: 'blocked';
+      readonly reason: 'LEGACY_V4_UNREADABLE';
+      /** ¿Hay v3/v2 que se podrían migrar si el usuario lo elige? */
+      readonly olderAvailable: boolean;
+    }
   | {
       readonly status: 'pending';
       readonly checksum: string;
@@ -52,6 +62,11 @@ export type MigrationPreview =
       /** Ya hubo una migración anterior con otro contenido: los viajes ya migrados no se repiten. */
       readonly previouslyMigrated: boolean;
     };
+
+export interface MigrationOptions {
+  /** El usuario elige migrar v3/v2 aunque la clave v4 exista y sea ilegible (M2). */
+  readonly useOlderFormats?: boolean;
+}
 
 /** Qué pasará con el perfil legacy (D-24). */
 export type ProfilePlan =
@@ -92,9 +107,9 @@ export class MigrateLegacyStorage {
     private readonly clock: Clock,
   ) {}
 
-  async preview(): Promise<Result<MigrationPreview, DomainError>> {
+  async preview(options: MigrationOptions = {}): Promise<Result<MigrationPreview, DomainError>> {
     try {
-      const read = await this.read();
+      const read = await this.read(options);
       if (read.status !== 'pending') return ok(read);
       return ok({
         status: 'pending',
@@ -108,10 +123,12 @@ export class MigrateLegacyStorage {
     }
   }
 
-  async execute(): Promise<Result<MigrationOutcome | MigrationPreview, DomainError>> {
+  async execute(
+    options: MigrationOptions = {},
+  ): Promise<Result<MigrationOutcome | MigrationPreview, DomainError>> {
     let read: Awaited<ReturnType<MigrateLegacyStorage['read']>>;
     try {
-      read = await this.read();
+      read = await this.read(options);
     } catch (cause) {
       return err(PORTABILITY_ERRORS.storageUnavailable(cause));
     }
@@ -216,13 +233,25 @@ export class MigrateLegacyStorage {
     });
   }
 
-  private async read() {
+  private async read(options: MigrationOptions) {
     const snapshot = await this.storage.read();
-    const checksum = await this.checksum(snapshot);
+    const checksum = await this.checksum(snapshot, options);
     const done = await this.log.find(MIGRATION_SOURCE, checksum);
     if (done) return { status: 'already-migrated' as const, record: done };
-    const parsed = this.reader.parseStorage(snapshot, this.clock.now());
+    const parsed = this.reader.parseStorage(snapshot, this.clock.now(), options);
     if (!parsed) return { status: 'nothing-to-migrate' as const };
+    if (parsed.blocked) {
+      // Si el usuario ya eligió migrar v3/v2 sobre este mismo v4 ilegible, no se vuelve a bloquear.
+      const chosen = await this.log.find(
+        MIGRATION_SOURCE,
+        await this.checksum(snapshot, { useOlderFormats: true }),
+      );
+      if (chosen) return { status: 'already-migrated' as const, record: chosen };
+      const older = [LEGACY_KEYS.savedMapV3, LEGACY_KEYS.savedMapV2].some(
+        (k) => snapshot[k] !== null && snapshot[k] !== '',
+      );
+      return { status: 'blocked' as const, reason: parsed.blocked, olderAvailable: older };
+    }
     const plan = buildImportPlan(parsed, await this.gateway.list());
     const profile = await this.profilePlan(parsed);
     if (parsed.trips.length === 0 && profile.action !== 'create') {
@@ -252,8 +281,14 @@ export class MigrateLegacyStorage {
     return { action: 'create', id: await profileUuid(this.hasher, legacy.legacyId) };
   }
 
-  private async checksum(snapshot: LegacyStorageSnapshot): Promise<string> {
-    return this.hasher.sha256(JSON.stringify(CHECKSUM_KEYS.map((k) => [k, snapshot[k]])));
+  /** La elección de leer v3/v2 sobre un v4 ilegible forma parte de la identidad de la migración. */
+  private async checksum(
+    snapshot: LegacyStorageSnapshot,
+    options: MigrationOptions,
+  ): Promise<string> {
+    const entries: unknown[] = CHECKSUM_KEYS.map((k) => [k, snapshot[k]]);
+    if (options.useOlderFormats) entries.push(['useOlderFormats', true]);
+    return this.hasher.sha256(JSON.stringify(entries));
   }
 }
 

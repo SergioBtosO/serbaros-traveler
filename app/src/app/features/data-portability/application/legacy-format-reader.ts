@@ -14,6 +14,14 @@ export abstract class LegacyFormatReader {
   /**
    * Claves de `localStorage`, con la misma prioridad que `loadAppStore` (l. 5683–5712): v4 si tiene
    * viajes; si no, v3 o v2 si tienen datos. `null` si no hay nada que migrar (ni viajes ni perfil).
+   *
+   * Si la clave v4 existe pero no se puede leer (JSON truncado o sin `trips[]`), devuelve una fuente
+   * `blocked` con el aviso `LEGACY_V4_UNREADABLE` y **no** lee v3/v2, salvo que el usuario lo elija
+   * con `useOlderFormats` (M2).
    */
-  abstract parseStorage(snapshot: LegacyStorageSnapshot, now: string): ParsedSource | null;
+  abstract parseStorage(
+    snapshot: LegacyStorageSnapshot,
+    now: string,
+    options?: { readonly useOlderFormats?: boolean },
+  ): ParsedSource | null;
 }

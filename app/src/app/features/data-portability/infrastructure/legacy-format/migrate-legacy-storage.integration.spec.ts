@@ -20,8 +20,11 @@ const V4_AND_PROFILE = {
   [LEGACY_KEYS.themeV1]: FIXTURES.themeV1,
 };
 
-async function migrated(h: ReturnType<typeof portabilityHarness>): Promise<MigrationOutcome> {
-  const result = await h.migrate.execute();
+async function migrated(
+  h: ReturnType<typeof portabilityHarness>,
+  options: { useOlderFormats?: boolean } = {},
+): Promise<MigrationOutcome> {
+  const result = await h.migrate.execute(options);
   if (!result.ok) throw new Error(result.error.code);
   if (!('record' in result.value) || 'status' in result.value) throw new Error('no migró');
   return result.value as MigrationOutcome;
@@ -216,6 +219,33 @@ describe('MigrateLegacyStorage (TV1-022, TV1-023)', () => {
       expect(outcome.migratedTrips).toBe(1);
       expect((await h.gateway.exportAll())[0]!.legacy!.id).toBe('trip_migrated_1');
     }
+  });
+
+  it('M2: con v4 truncado no migra nada hasta que el usuario elige v3, y luego no vuelve a bloquear', async () => {
+    const h = portabilityHarness({
+      [LEGACY_KEYS.multitripV4]: raw(FIXTURES.multitripV4).slice(0, 500),
+      [LEGACY_KEYS.savedMapV3]: raw(FIXTURES.savedMapV3),
+    });
+    const preview = await h.migrate.preview();
+    expect(preview.ok && preview.value).toEqual({
+      status: 'blocked',
+      reason: 'LEGACY_V4_UNREADABLE',
+      olderAvailable: true,
+    });
+    const blocked = await h.migrate.execute();
+    expect(blocked.ok && 'status' in blocked.value && blocked.value.status).toBe('blocked');
+    expect(h.gateway.applyCalls).toBe(0);
+    expect(h.backups.backups).toHaveLength(0);
+    expect(h.log.records).toHaveLength(0);
+
+    const chosen = await migrated(h, { useOlderFormats: true });
+    expect(chosen.migratedTrips).toBe(1);
+    expect(chosen.warnings.map((w) => w.code)).toContain('LEGACY_V4_UNREADABLE');
+    // El snapshot previo guarda el v4 truncado tal cual: nada se pierde.
+    const backup = JSON.parse(h.backups.backups[0]!.payload);
+    expect(backup.legacySources[0]).toMatchObject({ key: LEGACY_KEYS.multitripV4 });
+    const again = await h.migrate.preview();
+    expect(again.ok && again.value.status).toBe('already-migrated');
   });
 
   it('sin datos legacy: nada que migrar y nada escrito', async () => {

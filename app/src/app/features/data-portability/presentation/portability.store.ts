@@ -84,9 +84,9 @@ export class PortabilityStore {
     this.plan.set(null);
   }
 
-  async migrate(): Promise<void> {
+  async migrate(options: { readonly useOlderFormats?: boolean } = {}): Promise<void> {
     await this.run(async () => {
-      const result = await this.migrateLegacy.execute();
+      const result = await this.migrateLegacy.execute(options);
       if (!result.ok) {
         this.error.set(portabilityErrorMessage(result.error));
         return;
@@ -94,7 +94,7 @@ export class PortabilityStore {
       if ('record' in result.value && !('status' in result.value)) {
         this.lastMigration.set(result.value);
       }
-      const preview = await this.migrateLegacy.preview();
+      const preview = await this.migrateLegacy.preview(options);
       if (preview.ok) this.migration.set(preview.value);
       this.backups.set(await this.listBackups.execute());
     });

@@ -220,6 +220,39 @@ describe('JsonLegacyFormatReader · localStorage (prioridad de loadAppStore)', (
     expect(parsed.trips[0]!.tripMeta.title).toBe(MIGRATED_TRIP_TITLE);
   });
 
+  it('M2: v4 truncado bloquea y no cae a v3 en silencio; con useOlderFormats lee v3', () => {
+    const truncated = raw(FIXTURES.multitripV4).slice(0, 500);
+    const values = storage({
+      [LEGACY_KEYS.multitripV4]: truncated,
+      [LEGACY_KEYS.savedMapV3]: FIXTURES.savedMapV3,
+    });
+    const blocked = reader.parseStorage(values, NOW)!;
+    expect(blocked.blocked).toBe('LEGACY_V4_UNREADABLE');
+    expect(blocked.trips).toEqual([]);
+    expect(codes(blocked.warnings)).toEqual(['LEGACY_V4_UNREADABLE']);
+    const chosen = reader.parseStorage(values, NOW, { useOlderFormats: true })!;
+    expect(chosen.blocked).toBeUndefined();
+    expect(chosen.format).toBe('saved-map-v3');
+    expect(codes(chosen.warnings)).toContain('LEGACY_V4_UNREADABLE');
+  });
+
+  it('M2: v4 sin trips[] también es ilegible; v4 con trips: [] es legible (vacío)', () => {
+    const noTrips = reader.parseStorage(
+      storage({ [LEGACY_KEYS.multitripV4]: { activeTripId: 'x' } }),
+      NOW,
+    )!;
+    expect(noTrips.blocked).toBe('LEGACY_V4_UNREADABLE');
+    const empty = reader.parseStorage(
+      storage({
+        [LEGACY_KEYS.multitripV4]: { activeTripId: null, trips: [] },
+        [LEGACY_KEYS.savedMapV2]: FIXTURES.savedMapV2,
+      }),
+      NOW,
+    )!;
+    expect(empty.blocked).toBeUndefined();
+    expect(empty.format).toBe('saved-map-v2');
+  });
+
   it('v4 vacío y v3 sin paradas ni países: nada que migrar', () => {
     expect(
       reader.parseStorage(
