@@ -1,13 +1,13 @@
 import type { PortableProfile } from '../domain/portable-trip';
 
 /**
- * Puerto de salida hacia el perfil del Viajero (ACL sobre `profile`). Migrar el perfil legacy solo
- * crea el perfil si no existe ninguno: un perfil V1 existente **nunca** se sobrescribe (D-24).
+ * Puerto de lectura del perfil del Viajero (ACL sobre `profile`). Las escrituras van en
+ * `TripChanges.profile`, dentro de la misma transacción que los viajes (m9). Migrar el perfil legacy
+ * solo lo crea si no existe ninguno: un perfil V1 existente **nunca** se sobrescribe (D-24).
+ *
+ * `legacyId` del perfil (m9): `ProfileRecord` no tiene campo para él y no se añade (C1: el perfil solo
+ * guarda id, nombre, alta y notificaciones vistas). La traza `UUID → vjr_…` queda en `MigrationRecord.idMap`.
  */
 export abstract class ProfileGateway {
   abstract current(): Promise<PortableProfile | null>;
-  /** Crea el perfil. Devuelve `false` (sin escribir) si ya hay uno. */
-  abstract createIfAbsent(profile: PortableProfile): Promise<boolean>;
-  /** Solo para `RestoreBackup`, tras guardar un snapshot del estado actual. */
-  abstract replace(profile: PortableProfile): Promise<void>;
 }

@@ -36,6 +36,7 @@ export function portabilityHarness(
   const gateway = new InMemoryTripDataGateway();
   gateway.migrationLog = log;
   const profiles = new InMemoryProfileGateway(profile);
+  gateway.profiles = profiles;
   const exporter = new RecordingFileExporter();
   const ids = new SequentialIdGenerator();
   const clock = new FixedClock(NOW);

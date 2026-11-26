@@ -1,5 +1,5 @@
-import type { ExistingTripSummary } from '../domain/import-plan';
-import type { PortableTrip } from '../domain/portable-trip';
+import type { ExistingTripSummary, ImportWarning } from '../domain/import-plan';
+import type { PortableProfile, PortableTrip } from '../domain/portable-trip';
 import type { MigrationRecord } from './migration-log';
 
 /** Cambios de una importación, migración o restauración: se aplican **en una sola transacción**. */
@@ -19,6 +19,20 @@ export interface TripChanges {
    * migrar (M3).
    */
   readonly revokeMigrations?: readonly string[];
+  /**
+   * Perfil del Viajero que se escribe en la misma transacción (m9): `create-if-absent` en la
+   * migración (D-24: un perfil V1 existente nunca se sobrescribe) y `replace` al restaurar.
+   */
+  readonly profile?: {
+    readonly mode: 'create-if-absent' | 'replace';
+    readonly profile: PortableProfile;
+  };
+}
+
+/** Viajes ya ajustados a lo que V1 puede guardar, con los avisos de cada ajuste. */
+export interface ConformedTrips {
+  readonly trips: readonly PortableTrip[];
+  readonly warnings: readonly ImportWarning[];
 }
 
 /**
@@ -33,6 +47,12 @@ export abstract class TripDataGateway {
   abstract list(): Promise<readonly ExistingTripSummary[]>;
   /** Snapshot completo de todos los viajes (con PII y adjuntos), para respaldos y exportación. */
   abstract exportAll(): Promise<readonly PortableTrip[]>;
+  /**
+   * Ajusta los viajes a las invariantes de V1 **sin escribir nada** (portable → Trip/TripPlan →
+   * portable): importes a céntimos (ADR-018), paradas por nombre → `StopId` (C11), colores, enumerados…
+   * Lo que se escribe y se verifica después es el resultado, así la verificación no da falsos fallos.
+   */
+  abstract conform(trips: readonly PortableTrip[]): Promise<ConformedTrips>;
   /** Todo o nada: si falla, no queda ningún cambio a medias. */
   abstract apply(changes: TripChanges): Promise<void>;
 }

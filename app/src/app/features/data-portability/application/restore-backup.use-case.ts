@@ -8,7 +8,7 @@ import type { Hasher } from './hasher';
 import type { LegacyFormatReader } from './legacy-format-reader';
 import type { MigrationLog } from './migration-log';
 import type { ProfileGateway } from './profile-gateway';
-import type { TripDataGateway } from './trip-data-gateway';
+import type { TripChanges, TripDataGateway } from './trip-data-gateway';
 import { snapshotCurrentData } from './trip-preparation';
 import { verifyApplied } from './verify-applied';
 
@@ -83,17 +83,17 @@ export class RestoreBackup {
       return err(PORTABILITY_ERRORS.backupFailed(cause));
     }
 
-    const trips = parsed.value.trips;
-    const keep = new Set(trips.map((t) => t.id));
-    const changes = {
-      put: trips,
-      delete: current.map((t) => t.id).filter((id) => !keep.has(id)),
-      revokeMigrations: revoke,
-    };
+    const profile = parsed.value.profile;
     try {
+      const { trips } = await this.gateway.conform(parsed.value.trips);
+      const keep = new Set(trips.map((t) => t.id));
+      const changes: TripChanges = {
+        put: trips,
+        delete: current.map((t) => t.id).filter((id) => !keep.has(id)),
+        revokeMigrations: revoke,
+        ...(profile ? { profile: { mode: 'replace', profile } } : {}),
+      };
       await this.gateway.apply(changes);
-      const profile = parsed.value.profile;
-      if (profile) await this.profiles.replace(profile);
       const verified = await verifyApplied(this.gateway, changes);
       if (!verified.ok) return verified;
       return ok({

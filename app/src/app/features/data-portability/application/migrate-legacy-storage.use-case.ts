@@ -23,7 +23,7 @@ import {
 } from './legacy-storage-reader';
 import type { MigrationLog, MigrationRecord } from './migration-log';
 import type { ProfileGateway } from './profile-gateway';
-import type { TripDataGateway } from './trip-data-gateway';
+import type { TripChanges, TripDataGateway } from './trip-data-gateway';
 import {
   buildViajeroLinker,
   MIGRATION_NAMESPACE,
@@ -157,7 +157,7 @@ export class MigrateLegacyStorage {
     const legacyProfile = read.parsed.profile;
 
     // 2. Perfil (D-24): se crea con UUID determinista solo si no hay perfil V1.
-    let profileId: string | null = read.profile.action === 'none' ? null : read.profile.id;
+    const profileId: string | null = read.profile.action === 'none' ? null : read.profile.id;
     const pending = read.plan.candidates.filter((c) => c.conflict === null);
     const toMigrate = read.parsed.trips.filter((t) => pending.some((c) => c.sourceId === t.id));
     let prepared;
@@ -177,23 +177,21 @@ export class MigrateLegacyStorage {
     Object.assign(idMap, prepared.idMap);
     warnings.push(...prepared.warnings);
 
+    // Ajuste a las invariantes de V1 (importes, paradas por nombre → StopId…), sin escribir.
+    let conformed;
+    try {
+      conformed = await this.gateway.conform(prepared.trips);
+    } catch (cause) {
+      return err(PORTABILITY_ERRORS.storageUnavailable(cause));
+    }
+    warnings.push(...conformed.warnings);
+
+    let profileChange: TripChanges['profile'];
     if (read.profile.action === 'create' && legacyProfile) {
-      const created = toV1Profile(
-        legacyProfile,
-        read.profile.id,
-        now,
-        tripIdRenames(prepared.idMap),
-      );
-      try {
-        if (!(await this.profiles.createIfAbsent(created))) {
-          // Otra pestaña creó un perfil entretanto: se conserva (D-24) y se vinculan a él.
-          const current = await this.profiles.current();
-          profileId = current?.id ?? null;
-          warnings.push({ code: 'PROFILE_KEPT_V1' });
-        }
-      } catch (cause) {
-        return err(PORTABILITY_ERRORS.writeFailed(cause));
-      }
+      profileChange = {
+        mode: 'create-if-absent',
+        profile: toV1Profile(legacyProfile, read.profile.id, now, tripIdRenames(prepared.idMap)),
+      };
     } else if (read.profile.action === 'keep-v1') {
       warnings.push({ code: 'PROFILE_KEPT_V1' });
     }
@@ -201,7 +199,7 @@ export class MigrateLegacyStorage {
 
     // 3. Viajes + `MigrationRecord` en una sola transacción: o queda todo, o nada (hexagonal §8.1 p. 7).
     //    A partir de aquí, la misma fuente ya no se vuelve a migrar.
-    const counts = sumCounts(prepared.trips.map(countTrip));
+    const counts = sumCounts(conformed.trips.map(countTrip));
     const record: MigrationRecord = {
       id: this.ids.next(),
       sourceKey: MIGRATION_SOURCE,
@@ -210,13 +208,18 @@ export class MigrateLegacyStorage {
       backupId,
       counts: {
         ...counts,
-        trips: prepared.trips.length,
+        trips: conformed.trips.length,
         skippedTrips: read.plan.candidates.length - pending.length,
         profile: read.profile.action === 'create' ? 1 : 0,
       },
       idMap,
     };
-    const changes = { put: prepared.trips, delete: [], migration: record };
+    const changes: TripChanges = {
+      put: conformed.trips,
+      delete: [],
+      migration: record,
+      ...(profileChange ? { profile: profileChange } : {}),
+    };
     try {
       await this.gateway.apply(changes);
     } catch (cause) {
@@ -224,9 +227,16 @@ export class MigrateLegacyStorage {
     }
     const verified = await verifyApplied(this.gateway, changes);
     if (!verified.ok) return verified;
+    if (profileChange) {
+      // Otra pestaña pudo crear un perfil entretanto: se conserva (D-24) y se avisa.
+      const current = await this.profiles.current();
+      if (current && current.id !== profileChange.profile.id) {
+        warnings.push({ code: 'PROFILE_KEPT_V1' });
+      }
+    }
     return ok({
       record,
-      migratedTrips: prepared.trips.length,
+      migratedTrips: conformed.trips.length,
       skippedTrips: read.plan.candidates.length - pending.length,
       profile: read.profile,
       warnings,

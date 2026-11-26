@@ -160,6 +160,36 @@ describe('ApplyImport (ADR-014)', () => {
     expect(h.backups.backups.map((b) => b.reason)).toEqual(['pre-import', 'pre-restore']);
   });
 
+  it('m8: tras muchas importaciones con reemplazo, solo quedan los 5 respaldos más recientes', async () => {
+    const { h } = await seeded();
+    for (let day = 10; day < 17; day++) {
+      h.clock.set(`2026-11-${day}T10:00:00.000Z`);
+      const plan = await planFor(h, FIXTURES.exportUnViajeV3);
+      const applied = await h.apply.execute(plan, { kind: 'replace-all', confirmed: true });
+      expect(applied.ok).toBe(true);
+    }
+    const list = await h.listBackups.execute();
+    expect(list).toHaveLength(5);
+    expect(list[0]!.createdAt.startsWith('2026-11-16')).toBe(true);
+  });
+
+  it('lo que se escribe y se verifica es lo que devuelve conform (ajustes de V1)', async () => {
+    const h = portabilityHarness();
+    h.gateway.conformWith = (trips) => ({
+      trips: trips.map((t) => ({
+        ...t,
+        tripMeta: { ...t.tripMeta, title: `${t.tripMeta.title}·V1` },
+      })),
+      warnings: [{ code: 'VALUE_DEFAULTED', detail: 'ajuste simulado' }],
+    });
+    const result = await h.apply.execute(await planFor(h, FIXTURES.exportUnificado), {
+      kind: 'copy',
+    });
+    if (!result.ok) throw new Error(result.error.code);
+    expect([...h.gateway.trips.values()].every((t) => t.tripMeta.title.endsWith('·V1'))).toBe(true);
+    expect(result.value.warnings.map((w) => w.detail)).toContain('ajuste simulado');
+  });
+
   it('si el snapshot previo falla, no se reemplaza nada', async () => {
     const { h } = await seeded();
     const before = await h.gateway.exportAll();

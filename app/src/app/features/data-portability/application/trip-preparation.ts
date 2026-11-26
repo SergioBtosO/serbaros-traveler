@@ -7,6 +7,7 @@ import {
   NATIVE_VERSION,
 } from '../domain/backup-format';
 import type { LegacySourceSnapshot } from '../domain/backup-format';
+import { backupsToPrune } from '../domain/backup-retention';
 import { collectIdKeys, remapTrip, uuidFromDigest, type IdKey } from '../domain/id-remap';
 import type { ImportWarning } from '../domain/import-plan';
 import type { PortableProfile, PortableTrip } from '../domain/portable-trip';
@@ -129,6 +130,9 @@ export async function snapshotCurrentData(deps: {
     label: `${trips.length} ${trips.length === 1 ? 'viaje' : 'viajes'}`,
     payload,
   });
+  // m8: tras guardar, se podan los más antiguos del mismo motivo por encima de la retención.
+  const all = await deps.backups.list();
+  for (const id of backupsToPrune(all)) if (id !== deps.id) await deps.backups.delete(id);
   return deps.id;
 }
 

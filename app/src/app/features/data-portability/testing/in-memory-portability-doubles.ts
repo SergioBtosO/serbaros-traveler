@@ -9,7 +9,11 @@ import {
 } from '../application/legacy-storage-reader';
 import { MigrationLog, type MigrationRecord } from '../application/migration-log';
 import { ProfileGateway } from '../application/profile-gateway';
-import { TripDataGateway, type TripChanges } from '../application/trip-data-gateway';
+import {
+  TripDataGateway,
+  type ConformedTrips,
+  type TripChanges,
+} from '../application/trip-data-gateway';
 import { traceId, type ExistingTripSummary } from '../domain/import-plan';
 import { omitKey, type PortableProfile, type PortableTrip } from '../domain/portable-trip';
 
@@ -35,6 +39,15 @@ export class InMemoryTripDataGateway extends TripDataGateway {
     return clone([...this.trips.values()]);
   }
 
+  /** Por defecto, identidad. `conformWith` simula los ajustes del adaptador real. */
+  conformWith: ((trips: readonly PortableTrip[]) => ConformedTrips) | null = null;
+  async conform(trips: readonly PortableTrip[]): Promise<ConformedTrips> {
+    return this.conformWith ? this.conformWith(trips) : { trips: clone(trips), warnings: [] };
+  }
+
+  /** Donde se escribe el perfil que llega con `apply` (misma «transacción»). */
+  profiles: InMemoryProfileGateway | null = null;
+
   async apply(changes: TripChanges): Promise<void> {
     this.applyCalls++;
     if (this.failNextApply) {
@@ -49,6 +62,11 @@ export class InMemoryTripDataGateway extends TripDataGateway {
       this.migrationLog.records.splice(0, this.migrationLog.records.length, ...kept);
     }
     if (changes.migration) this.migrationLog?.records.push(clone(changes.migration));
+    if (changes.profile && this.profiles) {
+      if (changes.profile.mode === 'replace' || !this.profiles.profile) {
+        this.profiles.profile = clone(changes.profile.profile);
+      }
+    }
   }
 }
 
@@ -58,14 +76,6 @@ export class InMemoryProfileGateway extends ProfileGateway {
   }
   async current(): Promise<PortableProfile | null> {
     return this.profile ? clone(this.profile) : null;
-  }
-  async createIfAbsent(profile: PortableProfile): Promise<boolean> {
-    if (this.profile) return false;
-    this.profile = clone(profile);
-    return true;
-  }
-  async replace(profile: PortableProfile): Promise<void> {
-    this.profile = clone(profile);
   }
 }
 
@@ -78,6 +88,10 @@ export class InMemoryBackupStore extends BackupStore {
       throw new Error('cuota llena');
     }
     this.backups.push(clone(backup));
+  }
+  async delete(id: string): Promise<void> {
+    const i = this.backups.findIndex((b) => b.id === id);
+    if (i >= 0) this.backups.splice(i, 1);
   }
   async get(id: string): Promise<StoredBackup | null> {
     return clone(this.backups.find((b) => b.id === id) ?? null);

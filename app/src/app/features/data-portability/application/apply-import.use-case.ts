@@ -111,7 +111,13 @@ export class ApplyImport {
       return err(PORTABILITY_ERRORS.storageUnavailable(cause));
     }
 
-    const changes = { put: prepared.put, delete: deletions };
+    let conformed;
+    try {
+      conformed = await this.gateway.conform(prepared.put);
+    } catch (cause) {
+      return err(PORTABILITY_ERRORS.storageUnavailable(cause));
+    }
+    const changes = { put: conformed.trips, delete: deletions };
     try {
       await this.gateway.apply(changes);
     } catch (cause) {
@@ -120,11 +126,11 @@ export class ApplyImport {
     const verified = await verifyApplied(this.gateway, changes);
     if (!verified.ok) return verified;
     return ok({
-      written: prepared.put.map((t) => t.id),
+      written: conformed.trips.map((t) => t.id),
       replaced: replacements.length,
       deleted: deletions.length,
       backupId,
-      warnings: [...plan.warnings, ...prepared.warnings],
+      warnings: [...plan.warnings, ...prepared.warnings, ...conformed.warnings],
     });
   }
 }
