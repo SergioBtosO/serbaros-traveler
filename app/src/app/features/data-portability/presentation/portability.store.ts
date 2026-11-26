@@ -1,12 +1,13 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { inject, Injectable, signal } from '@angular/core';
 import { ApplyImport, type ImportSummary } from '../application/apply-import.use-case';
 import type { BackupSummary } from '../application/backup-store';
 import { ExportBackup, type ExportSummary } from '../application/export-backup.use-case';
 import {
-  MigrateLegacyStorage,
-  type MigrationOutcome,
-  type MigrationPreview,
-} from '../application/migrate-legacy-storage.use-case';
+  EraseAllData,
+  ExportLegacyData,
+  GetLegacyDataStatusQuery,
+  type LegacyExportSummary,
+} from '../application/legacy-data.use-cases';
 import { ListLocalBackupsQuery } from '../application/portability.queries';
 import { PreviewImport } from '../application/preview-import.use-case';
 import { RestoreBackup, type RestoreSummary } from '../application/restore-backup.use-case';
@@ -22,8 +23,10 @@ export class PortabilityStore {
   private readonly applyImport = inject(ApplyImport);
   private readonly exportBackup = inject(ExportBackup);
   private readonly restoreBackup = inject(RestoreBackup);
-  private readonly migrateLegacy = inject(MigrateLegacyStorage);
   private readonly listBackups = inject(ListLocalBackupsQuery);
+  private readonly legacyStatus = inject(GetLegacyDataStatusQuery);
+  private readonly exportLegacy = inject(ExportLegacyData);
+  private readonly eraseAll = inject(EraseAllData);
 
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
@@ -31,17 +34,15 @@ export class PortabilityStore {
   readonly lastImport = signal<ImportSummary | null>(null);
   readonly lastExport = signal<ExportSummary | null>(null);
   readonly lastRestore = signal<RestoreSummary | null>(null);
-  readonly migration = signal<MigrationPreview | null>(null);
-  readonly lastMigration = signal<MigrationOutcome | null>(null);
+  readonly lastLegacyExport = signal<LegacyExportSummary | null>(null);
+  readonly hasLegacyData = signal(false);
+  readonly erased = signal(false);
   readonly backups = signal<readonly BackupSummary[]>([]);
-  readonly hasConflicts = computed(() => this.plan()?.hasConflicts ?? false);
 
   async load(): Promise<void> {
     await this.run(async () => {
       this.backups.set(await this.listBackups.execute());
-      const preview = await this.migrateLegacy.preview();
-      if (preview.ok) this.migration.set(preview.value);
-      else this.error.set(portabilityErrorMessage(preview.error));
+      this.hasLegacyData.set((await this.legacyStatus.execute()).hasLegacyData);
     });
   }
 
@@ -49,6 +50,15 @@ export class PortabilityStore {
     await this.run(async () => {
       const result = await this.exportBackup.execute(options);
       if (result.ok) this.lastExport.set(result.value);
+      else this.error.set(portabilityErrorMessage(result.error));
+    });
+  }
+
+  /** D-30: copia completa de las claves legacy, tras aceptar el aviso de datos personales. */
+  async exportLegacyData(): Promise<void> {
+    await this.run(async () => {
+      const result = await this.exportLegacy.execute({ personalDataAcknowledged: true });
+      if (result.ok) this.lastLegacyExport.set(result.value);
       else this.error.set(portabilityErrorMessage(result.error));
     });
   }
@@ -84,22 +94,6 @@ export class PortabilityStore {
     this.plan.set(null);
   }
 
-  async migrate(options: { readonly useOlderFormats?: boolean } = {}): Promise<void> {
-    await this.run(async () => {
-      const result = await this.migrateLegacy.execute(options);
-      if (!result.ok) {
-        this.error.set(portabilityErrorMessage(result.error));
-        return;
-      }
-      if ('record' in result.value && !('status' in result.value)) {
-        this.lastMigration.set(result.value);
-      }
-      const preview = await this.migrateLegacy.preview(options);
-      if (preview.ok) this.migration.set(preview.value);
-      this.backups.set(await this.listBackups.execute());
-    });
-  }
-
   async restore(backupId: string): Promise<void> {
     await this.run(async () => {
       const result = await this.restoreBackup.execute(backupId, { confirmed: true });
@@ -107,6 +101,19 @@ export class PortabilityStore {
       else this.error.set(portabilityErrorMessage(result.error));
       this.backups.set(await this.listBackups.execute());
     });
+  }
+
+  /** D-26: borra todo lo de IndexedDB (tras confirmar); las claves legacy se quedan. */
+  async erase(): Promise<boolean> {
+    let done = false;
+    await this.run(async () => {
+      const result = await this.eraseAll.execute({ confirmed: true });
+      if (result.ok) {
+        done = true;
+        this.erased.set(true);
+      } else this.error.set(portabilityErrorMessage(result.error));
+    });
+    return done;
   }
 
   private async run(work: () => Promise<void>): Promise<void> {

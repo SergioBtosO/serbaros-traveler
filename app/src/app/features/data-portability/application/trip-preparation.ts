@@ -17,16 +17,15 @@ import type { ProfileGateway } from './profile-gateway';
 import type { TripDataGateway } from './trip-data-gateway';
 
 /**
- * Cómo se asignan los UUID nuevos (ADR-019):
- * - `deterministic`: UUID v8 de SHA-256(`namespace` + id de origen + clave). Lo usa la migración,
- *   para que repetirla dé los mismos ids (idempotencia) y el remapeo `vjr_… → UUID` sea estable (D-24).
- * - `fresh`: `IdGenerator`. Lo usa «importar como copia» (ADR-014): cada copia es un viaje nuevo.
+ * Cómo se asignan los UUID nuevos (ADR-019): `IdGenerator`. Lo usa «importar como copia» (ADR-014):
+ * cada copia es un viaje nuevo. La migración determinista desde localStorage salió del flujo con D-30
+ * (migración manual por importación).
  */
-export type IdMode =
-  | { readonly kind: 'deterministic'; readonly namespace: string; readonly hasher: Hasher }
-  | { readonly kind: 'fresh'; readonly ids: IdGenerator };
+export interface IdMode {
+  readonly kind: 'fresh';
+  readonly ids: IdGenerator;
+}
 
-export const MIGRATION_NAMESPACE = 'serbaros-traveler:migration:v1';
 export const PROFILE_NAMESPACE = 'serbaros-traveler:profile:v1';
 
 /** UUID determinista de un perfil legacy `vjr_…` (D-24). */
@@ -75,12 +74,7 @@ export async function prepareTrips(
     const keys = collectIdKeys(trip);
     const ids = new Map<IdKey, string>();
     for (const key of keys) {
-      ids.set(
-        key,
-        mode.kind === 'fresh'
-          ? mode.ids.next()
-          : uuidFromDigest(await mode.hasher.sha256(`${mode.namespace}:${trip.id}:${key}`)),
-      );
+      ids.set(key, mode.ids.next());
     }
     const result = remapTrip(trip, ids, viajeroIds);
     out.push(result.trip);

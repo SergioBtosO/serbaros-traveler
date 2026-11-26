@@ -1,11 +1,13 @@
 import { type EnvironmentProviders, makeEnvironmentProviders } from '@angular/core';
 import { Clock } from '../kernel/application/clock';
 import { IdGenerator } from '../kernel/application/id-generator';
+import { LocalDataEraser } from '../kernel/application/local-data-eraser';
 import { LocalStoreStatus } from '../kernel/application/local-store-status';
 import { TransactionRunner } from '../kernel/application/transaction-runner';
 import { TripScopedDataEraser } from '../kernel/application/trip-scoped-data-eraser';
 import { CryptoIdGenerator } from './crypto-id-generator';
 import { DataPortabilityDbTables } from './db/data-portability-tables';
+import { DexieLocalDataEraser } from './db/dexie-local-data-eraser';
 import { DexieLocalStoreStatus } from './db/dexie-local-store-status';
 import { DexieTransactionRunner } from './db/dexie-transaction-runner';
 import { DexieTripScopedDataEraser } from './db/dexie-trip-scoped-data-eraser';
@@ -29,5 +31,6 @@ export function provideSharedInfrastructure(): EnvironmentProviders {
     { provide: TransactionRunner, useClass: DexieTransactionRunner },
     { provide: LocalStoreStatus, useClass: DexieLocalStoreStatus },
     { provide: TripScopedDataEraser, useClass: DexieTripScopedDataEraser },
+    { provide: LocalDataEraser, useClass: DexieLocalDataEraser },
   ]);
 }

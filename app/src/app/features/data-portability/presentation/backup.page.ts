@@ -4,7 +4,9 @@ import { ZardButtonComponent } from '@/shared/components/button';
 import { ZardCardImports } from '@/shared/components/card';
 import { ConfirmDialogComponent } from '@/shared/ui/confirm-dialog.component';
 import type { BackupReason } from '../application/backup-store';
+import { BACKUPS_KEPT_PER_REASON, nextToPrune } from '../domain/backup-retention';
 import type { ImportWarningCode } from '../domain/import-plan';
+import { LegacyExportDialogComponent } from './legacy-export-dialog.component';
 import { FORMAT_TEXT, WARNING_TEXT } from './portability-messages';
 import { PortabilityStore } from './portability.store';
 
@@ -18,13 +20,21 @@ const REASON_TEXT: Readonly<Record<BackupReason, string>> = {
 };
 
 /**
- * Respaldo y datos (TV1-022–024): exportar (sin PII ni adjuntos por defecto, D-07/D-27), importar
- * con vista previa y estrategia (ADR-014), migrar los datos de la versión anterior (ADR-005) y
- * restaurar los respaldos locales. Toda acción que reemplaza datos pide confirmación (D-21).
+ * Respaldo y datos (TV1-024, D-26, D-30): exportar (sin PII ni adjuntos por defecto, D-07/D-27),
+ * importar con vista previa y estrategia (ADR-014), restaurar los respaldos locales, exportar los
+ * datos de la versión anterior mientras existan y borrar todos los datos. Toda acción que reemplaza
+ * o borra datos pide confirmación (D-21).
  */
 @Component({
   selector: 'tr-backup-page',
-  imports: [DatePipe, DecimalPipe, ZardButtonComponent, ConfirmDialogComponent, ...ZardCardImports],
+  imports: [
+    DatePipe,
+    DecimalPipe,
+    ZardButtonComponent,
+    ConfirmDialogComponent,
+    LegacyExportDialogComponent,
+    ...ZardCardImports,
+  ],
   providers: [PortabilityStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -36,84 +46,6 @@ const REASON_TEXT: Readonly<Record<BackupReason, string>> = {
 
       @if (store.error(); as error) {
         <p class="text-destructive text-sm" role="alert">{{ error }}</p>
-      }
-
-      @if (store.migration(); as migration) {
-        @if (migration.status === 'pending') {
-          <z-card data-testid="migration-card">
-            <z-card-header>
-              <h3 data-slot="card-title" class="font-heading text-base/snug font-medium">
-                Datos de la versión anterior
-              </h3>
-            </z-card-header>
-            <z-card-content class="flex flex-col gap-3">
-              <p class="text-sm">
-                Hemos encontrado {{ migration.plan.candidates.length }}
-                {{ migration.plan.candidates.length === 1 ? 'viaje' : 'viajes' }} de la versión
-                anterior en este navegador. Se copian a esta versión; los datos antiguos no se
-                borran y antes se guarda un respaldo local.
-              </p>
-              <ul class="text-muted-foreground list-disc pl-5 text-sm">
-                @for (c of migration.plan.candidates; track c.sourceId) {
-                  <li>
-                    {{ c.title }}
-                    @if (c.conflict) {
-                      (ya migrado)
-                    }
-                  </li>
-                }
-              </ul>
-              <button
-                z-button
-                type="button"
-                class="self-start"
-                [disabled]="store.busy()"
-                (click)="store.migrate()"
-              >
-                Migrar mis datos
-              </button>
-            </z-card-content>
-          </z-card>
-        }
-      }
-      @if (store.migration(); as migration) {
-        @if (migration.status === 'blocked') {
-          <z-card data-testid="migration-blocked">
-            <z-card-header>
-              <h3 data-slot="card-title" class="font-heading text-base/snug font-medium">
-                Datos de la versión anterior dañados
-              </h3>
-            </z-card-header>
-            <z-card-content class="flex flex-col gap-3">
-              <p class="text-sm" role="alert">
-                Los viajes guardados por la versión anterior en este navegador están dañados y no se
-                pueden leer. No se ha migrado nada y no se ha borrado nada.
-              </p>
-              @if (migration.olderAvailable) {
-                <p class="text-muted-foreground text-sm">
-                  Hay además un mapa guardado más antiguo (v3/v2). Puedes migrarlo en su lugar, pero
-                  quizá no tenga tus últimos cambios.
-                </p>
-                <button
-                  z-button
-                  type="button"
-                  zType="outline"
-                  class="self-start"
-                  [disabled]="store.busy()"
-                  (click)="confirmOlder.set(true)"
-                >
-                  Migrar el mapa antiguo
-                </button>
-              }
-            </z-card-content>
-          </z-card>
-        }
-      }
-      @if (store.lastMigration(); as done) {
-        <p class="text-sm" role="status">
-          Migración completada: {{ done.migratedTrips }}
-          {{ done.migratedTrips === 1 ? 'viaje' : 'viajes' }}.
-        </p>
       }
 
       <z-card>
@@ -273,7 +205,11 @@ const REASON_TEXT: Readonly<Record<BackupReason, string>> = {
             Respaldos en este dispositivo
           </h3>
         </z-card-header>
-        <z-card-content>
+        <z-card-content class="flex flex-col gap-2">
+          <p class="text-muted-foreground text-sm">
+            Se guardan los {{ keptPerReason }} más recientes de cada tipo. Al crear uno nuevo del
+            mismo tipo se borra el más antiguo, marcado abajo.
+          </p>
           @if (store.backups().length === 0) {
             <p class="text-muted-foreground text-sm">Aún no hay respaldos locales.</p>
           } @else {
@@ -283,6 +219,9 @@ const REASON_TEXT: Readonly<Record<BackupReason, string>> = {
                   <span>
                     {{ reasonText[b.reason] }} · {{ b.createdAt | date: 'medium' }} ·
                     {{ b.label }}
+                    @if (pruneNext().has(b.id)) {
+                      <span class="text-muted-foreground">· se borrará con el siguiente</span>
+                    }
                   </span>
                   <button
                     z-button
@@ -299,15 +238,81 @@ const REASON_TEXT: Readonly<Record<BackupReason, string>> = {
             </ul>
           }
           @if (store.lastRestore(); as restored) {
-            <p class="mt-2 text-sm" role="status">
+            <p class="text-sm" role="status">
               Respaldo restaurado: {{ restored.restoredTrips }}
               {{ restored.restoredTrips === 1 ? 'viaje' : 'viajes' }}.
             </p>
           }
         </z-card-content>
       </z-card>
+
+      @if (store.hasLegacyData()) {
+        <z-card data-testid="legacy-data-card">
+          <z-card-header>
+            <h3 data-slot="card-title" class="font-heading text-base/snug font-medium">
+              Datos de la versión anterior
+            </h3>
+          </z-card-header>
+          <z-card-content class="flex flex-col gap-3">
+            <p class="text-sm">
+              Este navegador conserva los datos de la versión anterior de Traveler. No se han
+              cargado en esta versión. Puedes descargarlos para enviárselos a Serbaros y que los
+              carguen por ti.
+            </p>
+            <button
+              z-button
+              type="button"
+              zType="outline"
+              class="self-start"
+              [disabled]="store.busy()"
+              (click)="legacyExport.open()"
+            >
+              Exportar datos de la versión anterior
+            </button>
+            @if (store.lastLegacyExport(); as done) {
+              <p class="text-sm" role="status">Datos descargados: {{ done.fileName }}.</p>
+            }
+          </z-card-content>
+        </z-card>
+      }
+
+      <z-card>
+        <z-card-header>
+          <h3 data-slot="card-title" class="font-heading text-base/snug font-medium">
+            Borrar todos los datos
+          </h3>
+        </z-card-header>
+        <z-card-content class="flex flex-col gap-3">
+          <p class="text-sm">
+            Borra de este navegador tu perfil, tus viajes y los respaldos locales. No se puede
+            deshacer: descarga antes un respaldo si quieres conservarlos. Los datos de la versión
+            anterior no se tocan.
+          </p>
+          <div class="flex flex-wrap gap-2">
+            <button
+              z-button
+              type="button"
+              zType="outline"
+              [disabled]="store.busy()"
+              (click)="exportFullBackup()"
+            >
+              Descargar respaldo completo
+            </button>
+            <button
+              z-button
+              type="button"
+              zType="destructive"
+              [disabled]="store.busy()"
+              (click)="confirmErase.set(true)"
+            >
+              Borrar todos los datos
+            </button>
+          </div>
+        </z-card-content>
+      </z-card>
     </section>
 
+    <tr-legacy-export-dialog #legacyExport (confirmed)="store.exportLegacyData()" />
     <tr-confirm-dialog
       [(visible)]="confirmReplace"
       title="¿Reemplazar tus viajes?"
@@ -316,19 +321,18 @@ const REASON_TEXT: Readonly<Record<BackupReason, string>> = {
       (confirmed)="applyReplace()"
     />
     <tr-confirm-dialog
-      [(visible)]="confirmOlder"
-      title="¿Migrar el mapa antiguo?"
-      description="Los datos más recientes (v4) están dañados. Se migrará el mapa guardado más antiguo; antes se guarda un respaldo con el valor exacto de todas las claves."
-      confirmLabel="Migrar mapa antiguo"
-      [destructive]="false"
-      (confirmed)="store.migrate({ useOlderFormats: true })"
-    />
-    <tr-confirm-dialog
       [(visible)]="confirmRestore"
       title="¿Restaurar este respaldo?"
       description="Tus viajes volverán a ese momento. Antes se guarda un respaldo de lo que tienes ahora."
       confirmLabel="Restaurar"
       (confirmed)="restore()"
+    />
+    <tr-confirm-dialog
+      [(visible)]="confirmErase"
+      title="¿Borrar todos los datos?"
+      description="Se borrarán tu perfil, tus viajes y los respaldos locales de este navegador. No se puede deshacer."
+      confirmLabel="Borrar todo"
+      (confirmed)="erase()"
     />
   `,
 })
@@ -339,14 +343,23 @@ export class BackupPage {
   protected readonly strategy = signal<StrategyKind>('copy');
   protected readonly confirmReplace = signal(false);
   protected readonly confirmRestore = signal(false);
-  protected readonly confirmOlder = signal(false);
+  protected readonly confirmErase = signal(false);
   private readonly restoreId = signal<string | null>(null);
   protected readonly formatText = FORMAT_TEXT;
   protected readonly warningText = WARNING_TEXT;
   protected readonly reasonText = REASON_TEXT;
+  protected readonly keptPerReason = BACKUPS_KEPT_PER_REASON;
   protected readonly warnings = computed<ImportWarningCode[]>(() => [
     ...new Set((this.store.plan()?.warnings ?? []).map((w) => w.code)),
   ]);
+  /** m8: el respaldo de cada tipo que se borrará al crear el siguiente de ese tipo. */
+  protected readonly pruneNext = computed(() => {
+    const backups = this.store.backups();
+    const reasons = new Set(backups.map((b) => b.reason));
+    return new Set(
+      [...reasons].map((r) => nextToPrune(backups, r)).filter((id): id is string => id !== null),
+    );
+  });
 
   constructor() {
     void this.store.load();
@@ -357,6 +370,10 @@ export class BackupPage {
       includePersonalData: this.includePersonalData(),
       includeAttachments: this.includeAttachments(),
     });
+  }
+
+  protected exportFullBackup(): Promise<void> {
+    return this.store.export({ includePersonalData: true, includeAttachments: true });
   }
 
   protected async pick(event: Event): Promise<void> {
@@ -392,5 +409,10 @@ export class BackupPage {
   protected restore(): void {
     const id = this.restoreId();
     if (id) void this.store.restore(id);
+  }
+
+  /** Tras borrar todo no queda perfil: se recarga la app para volver a la portada. */
+  protected async erase(): Promise<void> {
+    if (await this.store.erase()) globalThis.location.assign('/bienvenida');
   }
 }

@@ -190,6 +190,30 @@ describe('ApplyImport (ADR-014)', () => {
     expect(result.value.warnings.map((w) => w.detail)).toContain('ajuste simulado');
   });
 
+  it('M3: restaurar un snapshot revoca las migraciones aplicadas desde él, no las anteriores', async () => {
+    const { h } = await seeded();
+    const record = (id: string, appliedAt: string) => ({
+      id,
+      sourceKey: 'localStorage#booking-v1',
+      checksum: id,
+      appliedAt,
+      backupId: 'otro',
+      counts: {},
+      idMap: {},
+    });
+    h.log.records.push(record('antes', '2026-11-01T10:00:00.000Z'));
+    h.clock.set('2026-11-27T10:00:00.000Z');
+    const applied = await h.apply.execute(await planFor(h, FIXTURES.exportUnViajeV3), {
+      kind: 'replace-all',
+      confirmed: true,
+    });
+    if (!applied.ok) throw new Error(applied.error.code);
+    h.log.records.push(record('despues', '2026-11-28T10:00:00.000Z'));
+    const restored = await h.restore.execute(applied.value.backupId!, { confirmed: true });
+    expect(restored.ok && restored.value.revokedMigrations).toBe(1);
+    expect(h.log.records.map((r) => r.id)).toEqual(['antes']);
+  });
+
   it('si el snapshot previo falla, no se reemplaza nada', async () => {
     const { h } = await seeded();
     const before = await h.gateway.exportAll();

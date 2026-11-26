@@ -1,6 +1,8 @@
+import { LocalDataEraser } from '@/shared/kernel/application/local-data-eraser';
 import { BackupStore, type BackupSummary, type StoredBackup } from '../application/backup-store';
 import { FileExporter } from '../application/file-exporter';
 import { Hasher } from '../application/hasher';
+import { LegacyNoticeState } from '../application/legacy-notice-state';
 import {
   LEGACY_KEY_ORDER,
   LegacyStorageReader,
@@ -61,11 +63,8 @@ export class InMemoryTripDataGateway extends TripDataGateway {
       const kept = this.migrationLog.records.filter((r) => !revoke.has(r.id));
       this.migrationLog.records.splice(0, this.migrationLog.records.length, ...kept);
     }
-    if (changes.migration) this.migrationLog?.records.push(clone(changes.migration));
-    if (changes.profile && this.profiles) {
-      if (changes.profile.mode === 'replace' || !this.profiles.profile) {
-        this.profiles.profile = clone(changes.profile.profile);
-      }
+    if (changes.restoreProfile && this.profiles) {
+      this.profiles.profile = clone(changes.restoreProfile);
     }
   }
 }
@@ -142,5 +141,28 @@ export class TestHasher extends Hasher {
   async sha256(text: string): Promise<string> {
     const digest = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
     return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+  }
+}
+
+/** Estado del aviso legacy en memoria (D-30). */
+export class InMemoryLegacyNoticeState extends LegacyNoticeState {
+  dismissedAt: string | null = null;
+  async isDismissed(): Promise<boolean> {
+    return this.dismissedAt !== null;
+  }
+  async dismiss(at: string): Promise<void> {
+    this.dismissedAt = at;
+  }
+}
+
+/** Borrado total simulado: vacía los dobles que se le pasan (D-26). */
+export class InMemoryLocalDataEraser extends LocalDataEraser {
+  calls = 0;
+  constructor(private readonly onErase: () => void = () => undefined) {
+    super();
+  }
+  async eraseAll(): Promise<void> {
+    this.calls++;
+    this.onErase();
   }
 }

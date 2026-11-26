@@ -28,13 +28,14 @@ function runnerFor(db: TravelerDb) {
 }
 
 describe('TravelerDb · esquema', () => {
-  it('v2 declara profile, trips, tripPlans, backups, migrations y legacyPayloads con sus índices', async () => {
-    const db = new TravelerDb('schema-v2', options(new IDBFactory()));
+  it('v3 declara profile, trips, tripPlans, backups, migrations, legacyPayloads y meta', async () => {
+    const db = new TravelerDb('schema-v3', options(new IDBFactory()));
     await db.open();
-    expect(db.verno).toBe(2);
+    expect(db.verno).toBe(3);
     expect(db.tables.map((t) => t.name).sort()).toEqual([
       'backups',
       'legacyPayloads',
+      'meta',
       'migrations',
       'profile',
       'tripPlans',
@@ -137,7 +138,7 @@ describe('TravelerDb · varias pestañas (O4)', () => {
 
     const newer = new Dexie('tabs-outdated', options(factory));
     newer
-      .version(3)
+      .version(4)
       .stores({ profile: 'key', trips: 'id, updatedAt, legacyId', tripPlans: 'tripId' });
     await newer.open(); // no queda bloqueada: la pestaña vieja cerró
 
@@ -171,7 +172,7 @@ describe('TravelerDb · varias pestañas (O4)', () => {
 
     old.close();
     await opening;
-    expect(db.verno).toBe(2);
+    expect(db.verno).toBe(3);
     db.close();
   });
 });

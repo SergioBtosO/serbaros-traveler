@@ -21,7 +21,9 @@ export type SourceFormat =
   /** Respaldo de un viaje (superconjunto de v3, l. 11813). */
   | 'single-trip-v3'
   /** Respaldo nativo de Traveler V1. */
-  | 'native-v5';
+  | 'native-v5'
+  /** Volcado completo de las claves legacy de `localStorage` (D-30). */
+  | 'legacy-dump';
 
 /**
  * Aviso del ACL o del plan. `code` es estable (lo traduce la UI); `tripId` es el id **de origen**

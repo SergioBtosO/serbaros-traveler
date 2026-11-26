@@ -4,6 +4,7 @@ import {
   DataPortabilityDbTables,
   type BackupRecord,
   type LegacyPayloadRecord,
+  type MetaRecord,
   type MigrationRecord,
 } from './data-portability-tables';
 import { PlanningDbTables, type TripPlanRecord } from './planning-tables';
@@ -13,6 +14,7 @@ import { TripsDbTables, type TripRecord } from './trips-tables';
 export type {
   BackupRecord,
   LegacyPayloadRecord,
+  MetaRecord,
   MigrationRecord,
   ProfileRecord,
   TripPlanRecord,
@@ -30,6 +32,7 @@ export const TRAVELER_DB_NAME = 'serbaros-traveler';
  * - v1 (S02): `profile`.
  * - v2 (S03, TV1-021): `trips` y `tripPlans` (trips/planning), `backups`, `migrations` y `legacyPayloads`
  *   (data-portability, TV1-022/024). Solo añade tablas: no transforma datos de v1.
+ * - v3 (S03, D-30): `meta` (estado local clave → valor: aviso de datos legacy cerrado). Solo añade tabla.
  *
  * Entre pestañas (O4): si otra pestaña abre una versión más nueva, esta cierra su conexión para no
  * bloquear la actualización y avisa con `outdated`. Si es esta la que actualiza y otra con la versión
@@ -46,6 +49,7 @@ export class TravelerDb
   declare readonly backups: Table<BackupRecord, string>;
   declare readonly migrations: Table<MigrationRecord, string>;
   declare readonly legacyPayloads: Table<LegacyPayloadRecord, string>;
+  declare readonly meta: Table<MetaRecord, string>;
 
   private readonly lifecycleListeners = new Set<(event: LocalStoreEvent) => void>();
 
@@ -60,6 +64,7 @@ export class TravelerDb
       migrations: 'id, [sourceKey+checksum], appliedAt',
       legacyPayloads: 'tripId',
     });
+    this.version(3).stores({ meta: 'key' });
 
     this.on('versionchange', () => {
       // Sin `disableAutoOpen: false`: una consulta posterior no debe reabrir con el esquema viejo.

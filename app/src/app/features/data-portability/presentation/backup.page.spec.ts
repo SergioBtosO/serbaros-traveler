@@ -1,20 +1,23 @@
 import { TestBed } from '@angular/core/testing';
 import { ApplyImport } from '../application/apply-import.use-case';
 import { ExportBackup } from '../application/export-backup.use-case';
-import { MigrateLegacyStorage } from '../application/migrate-legacy-storage.use-case';
+import {
+  EraseAllData,
+  ExportLegacyData,
+  GetLegacyDataStatusQuery,
+} from '../application/legacy-data.use-cases';
+import { LEGACY_KEYS, type LegacyKey } from '../application/legacy-storage-reader';
 import { ListLocalBackupsQuery } from '../application/portability.queries';
 import { PreviewImport } from '../application/preview-import.use-case';
 import { RestoreBackup } from '../application/restore-backup.use-case';
 import { MAX_IMPORT_BYTES } from '../domain/import-limits';
-import type { ParsedSource } from '../domain/import-plan';
-import type { PortableTrip } from '../domain/portable-trip';
 import { portabilityHarness } from '../testing/portability-harness';
 import { StubLegacyFormatReader } from '../testing/stub-legacy-format-reader';
 import { BackupPage } from './backup.page';
 import { PortabilityStore } from './portability.store';
 
-function setup(storage: ParsedSource | null = null) {
-  const h = portabilityHarness(new StubLegacyFormatReader(undefined, storage));
+function setup(legacy: Partial<Record<LegacyKey, string>> = {}) {
+  const h = portabilityHarness(new StubLegacyFormatReader(), legacy);
   TestBed.configureTestingModule({
     imports: [BackupPage],
     providers: [
@@ -22,8 +25,10 @@ function setup(storage: ParsedSource | null = null) {
       { provide: ApplyImport, useValue: h.apply },
       { provide: ExportBackup, useValue: h.exportBackup },
       { provide: RestoreBackup, useValue: h.restore },
-      { provide: MigrateLegacyStorage, useValue: h.migrate },
       { provide: ListLocalBackupsQuery, useValue: h.listBackups },
+      { provide: GetLegacyDataStatusQuery, useValue: h.legacyStatus },
+      { provide: ExportLegacyData, useValue: h.exportLegacy },
+      { provide: EraseAllData, useValue: h.eraseAll },
     ],
   });
   const fixture = TestBed.createComponent(BackupPage);
@@ -40,7 +45,10 @@ async function settle(fixture: ReturnType<typeof setup>['fixture']) {
   await fixture.whenStable();
 }
 
-describe('BackupPage (TV1-024)', () => {
+const button = (el: HTMLElement, text: string) =>
+  Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes(text))!;
+
+describe('BackupPage (TV1-024, D-26, D-30)', () => {
   it('las casillas de PII y adjuntos empiezan desmarcadas (D-07, D-27)', async () => {
     const { fixture, el } = setup();
     await settle(fixture);
@@ -52,12 +60,8 @@ describe('BackupPage (TV1-024)', () => {
   it('exporta sin PII por defecto y lo confirma con un mensaje', async () => {
     const { fixture, el, h } = setup();
     await settle(fixture);
-    const button = Array.from(el.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('Descargar respaldo'),
-    )!;
-    button.click();
+    button(el, 'Descargar respaldo JSON').click();
     await settle(fixture);
-    expect(h.exporter.files).toHaveLength(1);
     expect(JSON.parse(h.exporter.files[0]!.content).options).toEqual({
       includePersonalData: false,
       includeAttachments: false,
@@ -75,37 +79,33 @@ describe('BackupPage (TV1-024)', () => {
     expect(el.querySelector('[role=alert]')?.textContent).toContain('50 MB');
   });
 
-  it('muestra la tarjeta de migración cuando hay datos de la versión anterior', async () => {
-    const trip = { id: 'trip_1', tripMeta: { title: 'Viaje antiguo' } } as unknown as PortableTrip;
-    const { fixture, el } = setup({
-      format: 'multitrip-v4',
-      trips: [
-        {
-          ...trip,
-          routes: [],
-          booking: emptyBooking(),
-          agenda: { entries: [], meta: {} },
-          history: [],
-          tripMeta: { ...trip.tripMeta, travelers: [], origins: [], coverImage: '' },
-        } as unknown as PortableTrip,
-      ],
-      activeTripId: 'trip_1',
-      profile: null,
-      warnings: [],
-    });
+  it('sin datos legacy no hay tarjeta; con ellos se pueden exportar tras el aviso de PII', async () => {
+    const empty = setup();
+    await settle(empty.fixture);
+    expect(empty.el.querySelector('[data-testid=legacy-data-card]')).toBeNull();
+    TestBed.resetTestingModule();
+
+    const { fixture, el, h } = setup({ [LEGACY_KEYS.multitripV4]: '{"trips":[]}' });
     await settle(fixture);
-    expect(el.querySelector('[data-testid=migration-card]')?.textContent).toContain(
-      'Viaje antiguo',
-    );
+    expect(el.querySelector('[data-testid=legacy-data-card]')).not.toBeNull();
+    button(el, 'Exportar datos de la versión anterior').click();
+    await settle(fixture);
+    expect(document.body.textContent).toContain('Este archivo contiene datos personales');
+    expect(h.exporter.files).toHaveLength(0);
+  });
+
+  it('avisa de la retención de respaldos (m8)', async () => {
+    const { fixture, el } = setup();
+    await settle(fixture);
+    expect(el.textContent).toContain('Se guardan los 5 más recientes de cada tipo');
+  });
+
+  it('«Borrar todos los datos» pide confirmación antes de borrar (D-21)', async () => {
+    const { fixture, el, h } = setup();
+    await settle(fixture);
+    button(el, 'Borrar todos los datos').click();
+    await settle(fixture);
+    expect(document.body.textContent).toContain('¿Borrar todos los datos?');
+    expect(h.eraser.calls).toBe(0);
   });
 });
-
-function emptyBooking() {
-  return {
-    items: [],
-    payments: [],
-    fund: { closed: false, contributions: [] },
-    subgroups: [],
-    checklist: [],
-  };
-}

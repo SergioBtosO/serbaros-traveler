@@ -105,7 +105,7 @@ describe('DexieTripDataGateway (integración con trips, planning y profile)', ()
       createdAt: '2026-11-20T10:00:00.000Z',
       seenNotifications: [],
     };
-    await gateway.apply({ put: [], delete: [], profile: { mode: 'replace', profile } });
+    await gateway.apply({ put: [], delete: [], restoreProfile: profile });
     expect(await db.profile.get('current')).toMatchObject({ id: profile.id, name: profile.name });
   });
 });

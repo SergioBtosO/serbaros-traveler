@@ -91,7 +91,7 @@ export class RestoreBackup {
         put: trips,
         delete: current.map((t) => t.id).filter((id) => !keep.has(id)),
         revokeMigrations: revoke,
-        ...(profile ? { profile: { mode: 'replace', profile } } : {}),
+        ...(profile ? { restoreProfile: profile } : {}),
       };
       await this.gateway.apply(changes);
       const verified = await verifyApplied(this.gateway, changes);

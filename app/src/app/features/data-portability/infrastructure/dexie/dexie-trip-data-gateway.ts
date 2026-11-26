@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { GetTripPlanQuery, ImportTripPlan } from '@/features/planning/public-api';
-import { GetProfileQuery, RestoreTravelerProfile } from '@/features/profile/public-api';
+import { RestoreTravelerProfile } from '@/features/profile/public-api';
 import { DeleteTrip, ImportTrip, ListTripsQuery } from '@/features/trips/public-api';
 import { DataPortabilityDbTables } from '@/shared/infrastructure/db/data-portability-tables';
 import { Clock } from '@/shared/kernel/application/clock';
@@ -44,7 +44,7 @@ const hasContent = (p: PendingTripPayload): boolean =>
  *
  * `apply` hace todo dentro de `TransactionRunner.run(...)`: borra con `DeleteTrip` (que también borra
  * el payload pendiente, `TripScopedDataEraser`), guarda con `ImportTrip`/`ImportTripPlan` (que validan
- * y lanzan), escribe `legacyPayloads`, el `MigrationRecord`, las revocaciones y el perfil. Si algo
+ * y lanzan), escribe `legacyPayloads`, las revocaciones de `MigrationRecord` y el perfil. Si algo
  * lanza, no queda nada escrito. Dentro solo se espera a repositorios: el mapeo se hace antes.
  */
 @Injectable()
@@ -57,7 +57,6 @@ export class DexieTripDataGateway extends TripDataGateway {
   private readonly deleteTrip = inject(DeleteTrip);
   private readonly importPlan = inject(ImportTripPlan);
   private readonly getPlan = inject(GetTripPlanQuery);
-  private readonly getProfile = inject(GetProfileQuery);
   private readonly restoreProfile = inject(RestoreTravelerProfile);
 
   async list(): Promise<readonly ExistingTripSummary[]> {
@@ -114,13 +113,7 @@ export class DexieTripDataGateway extends TripDataGateway {
       if (changes.revokeMigrations?.length) {
         await this.tables.migrations.bulkDelete([...changes.revokeMigrations]);
       }
-      if (changes.migration) await this.tables.migrations.put({ ...changes.migration });
-      if (changes.profile) {
-        const current = await this.getProfile.execute();
-        if (changes.profile.mode === 'replace' || !current) {
-          await this.restoreProfile.execute(changes.profile.profile);
-        }
-      }
+      if (changes.restoreProfile) await this.restoreProfile.execute(changes.restoreProfile);
     });
   }
 }
