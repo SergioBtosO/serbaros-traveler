@@ -1,3 +1,4 @@
+import { ok } from '@/shared/kernel/domain/result';
 import { TestBed } from '@angular/core/testing';
 import { ApplyImport } from '../application/apply-import.use-case';
 import { ExportBackup } from '../application/export-backup.use-case';
@@ -11,13 +12,19 @@ import { ListLocalBackupsQuery } from '../application/portability.queries';
 import { PreviewImport } from '../application/preview-import.use-case';
 import { RestoreBackup } from '../application/restore-backup.use-case';
 import { MAX_IMPORT_BYTES } from '../domain/import-limits';
+import type { PortableTrip } from '../domain/portable-trip';
 import { portabilityHarness } from '../testing/portability-harness';
+import { FIXTURES } from '../testing/legacy-fixtures';
 import { StubLegacyFormatReader } from '../testing/stub-legacy-format-reader';
 import { BackupPage } from './backup.page';
+import { WARNING_TEXT } from './portability-messages';
 import { PortabilityStore } from './portability.store';
 
-function setup(legacy: Partial<Record<LegacyKey, string>> = {}) {
-  const h = portabilityHarness(new StubLegacyFormatReader(), legacy);
+function setup(
+  legacy: Partial<Record<LegacyKey, string>> = {},
+  reader = new StubLegacyFormatReader(),
+) {
+  const h = portabilityHarness(reader, legacy);
   TestBed.configureTestingModule({
     imports: [BackupPage],
     providers: [
@@ -92,6 +99,34 @@ describe('BackupPage (TV1-024, D-26, D-30)', () => {
     await settle(fixture);
     expect(document.body.textContent).toContain('Este archivo contiene datos personales');
     expect(h.exporter.files).toHaveLength(0);
+  });
+
+  it('tras importar muestra, sin repetir, los avisos de lo que se ajustó al escribir (M1)', async () => {
+    const trip = structuredClone(FIXTURES.multitripV4.trips[0]) as unknown as PortableTrip;
+    const reader = new StubLegacyFormatReader(
+      ok({ format: 'native-v5', trips: [trip], activeTripId: null, profile: null, warnings: [] }),
+    );
+    const { fixture, el, h, store } = setup({}, reader);
+    h.gateway.conformWith = (trips) => ({
+      trips: structuredClone(trips) as PortableTrip[],
+      warnings: [
+        { code: 'AMOUNT_ROUNDED', tripId: trips[0]!.id },
+        { code: 'AMOUNT_ROUNDED', tripId: trips[0]!.id },
+        { code: 'STOP_NOT_FOUND', tripId: trips[0]!.id },
+      ],
+    });
+    await settle(fixture);
+    await store.preview({ sizeBytes: 10, text: async () => '{}' });
+    await settle(fixture);
+    expect(el.querySelector('[data-testid=import-warnings]')).toBeNull();
+    button(el, 'Importar').click();
+    await settle(fixture);
+
+    expect(el.textContent).toContain('Importación completada');
+    const items = Array.from(el.querySelectorAll('[data-testid=import-warnings] li')).map((li) =>
+      li.textContent?.trim(),
+    );
+    expect(items).toEqual([WARNING_TEXT.AMOUNT_ROUNDED, WARNING_TEXT.STOP_NOT_FOUND]);
   });
 
   it('avisa de la retención de respaldos (m8)', async () => {

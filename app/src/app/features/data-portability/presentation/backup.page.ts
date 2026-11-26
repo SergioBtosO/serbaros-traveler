@@ -195,6 +195,17 @@ const REASON_TEXT: Readonly<Record<BackupReason, string>> = {
                 Se guardó un respaldo previo que puedes restaurar abajo.
               }
             </p>
+            @if (importWarnings().length) {
+              <ul
+                class="text-muted-foreground list-disc pl-5 text-sm"
+                aria-label="Avisos de la importación"
+                data-testid="import-warnings"
+              >
+                @for (w of importWarnings(); track w) {
+                  <li>{{ warningText[w] }}</li>
+                }
+              </ul>
+            }
           }
         </z-card-content>
       </z-card>
@@ -351,6 +362,13 @@ export class BackupPage {
   protected readonly keptPerReason = BACKUPS_KEPT_PER_REASON;
   protected readonly warnings = computed<ImportWarningCode[]>(() => [
     ...new Set((this.store.plan()?.warnings ?? []).map((w) => w.code)),
+  ]);
+  /**
+   * M1: avisos de lo que se ajustó al importar (incluidos los de `conform`: importes redondeados,
+   * ciudades de unión no encontradas, paradas sin coordenadas, valores por defecto…), sin repetir.
+   */
+  protected readonly importWarnings = computed<ImportWarningCode[]>(() => [
+    ...new Set((this.store.lastImport()?.warnings ?? []).map((w) => w.code)),
   ]);
   /** m8: el respaldo de cada tipo que se borrará al crear el siguiente de ese tipo. */
   protected readonly pruneNext = computed(() => {
