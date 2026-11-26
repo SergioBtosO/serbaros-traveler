@@ -1,19 +1,15 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { provideNotificationsFeature } from '@/features/notifications/notifications.providers';
 import { TripPlanRepository } from '@/features/planning/application/trip-plan-repository';
-import { providePlanningFeature } from '@/features/planning/planning.providers';
 import { InMemoryTripPlanRepository } from '@/features/planning/testing/in-memory-trip-plan-repository';
 import { TravelerProfileRepository } from '@/features/profile/application/traveler-profile-repository';
 import { provideProfileFeature } from '@/features/profile/profile.providers';
 import { InMemoryTravelerProfileRepository } from '@/features/profile/testing/in-memory-traveler-profile-repository';
 import { SAMPLE_PROFILE } from '@/features/profile/testing/traveler-profile-repository.contract';
-import { provideReportingFeature } from '@/features/reporting/reporting.providers';
 import { TripRepository } from '@/features/trips/application/trip-repository';
 import { InMemoryTripRepository } from '@/features/trips/testing/in-memory-trip-repository';
 import { sampleTrip } from '@/features/trips/testing/trip-fixtures';
-import { provideTripsFeature } from '@/features/trips/trips.providers';
 import { provideZard } from '@/shared/core/provider/providezard';
 import { Clock } from '@/shared/kernel/application/clock';
 import { IdGenerator } from '@/shared/kernel/application/id-generator';
@@ -24,6 +20,29 @@ import { ImmediateTransactionRunner } from '@/shared/kernel/testing/immediate-tr
 import { ManualLocalStoreStatus } from '@/shared/kernel/testing/manual-local-store-status';
 import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-generator';
 import { routes } from './app.routes';
+import { SHELL_FEATURE_PROVIDERS, shellRoutes } from './core/shell/shell.routes';
+import type { Routes } from '@angular/router';
+
+/**
+ * Las rutas reales, pero la ruta diferida del shell carga sus features con dobles en memoria al
+ * final de sus `providers` (el último proveedor de un token gana).
+ */
+function withTestShell(appRoutes: Routes, trips: InMemoryTripRepository): Routes {
+  return appRoutes.map((route) =>
+    route.path === '' && route.loadChildren
+      ? {
+          ...route,
+          loadChildren: () =>
+            shellRoutes([
+              ...SHELL_FEATURE_PROVIDERS,
+              { provide: TripRepository, useValue: trips },
+              { provide: TripPlanRepository, useValue: new InMemoryTripPlanRepository() },
+              { provide: TransactionRunner, useClass: ImmediateTransactionRunner },
+            ]),
+        }
+      : route,
+  );
+}
 
 /** App completa con el perfil en memoria (sin IndexedDB). */
 async function boot(
@@ -34,16 +53,9 @@ async function boot(
   const repository = new InMemoryTravelerProfileRepository(profile);
   TestBed.configureTestingModule({
     providers: [
-      provideRouter(routes, withComponentInputBinding()),
+      provideRouter(withTestShell(routes, trips), withComponentInputBinding()),
       provideZard(),
       provideProfileFeature(),
-      provideReportingFeature(),
-      provideNotificationsFeature(),
-      provideTripsFeature(),
-      providePlanningFeature(),
-      { provide: TripRepository, useValue: trips },
-      { provide: TripPlanRepository, useValue: new InMemoryTripPlanRepository() },
-      { provide: TransactionRunner, useClass: ImmediateTransactionRunner },
       { provide: TravelerProfileRepository, useValue: repository },
       { provide: Clock, useClass: FixedClock },
       { provide: IdGenerator, useClass: SequentialIdGenerator },
