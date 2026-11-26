@@ -67,6 +67,34 @@ describe('DexieTripRepository', () => {
     expect(await db.trips.count()).toBe(4);
   });
 
+  it('M4: rechaza registros con ids que no son UUID o enumerados fuera de su conjunto', async () => {
+    const { repo, db } = dexieRepository(new IDBFactory(), 'trips-invalid');
+    const good = toTripRecord(sampleTrip(1));
+    const data = good.data as unknown as {
+      definition: Record<string, unknown>;
+      members: Record<string, unknown>[];
+    };
+    const withMember = (patch: Record<string, unknown>) => ({
+      ...data,
+      members: [{ ...data.members[0], ...patch }],
+    });
+    const invalid = [
+      { ...good, id: 'trip_1700000000000_ab12' }, // id legacy, no UUID
+      { ...good, id: tripId(2), data: withMember({ status: 'desconocido' }) },
+      { ...good, id: tripId(3), data: withMember({ role: 'Líder' }) },
+      { ...good, id: tripId(4), data: withMember({ id: 'trv_1' }) },
+      {
+        ...good,
+        id: tripId(5),
+        data: { ...data, definition: { ...data.definition, baseCurrency: 'GBP' } },
+      },
+    ];
+    await db.trips.bulkPut(invalid);
+    for (const record of invalid) expect(await repo.get(record.id as never)).toBeNull();
+    expect(await repo.list()).toEqual([]);
+    expect(await db.trips.count()).toBe(invalid.length); // nunca se borran ni reescriben
+  });
+
   it('el control optimista funciona también dentro de una transacción exterior', async () => {
     const { repo, db } = dexieRepository(new IDBFactory(), 'trips-nested');
     const trip = sampleTrip(1);

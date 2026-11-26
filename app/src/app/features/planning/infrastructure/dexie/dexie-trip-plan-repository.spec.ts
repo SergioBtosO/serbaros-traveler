@@ -44,4 +44,30 @@ describe('DexieTripPlanRepository', () => {
     expect(await repo.getMany([planTripId(1)])).toEqual([]);
     expect(await db.tripPlans.count()).toBe(1);
   });
+
+  it('M4: rechaza ids que no son UUID, transportes o monedas fuera de su conjunto', async () => {
+    const { repo, db } = dexieRepository(new IDBFactory(), 'plans-invalid');
+    const record = toTripPlanRecord(samplePlan(1));
+    const data = record.data as unknown as {
+      routes: { stops: Record<string, unknown>[] }[];
+      budget: Record<string, unknown>;
+    };
+    const withStop = (patch: Record<string, unknown>) => ({
+      ...data,
+      routes: [{ ...data.routes[0], stops: [{ ...data.routes[0]!.stops[0], ...patch }] }],
+    });
+    const invalid = [
+      { ...record, tripId: 'trip_legacy' },
+      { ...record, tripId: planTripId(2), data: withStop({ id: 'stop_1' }) },
+      { ...record, tripId: planTripId(3), data: withStop({ transportFromPrev: 'teletransporte' }) },
+      {
+        ...record,
+        tripId: planTripId(4),
+        data: { ...data, budget: { ...data.budget, displayCurrency: 'GBP' } },
+      },
+    ];
+    await db.tripPlans.bulkPut(invalid);
+    for (const r of invalid) expect(await repo.get(r.tripId as never)).toBeNull();
+    expect(await db.tripPlans.count()).toBe(invalid.length);
+  });
 });
