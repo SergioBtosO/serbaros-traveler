@@ -10,7 +10,9 @@ import { provideReportingFeature } from '@/features/reporting/reporting.provider
 import { provideZard } from '@/shared/core/provider/providezard';
 import { Clock } from '@/shared/kernel/application/clock';
 import { IdGenerator } from '@/shared/kernel/application/id-generator';
+import { LocalStoreStatus } from '@/shared/kernel/application/local-store-status';
 import { FixedClock } from '@/shared/kernel/testing/fixed-clock';
+import { ManualLocalStoreStatus } from '@/shared/kernel/testing/manual-local-store-status';
 import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-generator';
 import { routes } from './app.routes';
 
@@ -28,6 +30,7 @@ async function boot(profile = SAMPLE_PROFILE as typeof SAMPLE_PROFILE | null) {
       { provide: TravelerProfileRepository, useValue: repository },
       { provide: Clock, useClass: FixedClock },
       { provide: IdGenerator, useClass: SequentialIdGenerator },
+      { provide: LocalStoreStatus, useClass: ManualLocalStoreStatus },
     ],
   });
   const harness = await RouterTestingHarness.create();

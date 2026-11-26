@@ -1,9 +1,15 @@
 import { type EnvironmentProviders, makeEnvironmentProviders } from '@angular/core';
 import { Clock } from '../kernel/application/clock';
 import { IdGenerator } from '../kernel/application/id-generator';
+import { LocalStoreStatus } from '../kernel/application/local-store-status';
+import { TransactionRunner } from '../kernel/application/transaction-runner';
 import { CryptoIdGenerator } from './crypto-id-generator';
+import { DexieLocalStoreStatus } from './db/dexie-local-store-status';
+import { DexieTransactionRunner } from './db/dexie-transaction-runner';
+import { PlanningDbTables } from './db/planning-tables';
 import { ProfileDbTables } from './db/profile-tables';
 import { TravelerDb } from './db/traveler-db';
+import { TripsDbTables } from './db/trips-tables';
 import { SystemClock } from './system-clock';
 
 /** Composición de los puertos transversales del kernel (hexagonal-architecture §6). */
@@ -14,5 +20,9 @@ export function provideSharedInfrastructure(): EnvironmentProviders {
     // Una sola conexión IndexedDB para toda la app (ADR-009); cada feature recibe solo sus tablas (m11).
     { provide: TravelerDb, useFactory: () => new TravelerDb() },
     { provide: ProfileDbTables, useExisting: TravelerDb },
+    { provide: TripsDbTables, useExisting: TravelerDb },
+    { provide: PlanningDbTables, useExisting: TravelerDb },
+    { provide: TransactionRunner, useClass: DexieTransactionRunner },
+    { provide: LocalStoreStatus, useClass: DexieLocalStoreStatus },
   ]);
 }

@@ -1,0 +1,168 @@
+import { Injector } from '@angular/core';
+import Dexie from 'dexie';
+import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
+import type { LocalStoreEvent } from '@/shared/kernel/application/local-store-status';
+import { DexieLocalStoreStatus } from './dexie-local-store-status';
+import { DexieTransactionRunner } from './dexie-transaction-runner';
+import { TravelerDb, type TripRecord } from './traveler-db';
+
+const options = (factory: IDBFactory) => ({ indexedDB: factory, IDBKeyRange });
+
+const trip = (id: string, updatedAt = '2026-11-25T10:00:00.000Z'): TripRecord => ({
+  id,
+  schemaVersion: 1,
+  version: 1,
+  createdAt: '2026-11-25T10:00:00.000Z',
+  updatedAt,
+  data: { title: 'Viaje de prueba' },
+});
+
+function runnerFor(db: TravelerDb) {
+  return Injector.create({
+    providers: [
+      { provide: TravelerDb, useValue: db },
+      { provide: DexieTransactionRunner, useClass: DexieTransactionRunner },
+    ],
+  }).get(DexieTransactionRunner);
+}
+
+describe('TravelerDb · esquema', () => {
+  it('v2 declara profile, trips y tripPlans con sus índices', async () => {
+    const db = new TravelerDb('schema-v2', options(new IDBFactory()));
+    await db.open();
+    expect(db.verno).toBe(2);
+    expect(db.tables.map((t) => t.name).sort()).toEqual(['profile', 'tripPlans', 'trips']);
+    expect(db.trips.schema.primKey.keyPath).toBe('id');
+    expect(db.trips.schema.indexes.map((i) => i.name).sort()).toEqual(['legacyId', 'updatedAt']);
+    expect(db.tripPlans.schema.primKey.keyPath).toBe('tripId');
+    db.close();
+  });
+
+  it('actualizar de v1 a v2 conserva el perfil guardado en S02', async () => {
+    const factory = new IDBFactory();
+    const v1 = new Dexie('upgrade-v1-v2', options(factory));
+    v1.version(1).stores({ profile: 'key' });
+    const profile = {
+      key: 'current',
+      id: '00000000-0000-4000-8000-000000000001',
+      name: 'Viajera de prueba',
+      createdAt: '2026-11-25T10:00:00.000Z',
+      seenNotifications: ['start_t1_2026-12-01'],
+    };
+    await v1.table('profile').put(profile);
+    v1.close();
+
+    const db = new TravelerDb('upgrade-v1-v2', options(factory));
+    expect(await db.profile.get('current')).toEqual(profile);
+    expect(await db.trips.count()).toBe(0);
+    db.close();
+  });
+
+  it('ordena por updatedAt con el índice', async () => {
+    const db = new TravelerDb('order', options(new IDBFactory()));
+    await db.trips.bulkPut([
+      trip('a', '2026-11-20T10:00:00.000Z'),
+      trip('b', '2026-11-25T10:00:00.000Z'),
+    ]);
+    const ids = (await db.trips.orderBy('updatedAt').reverse().toArray()).map((t) => t.id);
+    expect(ids).toEqual(['b', 'a']);
+    db.close();
+  });
+});
+
+describe('DexieTransactionRunner', () => {
+  it('confirma lo escrito en varias tablas si el trabajo termina bien', async () => {
+    const db = new TravelerDb('tx-ok', options(new IDBFactory()));
+    const result = await runnerFor(db).run(async () => {
+      await db.trips.put(trip('t1'));
+      await db.tripPlans.put({ ...trip('x'), tripId: 't1' });
+      return 'hecho';
+    });
+    expect(result).toBe('hecho');
+    expect(await db.trips.count()).toBe(1);
+    expect(await db.tripPlans.count()).toBe(1);
+    db.close();
+  });
+
+  it('deshace todo si el trabajo lanza a mitad (atomicidad entre raíces)', async () => {
+    const db = new TravelerDb('tx-rollback', options(new IDBFactory()));
+    await db.trips.put(trip('previo'));
+    await expect(
+      runnerFor(db).run(async () => {
+        await db.trips.put(trip('t1'));
+        await db.trips.delete('previo');
+        throw new Error('fallo a mitad');
+      }),
+    ).rejects.toThrow('fallo a mitad');
+    expect((await db.trips.toArray()).map((t) => t.id)).toEqual(['previo']);
+    db.close();
+  });
+
+  it('una transacción anidada reutiliza la exterior', async () => {
+    const db = new TravelerDb('tx-nested', options(new IDBFactory()));
+    const runner = runnerFor(db);
+    await expect(
+      runner.run(async () => {
+        await runner.run(async () => db.trips.put(trip('interior')));
+        throw new Error('fallo exterior');
+      }),
+    ).rejects.toThrow('fallo exterior');
+    expect(await db.trips.count()).toBe(0);
+    db.close();
+  });
+});
+
+describe('TravelerDb · varias pestañas (O4)', () => {
+  it('si otra pestaña abre una versión más nueva, cierra la conexión y avisa outdated', async () => {
+    const factory = new IDBFactory();
+    const db = new TravelerDb('tabs-outdated', options(factory));
+    await db.open();
+    const status = Injector.create({
+      providers: [
+        { provide: TravelerDb, useValue: db },
+        { provide: DexieLocalStoreStatus, useClass: DexieLocalStoreStatus },
+      ],
+    }).get(DexieLocalStoreStatus);
+    const events: LocalStoreEvent[] = [];
+    status.subscribe((e) => events.push(e));
+
+    const newer = new Dexie('tabs-outdated', options(factory));
+    newer
+      .version(3)
+      .stores({ profile: 'key', trips: 'id, updatedAt, legacyId', tripPlans: 'tripId' });
+    await newer.open(); // no queda bloqueada: la pestaña vieja cerró
+
+    expect(events).toEqual(['outdated']);
+    expect(db.isOpen()).toBe(false);
+    await expect(db.trips.count()).rejects.toThrow();
+
+    // Quien se suscribe tarde también recibe el último aviso.
+    const late: LocalStoreEvent[] = [];
+    status.subscribe((e) => late.push(e));
+    expect(late).toEqual(['outdated']);
+    newer.close();
+  });
+
+  it('si una pestaña con la versión anterior no se cierra, avisa blocked', async () => {
+    const factory = new IDBFactory();
+    // Pestaña vieja que no atiende versionchange (por ejemplo, otra app antigua).
+    const old = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = factory.open('tabs-blocked', 1);
+      request.onupgradeneeded = () =>
+        request.result.createObjectStore('profile', { keyPath: 'key' });
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+
+    const db = new TravelerDb('tabs-blocked', options(factory));
+    const events: LocalStoreEvent[] = [];
+    db.onLifecycle((e) => events.push(e));
+    const opening = db.open();
+    await vi.waitFor(() => expect(events).toEqual(['blocked']));
+
+    old.close();
+    await opening;
+    expect(db.verno).toBe(2);
+    db.close();
+  });
+});
