@@ -1,11 +1,13 @@
 import { domainError, type DomainError } from '@/shared/kernel/domain/domain-error';
 import { isValidMetadata, type EntityMetadata } from '@/shared/kernel/domain/entity-metadata';
+import { isCurrency } from '@/shared/kernel/domain/currency';
 import { geoPoint } from '@/shared/kernel/domain/geo-point';
+import { isUuid } from '@/shared/kernel/domain/id';
 import type { RouteId, StopId, TripId } from '@/shared/kernel/domain/ids';
 import { isNegativeMoney, type Money } from '@/shared/kernel/domain/money';
 import { err, ok, type Result } from '@/shared/kernel/domain/result';
 import { cleanText } from '@/shared/kernel/domain/text';
-import type { Instant } from '@/shared/kernel/domain/time';
+import { parseInstant, type Instant } from '@/shared/kernel/domain/time';
 import { isTransportMode, type TransportMode } from '@/shared/kernel/domain/transport-mode';
 import {
   isCountryCategory,
@@ -439,7 +441,8 @@ export function setLegConnection(
 }
 
 const isValidRate = (rate: Money | undefined): boolean =>
-  rate === undefined || (Number.isSafeInteger(rate.amountMinor) && !isNegativeMoney(rate));
+  rate === undefined ||
+  (Number.isSafeInteger(rate.amountMinor) && !isNegativeMoney(rate) && isCurrency(rate.currency));
 
 /**
  * Tarifas personalizadas de la parada (RN-33). Sustituye las tres: una tarifa ausente vuelve al cálculo
@@ -551,6 +554,19 @@ export function copyTripPlan(
  * En particular rechaza los `StopId` compartidos entre rutas del legacy (C7): el migrador los remapea.
  */
 export function validateTripPlan(plan: TripPlan): Result<TripPlan, DomainError> {
+  if (!isUuid(plan.tripId)) return fail('TRIP_ID_INVALID', 'El id del viaje no es un UUID');
+  if (!plan.routes.every((r) => isUuid(r.id))) {
+    return fail('ROUTE_ID_INVALID', 'Una ruta no tiene un UUID');
+  }
+  if (!plan.routes.every((r) => parseInstant(r.createdAt))) {
+    return fail('ROUTE_CREATED_AT_INVALID', 'Fecha de creación de ruta no válida');
+  }
+  if (!plan.routes.every((r) => r.stops.every((s) => isUuid(s.id)))) {
+    return fail('STOP_ID_INVALID', 'Una parada no tiene un UUID');
+  }
+  if (!isCurrency(plan.budget.displayCurrency)) {
+    return fail('CURRENCY_INVALID', 'Moneda no soportada');
+  }
   if (plan.routes.length < 1 || plan.routes.length > MAX_ROUTES) {
     return fail('ROUTE_COUNT_INVALID', `Un plan tiene de 1 a ${MAX_ROUTES} rutas`);
   }

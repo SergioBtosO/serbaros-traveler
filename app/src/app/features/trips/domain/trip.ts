@@ -1,6 +1,9 @@
 import { domainError, type DomainError } from '@/shared/kernel/domain/domain-error';
 import { isValidMetadata, type EntityMetadata } from '@/shared/kernel/domain/entity-metadata';
-import type { GeoPoint } from '@/shared/kernel/domain/geo-point';
+import { isCurrency } from '@/shared/kernel/domain/currency';
+import { FILE_MIME_TYPES } from '@/shared/kernel/domain/file-ref';
+import { geoPoint, type GeoPoint } from '@/shared/kernel/domain/geo-point';
+import { isUuid } from '@/shared/kernel/domain/id';
 import type {
   GroupId,
   LegacyId,
@@ -12,8 +15,11 @@ import type {
 } from '@/shared/kernel/domain/ids';
 import { err, ok, type Result } from '@/shared/kernel/domain/result';
 import { cleanText, normalizeForComparison } from '@/shared/kernel/domain/text';
+import { parseLocalDate } from '@/shared/kernel/domain/time';
+import { isTransportMode } from '@/shared/kernel/domain/transport-mode';
 import {
   DEFAULT_GROUP_TYPE,
+  GROUP_TYPES,
   mergeGroupTypes,
   sameMemberSet,
   type Group,
@@ -23,7 +29,10 @@ import {
   DEFAULT_MEMBER_FIELDS_CONFIG,
   EMPTY_ITINERARY,
   LIVES_AT_DESTINATION,
+  MEMBER_ROLES,
+  MEMBER_STATUSES,
   paletteColor,
+  PERSONAL_FIELDS,
   validateMemberData,
   type AttendanceStatus,
   type Member,
@@ -521,6 +530,100 @@ type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
 // ---------------------------------------------------------------- rehidratación
 
+const HEX_COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
+const isIn = (values: readonly string[], value: unknown): boolean =>
+  typeof value === 'string' && values.includes(value);
+const isOptionalUuid = (value: string | null | undefined): boolean =>
+  value === null || value === undefined || isUuid(value);
+const isOptionalMode = (value: unknown): boolean => value === null || isTransportMode(value);
+
+/**
+ * Forma de los datos rehidratados o importados (M4, segunda opinión de S03): UUID en todos los ids y
+ * referencias, enumerados conocidos, fechas reales y colores hexadecimales. Los comandos ya lo
+ * garantizan por tipos; esto protege la entrada externa, que llega sin comprobar.
+ */
+function checkTripShape(trip: Trip): Result<true, DomainError> {
+  if (!isUuid(trip.id)) return fail('TRIP_ID_INVALID', 'El id del viaje no es un UUID');
+  const { dates, baseCurrency, budgetGoal, cover } = trip.definition;
+  for (const date of [dates.start, dates.end]) {
+    if (date !== null && !parseLocalDate(date)) {
+      return fail('TRIP_DATE_INVALID', 'Una fecha del viaje no es una fecha YYYY-MM-DD válida');
+    }
+  }
+  if (!isCurrency(baseCurrency) || (budgetGoal && !isCurrency(budgetGoal.amount.currency))) {
+    return fail('CURRENCY_INVALID', 'Moneda no soportada');
+  }
+  if (
+    budgetGoal &&
+    (!isIn(['person', 'group'], budgetGoal.scope) ||
+      !Number.isSafeInteger(budgetGoal.amount.amountMinor))
+  ) {
+    return fail('TRIP_BUDGET_GOAL_INVALID', 'Meta de presupuesto no válida');
+  }
+  if (
+    cover &&
+    (!isUuid(cover.fileId) ||
+      !isIn(FILE_MIME_TYPES, cover.mimeType) ||
+      !Number.isSafeInteger(cover.sizeBytes) ||
+      cover.sizeBytes < 0)
+  ) {
+    return fail('TRIP_COVER_INVALID', 'Portada no válida');
+  }
+  if (!PERSONAL_FIELDS.every((f) => isIn(['optional', 'required'], trip.fieldsConfig[f]))) {
+    return fail('FIELDS_CONFIG_INVALID', 'Configuración de datos solicitados no válida');
+  }
+
+  for (const member of trip.members) {
+    if (!isUuid(member.id)) return fail('MEMBER_ID_INVALID', 'Un integrante no tiene un UUID');
+    if (!isIn(MEMBER_ROLES, member.role)) {
+      return fail('MEMBER_ROLE_INVALID', 'Rol de integrante no válido');
+    }
+    if (!isIn(MEMBER_STATUSES, member.status)) {
+      return fail('MEMBER_STATUS_INVALID', 'Estado de integrante no válido');
+    }
+    if (typeof member.color !== 'string' || !HEX_COLOR.test(member.color)) {
+      return fail('MEMBER_COLOR_INVALID', 'Color de integrante no válido');
+    }
+    if (!isOptionalUuid(member.travelerProfileId)) {
+      return fail('MEMBER_PROFILE_ID_INVALID', 'El perfil enlazado no es un UUID');
+    }
+    const itinerary = member.itinerary;
+    if (!isOptionalUuid(itinerary.joinStopId) || !isOptionalUuid(itinerary.leaveStopId)) {
+      return fail('MEMBER_STOP_REF_INVALID', 'Una parada del itinerario no es un UUID');
+    }
+    if (!isOptionalMode(itinerary.arrivalMode) || !isOptionalMode(itinerary.departureMode)) {
+      return fail('TRANSPORT_MODE_INVALID', 'Medio de transporte no válido');
+    }
+    const birthDate = member.personalData.birthDate;
+    if (birthDate !== undefined && !parseLocalDate(birthDate)) {
+      return fail('MEMBER_BIRTHDATE_INVALID', 'Fecha de nacimiento no válida');
+    }
+  }
+
+  for (const origin of trip.origins) {
+    if (!isUuid(origin.id)) return fail('ORIGIN_ID_INVALID', 'Un origen no tiene un UUID');
+    if (origin.point) {
+      const point = geoPoint(origin.point.lat, origin.point.lon);
+      if (!point.ok) return point;
+    }
+    const pref = origin.preferences;
+    if (!isOptionalUuid(pref.joinStopId) || !isOptionalUuid(pref.leaveStopId)) {
+      return fail('ORIGIN_STOP_REF_INVALID', 'Una parada del origen no es un UUID');
+    }
+    if (!isOptionalMode(pref.arrivalMode) || !isOptionalMode(pref.departureMode)) {
+      return fail('TRANSPORT_MODE_INVALID', 'Medio de transporte no válido');
+    }
+  }
+
+  for (const group of trip.groups) {
+    if (!isUuid(group.id)) return fail('GROUP_ID_INVALID', 'Un grupo no tiene un UUID');
+    if (!group.types.every((t) => isIn(GROUP_TYPES, t))) {
+      return fail('GROUP_TYPE_INVALID', 'Tipo de grupo no válido');
+    }
+  }
+  return ok(true);
+}
+
 const hasDuplicates = (values: readonly string[]): boolean =>
   new Set(values).size !== values.length;
 
@@ -540,6 +643,8 @@ export function validateTrip(trip: Trip): Result<Trip, DomainError> {
     cover: trip.definition.cover,
   });
   if (!definition.ok) return definition;
+  const shape = checkTripShape(trip);
+  if (!shape.ok) return shape;
   if (!isValidMetadata(trip.meta)) return fail('TRIP_METADATA_INVALID', 'Metadatos no válidos');
 
   if (hasDuplicates(trip.members.map((m) => m.id))) {
