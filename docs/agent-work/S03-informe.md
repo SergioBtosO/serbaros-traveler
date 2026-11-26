@@ -1,7 +1,7 @@
 # Sprint 3: informe de cierre técnico
 
 > Dominio de viajes y persistencia local segura. 25 y 26-nov-2026.
-> Estado: **cerrado en código** (`main` en `e8682ef`, con la CI en verde). El cierre formal del sprint queda pendiente de la ronda del PO con las preguntas abiertas (§5).
+> Estado: **cerrado** (`main` en `e8682ef`, con la CI en verde). Las preguntas abiertas se decidieron en la ronda del PO del 26-nov-2026 (D-31 a D-37).
 > Segundas opiniones y su resolución: `docs/second-reviews/S03/`.
 
 ## 1. Cómo se trabajó
@@ -45,6 +45,7 @@ También cierra lo que S02 dejó pendiente: **TV1-017** (crear, abrir y editar d
 | D-28 | Presupuesto del bundle de 650/850 kB | ADR-023 |
 | D-29 | Tamaños del logo de producción | `S03-decisiones-po.md`, manual de marca |
 | D-30 | **Migración manual**: aviso, volcado completo, envío a sergio.barrientos@serbaros.com y «Empezar de cero» sin borrar | `S03-decisiones-po.md`, ADR-005, ADR-007 |
+| D-31 a D-37 | Ronda de cierre: tope de 99, reactivar una baja, convertir la meta, 2 noches en la 1.ª parada, omitir las paradas sin coordenadas, fechas opcionales y borrar las claves legacy tras exportar | `S03-decisiones-po.md` (ronda 5) |
 | B1 | Opción A: `legacyPayloads` conserva lo que V1 aún no modela | `s03-resolucion.md`, ADR-005 |
 
 ## 4. Comprobaciones (`main` en `e8682ef`, 26-nov-2026)
@@ -64,6 +65,6 @@ En este equipo, `ng lint` y ESLint muestran 7 avisos «Unused eslint-disable dir
 
 | Tipo | Qué | Cuándo |
 |---|---|---|
-| Decisión del PO | Paradas sin coordenadas (m2), fechas obligatorias en M02 (m4), tope de 99 integrantes (RN-03), reactivar una baja (D-16), meta al cambiar la moneda (D-25), 2 noches en la 1.ª parada (RN-28), borrado futuro de las claves legacy (D-26 y D-30) | Ronda del PO antes de las pantallas de S04 |
+| Decisión del PO, ya tomada | D-31 a D-37 (ronda 5 de `S03-decisiones-po.md`). Pendientes de implementar: D-32 (reactivar una baja) y D-37 (borrar las claves legacy tras exportar) | Primer PR de S04; D-33 con la tabla de tasas |
 | Técnico | `LinkedMemberRenamer` (RN-65), `TripSummary` en la public-api de trips (m10) y los menores m1–m4 de la revisión del #23 | Primer PR de S04 |
 | Técnico | `FileStorage` con Blob para portadas y adjuntos (ADR-017) y aviso de cuota (D1c-1) | Con la pantalla que los use (S04–S05) |
