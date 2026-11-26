@@ -5,6 +5,7 @@ import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-gen
 import {
   CopyTripPlan,
   GetPlanSummariesQuery,
+  GetTripPlanQuery,
   ImportTripPlan,
   InvalidTripPlanError,
   RemoveTripPlan,
@@ -54,6 +55,15 @@ describe('CopyTripPlan', () => {
     );
     expect(map.size).toBe(0);
     expect(await plans.get(planTripId(2))).toBeNull();
+  });
+});
+
+describe('GetTripPlanQuery', () => {
+  it('devuelve el plan completo o null', async () => {
+    const plan = samplePlan(1);
+    const query = new GetTripPlanQuery(new InMemoryTripPlanRepository([plan]));
+    expect(await query.execute(planTripId(1))).toEqual(plan);
+    expect(await query.execute(planTripId(2))).toBeNull();
   });
 });
 

@@ -4,6 +4,7 @@ import { TripPlanRepository } from './application/trip-plan-repository';
 import {
   CopyTripPlan,
   GetPlanSummariesQuery,
+  GetTripPlanQuery,
   ImportTripPlan,
   RemoveTripPlan,
 } from './application/trip-plan.use-cases';
@@ -29,6 +30,11 @@ export function providePlanningFeature(): EnvironmentProviders {
     {
       provide: ImportTripPlan,
       useFactory: (r: TripPlanRepository) => new ImportTripPlan(r),
+      deps: [TripPlanRepository],
+    },
+    {
+      provide: GetTripPlanQuery,
+      useFactory: (r: TripPlanRepository) => new GetTripPlanQuery(r),
       deps: [TripPlanRepository],
     },
     {

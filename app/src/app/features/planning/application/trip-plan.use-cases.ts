@@ -66,6 +66,15 @@ export class ImportTripPlan {
   }
 }
 
+/** Consulta GetTripPlanQuery: el plan completo de un viaje, o `null` si aún no tiene (export, S04). */
+export class GetTripPlanQuery {
+  constructor(private readonly plans: TripPlanRepository) {}
+
+  execute(tripId: TripId): Promise<TripPlan | null> {
+    return this.plans.get(tripId);
+  }
+}
+
 /** Resumen del plan de un viaje para otras features (dashboard, notificaciones). */
 export interface TripPlanSummary {
   readonly tripId: TripId;

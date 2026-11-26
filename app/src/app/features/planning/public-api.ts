@@ -3,12 +3,13 @@
  * sus *.providers.ts (adaptadores ACL).
  * - trips: RemoveTripPlan y CopyTripPlan, en las cascadas de DeleteTrip y DuplicateTrip.
  * - reporting y notifications: GetPlanSummariesQuery (países, paradas, noches y km).
- * - data-portability: ImportTripPlan, dentro de la transacción del importador.
+ * - data-portability: GetTripPlanQuery (export) e ImportTripPlan, dentro de la transacción del importador.
  */
 export type { TripPlan } from './domain/trip-plan';
 export {
   CopyTripPlan,
   GetPlanSummariesQuery,
+  GetTripPlanQuery,
   ImportTripPlan,
   InvalidTripPlanError,
   RemoveTripPlan,
