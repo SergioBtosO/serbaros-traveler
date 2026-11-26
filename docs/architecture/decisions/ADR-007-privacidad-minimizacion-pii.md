@@ -32,3 +32,9 @@ Hay datos personales de terceros en claro: documento, fecha de nacimiento, telé
 - alcance de "Borrar todo" (F-Q11);
 - qué datos ve cada rol (F-Q7): **decidido para V1**, D-23 (sin roles; texto honesto);
 - retención de los adjuntos (F-Q12).
+
+## Nota por D-30 (PO, 26-nov-2026): exportación completa de los datos legacy
+- «Exportar mis datos» (aviso de datos de la versión anterior y `/respaldo`) descarga una copia **completa** de las claves legacy, **con PII** de los integrantes. Es la excepción explícita a «sin PII por defecto»: el volcado sirve para que el PO cargue los viajes del usuario.
+- Antes de descargar se muestra un aviso claro: el archivo contiene datos personales de los integrantes (documento, fecha de nacimiento, teléfono y correo) y solo debe enviarse a sergio.barrientos@serbaros.com.
+- El respaldo nativo v5 (`ExportBackup`) sigue excluyendo PII, localizadores y adjuntos por defecto (D-07, D-27).
+

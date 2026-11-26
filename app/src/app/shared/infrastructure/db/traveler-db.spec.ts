@@ -28,13 +28,14 @@ function runnerFor(db: TravelerDb) {
 }
 
 describe('TravelerDb · esquema', () => {
-  it('v2 declara profile, trips, tripPlans, backups, migrations y legacyPayloads con sus índices', async () => {
-    const db = new TravelerDb('schema-v2', options(new IDBFactory()));
+  it('v3 declara profile, trips, tripPlans, backups, migrations, legacyPayloads y meta', async () => {
+    const db = new TravelerDb('schema-v3', options(new IDBFactory()));
     await db.open();
-    expect(db.verno).toBe(2);
+    expect(db.verno).toBe(3);
     expect(db.tables.map((t) => t.name).sort()).toEqual([
       'backups',
       'legacyPayloads',
+      'meta',
       'migrations',
       'profile',
       'tripPlans',
@@ -64,6 +65,40 @@ describe('TravelerDb · esquema', () => {
     const db = new TravelerDb('upgrade-v1-v2', options(factory));
     expect(await db.profile.get('current')).toEqual(profile);
     expect(await db.trips.count()).toBe(0);
+    db.close();
+  });
+
+  it('actualizar de v2 a v3 conserva las filas de todas las tablas (M2)', async () => {
+    const factory = new IDBFactory();
+    const v2 = new Dexie('upgrade-v2-v3', options(factory));
+    v2.version(1).stores({ profile: 'key' });
+    v2.version(2).stores({
+      trips: 'id, updatedAt, legacyId',
+      tripPlans: 'tripId',
+      backups: 'id, createdAt, reason',
+      migrations: 'id, [sourceKey+checksum], appliedAt',
+      legacyPayloads: 'tripId',
+    });
+    const rows: Record<string, object[]> = {
+      profile: [{ key: 'current', id: '00000000-0000-4000-8000-000000000001', name: 'Viajera' }],
+      trips: [trip('t1'), trip('t2', '2026-11-26T10:00:00.000Z')],
+      tripPlans: [{ ...trip('p1'), tripId: 't1' }],
+      backups: [{ id: 'b1', createdAt: '2026-11-25T10:00:00.000Z', reason: 'manual' }],
+      migrations: [
+        { id: 'm1', sourceKey: 'k', checksum: 'c', appliedAt: '2026-11-25T10:00:00.000Z' },
+      ],
+      legacyPayloads: [{ tripId: 't1', payloadVersion: 1 }],
+    };
+    for (const [table, values] of Object.entries(rows)) await v2.table(table).bulkPut(values);
+    v2.close();
+
+    const db = new TravelerDb('upgrade-v2-v3', options(factory));
+    await db.open();
+    expect(db.verno).toBe(3);
+    for (const [table, values] of Object.entries(rows)) {
+      expect(await db.table(table).toArray()).toEqual(values);
+    }
+    expect(await db.table('meta').count()).toBe(0);
     db.close();
   });
 
@@ -137,7 +172,7 @@ describe('TravelerDb · varias pestañas (O4)', () => {
 
     const newer = new Dexie('tabs-outdated', options(factory));
     newer
-      .version(3)
+      .version(4)
       .stores({ profile: 'key', trips: 'id, updatedAt, legacyId', tripPlans: 'tripId' });
     await newer.open(); // no queda bloqueada: la pestaña vieja cerró
 
@@ -171,7 +206,7 @@ describe('TravelerDb · varias pestañas (O4)', () => {
 
     old.close();
     await opening;
-    expect(db.verno).toBe(2);
+    expect(db.verno).toBe(3);
     db.close();
   });
 });

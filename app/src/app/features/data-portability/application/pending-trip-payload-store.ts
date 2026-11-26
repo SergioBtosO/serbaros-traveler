@@ -7,8 +7,8 @@ import type { PendingTripPayload } from '../domain/pending-trip-payload';
  * vuelve a unir con `mergePendingPayload`, de modo que `verifyApplied` cuenta todo y no hay pérdida.
  *
  * Lo consumirán S05 (reservas y agenda) y S06 (finanzas), cada uno con su propio `MigrationRecord`.
- * Adaptador previsto (PR 2): `DexiePendingTripPayloadStore` sobre una tabla `legacyPayloads`
- * (clave `tripId`) que añade `shared/infrastructure/db` en la versión 3 del esquema.
+ * Adaptador: `DexiePendingTripPayloadStore` sobre la tabla `legacyPayloads`
+ * (clave `tripId`) de `TravelerDb` (v2).
  */
 export abstract class PendingTripPayloadStore {
   abstract get(tripId: string): Promise<PendingTripPayload | null>;

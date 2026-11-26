@@ -140,6 +140,7 @@ describe('App: rutas y shell', () => {
     expect([...root.querySelectorAll('h3')].map(text)).toEqual([
       'Tus datos',
       'Apariencia',
+      'Respaldo y datos',
       'Sesión',
     ]);
   });

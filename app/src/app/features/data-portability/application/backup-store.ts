@@ -27,4 +27,6 @@ export abstract class BackupStore {
   abstract get(id: string): Promise<StoredBackup | null>;
   /** Más reciente primero, sin el payload. */
   abstract list(): Promise<readonly BackupSummary[]>;
+  /** Borra un snapshot (solo la poda de retención, m8). */
+  abstract delete(id: string): Promise<void>;
 }

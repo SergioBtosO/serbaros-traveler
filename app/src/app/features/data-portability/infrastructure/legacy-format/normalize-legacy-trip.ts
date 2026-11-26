@@ -228,7 +228,8 @@ export function normalizeLegacyTrip(input: unknown, ctx: NormalizeContext): Port
       phone: str(tr['phone']),
       email: str(tr['email']),
       role: str(tr['role']) || 'Viajero',
-      status: tr['status'] === 'pending' ? 'pending' : 'confirmed',
+      status:
+        tr['status'] === 'pending' || tr['status'] === 'inactive' ? tr['status'] : 'confirmed',
       color: str(tr['color']) || TRAVELER_PALETTE[i % TRAVELER_PALETTE.length]!,
       viajeroId: str(tr['viajeroId']),
       livesIn: str(tr['livesIn']),

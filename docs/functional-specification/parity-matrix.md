@@ -15,13 +15,13 @@
 
 | ID | Pantalla / Subvista | Contexto / Módulo | Sprint | Tratamiento | Estado |
 |---|---|---|---|---|---|
-| `P01` | Portada / onboarding (sin perfil) | `profile` | S02 (`TV1-016`) | Paridad (sin datos reales ni `DEFAULT_USER_BACKUP`, `ADR-007`) | Parcial (S02: portada, formulario x2 y perfil en IndexedDB; migración del perfil legacy en S03, T-Q3) |
+| `P01` | Portada / onboarding (sin perfil) | `profile` | S02 (`TV1-016`) | Paridad (sin datos reales ni `DEFAULT_USER_BACKUP`, `ADR-007`) | Parcial (S02: portada, formulario x2 y perfil en IndexedDB. S03, D-30: aviso de datos de la versión anterior también en la portada; sin migración automática del perfil legacy) |
 | `P02` | Dashboard · Inicio | `reporting` | S02 (`TV1-017`) | Paridad de KPIs (5 tarjetas, recientes máx. 4) | Hecho con datos reales de trips y planning (S03, TV1-017: `TripsMetricsSource` y tarjeta reciente del legacy, m5); importes en S04/S06 |
 | `P03` | Dashboard · Viajes | `reporting` / `trips` | S02 (`TV1-017`), S03 | Paridad con cambio `D-21` (confirmar siempre al eliminar, `ADR-013`) | Hecho (S03, TV1-021: tarjeta del legacy con editar, duplicar con IDs nuevos y eliminar con confirmación; importes estimados a 0 hasta S04/S06) |
 | `P04` | Dashboard · Finanzas | `reporting` | S02 (`TV1-017`), S06 | Paridad + precisión `Money` (`D-13`, `ADR-018`) | Pendiente (S02: solo el estado vacío) |
 | `P05` | Dashboard · Estadísticas | `reporting` | S02 (`TV1-017`), S06 | Paridad (pendiente decisión `chart` vs CSS/D3, informe 03) | Pendiente (S02: solo el estado vacío) |
 | `P06` | Notificaciones | `notifications` | S02 (`TV1-019`) | Paridad (política `RN-66/67` sin gateway en V1, C6) | Hecho para trips (S03, TV1-019: `TripsAlertSource` con viajes reales y destino correcto, con E2E); reservas pendientes y bitácora en S05 |
-| `P07` | Perfil | `profile` / `data-portability` | S02 (`TV1-018`), S03 | Cambio `D-11` (`ThemePort`); cerrar sesión con paridad `D-20`; pendiente `F-Q11` | Parcial (S02: nombre, tema y cerrar sesión D-20; KPI, respaldo y borrar todo en S03) |
+| `P07` | Perfil | `profile` / `data-portability` | S02 (`TV1-018`), S03 | Cambio `D-11` (`ThemePort`); cerrar sesión con paridad `D-20`; pendiente `F-Q11` | Parcial (S03: acceso a «Respaldo y datos» con exportar, importar, restaurar y borrar todo; KPI del Viajero pendientes) |
 | `P08` | Planificador · Resumen | `planning` / `trips` | S04 (`TV1-028/029`) | Paridad (preparación 0/3, cuenta regresiva, bitácora) | Pendiente |
 | `P09` | Planificador · Definición | `trips` | S03 (`TV1-020`) | Paridad (`MemberFieldsConfig`, `ADR-007`) | Pendiente |
 | `P10` | Planificador · Rutas | `planning` | S04 (`TV1-028`) | Paridad (≤3 rutas, `agendaRouteId` / `editingRouteId`, C2) | Pendiente |
@@ -80,7 +80,7 @@
 | `RN-12` | Texto "Solo el Líder ve estos datos" sin control | `trips` | S02/S03 | Cambio aprobado `D-23` (texto honesto sin roles en V1) | Pendiente |
 | `RN-13`–`RN-19` | Roles, paleta 8 colores, orígenes únicos, convertir parada, presencia, grupos | `trips` / `planning` | S03/S04 | Paridad (`StopId` sustituye a nombre de parada en `C11`) | Pendiente |
 | `RN-20` | Eliminar integrante sin confirmar ni limpiar referencias | `trips` | S03/S06 | Cambio `D-16` (estado `baja`, conserva historial/saldo, sin nuevas asignaciones; caso `LIM-01`) | Pendiente |
-| `RN-21` | Migración V30 de orígenes | `data-portability` | S03 | Paridad en ACL `LegacyFormatReader` | Pendiente |
+| `RN-21` | Migración V30 de orígenes | `data-portability` | S03 | Paridad en ACL `LegacyFormatReader` | Hecho (S03: `migrateV30Origins` en el ACL, con fixture `formato-v30-origenes`) |
 | `RN-22`–`RN-23` | ≤3 rutas (nunca 0), nombre 1–40 chars | `planning` | S04 | Paridad | Pendiente |
 | `RN-24` | Cambiar ruta de agenda: confirma si hay trabajo, `routeApproved=false` | `planning` / `bookings` | S04/S05 | Paridad vía `AgendaRouteChanged` (`ADR-020`); pendiente `F-Q1` | Pendiente |
 | `RN-25`–`RN-33` | Borrar ruta agenda, ciudades repetidas, transporte 450 km, noches, tramos cortados, pintar países, tarifas | `planning` | S04 | Paridad (cruce por `StopId` nuevo al duplicar rutas, `C7`/`ADR-019`) | Pendiente |
@@ -108,7 +108,7 @@
 | `RN-65` | Nombre del perfil ≤60 chars; al renombrar propaga `viajeroId` | `profile` / `trips` | S02/S03 | Paridad | Parcial (S02: validación y renombrado en IndexedDB con `RenameTraveler`; propagación con `LinkedMemberRenamer` en S03) |
 | `RN-66` | Notificaciones pendientes (0–30 días, reservas, sin origen, sin confirmar) y actividad (15/viaje, máx. 30) | `notifications` | S02/S03 | Paridad | Parcial (S02: política pura `NotificationPolicy` con claves `start_`/`pend_`/`nohome_`/`trvpend_`; datos reales con `trips` en S03) |
 | `RN-67` | Abrir Notificaciones marca todas las pendientes como vistas (`seenNotifications`) | `notifications` / `profile` | S02 | Paridad | Hecho (S02: `MarkPendingAsSeen` → ACL `ProfileSeenNotificationsStore` → `MarkNotificationsSeen`) |
-| `RN-68` | Cerrar sesión (solo perfil) / Borrar todo (deja claves v3/v2) | `profile` | S02/S03 | Cerrar sesión: paridad `D-20`. Borrar todo: pendiente PO (`F-Q11`) | Parcial (S02: cerrar sesión `D-20` con confirmación `D-21`; «Borrar todo» en S03) |
+| `RN-68` | Cerrar sesión (solo perfil) / Borrar todo (deja claves v3/v2) | `profile` | S02/S03 | Cerrar sesión: paridad `D-20`. Borrar todo: `D-26` (solo IndexedDB) | Hecho (S03: «Borrar todos los datos» en `/respaldo`, D-26: borra solo IndexedDB con confirmación D-21 y respaldo previo opcional; no toca claves legacy) |
 | `RN-69` | Estadísticas de perfil cuentan paradas de ruta de agenda (no pintados) | `reporting` / `profile` | S02/S06 | Paridad por defecto (pendiente validar `01 §9.11`) | Pendiente |
 | `RN-70` | Tema `obsidian` (defecto) / `daylight` | `profile` | S01/S02 | Cambio `D-11` (`ThemePort` propio, sin `dark-mode` de Zard) | Hecho (S01: `ThemePort`, arranque y selector en el shell; S02: UI de perfil y `theme-color`) |
 
@@ -119,11 +119,18 @@
 | Código / Origen | Comportamiento observado en `legacy/index.html` | Tratamiento en Traveler V1 | Sprint | Estado |
 |---|---|---|---|---|
 | `D1c-1` (`ADR-013/017`) | Al llenarse `localStorage`, borra sin aviso portadas > 500 KB (`persistAppStore`) | **NO replicar.** Almacenamiento `Blob` en IndexedDB (`FileStorage`), aviso explícito ante `QuotaExceededError` | S03 | Pendiente |
-| `D1c-2` (`ADR-014`) | Importar varios viajes reemplaza todos los existentes sin backup previo | **NO replicar.** Vista previa + backup automático previo + copiar con UUID nuevos por defecto (`D-06`) | S03 | Pendiente |
-| `D1c-3` (`ADR-014`) | Importar un viaje sobrescribe sin confirmar si coincide el título | **NO replicar.** Identidad por `id`/`legacyId`; nunca sobrescribir por título sin elección explícita y backup (`D-06`) | S03 | Pendiente |
-| `D1c-4` (`ADR-005/014`) | Export unificado (`trips` v4 + 5 campos del viaje activo) y portadas JPEG 1280×800 | **Sí se lee** en ACL `LegacyFormatReader`; export V1 excluye PII por defecto (`D-07`) | S03 | Pendiente |
+| `D1c-2` (`ADR-014`) | Importar varios viajes reemplaza todos los existentes sin backup previo | **NO replicar.** Vista previa + backup automático previo + copiar con UUID nuevos por defecto (`D-06`) | S03 | Hecho (S03, TV1-024: copia con UUID nuevos por defecto; reemplazar exige confirmación y snapshot previo) |
+| `D1c-3` (`ADR-014`) | Importar un viaje sobrescribe sin confirmar si coincide el título | **NO replicar.** Identidad por `id`/`legacyId`; nunca sobrescribir por título sin elección explícita y backup (`D-06`) | S03 | Hecho (S03, TV1-024: identidad por `id`/`legacyId`; el título solo avisa) |
+| `D1c-4` (`ADR-005/014`) | Export unificado (`trips` v4 + 5 campos del viaje activo) y portadas JPEG 1280×800 | **Sí se lee** en ACL `LegacyFormatReader`; export V1 excluye PII por defecto (`D-07`) | S03 | Hecho (S03: el ACL lee el export unificado; export V1 sin PII por defecto; volcado legacy completo con aviso de PII, D-30) |
 | `D1c-5` (`ADR-008`) | `manifest.json` 404, sin Service Worker (no es PWA real) | **Corregido (`D-08`).** PWA instalable y offline con Angular SW y assets autoalojados | S07 | Pendiente |
 | `D1c-6` (`ADR-015`) | Nominatim sin throttle 1 req/s, sin caché, sin atribución visible ni kill switch | **Corregido (`D-12`).** `NominatimGeocoder` con cola 1/s, caché 30 días, atribución OSM y `/config/features.json` | S04 | Pendiente |
 | `D1c-7` (`ADR-016`) | `innerHTML`, `escapeHtml` sin `'`, `document.write`, `javascript:` en URLs, CDN sin SRI | **Corregido.** Plantillas Angular + lint `DR-12` + `SafeUrl` + CSP estricta + ruta `/print` | S01–S06 | Parcial (S01: `DR-12` y CSP verificadas por E2E; `DR-12` endurecida en S02; pendientes `SafeUrl` y `/print`) |
 | `D1c-8` (`ADR-007`) | `DEFAULT_USER_BACKUP` y preset Eurotrip con datos reales | **NO portar.** Datos sintéticos; eventual demo solo sintética (`F-Q16`, `T-Q6`) | S03/S04 | Pendiente |
 | `D1c-9` (`ADR-019`) | Duplicar ruta comparte IDs de parada (`C7`); IDs con `Math.random` | **Corregido.** UUID nuevo por `IdGenerator` (`crypto.randomUUID`), conservando `legacyId` | S03/S04 | Pendiente |
+
+## Cambio aprobado D-30 (S03)
+
+| Código | Comportamiento del legacy | Tratamiento en Traveler V1 | Sprint | Estado |
+|---|---|---|---|---|
+| `D-30` | Al arrancar, `loadAppStore` migra v3/v2 a v4 automáticamente (l. 5693–5712) | **Cambio aprobado.** Sin migración automática: aviso «Hemos encontrado datos de la versión anterior» con «Exportar mis datos» (volcado completo con aviso de PII) y «Empezar de cero» (sin borrar claves legacy); carga manual por importación (TV1-024) | S03 | Hecho |
+

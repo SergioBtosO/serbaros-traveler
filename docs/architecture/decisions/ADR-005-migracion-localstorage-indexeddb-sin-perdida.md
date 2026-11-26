@@ -47,8 +47,15 @@ Los usuarios tienen datos en las claves `serbaros_tracker_multitrip_v4`, `geotra
   - `verifyApplied` cuenta el núcleo más el payload, así que no hay pérdida.
   - S05 y S06 lo consumirán con su propio `MigrationRecord` (p. ej. `sourceKey: 'localStorage#booking-v1'`).
   - La portada queda en el payload hasta que exista `FileStorage` (ADR-017).
-  - La tabla entra en la versión 3 del esquema `TravelerDb`, cuyo dueño es `shared/infrastructure/db`.
+  - La tabla está en la versión 2 del esquema `TravelerDb` (dueño: `shared/infrastructure/db`), con borrado en cascada desde `DeleteTrip` (`TripScopedDataEraser`).
 - **M2: v4 ilegible.** Si `serbaros_tracker_multitrip_v4` existe pero no se puede leer (JSON truncado o sin `trips[]`), la migración se bloquea con `LEGACY_V4_UNREADABLE` y **no** cae a v3/v2 en silencio. Solo se migra v3/v2 si el usuario lo elige explícitamente (`useOlderFormats`, con confirmación); esa elección forma parte del checksum. El valor crudo de v4 se conserva en el snapshot previo.
 - **M3: restaurar un snapshot previo a migrar** revoca en la misma transacción los `MigrationRecord` aplicados desde ese snapshot, para que la fuente se pueda volver a migrar.
 - **m1:** las claves `__proto__`, `constructor` y `prototype` se descartan con el aviso `UNSAFE_KEY_DROPPED`.
 - **Transacción:** los viajes y el `MigrationRecord` se escriben juntos (`TripChanges.migration`), dentro de `TransactionRunner.run(...)`. Los checksums se calculan antes de abrirla.
+
+## Cambio por D-30 (PO, 26-nov-2026): migración manual
+- **No hay migración automática** desde `localStorage`. La versión actual tiene 2 o 3 usuarios reales y el PO gestiona su paso a V1. `MigrateLegacyStorage` sale del flujo (y con él la asignación determinista de UUID y la escritura de `MigrationRecord` ligada a `localStorage`).
+- **Aviso al arrancar** si existen claves legacy (v4, v3/v2 o el perfil) y no se cerró: «Exportar mis datos» descarga el volcado `serbaros-traveler-legacy-dump` v1 (las claves **tal cual**, con PII, tras el aviso de ADR-007) y «Empezar de cero» lo cierra para siempre (estado en la tabla `meta` de IndexedDB, TravelerDb v3). Ninguna de las dos escribe ni borra claves legacy; `/respaldo` mantiene «Exportar datos de la versión anterior» mientras existan.
+- **Carga**: el PO importa el volcado con TV1-024. El ACL lo lee con la prioridad del legacy (v4 > v3/v2); en un archivo, un v4 ilegible pasa a v3/v2 con el aviso `LEGACY_V4_UNREADABLE` (la vista previa lo muestra). Importar siempre es copia con IDs nuevos, vista previa y, si se reemplaza algo, snapshot previo.
+- Se mantienen B1 (payload pendiente por viaje en `legacyPayloads`, en la misma transacción que `Trip`/`TripPlan`), los snapshots con retención (m8) y la revocación de `MigrationRecord` al restaurar (M3), que usarán S05/S06 al consumir el payload.
+

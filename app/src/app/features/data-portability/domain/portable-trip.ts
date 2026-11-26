@@ -47,7 +47,8 @@ export interface PortableRoute {
   readonly pinnedCities: readonly PortableStop[];
 }
 
-export type MemberStatus = 'confirmed' | 'pending';
+/** `inactive` (baja, D-16) solo existe en V1: el legacy no lo escribe y lo lee como `confirmed`. */
+export type MemberStatus = 'confirmed' | 'pending' | 'inactive';
 
 /** Integrante del viaje. Los seis campos de `PERSONAL_DATA_FIELDS` son PII (ADR-007, C1). */
 export interface PortableTraveler {

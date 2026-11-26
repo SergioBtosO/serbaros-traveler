@@ -5,6 +5,7 @@ import { GetProfileQuery } from './application/get-profile.query';
 import { GetThemeQuery } from './application/get-theme.query';
 import { MarkNotificationsSeen } from './application/mark-notifications-seen.use-case';
 import { RenameTraveler } from './application/rename-traveler.use-case';
+import { RestoreTravelerProfile } from './application/restore-traveler-profile.use-case';
 import { SignOut } from './application/sign-out.use-case';
 import { StartAsTraveler } from './application/start-as-traveler.use-case';
 import { TravelerProfileRepository } from './application/traveler-profile-repository';
@@ -44,6 +45,11 @@ export function provideProfileFeature(): EnvironmentProviders {
     {
       provide: GetProfileQuery,
       useFactory: (r: TravelerProfileRepository) => new GetProfileQuery(r),
+      deps: [TravelerProfileRepository],
+    },
+    {
+      provide: RestoreTravelerProfile,
+      useFactory: (r: TravelerProfileRepository) => new RestoreTravelerProfile(r),
       deps: [TravelerProfileRepository],
     },
     {

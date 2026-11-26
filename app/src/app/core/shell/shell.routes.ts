@@ -42,6 +42,13 @@ export function shellRoutes(providers: RouteProviders = SHELL_FEATURE_PROVIDERS)
         ...TRIP_WORKSPACE_ROUTES,
         ...NOTIFICATIONS_ROUTES,
         ...PROFILE_ROUTES,
+        {
+          path: 'respaldo',
+          loadChildren: () =>
+            import('@/features/data-portability/data-portability.routes').then(
+              (m) => m.DATA_PORTABILITY_ROUTES,
+            ),
+        },
         ...TRIP_MODAL_ROUTES,
       ],
     },

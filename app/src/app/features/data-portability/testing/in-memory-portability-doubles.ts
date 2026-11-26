@@ -1,6 +1,8 @@
+import { LocalDataEraser } from '@/shared/kernel/application/local-data-eraser';
 import { BackupStore, type BackupSummary, type StoredBackup } from '../application/backup-store';
 import { FileExporter } from '../application/file-exporter';
 import { Hasher } from '../application/hasher';
+import { LegacyNoticeState } from '../application/legacy-notice-state';
 import {
   LEGACY_KEY_ORDER,
   LegacyStorageReader,
@@ -9,7 +11,11 @@ import {
 } from '../application/legacy-storage-reader';
 import { MigrationLog, type MigrationRecord } from '../application/migration-log';
 import { ProfileGateway } from '../application/profile-gateway';
-import { TripDataGateway, type TripChanges } from '../application/trip-data-gateway';
+import {
+  TripDataGateway,
+  type ConformedTrips,
+  type TripChanges,
+} from '../application/trip-data-gateway';
 import { traceId, type ExistingTripSummary } from '../domain/import-plan';
 import { omitKey, type PortableProfile, type PortableTrip } from '../domain/portable-trip';
 
@@ -35,6 +41,15 @@ export class InMemoryTripDataGateway extends TripDataGateway {
     return clone([...this.trips.values()]);
   }
 
+  /** Por defecto, identidad. `conformWith` simula los ajustes del adaptador real. */
+  conformWith: ((trips: readonly PortableTrip[]) => ConformedTrips) | null = null;
+  async conform(trips: readonly PortableTrip[]): Promise<ConformedTrips> {
+    return this.conformWith ? this.conformWith(trips) : { trips: clone(trips), warnings: [] };
+  }
+
+  /** Donde se escribe el perfil que llega con `apply` (misma «transacción»). */
+  profiles: InMemoryProfileGateway | null = null;
+
   async apply(changes: TripChanges): Promise<void> {
     this.applyCalls++;
     if (this.failNextApply) {
@@ -48,7 +63,9 @@ export class InMemoryTripDataGateway extends TripDataGateway {
       const kept = this.migrationLog.records.filter((r) => !revoke.has(r.id));
       this.migrationLog.records.splice(0, this.migrationLog.records.length, ...kept);
     }
-    if (changes.migration) this.migrationLog?.records.push(clone(changes.migration));
+    if (changes.restoreProfile && this.profiles) {
+      this.profiles.profile = clone(changes.restoreProfile);
+    }
   }
 }
 
@@ -58,14 +75,6 @@ export class InMemoryProfileGateway extends ProfileGateway {
   }
   async current(): Promise<PortableProfile | null> {
     return this.profile ? clone(this.profile) : null;
-  }
-  async createIfAbsent(profile: PortableProfile): Promise<boolean> {
-    if (this.profile) return false;
-    this.profile = clone(profile);
-    return true;
-  }
-  async replace(profile: PortableProfile): Promise<void> {
-    this.profile = clone(profile);
   }
 }
 
@@ -78,6 +87,10 @@ export class InMemoryBackupStore extends BackupStore {
       throw new Error('cuota llena');
     }
     this.backups.push(clone(backup));
+  }
+  async delete(id: string): Promise<void> {
+    const i = this.backups.findIndex((b) => b.id === id);
+    if (i >= 0) this.backups.splice(i, 1);
   }
   async get(id: string): Promise<StoredBackup | null> {
     return clone(this.backups.find((b) => b.id === id) ?? null);
@@ -128,5 +141,28 @@ export class TestHasher extends Hasher {
   async sha256(text: string): Promise<string> {
     const digest = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
     return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+  }
+}
+
+/** Estado del aviso legacy en memoria (D-30). */
+export class InMemoryLegacyNoticeState extends LegacyNoticeState {
+  dismissedAt: string | null = null;
+  async isDismissed(): Promise<boolean> {
+    return this.dismissedAt !== null;
+  }
+  async dismiss(at: string): Promise<void> {
+    this.dismissedAt = at;
+  }
+}
+
+/** Borrado total simulado: vacía los dobles que se le pasan (D-26). */
+export class InMemoryLocalDataEraser extends LocalDataEraser {
+  calls = 0;
+  constructor(private readonly onErase: () => void = () => undefined) {
+    super();
+  }
+  async eraseAll(): Promise<void> {
+    this.calls++;
+    this.onErase();
   }
 }

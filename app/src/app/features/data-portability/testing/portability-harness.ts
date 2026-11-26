@@ -2,15 +2,22 @@ import { FixedClock } from '@/shared/kernel/testing/fixed-clock';
 import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-generator';
 import { ApplyImport } from '../application/apply-import.use-case';
 import { ExportBackup } from '../application/export-backup.use-case';
+import {
+  DismissLegacyNotice,
+  EraseAllData,
+  ExportLegacyData,
+  GetLegacyDataStatusQuery,
+} from '../application/legacy-data.use-cases';
 import type { LegacyFormatReader } from '../application/legacy-format-reader';
 import type { LegacyKey } from '../application/legacy-storage-reader';
-import { MigrateLegacyStorage } from '../application/migrate-legacy-storage.use-case';
-import { GetMigrationStatusQuery, ListLocalBackupsQuery } from '../application/portability.queries';
+import { ListLocalBackupsQuery } from '../application/portability.queries';
 import { PreviewImport } from '../application/preview-import.use-case';
 import { RestoreBackup } from '../application/restore-backup.use-case';
 import type { PortableProfile } from '../domain/portable-trip';
 import {
   InMemoryBackupStore,
+  InMemoryLegacyNoticeState,
+  InMemoryLocalDataEraser,
   InMemoryLegacyStorageReader,
   InMemoryMigrationLog,
   InMemoryProfileGateway,
@@ -36,8 +43,17 @@ export function portabilityHarness(
   const gateway = new InMemoryTripDataGateway();
   gateway.migrationLog = log;
   const profiles = new InMemoryProfileGateway(profile);
+  gateway.profiles = profiles;
   const exporter = new RecordingFileExporter();
   const ids = new SequentialIdGenerator();
+  const notice = new InMemoryLegacyNoticeState();
+  const eraser = new InMemoryLocalDataEraser(() => {
+    gateway.trips.clear();
+    profiles.profile = null;
+    backups.backups.splice(0);
+    log.records.splice(0);
+    notice.dismissedAt = null;
+  });
   const clock = new FixedClock(NOW);
   return {
     storage,
@@ -50,22 +66,16 @@ export function portabilityHarness(
     exporter,
     ids,
     clock,
-    migrate: new MigrateLegacyStorage(
-      storage,
-      reader,
-      hasher,
-      backups,
-      log,
-      gateway,
-      profiles,
-      ids,
-      clock,
-    ),
     preview: new PreviewImport(reader, gateway, clock),
     apply: new ApplyImport(gateway, profiles, backups, storage, hasher, ids, clock),
     exportBackup: new ExportBackup(gateway, profiles, hasher, exporter, clock),
     restore: new RestoreBackup(backups, reader, gateway, profiles, log, hasher, ids, clock),
     listBackups: new ListLocalBackupsQuery(backups),
-    status: new GetMigrationStatusQuery(storage, log),
+    notice,
+    eraser,
+    legacyStatus: new GetLegacyDataStatusQuery(storage, notice),
+    exportLegacy: new ExportLegacyData(storage, exporter, clock),
+    dismissNotice: new DismissLegacyNotice(notice, clock),
+    eraseAll: new EraseAllData(eraser),
   };
 }

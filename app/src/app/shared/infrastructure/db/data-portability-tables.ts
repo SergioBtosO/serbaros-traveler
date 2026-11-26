@@ -41,9 +41,20 @@ export interface LegacyPayloadRecord {
   readonly createdAt: string;
 }
 
+/**
+ * Estado local de la app (tabla `meta`, hexagonal §7), clave → valor. data-portability guarda aquí que
+ * el aviso de datos de la versión anterior se cerró con «Empezar de cero» (D-30).
+ */
+export interface MetaRecord {
+  readonly key: string;
+  readonly value: string;
+  readonly updatedAt: string;
+}
+
 /** Tablas de Dexie accesibles desde `data-portability` (DR-13c, m11). */
 export abstract class DataPortabilityDbTables {
   abstract readonly backups: Table<BackupRecord, string>;
   abstract readonly migrations: Table<MigrationRecord, string>;
   abstract readonly legacyPayloads: Table<LegacyPayloadRecord, string>;
+  abstract readonly meta: Table<MetaRecord, string>;
 }

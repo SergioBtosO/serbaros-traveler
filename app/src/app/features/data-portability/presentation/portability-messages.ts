@@ -19,6 +19,11 @@ const ERRORS: Readonly<Record<string, string>> = {
   BACKUP_CORRUPT: 'Ese respaldo está dañado y no se puede restaurar.',
   RESTORE_NOT_CONFIRMED: 'Para restaurar tienes que confirmarlo.',
   EXPORT_FAILED: 'No se pudo exportar el respaldo.',
+  LEGACY_EXPORT_NOT_CONFIRMED: 'Para descargar los datos tienes que aceptar el aviso.',
+  LEGACY_DATA_NOT_FOUND: 'No hay datos de la versión anterior en este navegador.',
+  START_FRESH_NOT_CONFIRMED: 'Para empezar de cero tienes que confirmarlo.',
+  ERASE_NOT_CONFIRMED: 'Para borrar todos los datos tienes que confirmarlo.',
+  ERASE_FAILED: 'No se pudieron borrar los datos.',
   PORTABILITY_STORAGE_UNAVAILABLE: 'El almacenamiento del navegador no está disponible.',
 };
 
@@ -35,7 +40,10 @@ export const WARNING_TEXT: Readonly<Record<ImportWarningCode, string>> = {
   MISSING_ID_GENERATED: 'Algunos elementos no tenían identificador y se les ha asignado uno.',
   V30_ORIGINS_MIGRATED: 'Los grupos «Origen» antiguos se han convertido en orígenes del viaje.',
   ORPHAN_REFERENCE: 'Hay referencias a integrantes o paradas que ya no existen: se conservan.',
-  AMBIGUOUS_STOP_NAME: 'Hay paradas con el mismo nombre.',
+  AMBIGUOUS_STOP_NAME:
+    'Hay paradas con el mismo nombre: los integrantes se unen o se separan en la primera.',
+  AMOUNT_ROUNDED: 'Algunos importes se han redondeado a céntimos.',
+  STOP_NOT_FOUND: 'Algunas ciudades de unión o separación no están en la ruta de agenda.',
   ATTACHMENT_DROPPED:
     'Algunas imágenes o recibos no son válidos o superan el límite y no se importan.',
   URL_DROPPED: 'Algunos enlaces no eran http(s) y se han quitado.',
@@ -62,4 +70,5 @@ export const FORMAT_TEXT: Readonly<Record<SourceFormat, string>> = {
   'unified-export-v4': 'Respaldo JSON de la versión anterior',
   'single-trip-v3': 'Respaldo de un viaje',
   'native-v5': 'Respaldo de Traveler',
+  'legacy-dump': 'Datos exportados de la versión anterior',
 };

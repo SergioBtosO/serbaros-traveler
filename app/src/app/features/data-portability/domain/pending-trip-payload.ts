@@ -1,4 +1,5 @@
 import type {
+  LegacyTrace,
   PortableAgenda,
   PortableBooking,
   PortableHistoryEntry,
@@ -29,6 +30,8 @@ export interface PendingTripPayload {
   readonly history: readonly PortableHistoryEntry[];
   /** Data URL de la portada o `""` (ADR-017: pasará a `FileStorage`). */
   readonly coverImage: string;
+  /** Traza completa al legacy (`id` original e `idMap` de todo el viaje), si el viaje viene de él. */
+  readonly legacy?: LegacyTrace;
 }
 
 const EMPTY_BOOKING: PortableBooking = {
@@ -66,6 +69,7 @@ export function splitPendingPayload(trip: PortableTrip): {
       agenda: trip.agenda,
       history: trip.history,
       coverImage: trip.tripMeta.coverImage,
+      ...(trip.legacy ? { legacy: trip.legacy } : {}),
     },
   };
 }
@@ -83,5 +87,6 @@ export function mergePendingPayload(
     booking: pending.booking,
     agenda: pending.agenda,
     history: pending.history,
+    ...(pending.legacy ? { legacy: pending.legacy } : {}),
   };
 }

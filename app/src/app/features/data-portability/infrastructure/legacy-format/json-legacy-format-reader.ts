@@ -2,9 +2,19 @@ import type { DomainError } from '@/shared/kernel/domain/domain-error';
 import { err, ok, type Result } from '@/shared/kernel/domain/result';
 import { PORTABILITY_ERRORS } from '../../application/data-portability-errors';
 import { LegacyFormatReader } from '../../application/legacy-format-reader';
-import { LEGACY_KEYS, type LegacyStorageSnapshot } from '../../application/legacy-storage-reader';
+import {
+  LEGACY_KEY_ORDER,
+  LEGACY_KEYS,
+  type LegacyStorageSnapshot,
+} from '../../application/legacy-storage-reader';
 import { NATIVE_FORMAT, NATIVE_VERSION } from '../../domain/backup-format';
-import type { ImportWarning, ParsedSource, SourceFormat } from '../../domain/import-plan';
+import {
+  IMPORT_ERRORS,
+  type ImportWarning,
+  type ParsedSource,
+  type SourceFormat,
+} from '../../domain/import-plan';
+import { LEGACY_DUMP_FORMAT, LEGACY_DUMP_VERSION } from '../../domain/legacy-dump';
 import {
   isUnsafeKey,
   type LegacyTrace,
@@ -36,6 +46,7 @@ export class JsonLegacyFormatReader extends LegacyFormatReader {
     if (!isObject(data)) return err(PORTABILITY_ERRORS.formatUnknown());
 
     if (data['format'] === NATIVE_FORMAT) return this.parseNative(data, now);
+    if (data['format'] === LEGACY_DUMP_FORMAT) return this.parseDump(data, now);
 
     const warnings: ImportWarning[] = [];
     // Prioridad del legacy (l. 11794 y 11813): con `trips[]` no vacío se ignoran los campos v3.
@@ -168,6 +179,24 @@ export class JsonLegacyFormatReader extends LegacyFormatReader {
         ? activeTripId
         : (trips[0]?.id ?? null);
     return { format, trips, activeTripId: active, profile: null, warnings };
+  }
+
+  /**
+   * Volcado de las claves legacy (D-30): se lee con la prioridad de `loadAppStore` (v4 > v3/v2). En un
+   * archivo, un v4 ilegible no bloquea: se pasa a v3/v2 con el aviso `LEGACY_V4_UNREADABLE`, porque la
+   * vista previa ya muestra qué se va a cargar.
+   */
+  private parseDump(data: Record<string, unknown>, now: string): Result<ParsedSource, DomainError> {
+    if (data['version'] !== LEGACY_DUMP_VERSION) {
+      return err(PORTABILITY_ERRORS.versionUnsupported(data['version']));
+    }
+    const keys = isObject(data['keys']) ? data['keys'] : {};
+    const snapshot = Object.fromEntries(
+      LEGACY_KEY_ORDER.map((k) => [k, typeof keys[k] === 'string' ? keys[k] : null]),
+    ) as LegacyStorageSnapshot;
+    const parsed = this.parseStorage(snapshot, now, { useOlderFormats: true });
+    if (!parsed || parsed.trips.length === 0) return err(IMPORT_ERRORS.empty());
+    return ok({ ...parsed, format: 'legacy-dump' });
   }
 
   /** Respaldo nativo v5: misma validación que el legacy, conservando la traza `legacy`. */
