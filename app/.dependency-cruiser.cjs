@@ -181,11 +181,15 @@ module.exports = {
     {
       name: 'DR-12b-sin-servicio-alert-dialog-de-zard',
       comment:
-        'El servicio y el contenedor de alert-dialog de Zard pintan la descripción con [innerHTML]: solo los usa el propio alert-dialog. Las confirmaciones van por shared/ui/confirm-dialog (D-21). Segunda opinión S02, M1.',
+        'El servicio y el contenedor de alert-dialog y de dialog de Zard pintan contenido con [innerHTML]: solo los usa su propio componente. Las confirmaciones van por shared/ui/confirm-dialog (D-21) y los modales por <z-dialog> declarativo (S03). Segunda opinión S02, M1.',
       severity: 'error',
-      from: { pathNot: '^src/app/shared/components/alert-dialog/' },
+      from: { pathNot: '^src/app/shared/components/(alert-dialog|dialog)/' },
       to: {
-        path: '^src/app/shared/components/alert-dialog/(alert-dialog[.]service|alert-dialog-container[.]component)[.]ts$',
+        path: [
+          '^src/app/shared/components/alert-dialog/(alert-dialog[.]service|alert-dialog-container[.]component)[.]ts$',
+          // dialog (S03, M02): mismo problema con zContent; solo se usa <z-dialog> declarativo.
+          '^src/app/shared/components/dialog/(dialog[.]service|dialog-container[.]component)[.]ts$',
+        ],
       },
     },
     {

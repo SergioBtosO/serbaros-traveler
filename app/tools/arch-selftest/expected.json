@@ -48,7 +48,6 @@
       "dc:DR-05-presentation-sin-infrastructure",
       "dc:DR-10-adaptadores-solo-en-composicion"
     ],
-    "src/app/features/alpha/presentation/bad-dr15d.ts": ["dc:DR-15d-features-sin-core"],
     "src/app/features/alpha/presentation/bad-dr12-api.ts": [
       "eslint:DR-12",
       "eslint:DR-12",
@@ -68,6 +67,7 @@
       "eslint:DR-13",
       "eslint:DR-13"
     ],
+    "src/app/features/alpha/presentation/bad-dr15d.ts": ["dc:DR-15d-features-sin-core"],
     "src/app/features/alpha/presentation/bad-testing.ts": ["dc:testing-fuera-de-produccion"],
     "src/app/features/alpha/presentation/bad-zard-alert-container.ts": [
       "dc:DR-12b-sin-servicio-alert-dialog-de-zard"
@@ -75,6 +75,10 @@
     "src/app/features/alpha/presentation/bad-zard-alert-index.ts": ["eslint:DR-12"],
     "src/app/features/alpha/presentation/bad-zard-alert-relative.ts": ["eslint:DR-12"],
     "src/app/features/alpha/presentation/bad-zard-alert.ts": ["eslint:DR-12"],
+    "src/app/features/alpha/presentation/bad-zard-dialog-container.ts": [
+      "dc:DR-12b-sin-servicio-alert-dialog-de-zard"
+    ],
+    "src/app/features/alpha/presentation/bad-zard-dialog.ts": ["eslint:DR-12"],
     "src/app/features/beta/application/bad-dr07b.ts": [
       "dc:DR-04b-application-solo-su-nucleo-y-kernel",
       "dc:DR-07b-public-api-solo-desde-infra-o-composicion"
@@ -86,13 +90,13 @@
     "src/app/features/profile/infrastructure/theme/bad-dr13-theme.ts": ["eslint:DR-13"],
     "src/app/shared/infrastructure/bad-dr08a.ts": ["dc:DR-08a-shared-sin-features"],
     "src/app/shared/infrastructure/bad-dr13-shared.ts": ["eslint:DR-13"],
-    "src/app/shared/ui/bad-dr08c.ts": ["dc:DR-08c-shared-sin-core"],
     "src/app/shared/kernel/application/bad-dr04c.ts": ["dc:DR-04c-kernel-application-solo-kernel"],
     "src/app/shared/kernel/application/bad-dr08b.ts": [
       "dc:DR-02-nucleo-sin-frameworks",
       "dc:DR-02b-nucleo-npm-en-lista-blanca",
       "dc:DR-08b-kernel-sin-angular-ni-dexie"
     ],
-    "src/app/shared/kernel/domain/bad-dr01b.ts": ["dc:DR-01b-kernel-domain-solo-kernel-domain"]
+    "src/app/shared/kernel/domain/bad-dr01b.ts": ["dc:DR-01b-kernel-domain-solo-kernel-domain"],
+    "src/app/shared/ui/bad-dr08c.ts": ["dc:DR-08c-shared-sin-core"]
   }
 }
