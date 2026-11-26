@@ -8,7 +8,7 @@ import type { PendingTripPayload } from '../domain/pending-trip-payload';
  *
  * Lo consumirán S05 (reservas y agenda) y S06 (finanzas), cada uno con su propio `MigrationRecord`.
  * Adaptador previsto (PR 2): `DexiePendingTripPayloadStore` sobre una tabla `legacyPayloads`
- * (clave `tripId`) que añade `shared/infrastructure/db` en la versión 3 del esquema.
+ * (clave `tripId`) de `TravelerDb` (v2).
  */
 export abstract class PendingTripPayloadStore {
   abstract get(tripId: string): Promise<PendingTripPayload | null>;
