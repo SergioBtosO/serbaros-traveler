@@ -146,6 +146,18 @@ Convención: hay un caso de uso por intención. Los comandos devuelven `Promise<
 - Casos de uso multiraíz admitidos en V1: `ConvertStopToOrigin` (TripPlan + Trip), `SetAgendaRoute` (TripPlan + BookingGate vía evento), `ApplyImport`, `MigrateLegacyStorage`, `DeleteTrip` y `DuplicateTrip`. Quedan inventariados para V2.x.
 - Los componentes no conocen Dexie ni las tablas (lint y regla de dependencias).
 
+### 7.1 Convenciones sincronizables sin sync (TVA-006)
+
+Aplican ADR-019 sin cambiarlo. El código está en `shared/kernel/domain` (`ids.ts`, `entity-metadata.ts`).
+
+| Convención | Regla en V1 |
+|---|---|
+| IDs | UUID con marca de tipo: `TripId`, `MemberId`, `OriginId`, `GroupId`, `RouteId`, `StopId`, `FileId` y `TravelerProfileId`. Viven en el kernel porque cruzan contextos (`TripPlan.tripId`, `Member.itinerary.joinStopId`). Los genera `IdGenerator`; `parseId` rechaza los ids legacy |
+| `LegacyId` | Id original (`trip_…`, `trv_…`, `stop_…`, `vjr_…`) guardado como campo opcional `legacyId`. Solo traza la migración y el `idMap`; nunca es clave ni referencia |
+| Metadatos | Cada raíz lleva `meta: EntityMetadata` = `createdAt` y `updatedAt` (`Instant` de `Clock`) y `version` entera ≥ 1. `newMetadata(at)` al crear; `touch(meta, at)` sube `version` en 1 y actualiza `updatedAt`. Los comandos del dominio **no** tocan `meta`: el caso de uso llama a `touch` una vez por transacción antes de guardar. `schemaVersion` es del registro Dexie, no del dominio |
+| Tombstones | **No** en V1: cambiarían la semántica local (todas las consultas tendrían que filtrarlos). Los borrados son físicos. La baja de un integrante (`status: 'inactive'`, D-16) es un estado de negocio, no un tombstone |
+| Forma de comando | Los IDs se deciden antes de escribir y llegan al dominio como parámetros (también los `StopId` nuevos al duplicar una ruta, C7), para envolver los casos de uso en operaciones idempotentes en V2.x |
+
 ## 8. Flujos clave
 
 ### 8.1 Migración LocalStorage → IndexedDB (ADR-005)
