@@ -47,7 +47,7 @@ Los usuarios tienen datos en las claves `serbaros_tracker_multitrip_v4`, `geotra
   - `verifyApplied` cuenta el núcleo más el payload, así que no hay pérdida.
   - S05 y S06 lo consumirán con su propio `MigrationRecord` (p. ej. `sourceKey: 'localStorage#booking-v1'`).
   - La portada queda en el payload hasta que exista `FileStorage` (ADR-017).
-  - La tabla entra en la versión 3 del esquema `TravelerDb`, cuyo dueño es `shared/infrastructure/db`.
+  - La tabla está en la versión 2 del esquema `TravelerDb` (dueño: `shared/infrastructure/db`), con borrado en cascada desde `DeleteTrip` (`TripScopedDataEraser`).
 - **M2: v4 ilegible.** Si `serbaros_tracker_multitrip_v4` existe pero no se puede leer (JSON truncado o sin `trips[]`), la migración se bloquea con `LEGACY_V4_UNREADABLE` y **no** cae a v3/v2 en silencio. Solo se migra v3/v2 si el usuario lo elige explícitamente (`useOlderFormats`, con confirmación); esa elección forma parte del checksum. El valor crudo de v4 se conserva en el snapshot previo.
 - **M3: restaurar un snapshot previo a migrar** revoca en la misma transacción los `MigrationRecord` aplicados desde ese snapshot, para que la fuente se pueda volver a migrar.
 - **m1:** las claves `__proto__`, `constructor` y `prototype` se descartan con el aviso `UNSAFE_KEY_DROPPED`.
