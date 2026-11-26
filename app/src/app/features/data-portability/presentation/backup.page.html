@@ -213,7 +213,7 @@
     </z-card-content>
   </z-card>
 
-  @if (store.hasLegacyData()) {
+  @if (store.hasErasableLegacyData() || store.legacyErased()) {
     <z-card data-testid="legacy-data-card">
       <z-card-header>
         <h3 data-slot="card-title" class="font-heading text-base/snug font-medium">
@@ -221,22 +221,41 @@
         </h3>
       </z-card-header>
       <z-card-content class="flex flex-col gap-3">
-        <p class="text-sm">
-          Este navegador conserva los datos de la versión anterior de Traveler. No se han cargado en
-          esta versión. Puedes descargarlos para enviárselos a Serbaros y que los carguen por ti.
-        </p>
-        <button
-          z-button
-          type="button"
-          zType="outline"
-          class="self-start"
-          [disabled]="store.busy()"
-          (click)="legacyExport.open()"
-        >
-          Exportar datos de la versión anterior
-        </button>
-        @if (store.lastLegacyExport(); as done) {
-          <p class="text-sm" role="status">Datos descargados: {{ done.fileName }}.</p>
+        @if (store.hasErasableLegacyData()) {
+          <p class="text-sm">
+            Este navegador conserva los datos de la versión anterior de Traveler. No se han cargado
+            en esta versión. Puedes descargarlos para enviárselos a Serbaros y que los carguen por
+            ti.
+          </p>
+          <div class="flex flex-wrap gap-2">
+            <button
+              z-button
+              type="button"
+              zType="outline"
+              [disabled]="store.busy()"
+              (click)="legacyExport.open()"
+            >
+              Exportar datos de la versión anterior
+            </button>
+            @if (store.legacyExported()) {
+              <button
+                z-button
+                type="button"
+                zType="destructive"
+                [disabled]="store.busy()"
+                (click)="confirmEraseLegacy.set(true)"
+              >
+                Borrar datos de la versión anterior
+              </button>
+            }
+          </div>
+          @if (store.lastLegacyExport(); as done) {
+            <p class="text-sm" role="status">Datos descargados: {{ done.fileName }}.</p>
+          }
+        } @else {
+          <p class="text-sm" role="status">
+            Los datos de viajes y mapas de la versión anterior se han borrado de este navegador.
+          </p>
         }
       </z-card-content>
     </z-card>
@@ -299,4 +318,11 @@
   description="Se borrarán tu perfil, tus viajes y los respaldos locales de este navegador. No se puede deshacer."
   confirmLabel="Borrar todo"
   (confirmed)="erase()"
+/>
+<tr-confirm-dialog
+  [(visible)]="confirmEraseLegacy"
+  title="¿Borrar los datos de la versión anterior?"
+  description="Se borrarán de este navegador los viajes y mapas de la versión anterior. Asegúrate de conservar el archivo descargado; el tema y el perfil no se borran."
+  confirmLabel="Borrar datos antiguos"
+  (confirmed)="store.eraseLegacyData()"
 />

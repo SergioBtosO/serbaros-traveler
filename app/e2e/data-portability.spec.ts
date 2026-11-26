@@ -14,13 +14,16 @@ const LEGACY: Record<string, string> = {
 };
 const TITLES = multitripV4.trips.map((t) => t.tripMeta.title);
 
-/** Siembra las claves legacy antes de que arranque la app (en cada carga, como un navegador real). */
-async function seedLegacy(page: Page) {
-  await page.addInitScript((values) => {
-    for (const [key, value] of Object.entries(values)) {
+/** Siembra las claves legacy antes de que arranque la app (una sola vez por sesión de test). */
+async function seedLegacy(page: Page, extra: Record<string, string> = {}) {
+  const values = { ...LEGACY, ...extra };
+  await page.addInitScript((entries) => {
+    if (sessionStorage.getItem('__e2e_legacy_seeded')) return;
+    sessionStorage.setItem('__e2e_legacy_seeded', '1');
+    for (const [key, value] of Object.entries(entries)) {
       if (localStorage.getItem(key) === null) localStorage.setItem(key, value);
     }
-  }, LEGACY);
+  }, values);
 }
 
 const readLegacy = (page: Page) =>
@@ -150,4 +153,47 @@ test('round-trip: respaldo completo → borrar todo → importar el respaldo res
   for (const title of TITLES) {
     await expect(page.getByRole('heading', { name: title, exact: true })).toHaveCount(1);
   }
+});
+
+test('D-37: exportar → confirmar borrado → solo borra v4/v3/v2 y el aviso legacy desaparece', async ({
+  page,
+}) => {
+  await seedLegacy(page, {
+    geotracker_saved_map_v3: '{"pinnedCities":[]}',
+    geotracker_saved_map_v2: '{"pinnedCities":[]}',
+    serbaros_traveler_theme_v1: 'obsidian',
+  });
+  await page.goto('/');
+  await expect(notice(page)).toBeVisible();
+  await expect(
+    notice(page).getByRole('button', { name: 'Borrar datos de la versión anterior' }),
+  ).toBeHidden();
+
+  await notice(page).getByRole('button', { name: 'Exportar mis datos' }).click();
+  const download = page.waitForEvent('download');
+  await confirmDialog(page);
+  await download;
+
+  await notice(page).getByRole('button', { name: 'Borrar datos de la versión anterior' }).click();
+  await expect(
+    page.getByRole('heading', { name: '¿Borrar los datos de la versión anterior?' }),
+  ).toBeVisible();
+  await confirmDialog(page);
+  await expect(notice(page)).toBeHidden();
+
+  const after = await page.evaluate(() => ({
+    v4: localStorage.getItem('serbaros_tracker_multitrip_v4'),
+    v3: localStorage.getItem('geotracker_saved_map_v3'),
+    v2: localStorage.getItem('geotracker_saved_map_v2'),
+    profile: localStorage.getItem('serbaros_traveler_profile_v1'),
+    theme: localStorage.getItem('serbaros_traveler_theme_v1'),
+  }));
+  expect(after.v4).toBeNull();
+  expect(after.v3).toBeNull();
+  expect(after.v2).toBeNull();
+  expect(after.profile).toBe(LEGACY['serbaros_traveler_profile_v1']);
+  expect(after.theme).toBe('obsidian');
+
+  await page.reload();
+  await expect(notice(page)).toBeHidden();
 });

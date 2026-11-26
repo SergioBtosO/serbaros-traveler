@@ -1,9 +1,10 @@
 /**
- * Puerto de salida: si el Viajero cerró el aviso de datos de la versión anterior con «Empezar de
- * cero» (D-30). Se guarda en IndexedDB, nunca en `localStorage`: las claves legacy no se tocan.
- * Adaptador V1: `DexieLegacyNoticeState` (tabla `meta`).
+ * Puerto de salida: estado del aviso y del volcado legacy (D-30, D-37). Se guarda en IndexedDB,
+ * nunca en `localStorage`. Adaptador V1: `DexieLegacyNoticeState` (tabla `meta`).
  */
 export abstract class LegacyNoticeState {
   abstract isDismissed(): Promise<boolean>;
   abstract dismiss(at: string): Promise<void>;
+  abstract hasExported(): Promise<boolean>;
+  abstract markExported(at: string): Promise<void>;
 }

@@ -11,7 +11,7 @@ import {
  * Si el almacenamiento está bloqueado, cada clave se lee como ausente.
  */
 export class BrowserLegacyStorageReader extends LegacyStorageReader {
-  constructor(private readonly storage: Pick<Storage, 'getItem'> | null = defaultStorage()) {
+  constructor(private readonly storage: Pick<Storage, 'getItem'> | null = defaultLocalStorage()) {
     super();
   }
 
@@ -27,7 +27,7 @@ export class BrowserLegacyStorageReader extends LegacyStorageReader {
   }
 }
 
-function defaultStorage(): Pick<Storage, 'getItem'> | null {
+export function defaultLocalStorage(): Storage | null {
   try {
     return globalThis.localStorage ?? null;
   } catch {

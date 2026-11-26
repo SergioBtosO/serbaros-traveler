@@ -59,3 +59,7 @@ Los usuarios tienen datos en las claves `serbaros_tracker_multitrip_v4`, `geotra
 - **Carga**: el PO importa el volcado con TV1-024. El ACL lo lee con la prioridad del legacy (v4 > v3/v2); en un archivo, un v4 ilegible pasa a v3/v2 con el aviso `LEGACY_V4_UNREADABLE` (la vista previa lo muestra). Importar siempre es copia con IDs nuevos, vista previa y, si se reemplaza algo, snapshot previo.
 - Se mantienen B1 (payload pendiente por viaje en `legacyPayloads`, en la misma transacción que `Trip`/`TripPlan`), los snapshots con retención (m8) y la revocación de `MigrationRecord` al restaurar (M3), que usarán S05/S06 al consumir el payload.
 
+## Nota por D-37 (PO, 26-nov-2026): borrado opcional tras exportar
+- Tras descargar el volcado `serbaros-traveler-legacy-dump` (D-30) y con confirmación explícita mediante `tr-confirm-dialog` (D-21), `EraseLegacyStorage` / `LegacyStorageEraser` permite borrar únicamente las claves legacy de viajes y mapas (`serbaros_tracker_multitrip_v4`, `geotracker_saved_map_v3` y `geotracker_saved_map_v2`).
+- Nunca se borran automáticamente ni sin haber exportado antes el volcado. El tema (`serbaros_traveler_theme_v1`) y el perfil (`serbaros_traveler_profile_v1`) **no** se borran.
+

@@ -5,6 +5,7 @@ import { ExportBackup } from '../application/export-backup.use-case';
 import {
   DismissLegacyNotice,
   EraseAllData,
+  EraseLegacyStorage,
   ExportLegacyData,
   GetLegacyDataStatusQuery,
 } from '../application/legacy-data.use-cases';
@@ -17,8 +18,9 @@ import type { PortableProfile } from '../domain/portable-trip';
 import {
   InMemoryBackupStore,
   InMemoryLegacyNoticeState,
-  InMemoryLocalDataEraser,
+  InMemoryLegacyStorageEraser,
   InMemoryLegacyStorageReader,
+  InMemoryLocalDataEraser,
   InMemoryMigrationLog,
   InMemoryProfileGateway,
   InMemoryTripDataGateway,
@@ -47,12 +49,14 @@ export function portabilityHarness(
   const exporter = new RecordingFileExporter();
   const ids = new SequentialIdGenerator();
   const notice = new InMemoryLegacyNoticeState();
+  const legacyEraser = new InMemoryLegacyStorageEraser(storage);
   const eraser = new InMemoryLocalDataEraser(() => {
     gateway.trips.clear();
     profiles.profile = null;
     backups.backups.splice(0);
     log.records.splice(0);
     notice.dismissedAt = null;
+    notice.exportedAt = null;
   });
   const clock = new FixedClock(NOW);
   return {
@@ -72,10 +76,12 @@ export function portabilityHarness(
     restore: new RestoreBackup(backups, reader, gateway, profiles, log, hasher, ids, clock),
     listBackups: new ListLocalBackupsQuery(backups),
     notice,
+    legacyEraser,
     eraser,
     legacyStatus: new GetLegacyDataStatusQuery(storage, notice),
-    exportLegacy: new ExportLegacyData(storage, exporter, clock),
+    exportLegacy: new ExportLegacyData(storage, exporter, clock, notice),
     dismissNotice: new DismissLegacyNotice(notice, clock),
+    eraseLegacy: new EraseLegacyStorage(legacyEraser, notice, clock),
     eraseAll: new EraseAllData(eraser),
   };
 }

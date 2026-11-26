@@ -4,6 +4,7 @@ import type { BackupSummary } from '../application/backup-store';
 import { ExportBackup, type ExportSummary } from '../application/export-backup.use-case';
 import {
   EraseAllData,
+  EraseLegacyStorage,
   ExportLegacyData,
   GetLegacyDataStatusQuery,
   type LegacyExportSummary,
@@ -26,6 +27,7 @@ export class PortabilityStore {
   private readonly listBackups = inject(ListLocalBackupsQuery);
   private readonly legacyStatus = inject(GetLegacyDataStatusQuery);
   private readonly exportLegacy = inject(ExportLegacyData);
+  private readonly eraseLegacy = inject(EraseLegacyStorage);
   private readonly eraseAll = inject(EraseAllData);
 
   readonly busy = signal(false);
@@ -36,13 +38,19 @@ export class PortabilityStore {
   readonly lastRestore = signal<RestoreSummary | null>(null);
   readonly lastLegacyExport = signal<LegacyExportSummary | null>(null);
   readonly hasLegacyData = signal(false);
+  readonly hasErasableLegacyData = signal(false);
+  readonly legacyExported = signal(false);
+  readonly legacyErased = signal(false);
   readonly erased = signal(false);
   readonly backups = signal<readonly BackupSummary[]>([]);
 
   async load(): Promise<void> {
     await this.run(async () => {
       this.backups.set(await this.listBackups.execute());
-      this.hasLegacyData.set((await this.legacyStatus.execute()).hasLegacyData);
+      const legacy = await this.legacyStatus.execute();
+      this.hasLegacyData.set(legacy.hasLegacyData);
+      this.hasErasableLegacyData.set(legacy.hasErasableData);
+      this.legacyExported.set(legacy.hasExportedDump);
     });
   }
 
@@ -58,8 +66,27 @@ export class PortabilityStore {
   async exportLegacyData(): Promise<void> {
     await this.run(async () => {
       const result = await this.exportLegacy.execute({ personalDataAcknowledged: true });
-      if (result.ok) this.lastLegacyExport.set(result.value);
-      else this.error.set(portabilityErrorMessage(result.error));
+      if (result.ok) {
+        this.lastLegacyExport.set(result.value);
+        this.legacyExported.set(true);
+      } else {
+        this.error.set(portabilityErrorMessage(result.error));
+      }
+    });
+  }
+
+  /** D-37: borra v4/v3/v2 tras descargar el volcado y confirmar (tema y perfil intactos). */
+  async eraseLegacyData(): Promise<void> {
+    await this.run(async () => {
+      const result = await this.eraseLegacy.execute({ confirmed: true });
+      if (result.ok) {
+        this.legacyErased.set(true);
+        const legacy = await this.legacyStatus.execute();
+        this.hasLegacyData.set(legacy.hasLegacyData);
+        this.hasErasableLegacyData.set(legacy.hasErasableData);
+      } else {
+        this.error.set(portabilityErrorMessage(result.error));
+      }
     });
   }
 

@@ -21,6 +21,17 @@
       <button z-button type="button" [disabled]="busy()" (click)="exportDialog.open()">
         Exportar mis datos
       </button>
+      @if (exportedDump() && hasErasableData()) {
+        <button
+          z-button
+          type="button"
+          zType="destructive"
+          [disabled]="busy()"
+          (click)="confirmErase.set(true)"
+        >
+          Borrar datos de la versión anterior
+        </button>
+      }
       <button
         z-button
         type="button"
@@ -41,4 +52,12 @@
   confirmLabel="Empezar de cero"
   [destructive]="false"
   (confirmed)="startFresh()"
+/>
+<tr-confirm-dialog
+  [(visible)]="confirmErase"
+  title="¿Borrar los datos de la versión anterior?"
+  description="Se borrarán de este navegador los viajes y mapas de la versión anterior. Asegúrate de conservar el archivo descargado; el tema y el perfil no se borran."
+  confirmLabel="Borrar datos antiguos"
+  [destructive]="true"
+  (confirmed)="eraseLegacy()"
 />
