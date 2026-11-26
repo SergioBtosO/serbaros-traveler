@@ -1,0 +1,124 @@
+import { BackupStore, type BackupSummary, type StoredBackup } from '../application/backup-store';
+import { FileExporter } from '../application/file-exporter';
+import { Hasher } from '../application/hasher';
+import {
+  LEGACY_KEY_ORDER,
+  LegacyStorageReader,
+  type LegacyKey,
+  type LegacyStorageSnapshot,
+} from '../application/legacy-storage-reader';
+import { MigrationLog, type MigrationRecord } from '../application/migration-log';
+import { ProfileGateway } from '../application/profile-gateway';
+import { TripDataGateway, type TripChanges } from '../application/trip-data-gateway';
+import { traceId, type ExistingTripSummary } from '../domain/import-plan';
+import { omitKey, type PortableProfile, type PortableTrip } from '../domain/portable-trip';
+
+const clone = <T>(v: T): T => structuredClone(v);
+
+/** Doble de `TripDataGateway`: guarda el modelo portable tal cual. `failNextApply` simula un fallo. */
+export class InMemoryTripDataGateway extends TripDataGateway {
+  readonly trips = new Map<string, PortableTrip>();
+  applyCalls = 0;
+  failNextApply = false;
+  /** Donde se guardan los `MigrationRecord` que llegan con `apply` (misma «transacción»). */
+  migrationLog: InMemoryMigrationLog | null = null;
+
+  async list(): Promise<readonly ExistingTripSummary[]> {
+    return [...this.trips.values()].map((t) => ({
+      id: t.id,
+      legacyId: traceId(t),
+      title: t.tripMeta.title,
+    }));
+  }
+
+  async exportAll(): Promise<readonly PortableTrip[]> {
+    return clone([...this.trips.values()]);
+  }
+
+  async apply(changes: TripChanges): Promise<void> {
+    this.applyCalls++;
+    if (this.failNextApply) {
+      this.failNextApply = false;
+      throw new Error('fallo simulado');
+    }
+    for (const id of changes.delete) this.trips.delete(id);
+    for (const trip of changes.put) this.trips.set(trip.id, clone(trip));
+    if (changes.migration) this.migrationLog?.records.push(clone(changes.migration));
+  }
+}
+
+export class InMemoryProfileGateway extends ProfileGateway {
+  constructor(public profile: PortableProfile | null = null) {
+    super();
+  }
+  async current(): Promise<PortableProfile | null> {
+    return this.profile ? clone(this.profile) : null;
+  }
+  async createIfAbsent(profile: PortableProfile): Promise<boolean> {
+    if (this.profile) return false;
+    this.profile = clone(profile);
+    return true;
+  }
+  async replace(profile: PortableProfile): Promise<void> {
+    this.profile = clone(profile);
+  }
+}
+
+export class InMemoryBackupStore extends BackupStore {
+  readonly backups: StoredBackup[] = [];
+  failNextSave = false;
+  async save(backup: StoredBackup): Promise<void> {
+    if (this.failNextSave) {
+      this.failNextSave = false;
+      throw new Error('cuota llena');
+    }
+    this.backups.push(clone(backup));
+  }
+  async get(id: string): Promise<StoredBackup | null> {
+    return clone(this.backups.find((b) => b.id === id) ?? null);
+  }
+  async list(): Promise<readonly BackupSummary[]> {
+    return [...this.backups]
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map((backup) => omitKey(backup, 'payload'));
+  }
+}
+
+export class InMemoryMigrationLog extends MigrationLog {
+  readonly records: MigrationRecord[] = [];
+  async find(sourceKey: string, checksum: string): Promise<MigrationRecord | null> {
+    return this.records.find((r) => r.sourceKey === sourceKey && r.checksum === checksum) ?? null;
+  }
+  async latest(): Promise<MigrationRecord | null> {
+    return this.records.at(-1) ?? null;
+  }
+}
+
+/** `localStorage` simulado de solo lectura, con contador de lecturas. */
+export class InMemoryLegacyStorageReader extends LegacyStorageReader {
+  reads = 0;
+  constructor(public values: Partial<Record<LegacyKey, string>> = {}) {
+    super();
+  }
+  async read(): Promise<LegacyStorageSnapshot> {
+    this.reads++;
+    return Object.fromEntries(
+      LEGACY_KEY_ORDER.map((k) => [k, this.values[k] ?? null]),
+    ) as LegacyStorageSnapshot;
+  }
+}
+
+export class RecordingFileExporter extends FileExporter {
+  readonly files: { fileName: string; mimeType: string; content: string }[] = [];
+  async save(fileName: string, mimeType: string, content: string): Promise<void> {
+    this.files.push({ fileName, mimeType, content });
+  }
+}
+
+/** SHA-256 real con Web Crypto (disponible en Node y en jsdom). */
+export class TestHasher extends Hasher {
+  async sha256(text: string): Promise<string> {
+    const digest = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+    return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+  }
+}

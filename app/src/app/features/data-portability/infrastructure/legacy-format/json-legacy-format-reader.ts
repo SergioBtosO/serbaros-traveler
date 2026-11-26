@@ -1,0 +1,254 @@
+import type { DomainError } from '@/shared/kernel/domain/domain-error';
+import { err, ok, type Result } from '@/shared/kernel/domain/result';
+import { PORTABILITY_ERRORS } from '../../application/data-portability-errors';
+import { LegacyFormatReader } from '../../application/legacy-format-reader';
+import { LEGACY_KEYS, type LegacyStorageSnapshot } from '../../application/legacy-storage-reader';
+import { NATIVE_FORMAT, NATIVE_VERSION } from '../../domain/backup-format';
+import type { ImportWarning, ParsedSource, SourceFormat } from '../../domain/import-plan';
+import type { LegacyTrace, PortableProfile, PortableTrip } from '../../domain/portable-trip';
+import { isObject, normalizeLegacyTrip } from './normalize-legacy-trip';
+
+/** Los 5 campos v3 que el export unificado repite del viaje activo (l. 11759–11763). */
+const V3_FIELDS = ['selectedCountries', 'pinnedCities', 'budgetTier', 'budgetCurrency', 'tripMeta'];
+
+/**
+ * Título del viaje que sale de v3/v2 sin `tripMeta`. El legacy pone el del preset real del
+ * propietario (l. 5700); no se porta (ADR-007): se usa uno neutro. Decisión anotada para el PO.
+ */
+export const MIGRATED_TRIP_TITLE = 'Viaje recuperado';
+export const MIGRATED_TRIP_ID = 'trip_migrated_1';
+export const IMPORTED_SINGLE_TITLE = 'Viaje importado';
+
+/** ACL `LegacyFormatReader` sobre JSON (ADR-005, ADR-014). Puro salvo `JSON.parse`. */
+export class JsonLegacyFormatReader extends LegacyFormatReader {
+  parseFile(text: string, now: string): Result<ParsedSource, DomainError> {
+    let data: unknown;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      return err(PORTABILITY_ERRORS.jsonInvalid());
+    }
+    if (!isObject(data)) return err(PORTABILITY_ERRORS.formatUnknown());
+
+    if (data['format'] === NATIVE_FORMAT) return this.parseNative(data, now);
+
+    const warnings: ImportWarning[] = [];
+    // Prioridad del legacy (l. 11794 y 11813): con `trips[]` no vacío se ignoran los campos v3.
+    if (Array.isArray(data['trips']) && data['trips'].length > 0) {
+      const unified = 'version' in data || 'exportedAt' in data;
+      if (unified && V3_FIELDS.some((f) => f in data)) {
+        warnings.push({ code: 'LEGACY_V3_IGNORED_IN_UNIFIED' });
+      }
+      return ok(
+        this.fromTrips(
+          unified ? 'unified-export-v4' : 'multitrip-v4',
+          data['trips'],
+          data['activeTripId'],
+          now,
+          warnings,
+        ),
+      );
+    }
+    if ('selectedCountries' in data || 'pinnedCities' in data || 'tripMeta' in data) {
+      // Respaldo de un viaje (l. 11813–11846). Sin id propio no hay traza: es un viaje nuevo.
+      const single = {
+        ...data,
+        id: typeof data['id'] === 'string' && data['id'] ? data['id'] : 'trip_missing_imp',
+        tripMeta: isObject(data['tripMeta'])
+          ? data['tripMeta']
+          : { title: IMPORTED_SINGLE_TITLE, baseCurrency: data['budgetCurrency'] || 'EUR' },
+      };
+      const trip = normalizeLegacyTrip(single, { now, index: 0, warnings });
+      return ok({
+        format: 'single-trip-v3',
+        trips: [trip],
+        activeTripId: trip.id,
+        profile: null,
+        warnings,
+      });
+    }
+    return err(PORTABILITY_ERRORS.formatUnknown());
+  }
+
+  parseStorage(snapshot: LegacyStorageSnapshot, now: string): ParsedSource | null {
+    const warnings: ImportWarning[] = [];
+    const profile = parseLegacyProfile(snapshot[LEGACY_KEYS.profileV1], warnings);
+    let parsed: Omit<ParsedSource, 'profile' | 'warnings'> | null = null;
+
+    const v4 = safeParse(snapshot[LEGACY_KEYS.multitripV4]);
+    if (isObject(v4) && Array.isArray(v4['trips']) && v4['trips'].length > 0) {
+      const fromV4 = this.fromTrips('multitrip-v4', v4['trips'], v4['activeTripId'], now, warnings);
+      parsed = fromV4;
+      if (snapshot[LEGACY_KEYS.savedMapV3] !== null || snapshot[LEGACY_KEYS.savedMapV2] !== null) {
+        // ADR-005: v3/v2 solo se migran si v4 no tiene viajes; se avisa de que siguen ahí.
+        warnings.push({ code: 'LEGACY_V3_NOT_READ' });
+      }
+    } else {
+      // l. 5693: `getItem(v3) || getItem(v2)`.
+      const key =
+        snapshot[LEGACY_KEYS.savedMapV3] !== null && snapshot[LEGACY_KEYS.savedMapV3] !== ''
+          ? LEGACY_KEYS.savedMapV3
+          : LEGACY_KEYS.savedMapV2;
+      const leg = safeParse(snapshot[key]);
+      if (isObject(leg) && hasData(leg)) {
+        const trip = normalizeLegacyTrip(
+          {
+            id: MIGRATED_TRIP_ID,
+            tripMeta: isObject(leg['tripMeta'])
+              ? leg['tripMeta']
+              : { title: MIGRATED_TRIP_TITLE, baseCurrency: leg['budgetCurrency'] || 'EUR' },
+            selectedCountries: leg['selectedCountries'] ?? {},
+            pinnedCities: leg['pinnedCities'] ?? [],
+            showRoutes: leg['showRoutes'],
+            routeConfig: leg['routeConfig'],
+            budgetTier: leg['budgetTier'],
+            budgetCurrency: leg['budgetCurrency'],
+          },
+          { now, index: 0, warnings },
+        );
+        parsed = {
+          format: key === LEGACY_KEYS.savedMapV3 ? 'saved-map-v3' : 'saved-map-v2',
+          trips: [trip],
+          activeTripId: trip.id,
+        };
+      }
+    }
+    if (!parsed && !profile) return null;
+    return {
+      ...(parsed ?? { format: 'multitrip-v4', trips: [], activeTripId: null }),
+      profile,
+      warnings,
+    };
+  }
+
+  private fromTrips(
+    format: SourceFormat,
+    rawTrips: unknown[],
+    activeTripId: unknown,
+    now: string,
+    warnings: ImportWarning[],
+  ): Omit<ParsedSource, 'profile' | 'warnings'> & { profile: null; warnings: ImportWarning[] } {
+    const trips: PortableTrip[] = [];
+    rawTrips.forEach((raw, index) => {
+      if (!isObject(raw)) {
+        warnings.push({ code: 'INVALID_TRIP_SKIPPED', detail: `trips[${index}]` });
+        return;
+      }
+      trips.push(normalizeLegacyTrip(raw, { now, index, warnings }));
+    });
+    const active =
+      typeof activeTripId === 'string' && trips.some((t) => t.id === activeTripId)
+        ? activeTripId
+        : (trips[0]?.id ?? null);
+    return { format, trips, activeTripId: active, profile: null, warnings };
+  }
+
+  /** Respaldo nativo v5: misma validación que el legacy, conservando la traza `legacy`. */
+  private parseNative(
+    data: Record<string, unknown>,
+    now: string,
+  ): Result<ParsedSource, DomainError> {
+    if (data['version'] !== NATIVE_VERSION) {
+      return err(PORTABILITY_ERRORS.versionUnsupported(data['version']));
+    }
+    const warnings: ImportWarning[] = [];
+    const rawTrips = Array.isArray(data['trips']) ? data['trips'] : [];
+    const base = this.fromTrips('native-v5', rawTrips, data['activeTripId'], now, warnings);
+    const trips = base.trips.map((trip, i) => {
+      const legacy = parseTrace(isObject(rawTrips[i]) ? rawTrips[i]['legacy'] : undefined);
+      return legacy ? { ...trip, legacy } : trip;
+    });
+    // El campo `legacy` es propio de v5: no cuenta como desconocido.
+    const cleaned = warnings
+      .map((w) =>
+        w.code === 'UNKNOWN_FIELDS_DROPPED' && w.detail
+          ? {
+              ...w,
+              detail: w.detail
+                .split(',')
+                .filter((f) => f !== 'legacy')
+                .join(','),
+            }
+          : w,
+      )
+      .filter((w) => !(w.code === 'UNKNOWN_FIELDS_DROPPED' && w.detail === ''));
+    const options = isObject(data['options']) ? data['options'] : {};
+    if (options['includePersonalData'] === false) cleaned.push({ code: 'PERSONAL_DATA_ABSENT' });
+    return ok({
+      format: 'native-v5',
+      trips,
+      activeTripId: base.activeTripId,
+      profile: parseNativeProfile(data['profile']),
+      warnings: cleaned,
+    });
+  }
+}
+
+function safeParse(raw: string | null): unknown {
+  if (raw === null || raw === '') return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+/** l. 5696: solo se migra v3/v2 si hay al menos una parada o un país. */
+function hasData(leg: Record<string, unknown>): boolean {
+  const pins = leg['pinnedCities'];
+  const countries = leg['selectedCountries'];
+  return (
+    (Array.isArray(pins) && pins.length > 0) ||
+    (isObject(countries) && Object.keys(countries).length > 0)
+  );
+}
+
+function parseTrace(v: unknown): LegacyTrace | null {
+  if (!isObject(v) || typeof v['id'] !== 'string') return null;
+  const idMap: Record<string, string> = {};
+  if (isObject(v['idMap'])) {
+    for (const [k, value] of Object.entries(v['idMap'])) {
+      if (typeof value === 'string') idMap[k] = value;
+    }
+  }
+  return { id: v['id'], idMap };
+}
+
+/**
+ * Perfil legacy (`getViajero`, l. 14327–14333): se descarta si no tiene nombre. Solo se leen los
+ * cuatro campos del perfil (C1); cualquier otro se ignora.
+ */
+export function parseLegacyProfile(
+  raw: string | null,
+  warnings: ImportWarning[],
+): PortableProfile | null {
+  if (raw === null || raw === '') return null;
+  const p = safeParse(raw);
+  if (!isObject(p) || typeof p['name'] !== 'string' || p['name'].trim() === '') {
+    warnings.push({ code: 'PROFILE_INVALID' });
+    return null;
+  }
+  const id = typeof p['id'] === 'string' ? p['id'] : '';
+  return {
+    id,
+    name: p['name'].trim().slice(0, 60),
+    createdAt: typeof p['createdAt'] === 'string' ? p['createdAt'] : '',
+    seenNotifications: Array.isArray(p['seenNotifications'])
+      ? p['seenNotifications'].filter((k): k is string => typeof k === 'string')
+      : [],
+    ...(id ? { legacyId: id } : {}),
+  };
+}
+
+function parseNativeProfile(v: unknown): PortableProfile | null {
+  if (!isObject(v) || typeof v['id'] !== 'string' || typeof v['name'] !== 'string') return null;
+  return {
+    id: v['id'],
+    name: v['name'],
+    createdAt: typeof v['createdAt'] === 'string' ? v['createdAt'] : '',
+    seenNotifications: Array.isArray(v['seenNotifications'])
+      ? v['seenNotifications'].filter((k): k is string => typeof k === 'string')
+      : [],
+    ...(typeof v['legacyId'] === 'string' ? { legacyId: v['legacyId'] } : {}),
+  };
+}
