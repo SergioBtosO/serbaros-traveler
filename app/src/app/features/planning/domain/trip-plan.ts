@@ -504,6 +504,46 @@ export function updateRouteStyle(plan: TripPlan, style: RouteStyle): Result<Trip
   return valid.ok ? ok({ ...plan, routeStyle: valid.value }) : valid;
 }
 
+// ---------------------------------------------------------------- copia del viaje
+
+/**
+ * Copia completa del plan para `DuplicateTrip` (ADR-019, C7): cada ruta y cada parada reciben un id
+ * nuevo de `newId`, y `agendaRouteId`/`editingRouteId` se remapean. No se heredan los `legacyId`.
+ * `stopIdMap` (original → copia) sirve para remapear el itinerario de los integrantes (`copyTrip`).
+ */
+export function copyTripPlan(
+  plan: TripPlan,
+  input: { readonly tripId: TripId; readonly meta: EntityMetadata; readonly newId: () => string },
+): Result<{ plan: TripPlan; stopIdMap: ReadonlyMap<StopId, StopId> }, DomainError> {
+  const routeIdMap = new Map<RouteId, RouteId>();
+  const stopIdMap = new Map<StopId, StopId>();
+  const routes: Route[] = plan.routes.map((route) => {
+    const id = input.newId() as RouteId;
+    routeIdMap.set(route.id, id);
+    const stops = route.stops.map((stop) => {
+      const stopId = input.newId() as StopId;
+      stopIdMap.set(stop.id, stopId);
+      const copy: Mutable<Stop> = { ...stop, id: stopId };
+      delete copy.legacyId;
+      return copy;
+    });
+    return { id, name: route.name, createdAt: input.meta.createdAt, stops };
+  });
+  const copy: TripPlan = {
+    ...plan,
+    tripId: input.tripId,
+    routes,
+    agendaRouteId: routeIdMap.get(plan.agendaRouteId) ?? routes[0].id,
+    editingRouteId: routeIdMap.get(plan.editingRouteId) ?? routes[0].id,
+    meta: input.meta,
+  };
+  if (new Set(routes.map((r) => r.id)).size !== routes.length) {
+    return fail('ROUTE_ID_DUPLICATED', 'El generador de ids repitió un id de ruta');
+  }
+  const valid = validateTripPlan(copy);
+  return valid.ok ? ok({ plan: copy, stopIdMap }) : valid;
+}
+
 // ---------------------------------------------------------------- rehidratación
 
 /**

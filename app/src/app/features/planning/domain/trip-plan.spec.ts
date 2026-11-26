@@ -16,6 +16,7 @@ import {
   agendaRoute,
   canAddRoute,
   clearPaintedCountries,
+  copyTripPlan,
   createRoute,
   createTripPlan,
   deleteRoute,
@@ -521,5 +522,49 @@ describe('validateTripPlan (rehidratación)', () => {
       routes: plan.routes.map((r, i) => (i ? r : { ...r, name: 'z'.repeat(41) })),
     };
     expect(errorCode(validateTripPlan(longName))).toBe('ROUTE_NAME_INVALID');
+  });
+});
+
+describe('copyTripPlan (DuplicateTrip, C7)', () => {
+  it('da ids nuevos a rutas y paradas, remapea agenda y edición y devuelve el mapa de paradas', () => {
+    const { plan } = planFromFixture();
+    const ids = new SequentialIdGenerator();
+    const newId = () => `00000000-0000-4000-b000-${ids.next().slice(-12)}`;
+    const meta = newMetadata('2026-11-26T09:00:00.000Z' as Instant);
+    const tripId = '00000000-0000-4000-c000-000000000001' as TripId;
+    const { plan: copy, stopIdMap } = unwrap(copyTripPlan(plan, { tripId, meta, newId }));
+    expect(copy.tripId).toBe(tripId);
+    expect(copy.meta).toBe(meta);
+    expect(copy.routes.map((r) => r.name)).toEqual(plan.routes.map((r) => r.name));
+    expect(agendaRoute(copy).name).toBe('Ruta 2');
+    expect(editingRoute(copy).name).toBe('Ruta 2 (copia)');
+    const originalIds = new Set([
+      ...plan.routes.map((r) => r.id as string),
+      ...plan.routes.flatMap((r) => r.stops.map((s) => s.id as string)),
+    ]);
+    const copyIds = [
+      ...copy.routes.map((r) => r.id as string),
+      ...copy.routes.flatMap((r) => r.stops.map((s) => s.id as string)),
+    ];
+    expect(copyIds.some((id) => originalIds.has(id))).toBe(false);
+    expect(stopIdMap.size).toBe(plan.routes.reduce((n, r) => n + r.stops.length, 0));
+    expect(copy.routes[1].stops.map((s) => s.id)).toEqual(
+      plan.routes[1].stops.map((s) => stopIdMap.get(s.id)),
+    );
+    expect(copy.routes[1].stops.map((s) => s.customRates)).toEqual(
+      plan.routes[1].stops.map((s) => s.customRates),
+    );
+    expect(copy.paintedCountries).toEqual(plan.paintedCountries);
+    expect(validateTripPlan(copy).ok).toBe(true);
+  });
+
+  it('falla si el generador repite ids', () => {
+    const { plan } = planFromFixture();
+    const result = copyTripPlan(plan, {
+      tripId: 't' as TripId,
+      meta: newMetadata(AT),
+      newId: () => 'mismo',
+    });
+    expect(errorCode(result)).toBe('ROUTE_ID_DUPLICATED');
   });
 });

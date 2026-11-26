@@ -4,6 +4,7 @@ import type {
   GroupId,
   MemberId,
   OriginId,
+  StopId,
   TravelerProfileId,
   TripId,
 } from '@/shared/kernel/domain/ids';
@@ -26,6 +27,7 @@ import {
   addMember,
   addOrigin,
   configureMemberFields,
+  copyTrip,
   createTrip,
   deactivateMember,
   removeGroup,
@@ -601,5 +603,70 @@ describe('validateTrip (rehidratación)', () => {
     expect(
       errorCode(validateTrip({ ...trip, definition: { ...trip.definition, title: '' } })),
     ).toBe('TRIP_TITLE_REQUIRED');
+  });
+});
+
+describe('copyTrip (DuplicateTrip, ADR-019)', () => {
+  it('regenera ids, remapea origen, grupos e itinerario y conserva perfil y PII', () => {
+    const { trip: base } = tripFromFixture(legacyA);
+    const oldStop = '00000000-0000-4000-8000-000000000a01' as StopId;
+    const newStop = '00000000-0000-4000-8000-000000000b01' as StopId;
+    const lost = '00000000-0000-4000-8000-000000000a02' as StopId;
+    const m0 = base.members[0];
+    const trip = unwrap(
+      updateMember(base, m0.id, {
+        name: m0.name,
+        personalData: m0.personalData,
+        itinerary: { ...m0.itinerary, joinStopId: oldStop, leaveStopId: lost },
+      }),
+    );
+    const ids = new SequentialIdGenerator();
+    const newId = () => `00000000-0000-4000-b000-${ids.next().slice(-12)}`;
+    const meta = newMetadata('2026-11-26T09:00:00.000Z' as Instant);
+    const copy = unwrap(
+      copyTrip(trip, {
+        id: '00000000-0000-4000-c000-000000000001' as TripId,
+        title: `${trip.definition.title} (Copia)`,
+        meta,
+        newId,
+        stopIdMap: new Map([[oldStop, newStop]]),
+      }),
+    );
+    expect(copy.definition.title).toBe('Viaje Ejemplo Italia 2027 (Copia)');
+    expect(copy.meta).toBe(meta);
+    const before = new Set(
+      [...trip.members, ...trip.origins, ...trip.groups].map((e) => e.id as string),
+    );
+    expect([...copy.members, ...copy.origins, ...copy.groups].some((e) => before.has(e.id))).toBe(
+      false,
+    );
+    expect(copy.members.map((m) => m.name)).toEqual(trip.members.map((m) => m.name));
+    expect(copy.members.map((m) => m.personalData)).toEqual(
+      trip.members.map((m) => m.personalData),
+    );
+    expect(copy.members[0].travelerProfileId).toBe(PROFILE);
+    expect(copy.members[0].itinerary).toMatchObject({ joinStopId: newStop, leaveStopId: null });
+    expect(copy.members.map((m) => m.livesIn)).toEqual([
+      copy.origins[0].id,
+      copy.origins[0].id,
+      'destination',
+      copy.origins[1].id,
+    ]);
+    expect(copy.groups[0].memberIds).toEqual([copy.members[0].id, copy.members[2].id]);
+    expect(copy.fieldsConfig).toEqual(trip.fieldsConfig);
+    expect(copy.members.some((m) => m.legacyId)).toBe(false);
+    expect(validateTrip(copy).ok).toBe(true);
+  });
+
+  it('valida el título de la copia', () => {
+    const trip = withMembers(1);
+    const result = copyTrip(trip, {
+      id: 'c' as TripId,
+      title: ' ',
+      meta: newMetadata(AT),
+      newId: () => 'x',
+      stopIdMap: new Map(),
+    });
+    expect(errorCode(result)).toBe('TRIP_TITLE_REQUIRED');
   });
 });

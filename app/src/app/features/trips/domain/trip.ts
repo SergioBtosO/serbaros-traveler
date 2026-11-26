@@ -6,6 +6,7 @@ import type {
   LegacyId,
   MemberId,
   OriginId,
+  StopId,
   TravelerProfileId,
   TripId,
 } from '@/shared/kernel/domain/ids';
@@ -37,6 +38,7 @@ import {
   createTripDefinition,
   MEMBERS_LIMIT,
   type TripDefinition,
+  toDefinitionInput,
   type TripDefinitionInput,
 } from './trip-definition';
 
@@ -430,6 +432,92 @@ export function normalizeGroups(groups: readonly Group[]): Group[] {
   }
   return out;
 }
+
+// ---------------------------------------------------------------- copia del viaje
+
+export interface CopyTripInput {
+  readonly id: TripId;
+  /** Título de la copia, p. ej. «{título} (Copia)» (paridad con el legacy). */
+  readonly title: string;
+  readonly meta: EntityMetadata;
+  readonly newId: () => string;
+  /** Mapa de paradas original → copia que devuelve `copyTripPlan`. */
+  readonly stopIdMap: ReadonlyMap<StopId, StopId>;
+}
+
+/**
+ * Copia completa del viaje para `DuplicateTrip` (ADR-019): integrantes, orígenes y grupos reciben ids
+ * nuevos de `newId`. Se remapean `livesIn`, `memberIds` de los grupos y las paradas del itinerario y
+ * de las preferencias de origen con `stopIdMap` (una parada que no esté en el mapa queda a `null`).
+ * Se conservan `travelerProfileId` y la PII. No se heredan los `legacyId`.
+ */
+export function copyTrip(trip: Trip, input: CopyTripInput): Result<Trip, DomainError> {
+  const definition = createTripDefinition({
+    ...toDefinitionInput(trip.definition),
+    title: input.title,
+  });
+  if (!definition.ok) return definition;
+
+  const stop = (id: StopId | null): StopId | null =>
+    id ? (input.stopIdMap.get(id) ?? null) : null;
+  const originIds = new Map<OriginId, OriginId>();
+  const origins: Origin[] = trip.origins.map((origin) => {
+    const id = input.newId() as OriginId;
+    originIds.set(origin.id, id);
+    return {
+      id,
+      name: origin.name,
+      countryName: origin.countryName,
+      point: origin.point,
+      preferences: {
+        ...origin.preferences,
+        joinStopId: stop(origin.preferences.joinStopId),
+        leaveStopId: stop(origin.preferences.leaveStopId),
+      },
+    };
+  });
+
+  const memberIds = new Map<MemberId, MemberId>();
+  const members: Member[] = trip.members.map((member) => {
+    const id = input.newId() as MemberId;
+    memberIds.set(member.id, id);
+    const copy: Mutable<Member> = {
+      ...member,
+      id,
+      livesIn:
+        member.livesIn === null || member.livesIn === LIVES_AT_DESTINATION
+          ? member.livesIn
+          : (originIds.get(member.livesIn) ?? null),
+      itinerary: {
+        ...member.itinerary,
+        joinStopId: stop(member.itinerary.joinStopId),
+        leaveStopId: stop(member.itinerary.leaveStopId),
+      },
+    };
+    delete copy.legacyId;
+    return copy;
+  });
+
+  const groups: Group[] = trip.groups.map((group) => ({
+    id: input.newId() as GroupId,
+    name: group.name,
+    types: [...group.types],
+    memberIds: group.memberIds.map((id) => memberIds.get(id) ?? id),
+  }));
+
+  const copy: Trip = {
+    id: input.id,
+    definition: definition.value,
+    members,
+    origins,
+    groups,
+    fieldsConfig: { ...trip.fieldsConfig },
+    meta: input.meta,
+  };
+  return validateTrip(copy);
+}
+
+type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
 // ---------------------------------------------------------------- rehidratación
 
