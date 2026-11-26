@@ -43,6 +43,11 @@ export class InMemoryTripDataGateway extends TripDataGateway {
     }
     for (const id of changes.delete) this.trips.delete(id);
     for (const trip of changes.put) this.trips.set(trip.id, clone(trip));
+    if (this.migrationLog && changes.revokeMigrations?.length) {
+      const revoke = new Set(changes.revokeMigrations);
+      const kept = this.migrationLog.records.filter((r) => !revoke.has(r.id));
+      this.migrationLog.records.splice(0, this.migrationLog.records.length, ...kept);
+    }
     if (changes.migration) this.migrationLog?.records.push(clone(changes.migration));
   }
 }
@@ -91,6 +96,9 @@ export class InMemoryMigrationLog extends MigrationLog {
   }
   async latest(): Promise<MigrationRecord | null> {
     return this.records.at(-1) ?? null;
+  }
+  async list(): Promise<readonly MigrationRecord[]> {
+    return clone(this.records);
   }
 }
 

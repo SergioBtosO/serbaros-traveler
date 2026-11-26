@@ -20,4 +20,6 @@ export interface MigrationRecord {
 export abstract class MigrationLog {
   abstract find(sourceKey: string, checksum: string): Promise<MigrationRecord | null>;
   abstract latest(): Promise<MigrationRecord | null>;
+  /** Todos los registros, del más antiguo al más reciente. */
+  abstract list(): Promise<readonly MigrationRecord[]>;
 }

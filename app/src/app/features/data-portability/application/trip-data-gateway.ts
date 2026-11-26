@@ -13,6 +13,12 @@ export interface TripChanges {
    * si falla la escritura, no queda registro y se puede reintentar).
    */
   readonly migration?: MigrationRecord;
+  /**
+   * Ids de `MigrationRecord` que se borran en la misma transacción. Lo usa `RestoreBackup` al volver a
+   * un snapshot previo a una migración: si el registro quedara, la fuente no se podría volver a
+   * migrar (M3).
+   */
+  readonly revokeMigrations?: readonly string[];
 }
 
 /**

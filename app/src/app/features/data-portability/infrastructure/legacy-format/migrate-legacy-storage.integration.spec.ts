@@ -292,6 +292,33 @@ describe('MigrateLegacyStorage (TV1-022, TV1-023)', () => {
     expect(h.gateway.trips.size).toBe(0);
   });
 
+  it('M3: migrar → restaurar el snapshot previo → migrar de nuevo vuelve a funcionar', async () => {
+    const h = portabilityHarness({ [LEGACY_KEYS.multitripV4]: raw(FIXTURES.multitripV4) });
+    const first = await migrated(h);
+    const ids = [...h.gateway.trips.keys()].sort();
+    const restored = await h.restore.execute(first.record.backupId, { confirmed: true });
+    expect(restored.ok && restored.value.revokedMigrations).toBe(1);
+    expect(h.log.records).toHaveLength(0);
+    expect((await h.migrate.preview()).ok).toBe(true);
+    const second = await migrated(h);
+    expect(second.migratedTrips).toBe(2);
+    // Mismos UUID deterministas que la primera vez.
+    expect([...h.gateway.trips.keys()].sort()).toEqual(ids);
+  });
+
+  it('M3: restaurar un snapshot anterior a otro de importación no revoca migraciones previas', async () => {
+    const h = portabilityHarness({ [LEGACY_KEYS.multitripV4]: raw(FIXTURES.multitripV4) });
+    await migrated(h);
+    h.clock.set('2026-11-27T10:00:00.000Z');
+    const plan = await h.preview.execute({ text: raw(FIXTURES.exportUnViajeV3), sizeBytes: 10 });
+    if (!plan.ok) throw new Error(plan.error.code);
+    const applied = await h.apply.execute(plan.value, { kind: 'replace-all', confirmed: true });
+    if (!applied.ok) throw new Error(applied.error.code);
+    const restored = await h.restore.execute(applied.value.backupId!, { confirmed: true });
+    expect(restored.ok && restored.value.revokedMigrations).toBe(0);
+    expect(h.log.records).toHaveLength(1);
+  });
+
   it('GetMigrationStatusQuery solo expone nombres de clave, nunca su contenido', async () => {
     const h = portabilityHarness(V4_AND_PROFILE);
     expect(await h.status.execute()).toEqual({

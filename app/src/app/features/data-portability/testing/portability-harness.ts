@@ -64,7 +64,7 @@ export function portabilityHarness(
     preview: new PreviewImport(reader, gateway, clock),
     apply: new ApplyImport(gateway, profiles, backups, storage, hasher, ids, clock),
     exportBackup: new ExportBackup(gateway, profiles, hasher, exporter, clock),
-    restore: new RestoreBackup(backups, reader, gateway, profiles, hasher, ids, clock),
+    restore: new RestoreBackup(backups, reader, gateway, profiles, log, hasher, ids, clock),
     listBackups: new ListLocalBackupsQuery(backups),
     status: new GetMigrationStatusQuery(storage, log),
   };

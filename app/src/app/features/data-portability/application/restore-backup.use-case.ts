@@ -6,6 +6,7 @@ import type { BackupStore } from './backup-store';
 import { PORTABILITY_ERRORS } from './data-portability-errors';
 import type { Hasher } from './hasher';
 import type { LegacyFormatReader } from './legacy-format-reader';
+import type { MigrationLog } from './migration-log';
 import type { ProfileGateway } from './profile-gateway';
 import type { TripDataGateway } from './trip-data-gateway';
 import { snapshotCurrentData } from './trip-preparation';
@@ -15,6 +16,8 @@ export interface RestoreSummary {
   readonly restoredTrips: number;
   readonly removedTrips: number;
   readonly profileRestored: boolean;
+  /** Migraciones revocadas: las aplicadas desde el snapshot restaurado (M3). */
+  readonly revokedMigrations: number;
   /** Snapshot del estado justo antes de restaurar: la restauración también se puede deshacer. */
   readonly preRestoreBackupId: string;
 }
@@ -30,6 +33,7 @@ export class RestoreBackup {
     private readonly reader: LegacyFormatReader,
     private readonly gateway: TripDataGateway,
     private readonly profiles: ProfileGateway,
+    private readonly log: MigrationLog,
     private readonly hasher: Hasher,
     private readonly ids: IdGenerator,
     private readonly clock: Clock,
@@ -58,8 +62,14 @@ export class RestoreBackup {
 
     let preRestoreBackupId: string;
     let current;
+    let revoke: string[];
     try {
       current = await this.gateway.list();
+      // Las migraciones hechas a partir de este snapshot dejan de estar aplicadas al restaurarlo (M3).
+      const restoredAt = stored.createdAt;
+      revoke = (await this.log.list())
+        .filter((r) => r.backupId === backupId || r.appliedAt >= restoredAt)
+        .map((r) => r.id);
       preRestoreBackupId = await snapshotCurrentData({
         gateway: this.gateway,
         profiles: this.profiles,
@@ -75,7 +85,11 @@ export class RestoreBackup {
 
     const trips = parsed.value.trips;
     const keep = new Set(trips.map((t) => t.id));
-    const changes = { put: trips, delete: current.map((t) => t.id).filter((id) => !keep.has(id)) };
+    const changes = {
+      put: trips,
+      delete: current.map((t) => t.id).filter((id) => !keep.has(id)),
+      revokeMigrations: revoke,
+    };
     try {
       await this.gateway.apply(changes);
       const profile = parsed.value.profile;
@@ -86,6 +100,7 @@ export class RestoreBackup {
         restoredTrips: trips.length,
         removedTrips: changes.delete.length,
         profileRestored: profile !== null,
+        revokedMigrations: revoke.length,
         preRestoreBackupId,
       });
     } catch (cause) {
