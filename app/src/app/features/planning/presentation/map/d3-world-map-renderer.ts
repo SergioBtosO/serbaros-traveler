@@ -1,0 +1,279 @@
+import {
+  geoGraticule10,
+  geoMercator,
+  geoNaturalEarth1,
+  geoOrthographic,
+  geoPath,
+  type GeoPath,
+  type GeoPermissibleObjects,
+  type GeoProjection,
+} from 'd3-geo';
+import { select, type Selection } from 'd3-selection';
+import 'd3-transition';
+import {
+  zoom as d3Zoom,
+  zoomIdentity,
+  type D3ZoomEvent,
+  type ZoomBehavior,
+  type ZoomTransform,
+} from 'd3-zoom';
+import {
+  MAP_ZOOM_MAX,
+  MAP_ZOOM_MIN,
+  type MapProjection,
+  type MapViewModel,
+} from './map-view-model';
+import type { CountryShape } from './world-atlas';
+import type { WorldMapCallbacks, WorldMapRenderer } from './world-map-renderer';
+
+export interface D3WorldMapRendererOptions {
+  /** Duración de las transiciones de zoom en ms. 0 las desactiva (movimiento reducido y tests). */
+  readonly animationMs?: number;
+}
+
+type Svg = Selection<SVGSVGElement, unknown, null, undefined>;
+type Layer = Selection<SVGGElement, unknown, null, undefined>;
+
+/** El globo no pasa de ±75° de latitud al girarlo (legacy l. 6109). */
+const GLOBE_LATITUDE_LIMIT = 75;
+/** Grados de giro del globo por píxel arrastrado, relativo a la escala (legacy `60 / scale`, l. 6105). */
+const GLOBE_DRAG_DEGREES = 60;
+/** Margen en píxeles para que un toque con un leve movimiento cuente como clic en un país. */
+const CLICK_DISTANCE = 4;
+
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+
+/** Arrastre con ratón, puntero o dedo (no rueda ni pellizco, que cambian la escala). */
+const isDrag = (event: unknown): boolean =>
+  event instanceof Event && /^(mouse|pointer|touch)move$/.test(event.type);
+
+/**
+ * Motor del mapa con D3 y world-atlas 110m (ADR-004, D-10). Paridad con `initD3Map`,
+ * `setupProjection` y los controles del legacy (l. 6089–6160 y 11687–11716):
+ * - tres proyecciones con su escala y centro;
+ * - zoom de 1 a 18 con rueda, pellizco y botones;
+ * - en las proyecciones planas, el arrastre desplaza el mapa;
+ * - en el globo, el arrastre lo gira y el zoom cambia la escala de la proyección.
+ *
+ * Diferencias con el legacy:
+ * - el giro del globo usa el desplazamiento del zoom en lugar de `movementX`, que no existe en los
+ *   eventos táctiles: así el globo también gira con el dedo;
+ * - los bordes no engordan al acercar (`vector-effect` en la hoja de estilos);
+ * - el centro de Natural Earth no se desplaza en móvil: el panel inferior del legacy no existe aquí.
+ */
+export class D3WorldMapRenderer implements WorldMapRenderer {
+  private readonly animationMs: number;
+  private svg: Svg | null = null;
+  private layers: readonly Layer[] = [];
+  private countries: Layer | null = null;
+  private zoom: ZoomBehavior<SVGSVGElement, unknown> | null = null;
+  private callbacks: WorldMapCallbacks | null = null;
+  private destroyed = false;
+
+  private width = 1;
+  private height = 1;
+  private projectionName: MapProjection = 'naturalEarth';
+  private projection: GeoProjection = geoNaturalEarth1();
+  private path: GeoPath<unknown, GeoPermissibleObjects> = geoPath(this.projection);
+  private baseScale = 1;
+  private transform: ZoomTransform = zoomIdentity;
+  private rotation: [number, number] = [0, 0];
+  private painted: ReadonlyMap<string, string> = new Map();
+
+  constructor(options: D3WorldMapRendererOptions = {}) {
+    this.animationMs = Math.max(0, options.animationMs ?? 300);
+  }
+
+  mount(
+    element: SVGSVGElement,
+    countries: readonly CountryShape[],
+    callbacks: WorldMapCallbacks,
+  ): void {
+    if (this.svg || this.destroyed) return;
+    this.callbacks = callbacks;
+    const svg = select(element);
+    this.svg = svg;
+
+    const layer = (name: string) => svg.append('g').attr('class', `tr-map-${name}`);
+    const sphere = layer('sphere');
+    const graticule = layer('graticule');
+    const countryLayer = layer('countries');
+    this.layers = [sphere, graticule, countryLayer];
+    this.countries = countryLayer;
+
+    sphere.append('path').datum({ type: 'Sphere' } as GeoPermissibleObjects);
+    graticule.append('path').datum(geoGraticule10());
+    countryLayer
+      .selectAll<SVGPathElement, CountryShape>('path')
+      .data(countries, (d) => d.key)
+      .join('path')
+      .attr('class', 'tr-map-country')
+      .attr('data-country', (d) => d.key)
+      .on('click', (event: MouseEvent, d) => {
+        event.stopPropagation();
+        this.callbacks?.countryClicked(d.key);
+      });
+
+    this.zoom = d3Zoom<SVGSVGElement, unknown>()
+      .scaleExtent([MAP_ZOOM_MIN, MAP_ZOOM_MAX])
+      .clickDistance(CLICK_DISTANCE)
+      // Extensión explícita: la de D3 lee `width.baseVal`, que depende del navegador.
+      .extent(() => [
+        [0, 0],
+        [this.width, this.height],
+      ])
+      .on('zoom', (event: D3ZoomEvent<SVGSVGElement, unknown>) => this.onZoom(event))
+      .on('end', () => this.emitViewport());
+    svg.call(this.zoom);
+
+    this.setupProjection();
+    this.applyFills();
+  }
+
+  render(model: MapViewModel): void {
+    if (!this.svg || !this.zoom || this.destroyed) return;
+    if (model.projection !== this.projectionName) {
+      this.projectionName = model.projection;
+      this.svg.interrupt();
+      this.setupProjection();
+      // Como el legacy (l. 11713): cambiar de proyección vuelve a zoom 1.
+      this.svg.call(this.zoom.transform, zoomIdentity);
+    }
+    if (model.paintedCountries !== this.painted) {
+      this.painted = model.paintedCountries;
+      this.applyFills();
+    }
+  }
+
+  resize(width: number, height: number): void {
+    if (!this.svg || this.destroyed) return;
+    this.width = Math.max(1, Math.round(width));
+    this.height = Math.max(1, Math.round(height));
+    this.svg
+      .attr('width', this.width)
+      .attr('height', this.height)
+      .attr('viewBox', `0 0 ${this.width} ${this.height}`);
+    this.setupProjection();
+  }
+
+  zoomBy(factor: number): void {
+    if (!this.svg || !this.zoom || this.destroyed) return;
+    if (this.animationMs > 0)
+      this.svg.transition().duration(this.animationMs).call(this.zoom.scaleBy, factor);
+    else this.svg.call(this.zoom.scaleBy, factor);
+  }
+
+  resetView(): void {
+    if (!this.svg || !this.zoom || this.destroyed) return;
+    this.rotation = [0, 0];
+    this.refresh();
+    if (this.animationMs > 0)
+      this.svg
+        .transition()
+        .duration(this.animationMs * (5 / 3))
+        .call(this.zoom.transform, zoomIdentity);
+    else this.svg.call(this.zoom.transform, zoomIdentity);
+  }
+
+  destroy(): void {
+    if (this.destroyed) return;
+    this.destroyed = true;
+    const svg = this.svg;
+    if (svg) {
+      svg.interrupt();
+      svg.on('.zoom', null);
+      this.countries?.selectAll('path').on('click', null);
+      for (const layer of this.layers) layer.remove();
+      // d3-zoom guarda la transformación en el propio nodo.
+      delete (svg.node() as { __zoom?: unknown } | null)?.__zoom;
+    }
+    this.svg = null;
+    this.zoom = null;
+    this.layers = [];
+    this.countries = null;
+    this.callbacks = null;
+  }
+
+  private onZoom(event: D3ZoomEvent<SVGSVGElement, unknown>): void {
+    const next = event.transform;
+    if (
+      this.projectionName === 'orthographic' &&
+      next.k === this.transform.k &&
+      isDrag(event.sourceEvent)
+    ) {
+      const degreesPerPixel = GLOBE_DRAG_DEGREES / this.projection.scale();
+      this.rotation = [
+        this.rotation[0] + (next.x - this.transform.x) * degreesPerPixel,
+        clamp(
+          this.rotation[1] - (next.y - this.transform.y) * degreesPerPixel,
+          -GLOBE_LATITUDE_LIMIT,
+          GLOBE_LATITUDE_LIMIT,
+        ),
+      ];
+    }
+    this.transform = next;
+    this.refresh();
+  }
+
+  /** Proyección, escala base y centro según el tamaño (legacy `setupProjection`, l. 6133). */
+  private setupProjection(): void {
+    const { width: w, height: h } = this;
+    let projection: GeoProjection;
+    if (this.projectionName === 'mercator') {
+      projection = geoMercator().translate([w / 2, h / 1.75]);
+      this.baseScale = Math.min(w, h) / 5.5;
+    } else if (this.projectionName === 'orthographic') {
+      projection = geoOrthographic()
+        .translate([w / 2, h / 2])
+        .clipAngle(90);
+      this.baseScale = Math.min(w, h) / 2.3;
+    } else {
+      projection = geoNaturalEarth1().translate([w / 2, h / 2]);
+      this.baseScale = Math.min(w / 5.1, h / 2.65);
+    }
+    projection.scale(this.baseScale);
+    this.projection = projection;
+    this.path = geoPath(projection);
+    this.refresh();
+  }
+
+  /**
+   * Aplica la transformación del zoom. En las proyecciones planas se traslada y escala el dibujo; en
+   * el globo se cambian la escala y la rotación de la proyección y se recalculan los trazados.
+   */
+  private refresh(): void {
+    if (!this.svg) return;
+    if (this.projectionName === 'orthographic') {
+      this.projection.scale(this.baseScale * this.transform.k).rotate(this.rotation);
+      for (const layer of this.layers) layer.attr('transform', null);
+    } else {
+      const transform = this.transform.toString();
+      for (const layer of this.layers) layer.attr('transform', transform);
+    }
+    for (const layer of this.layers)
+      layer
+        .selectAll<SVGPathElement, GeoPermissibleObjects>('path')
+        .attr('d', (d) => this.path(this.geometryOf(d)));
+  }
+
+  private geometryOf(datum: GeoPermissibleObjects | CountryShape): GeoPermissibleObjects {
+    return 'feature' in datum && 'key' in datum ? datum.feature : datum;
+  }
+
+  private applyFills(): void {
+    const painted = this.painted;
+    this.countries
+      ?.selectAll<SVGPathElement, CountryShape>('path')
+      .classed('is-painted', (d) => painted.has(d.key))
+      .style('fill', (d) => painted.get(d.key) ?? null);
+  }
+
+  private emitViewport(): void {
+    if (!this.callbacks) return;
+    const globe = this.projectionName === 'orthographic';
+    this.callbacks.viewportChanged({
+      zoom: this.transform.k,
+      rotation: globe ? [this.rotation[0], this.rotation[1]] : [0, 0],
+    });
+  }
+}

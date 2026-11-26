@@ -1,0 +1,42 @@
+/*
+ * Mapa del mundo (TV1-025). D3 crea los trazados, así que estas reglas no van encapsuladas: todas
+ * cuelgan de `.tr-world-map`. Los colores salen de `--tr-map-*` (traveler-tokens.css, legacy
+ * `getMapThemeColors`, l. 6609). El color de un país pintado lo pone el motor como estilo en línea.
+ */
+.tr-world-map .tr-map-sphere path {
+  fill: var(--tr-map-ocean);
+  stroke: var(--tr-map-ocean-stroke);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.tr-world-map .tr-map-graticule path {
+  fill: none;
+  stroke: var(--tr-map-graticule);
+  stroke-width: 0.4;
+  stroke-opacity: 0.6;
+  vector-effect: non-scaling-stroke;
+}
+
+.tr-world-map .tr-map-country {
+  fill: var(--tr-map-land);
+  stroke: var(--tr-map-land-stroke);
+  stroke-width: 0.7;
+  vector-effect: non-scaling-stroke;
+  cursor: pointer;
+  transition: fill 120ms ease-out;
+}
+
+.tr-world-map .tr-map-country.is-painted {
+  stroke: var(--tr-map-selected-stroke);
+}
+
+.tr-world-map .tr-map-country:hover {
+  filter: brightness(1.15);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tr-world-map .tr-map-country {
+    transition: none;
+  }
+}
