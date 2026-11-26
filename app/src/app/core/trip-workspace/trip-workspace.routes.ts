@@ -2,17 +2,8 @@ import type { Routes } from '@angular/router';
 
 const placeholder = () => import('../shell/placeholder-page.component');
 
-/** Nuevo viaje (M02) y espacio del viaje con sus fases. Provisionales hasta S03–S06. */
+/** Espacio del viaje con sus fases. Las fases son provisionales hasta S04–S06. */
 export const TRIP_WORKSPACE_ROUTES: Routes = [
-  {
-    path: 'viajes/nuevo',
-    title: 'Nuevo viaje · Traveler',
-    data: {
-      heading: 'Nuevo viaje',
-      pending: 'La creación de viajes llega en el sprint 3, con el dominio de viajes.',
-    },
-    loadComponent: placeholder,
-  },
   {
     path: 'viajes/:tripId',
     loadComponent: () => import('./trip-workspace.component'),
