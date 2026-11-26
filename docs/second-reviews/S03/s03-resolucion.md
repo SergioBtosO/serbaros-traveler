@@ -63,5 +63,5 @@ Observaciones: O1 (verificación del perfil en `verifyApplied`, cubierta por la 
 
 | Tipo | Qué | Cuándo |
 |---|---|---|
-| Decisión del PO | m2 (paradas sin coordenadas), m4 (fechas en M02), tope de 99 (RN-03), reactivar una baja (D-16), meta al cambiar la moneda (D-25), 2 noches en la 1.ª parada (RN-28), borrado futuro de las claves legacy (D-26 y D-30) | Ronda del PO, antes de las pantallas de S04 que las usan |
+| Decisión del PO | **Decididas el 26-nov-2026 como D-31 a D-37** (`S03-decisiones-po.md`, ronda 5): tope de 99, reactivar una baja, convertir la meta, 2 noches también en la 1.ª parada, omitir las paradas sin coordenadas con aviso, fechas opcionales en M02 y ofrecer el borrado de las claves legacy tras exportar | D-32 y D-37 en el primer PR de S04; D-33 con la tabla de tasas |
 | Técnico | m3 y m10 de S03; m1–m4 del #23; E2E de foco en `/respaldo` | Primer PR de S04 |
