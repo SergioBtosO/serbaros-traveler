@@ -35,3 +35,14 @@ Los usuarios tienen datos en las claves `serbaros_tracker_multitrip_v4`, `geotra
 - ¿se migra el perfil o se rehace el Viajero? (T-Q3);
 - formatos soportados y hasta qué versión (T-Q1);
 - ¿se incluyen los adjuntos en la migración del respaldo? (F-Q12).
+
+## Ampliaciones (S03, segunda opinión aprobada por el PO, 26-nov-2026)
+- **B1, opción A: payload pendiente por viaje.** El modelo V1 de S03 solo tiene `Trip` y `TripPlan`. Lo que aún no tiene dueño (reservas, pagos, aportes, subgrupos, checklist, agenda y experiencias, bitácora y portada) se guarda por viaje en la tabla `legacyPayloads`, en la misma transacción que `Trip`/`TripPlan` y el `MigrationRecord`. Tipo: `PendingTripPayload` (`data-portability/domain/pending-trip-payload.ts`). Puerto de lectura: `PendingTripPayloadStore`.
+  - `verifyApplied` cuenta el núcleo más el payload, así que no hay pérdida.
+  - S05 y S06 lo consumirán con su propio `MigrationRecord` (p. ej. `sourceKey: 'localStorage#booking-v1'`).
+  - La portada queda en el payload hasta que exista `FileStorage` (ADR-017).
+  - La tabla entra en la versión 3 del esquema `TravelerDb`, cuyo dueño es `shared/infrastructure/db`.
+- **M2: v4 ilegible.** Si `serbaros_tracker_multitrip_v4` existe pero no se puede leer (JSON truncado o sin `trips[]`), la migración se bloquea con `LEGACY_V4_UNREADABLE` y **no** cae a v3/v2 en silencio. Solo se migra v3/v2 si el usuario lo elige explícitamente (`useOlderFormats`, con confirmación); esa elección forma parte del checksum. El valor crudo de v4 se conserva en el snapshot previo.
+- **M3: restaurar un snapshot previo a migrar** revoca en la misma transacción los `MigrationRecord` aplicados desde ese snapshot, para que la fuente se pueda volver a migrar.
+- **m1:** las claves `__proto__`, `constructor` y `prototype` se descartan con el aviso `UNSAFE_KEY_DROPPED`.
+- **Transacción:** los viajes y el `MigrationRecord` se escriben juntos (`TripChanges.migration`), dentro de `TransactionRunner.run(...)`. Los checksums se calculan antes de abrirla.
