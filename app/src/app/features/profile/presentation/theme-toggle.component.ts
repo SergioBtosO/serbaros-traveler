@@ -12,9 +12,9 @@ import { ThemeStore } from './theme.store';
   template: `
     <button
       z-button
-      zType="ghost"
-      zSize="sm"
+      zType="outline"
       type="button"
+      class="bg-card/70 h-10 rounded-xl px-3 text-xs font-semibold"
       (click)="store.toggle()"
       [attr.aria-label]="label()"
     >

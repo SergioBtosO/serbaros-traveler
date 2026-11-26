@@ -23,7 +23,12 @@ interface Feature {
     <div class="bg-background text-foreground min-h-dvh">
       <header class="mx-auto flex max-w-6xl items-center gap-4 px-4 py-4">
         <a href="#onb-title" class="flex items-center" aria-label="Traveler by Serbaros">
-          <tr-brand-logo [height]="32" decorative />
+          <tr-brand-logo
+            variant="full"
+            [height]="null"
+            svgClass="h-[52px] md:h-[60px]"
+            decorative
+          />
         </a>
         <nav aria-label="Secciones de la portada" class="ms-auto hidden gap-4 text-sm md:flex">
           <a class="hover:underline" href="#land-features">Qué incluye</a>
@@ -129,7 +134,7 @@ interface Feature {
       </main>
 
       <footer class="text-muted-foreground flex flex-col items-center gap-2 px-4 py-8 text-sm">
-        <tr-brand-logo [height]="28" decorative />
+        <tr-brand-logo variant="full" [height]="40" decorative />
         <span>© 2026 Serbaros Developing Technology</span>
       </footer>
     </div>

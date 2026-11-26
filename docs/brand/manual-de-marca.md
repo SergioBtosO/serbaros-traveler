@@ -52,12 +52,12 @@ Por debajo de estos tamaños se pasa a la versión siguiente de la tabla.
 
 | Versión | Pantalla (mínimo) | Impreso (mínimo) |
 | --- | --- | --- |
-| Logo completo | 260 px de ancho | 55 mm de ancho |
+| Logo completo | 36 px de alto (unos 155 px de ancho) | 55 mm de ancho |
 | Logo compacto | 100 px de ancho (28 px de alto) | 25 mm de ancho |
 | Símbolo T | 48 px de alto | 12 mm de alto |
 | Símbolo simplificado | 16 px | 6 mm |
 
-El límite del logo completo lo marca "by Serbaros": por debajo de 260 px queda a menos de 9 px y deja de leerse.
+El límite del logo completo lo marca "by Serbaros". Por debajo de 260 px de ancho queda a menos de 9 px y pierde legibilidad. Se acepta en pantalla a partir de 36 px de alto, como en producción (decisión D-29 del PO, 26-nov-2026), porque "Traveler" sigue leyéndose y la firma es secundaria. Cuando el espacio no llegue a 36 px de alto, se usa el logo compacto o el símbolo T.
 
 ## 5. Colores
 
@@ -122,22 +122,23 @@ Cualquiera de estos cambios rompe la T o la legibilidad del logo:
 6. Poner "by Serbaros" debajo, encima o delante del nombre.
 7. Añadir sombras, degradados, contornos o efectos 3D.
 8. Colocarlo sobre fotos o fondos con poco contraste sin una capa de color debajo.
-9. Usar el logo completo por debajo de 260 px o el símbolo detallado por debajo de 48 px.
+9. Usar el logo completo por debajo de 36 px de alto (D-29) o el símbolo detallado por debajo de 48 px.
 10. Escribir el nombre como "Serbaros Traveler" o "TRAVELER" en mayúsculas.
 
 ## 9. Aplicación en la app y la web
 
 **Nombre:** la primera mención es siempre "Traveler by Serbaros"; después basta "Traveler". En textos va con mayúscula inicial y el resto en minúsculas.
 
-| Lugar | Versión o regla | Tamaño | Estado en la v33 |
+| Lugar | Versión o regla | Tamaño | Estado (v33 y app V1) |
 | --- | --- | --- | --- |
-| Cabecera | Logo compacto, un solo SVG con colores por tema; al pulsarlo lleva al inicio | 28 px de alto en móvil, 32 px desde tableta | Aplicado |
+| Cabecera | Logo compacto, un solo SVG con colores por tema; al pulsarlo lleva al inicio. En la app V1, en móvil va siempre el símbolo T (32 px) para que la cabecera quepa en una fila | 46 px de alto en móvil y logo completo de 52 px desde 640 px; 60 px desde tableta (v33) | Aplicado |
 | Pestaña del navegador e icono de iPhone | Favicon simplificado e icono de app | 16–32 px y 180 px | Aplicado |
 | Barra del navegador móvil | Color de fondo del tema: #F7F5F0 o #09090B | — | Aplicado |
 | Títulos de cada vista | Rubik Bold 700 | — | Aplicado |
-| Portada (sin Viajero) | Logo compacto en la barra superior y en el pie; titular en Rubik Bold | 32 px arriba, 28 px en el pie | Aplicado |
+| Portada (sin Viajero) | Logo completo en la barra superior y en el pie; titular en Rubik Bold | 52 px arriba (60 px desde tableta), 40 px en el pie | Aplicado |
 | Bienvenida dentro de la app | "Hola, {nombre}" con el nombre del Viajero | — | Aplicado |
-| Pie global y pie del menú móvil | Logo compacto + "© 2026 Serbaros Developing Technology" | 20–24 px de alto | Aplicado |
+| Pie global | Logo completo + "© 2026 Serbaros Developing Technology". En la app V1 el menú lateral no lleva pie | 36 px de alto | Aplicado |
+| Menú lateral (app V1) | Logo completo; símbolo T simplificado al replegarlo | 48 px de alto; T de 26 px | Aplicado en V1 |
 | Carga del mapa | Símbolo T con la ruta animada; se queda quieto con "reducir movimiento" | 80 px | Aplicado |
 | Informe exportado (Word, PDF, web) | Logo completo, título del viaje y colores de marca | 44 px de alto | Aplicado |
 | Captura PNG del mapa | Pie con "Traveler by Serbaros" | — | Aplicado |
