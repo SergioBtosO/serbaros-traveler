@@ -12,6 +12,7 @@ import { SAMPLE_PROFILE } from '@/features/profile/testing/traveler-profile-repo
 import { provideReportingFeature } from '@/features/reporting/reporting.providers';
 import { TripRepository } from '@/features/trips/application/trip-repository';
 import { InMemoryTripRepository } from '@/features/trips/testing/in-memory-trip-repository';
+import { sampleTrip } from '@/features/trips/testing/trip-fixtures';
 import { provideTripsFeature } from '@/features/trips/trips.providers';
 import { provideZard } from '@/shared/core/provider/providezard';
 import { Clock } from '@/shared/kernel/application/clock';
@@ -25,7 +26,10 @@ import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-gen
 import { routes } from './app.routes';
 
 /** App completa con el perfil en memoria (sin IndexedDB). */
-async function boot(profile = SAMPLE_PROFILE as typeof SAMPLE_PROFILE | null) {
+async function boot(
+  profile = SAMPLE_PROFILE as typeof SAMPLE_PROFILE | null,
+  trips = new InMemoryTripRepository(),
+) {
   localStorage.clear();
   const repository = new InMemoryTravelerProfileRepository(profile);
   TestBed.configureTestingModule({
@@ -37,7 +41,7 @@ async function boot(profile = SAMPLE_PROFILE as typeof SAMPLE_PROFILE | null) {
       provideNotificationsFeature(),
       provideTripsFeature(),
       providePlanningFeature(),
-      { provide: TripRepository, useValue: new InMemoryTripRepository() },
+      { provide: TripRepository, useValue: trips },
       { provide: TripPlanRepository, useValue: new InMemoryTripPlanRepository() },
       { provide: TransactionRunner, useClass: ImmediateTransactionRunner },
       { provide: TravelerProfileRepository, useValue: repository },
@@ -132,6 +136,24 @@ describe('App: rutas y shell', () => {
     expect(
       text(root.querySelector('nav[aria-label="Fases del viaje"] [aria-current="page"]')),
     ).toBe('Reservas');
+  });
+
+  it('el espacio de un viaje real muestra su título y «Editar viaje» (TV1-019)', async () => {
+    const trip = sampleTrip(1);
+    const { go } = await boot(SAMPLE_PROFILE, new InMemoryTripRepository([trip]));
+    const root = await go(`/viajes/${trip.id}/agenda`);
+    await new Promise((resolve) => setTimeout(resolve));
+    await go(`/viajes/${trip.id}/agenda`);
+    expect(text(root.querySelector('[data-testid="workspace-trip-title"]'))).toBe('Japón');
+    expect(root.querySelector('a[href$="(modal:editar-viaje/' + trip.id + ')"]')).not.toBeNull();
+  });
+
+  it('el espacio de un viaje que no existe lo dice en lugar de abrir la fase', async () => {
+    const { go } = await boot();
+    const root = await go('/viajes/no-existe/agenda');
+    await new Promise((resolve) => setTimeout(resolve));
+    await go('/viajes/no-existe/agenda');
+    expect(text(root.querySelector('[role="alert"] h1'))).toBe('Este viaje no existe');
   });
 
   it('el menú lateral flotante incluye el logo completo al expandir y el símbolo T al replegarse', async () => {
