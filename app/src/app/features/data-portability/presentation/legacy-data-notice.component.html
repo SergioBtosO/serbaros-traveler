@@ -1,0 +1,44 @@
+@if (visible()) {
+  <section
+    role="region"
+    aria-labelledby="legacy-notice-title"
+    class="bg-card text-card-foreground border-border m-3 flex flex-col gap-3 rounded-lg border px-4 py-3 text-sm shadow-sm"
+    data-testid="legacy-data-notice"
+  >
+    <h2 id="legacy-notice-title" class="font-heading text-base font-medium">
+      Hemos encontrado datos de la versión anterior
+    </h2>
+    <p>
+      Esta versión de Traveler no los carga sola. Si quieres que carguemos tus viajes en la nueva
+      versión, exporta tus datos y envía el archivo a
+      <strong>{{ recipient }}</strong>. Si prefieres, puedes empezar de cero: tus datos antiguos
+      seguirán en este navegador.
+    </p>
+    @if (message(); as text) {
+      <p role="status">{{ text }}</p>
+    }
+    <div class="flex flex-wrap gap-2">
+      <button z-button type="button" [disabled]="busy()" (click)="exportDialog.open()">
+        Exportar mis datos
+      </button>
+      <button
+        z-button
+        type="button"
+        zType="outline"
+        [disabled]="busy()"
+        (click)="confirmFresh.set(true)"
+      >
+        Empezar de cero
+      </button>
+    </div>
+  </section>
+}
+<tr-legacy-export-dialog #exportDialog (confirmed)="exportData()" />
+<tr-confirm-dialog
+  [(visible)]="confirmFresh"
+  title="¿Empezar de cero?"
+  description="Esta versión empezará vacía y no volveremos a mostrarte este aviso. Tus datos antiguos no se borran: podrás exportarlos más tarde desde Respaldo y datos."
+  confirmLabel="Empezar de cero"
+  [destructive]="false"
+  (confirmed)="startFresh()"
+/>
