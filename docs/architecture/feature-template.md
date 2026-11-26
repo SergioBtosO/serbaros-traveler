@@ -83,3 +83,16 @@ No crees capas vacías por simetría. `notifications` y `reporting`, por ejemplo
 | Composición | `profile.providers.ts` |
 | Presentación | `presentation/theme.store.ts` (Signals) y `presentation/theme-toggle.component.ts`, que el shell monta a través de `ui.ts` |
 | Pruebas | dominio, casos de uso, contrato (memoria y localStorage), store con TestBed y E2E |
+
+## 5. Patrones añadidos en S03
+
+| Necesidad | Cómo | Ejemplo |
+|---|---|---|
+| Escribir varias raíces a la vez | `TransactionRunner.run(async () => …)` del kernel en el caso de uso. Dentro solo se espera a los repositorios | `DeleteTrip`, `DuplicateTrip` |
+| No pisar lo que otra pestaña guardó | El caso de uso llama a `touch(meta, clock.now())` y el repositorio comprueba `meta.version − 1` (`ConcurrencyConflictError`) | `TripRepository`, `TripPlanRepository` |
+| Cascadas a otras features | Puerto ACL en tu `application` (`TripDependents`) y adaptador en tu `infrastructure/acl` sobre la `public-api` de la otra | `PlanningTripDependents` |
+| Datos o comandos de otra feature | Puerto ACL del consumidor | `CurrentTravelerReader` → `ProfileCurrentTravelerReader`, `TripCatalog` → `TripsCatalog` |
+| Tablas Dexie | Pide al dueño de `shared/infrastructure/db` tu `<feature>-tables.ts` (DR-13c) | `TripsDbTables` |
+| Composición | Si la feature es del shell, su `provide<F>Feature()` va en `core/shell/shell.routes.ts` (diferido, ADR-023), no en `app.config.ts` | trips, planning |
+| Un modal | Ruta con `outlet: 'modal'` en `<feature>.routes.ts` y `<z-dialog>` declarativo (DR-12) | `TRIP_MODAL_ROUTES` (M02) |
+| Ciclo de vida de IndexedDB | `LocalStoreStatus` (kernel); el shell ya muestra el aviso | — |

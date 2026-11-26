@@ -16,11 +16,11 @@
 | ID | Pantalla / Subvista | Contexto / Módulo | Sprint | Tratamiento | Estado |
 |---|---|---|---|---|---|
 | `P01` | Portada / onboarding (sin perfil) | `profile` | S02 (`TV1-016`) | Paridad (sin datos reales ni `DEFAULT_USER_BACKUP`, `ADR-007`) | Parcial (S02: portada, formulario x2 y perfil en IndexedDB; migración del perfil legacy en S03, T-Q3) |
-| `P02` | Dashboard · Inicio | `reporting` | S02 (`TV1-017`) | Paridad de KPIs (5 tarjetas, recientes máx. 4) | Parcial (S02: 5 KPI, recientes y módulos con el cálculo del legacy; datos reales al llegar trips en S03) |
-| `P03` | Dashboard · Viajes | `reporting` / `trips` | S02 (`TV1-017`), S03 | Paridad con cambio `D-21` (confirmar siempre al eliminar, `ADR-013`) | Parcial (S02: buscador, rejilla y estados vacío y sin coincidencias; acciones de tarjeta en S03) |
+| `P02` | Dashboard · Inicio | `reporting` | S02 (`TV1-017`) | Paridad de KPIs (5 tarjetas, recientes máx. 4) | Hecho con datos reales de trips y planning (S03, TV1-017: `TripsMetricsSource` y tarjeta reciente del legacy, m5); importes en S04/S06 |
+| `P03` | Dashboard · Viajes | `reporting` / `trips` | S02 (`TV1-017`), S03 | Paridad con cambio `D-21` (confirmar siempre al eliminar, `ADR-013`) | Hecho (S03, TV1-021: tarjeta del legacy con editar, duplicar con IDs nuevos y eliminar con confirmación; importes estimados a 0 hasta S04/S06) |
 | `P04` | Dashboard · Finanzas | `reporting` | S02 (`TV1-017`), S06 | Paridad + precisión `Money` (`D-13`, `ADR-018`) | Pendiente (S02: solo el estado vacío) |
 | `P05` | Dashboard · Estadísticas | `reporting` | S02 (`TV1-017`), S06 | Paridad (pendiente decisión `chart` vs CSS/D3, informe 03) | Pendiente (S02: solo el estado vacío) |
-| `P06` | Notificaciones | `notifications` | S02 (`TV1-019`) | Paridad (política `RN-66/67` sin gateway en V1, C6) | Parcial (S02: RN-66/67 con claves del legacy, badge y enlaces internos; datos reales con trips en S03) |
+| `P06` | Notificaciones | `notifications` | S02 (`TV1-019`) | Paridad (política `RN-66/67` sin gateway en V1, C6) | Hecho para trips (S03, TV1-019: `TripsAlertSource` con viajes reales y destino correcto, con E2E); reservas pendientes y bitácora en S05 |
 | `P07` | Perfil | `profile` / `data-portability` | S02 (`TV1-018`), S03 | Cambio `D-11` (`ThemePort`); cerrar sesión con paridad `D-20`; pendiente `F-Q11` | Parcial (S02: nombre, tema y cerrar sesión D-20; KPI, respaldo y borrar todo en S03) |
 | `P08` | Planificador · Resumen | `planning` / `trips` | S04 (`TV1-028/029`) | Paridad (preparación 0/3, cuenta regresiva, bitácora) | Pendiente |
 | `P09` | Planificador · Definición | `trips` | S03 (`TV1-020`) | Paridad (`MemberFieldsConfig`, `ADR-007`) | Pendiente |
@@ -51,7 +51,7 @@
 | ID | Modal / Diálogo | Contexto / Módulo | Sprint | Tratamiento | Estado |
 |---|---|---|---|---|---|
 | `M01` | Confirmación "Limpiar todo el mapa" | `planning` | S04 | Paridad (`ZardAlertDialog`) | Pendiente |
-| `M02` | Define tu viaje / Editar tu viaje | `trips` | S02/S03 | Paridad + pendiente `F-Q8` (moneda en borrador) | Pendiente |
+| `M02` | Define tu viaje / Editar tu viaje | `trips` | S02/S03 | Paridad + cambio `D-25` (moneda base siempre editable, con aviso); modal enlazable en el outlet `modal` | Parcial (S03, TV1-021: título, fechas, mín./máx., moneda y meta; pendientes la portada con `FileStorage` y los integrantes del borrador) |
 | `M03` | Datos del integrante | `trips` | S03 | Paridad + `PersonalData` opcional (`D-07`) + `StopId` (`C11`) | Pendiente |
 | `M04` | Reserva / gasto | `bookings` / `finance` | S05/S06 | Paridad (`BookingItem` único, C3; `SafeUrl` `ADR-016`) | Pendiente |
 | `M05` | Registrar pago | `finance` | S06 | Cambio `D-13` (pre-rellenado exacto `R7`; comprobante `ADR-017`) | Pendiente |
@@ -69,9 +69,9 @@
 
 | Rango / ID | Resumen de regla | Contexto | Sprint | Tratamiento | Estado |
 |---|---|---|---|---|---|
-| `RN-01`–`RN-03` | Título obligatorio, `start ≤ end`, min/max integrantes (auto-sube max) | `trips` | S03 | Paridad | Pendiente |
+| `RN-01`–`RN-03` | Título obligatorio, `start ≤ end`, min/max integrantes (auto-sube max) | `trips` | S03 | Paridad (mensaje del legacy «La fecha de regreso no puede ser anterior al inicio»; tope 99) | Hecho (S03: `createTripDefinition`/`addMember` en TV1-020; validados en M02 y E2E en TV1-021) |
 | `RN-04` | Monedas `EUR`, `USD`, `COP` con tasas fijas | `shared/kernel` | S03/S04/S06 | Cambio `D-13` / `ADR-018` (`Money` escala 2, half-even, tarifas en moneda escrita, 2 dec. EUR/USD y 0 COP) | Pendiente |
-| `RN-05` | Bloqueo de moneda base en "borrador" | `trips` | S03 | Pendiente PO (`F-Q8`) | Pendiente |
+| `RN-05` | Bloqueo de moneda base en "borrador" | `trips` | S03 | Cambio aprobado `D-25` (se puede cambiar siempre, con recálculo y aviso; la meta conserva su moneda) | Hecho (S03: `UpdateTripDefinition` devuelve `baseCurrencyChanged`, M02 avisa y hay E2E) |
 | `RN-06` | Meta de presupuesto por persona o grupo | `trips` / `planning` | S04 | Cambio `D-01` (meta de grupo usa `HeadcountPolicy`, no `membersMax`; caso `PRE-03`) | Pendiente |
 | `RN-07` | Portada JPEG 1280×800 máx., calidad 0,8 | `trips` / `kernel` | S03 | Corregido `ADR-017` (`Blob` en `FileStorage`, límite de entrada, sin borrado silencioso) | Pendiente |
 | `RN-08`–`RN-09` | Estado temporal y preparación 0/3 indicativa | `planning` / `trips` | S04 | Paridad | Pendiente |

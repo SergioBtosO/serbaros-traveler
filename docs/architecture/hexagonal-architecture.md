@@ -59,14 +59,14 @@ Convención: hay un caso de uso por intención. Los comandos devuelven `Promise<
 
 | Feature | Comandos | Consultas |
 |---|---|---|
-| trips | `CreateTrip`, `UpdateTripDefinition`, `DuplicateTrip`, `DeleteTrip`, `SetTripCover`, `AddMember`, `UpdateMember`, `ToggleMemberStatus`, `DeactivateMember` (baja D-16; borrado físico solo sin referencias), `ConfigureMemberFields`, `AddOrigin`, `UpdateOrigin`, `RemoveOrigin`, `SaveGroup`, `RemoveGroup`, `ClearTripHistory` | `ListTripsQuery`, `GetTripQuery`, `GetTripHistoryQuery`, `GetAutoOriginGroupsQuery` |
-| planning | `CreateRoute` (vacía o duplicada), `RenameRoute`, `SelectEditingRoute`, `SetAgendaRoute`, `DeleteRoute`, `AddRouteStop`, `RemoveRouteStop`, `MoveRouteStop`, `SetStopTransport`, `SetStopNights`, `ToggleLegConnection`, `ConvertStopToOrigin`, `ToggleCountry`, `ClearMap`, `SetBudgetSettings`, `SetCustomRate`, `ResetCustomRates`, `UpdateRouteStyle`, `LoadSampleRoute` (F-Q16) | `SearchPlacesQuery`, `GetRoutePlanQuery`, `EstimateBudgetQuery`, `GetPresenceQuery`, `GetTripReadinessQuery` (RN-09) |
+| trips | `CreateTrip`, `UpdateTripDefinition`, `DuplicateTrip`, `DeleteTrip`, `ImportTrip` (interno, data-portability), `SetTripCover`, `AddMember`, `UpdateMember`, `ToggleMemberStatus`, `DeactivateMember` (baja D-16; borrado físico solo sin referencias), `ConfigureMemberFields`, `AddOrigin`, `UpdateOrigin`, `RemoveOrigin`, `SaveGroup`, `RemoveGroup`, `ClearTripHistory` | `ListTripsQuery`, `GetTripQuery`, `GetTripHistoryQuery`, `GetAutoOriginGroupsQuery` |
+| planning | `CreateRoute` (vacía o duplicada), `RenameRoute`, `SelectEditingRoute`, `SetAgendaRoute`, `DeleteRoute`, `AddRouteStop`, `RemoveRouteStop`, `MoveRouteStop`, `SetStopTransport`, `SetStopNights`, `ToggleLegConnection`, `ConvertStopToOrigin`, `ToggleCountry`, `ClearMap`, `SetBudgetSettings`, `SetCustomRate`, `ResetCustomRates`, `UpdateRouteStyle`, `LoadSampleRoute` (F-Q16); internos de S03: `CopyTripPlan`, `RemoveTripPlan` (cascadas de trips) e `ImportTripPlan` (data-portability) | `SearchPlacesQuery`, `GetRoutePlanQuery`, `GetTripPlanQuery`, `GetPlanSummariesQuery` (resumen para reporting y notifications), `EstimateBudgetQuery`, `GetPresenceQuery`, `GetTripReadinessQuery` (RN-09) |
 | bookings | `ApproveBooking`, `ToggleApprovalCheck`, `ReopenApprovalGate`, `SyncRouteToBookings`, `AddBookingItem`, `RegisterExpense` (alta con categoría comida, J18), `UpdateBookingItem`, `ChangeBookingStatus`, `RemoveBookingItem`, `AddChecklistTask`, `ToggleChecklistTask`, `RemoveChecklistTask` | `GetBookingOverviewQuery`, `GetBookingsByStopQuery` |
 | agenda | `AddAgendaEntry`, `UpdateAgendaEntry`, `RemoveAgendaEntry`, `MarkExperienceDone`, `RateExperience`, `ClearExperienceRating` | `GetScheduleQuery` (día, semana, mes), `GetReviewsQuery`, `GetTripProgressQuery` |
 | finance | `RegisterPayment`, `RemovePayment`, `ContributeToFund`, `RemoveContribution`, `CloseFund`, `ReopenFund` | `GetSettlementQuery` (simplificado o uno a uno), `GetExpenseControlQuery`, `GetFundStatusQuery`, `GetGroupBalancesQuery` |
 | profile | `StartAsTraveler`, `RenameTraveler`, `SetTheme`, `SignOut` (T-Q11), `EraseAllData` (F-Q11), `MarkNotificationsSeen` | `GetProfileQuery`, `GetProfileStatsQuery` |
 | notifications | `MarkPendingAsSeen` (delega en `MarkNotificationsSeen`) | `GetNotificationsQuery` (RN-66) |
-| reporting | `ExportTripReport` (doc, html, print), `ExportMapImage` | `GetDashboardSummaryQuery`, `GetFinanceOverviewQuery`, `GetTravelStatsQuery` |
+| reporting | `ExportTripReport` (doc, html, print), `ExportMapImage`, `DuplicateTripFromDashboard` y `DeleteTripFromDashboard` (acciones de la tarjeta, que delegan en trips por `TripCatalog`) | `GetDashboardSummaryQuery`, `GetFinanceOverviewQuery`, `GetTravelStatsQuery` |
 | data-portability | `ExportBackup` (opciones de PII y adjuntos), `PreviewImport`, `ApplyImport`, `MigrateLegacyStorage`, `RestoreBackup` | `ListLocalBackupsQuery`, `GetMigrationStatusQuery` |
 
 ## 4. Puertos de salida y adaptadores
@@ -81,11 +81,12 @@ Convención: hay un caso de uso por intención. Los comandos devuelven `Promise<
 | `TravelerProfileRepository` (profile) | Perfil local | Dexie | API + OIDC |
 | `ThemePreferenceStore` (profile) | Tema con lectura síncrona | `LocalStorageThemeStore` (`serbaros_traveler_theme_v1`) | Capacitor Preferences |
 | `SeenNotificationsStore` (notifications) | Notificaciones vistas en el perfil (RN-67) | `ProfileSeenNotificationsStore` (ACL sobre `profile`) | API |
-| `TripAlertSource` (notifications) | Alertas y actividad de viajes (RN-66) | `NoTripsYetAlertSource` (S02); ACL sobre `trips`/`bookings` (S03) | API |
-| `TripMetricsSource` (reporting) | Métricas de viajes para el dashboard | `NoTripsYetMetricsSource` (S02); ACL sobre `trips`/`planning`/`finance` (S03) | API |
+| `TripAlertSource` (notifications) | Alertas y actividad de viajes (RN-66) | `TripsAlertSource`, ACL sobre `trips` (S03); `bookings` se suma en S05 | API |
+| `TripMetricsSource` (reporting) | Métricas de viajes para el dashboard | `TripsMetricsSource`, ACL sobre `trips` y `planning` (S03); `finance` en S06 | API |
 | `Clock` (kernel) | `now(): Instant`, `today(): LocalDate` | `SystemClock` | — |
 | `IdGenerator` (kernel) | UUID | `CryptoIdGenerator` (`crypto.randomUUID`) | — |
-| `TransactionRunner` (kernel) | Atomicidad local entre raíces | `DexieTransactionRunner` | — |
+| `TransactionRunner` (kernel) | Atomicidad local entre raíces: `run(work)` sobre todas las tablas, con rollback y anidamiento (O2) | `DexieTransactionRunner` | — |
+| `LocalStoreStatus` (kernel) | Avisos `outdated`/`blocked` cuando otra pestaña cambia la versión de IndexedDB (O4) | `DexieLocalStoreStatus` (aviso en el shell, sin recarga automática) | — |
 | `DomainEventPublisher` (kernel) | Eventos in-process (ADR-020) | `InProcessEventPublisher` | Outbox (V2.x) |
 | `ActivityRecorder` (kernel) | Bitácora (RN-10, máx. 50) | `DexieActivityLog` | API |
 | `Geocoder` (planning) | Buscar lugares | `CompositeGeocoder` = `PopularCitiesGeocoder` (offline) + `NominatimGeocoder` | Proxy propio (V2) |
@@ -109,15 +110,17 @@ Convención: hay un caso de uso por intención. Los comandos devuelven `Promise<
 
 | Consumidor | Puerto | Upstream (vía `public-api.ts`) |
 |---|---|---|
-| trips | `CurrentTravelerReader` | profile |
+| trips | `CurrentTravelerReader` (el Viajero entra como primer integrante) | profile |
+| trips | `TripDependents` (`copy`/`remove` de lo que cuelga del viaje, dentro de la transacción de `DuplicateTrip`/`DeleteTrip`) | planning (S03); bookings, agenda y finance (S05–S06) |
+| reporting | `TripCatalog` (duplicar y eliminar desde la tarjeta) | trips |
 | profile | `LinkedMemberRenamer` (RN-65) | trips |
 | planning | `MembersReader` (integrantes, orígenes, plan personal) | trips |
 | bookings | `RoutePlanReader`, `PresenceReader`, `BudgetEstimateReader`, `MembersReader` | planning, trips |
 | agenda | `RoutePlanReader`, `BookingItemsReader`, `PresenceReader` | planning, bookings |
 | finance | `ExpenseSource`, `MembersReader`, `GroupsReader` | bookings, trips |
 | notifications | `SeenNotificationsStore` (RN-67) | profile |
-| reporting, notifications | `TripMetricsSource`, `TripAlertSource` (lectores de proyección) | todas (S02: `NoTripsYet*`; S03–S06: ACL sobre `trips` y derivados) |
-| data-portability | `TripSnapshotStore` (lee y escribe el snapshot completo de un viaje) | adaptador en `shared/infrastructure` sobre `TravelerDb` |
+| reporting, notifications | `TripMetricsSource`, `TripAlertSource` (lectores de proyección) | `TripsMetricsSource` y `TripsAlertSource` sobre `trips` y `planning` (S03); bookings y finance en S05–S06 |
+| data-portability | `TripSnapshotStore` / `TripDataGateway` (lee y escribe el snapshot completo de N viajes) | S03: adaptador en `data-portability/infrastructure` que compone `TransactionRunner` con `ListTripsQuery`, `GetTripQuery`, `ImportTrip` y `DeleteTrip` (trips), y con `GetTripPlanQuery` e `ImportTripPlan` (planning) |
 
 ## 5. Integración entre contextos
 
@@ -133,7 +136,8 @@ Convención: hay un caso de uso por intención. Los comandos devuelven `Promise<
 ## 6. Composición DI
 
 - `features/<f>/<f>.providers.ts` exporta `provide<F>Feature(): EnvironmentProviders`, que hace dos cosas: enlaza los puertos con sus adaptadores (`{ provide: TripRepository, useClass: DexieTripRepository }`) y registra los casos de uso como `useFactory` con `deps` explícitos.
-- `app.config.ts` agrega las features y `provideSharedInfrastructure()`. Los proveedores de una feature lazy pueden ir en el `providers` de su ruta.
+- `app.config.ts` agrega `provideSharedInfrastructure()` y lo que se necesita antes del primer pintado (profile: guard `requireTraveler` y tema). Las features del shell (trips, planning, reporting, notifications y las de S04–S06) se componen en el `providers` de la ruta diferida `core/shell/shell.routes.ts` (`loadChildren` con `import()`), para no entrar en el bundle inicial (ADR-023, segunda opinión S03 M1). La raíz importa de profile solo `profile.routes.ts` y `profile.providers.ts`: el barril `ui.ts` arrastraba componentes del shell al bundle inicial.
+- **Modales enlazables:** el shell tiene un outlet con nombre `modal`. Una feature declara sus modales como rutas con `outlet: 'modal'` (M02: `nuevo-viaje`, `editar-viaje/:tripId`) y otras features los abren por URL (`['/', { outlets: { modal: [...] } }]`) sin importar su código. Abrir o cerrar el outlet no mueve el foco al título: el diálogo lo devuelve a quien lo abrió (O5).
 - Las suscripciones a eventos se registran en la composición de la feature consumidora (`provideEnvironmentInitializer`).
 - Prohibido: service locator, `inject()` dentro de domain o application, y proveedores de adaptadores fuera de los archivos `*.providers.ts`.
 - Tests: cada caso de uso se instancia con dobles en memoria (`InMemoryTripRepository`, `FixedClock`, `SequentialIdGenerator`), que viven en `testing/` de cada feature.
@@ -142,7 +146,9 @@ Convención: hay un caso de uso por intención. Los comandos devuelven `Promise<
 
 - Esquema `TravelerDb` en `shared/infrastructure` (único dueño, ADR-009): `trips`, `tripPlans`, `bookingItems` (índice `[tripId+sourceKey]`, RN-40), `bookingGates`, `agendaEntries`, `experiences` (clave `[tripId+itemKey]`), `payments`, `funds`, `profile`, `files`, `activity`, `backups`, `migrations`, `meta`.
 - Cada repositorio mapea registro ↔ entidad mediante un mapper propio. Los registros llevan `schemaVersion` y `version`; las actualizaciones de esquema van en `db.version(n).upgrade()` con tests.
-- `TransactionRunner.run(scope, fn)` envuelve `db.transaction('rw', …)`. Regla: dentro de la transacción **no se espera IO ajeno a Dexie** (red, canvas, FileReader). Comprimir o geocodificar se hace antes de abrirla.
+- `TransactionRunner.run(fn)` envuelve `db.transaction('rw', db.tables, fn)`: todas las tablas, y las transacciones anidadas reutilizan la exterior.
+- Control optimista (O2): `save` exige que lo guardado tenga `meta.version − 1` (o que no exista si es 1). Si no, lanza `ConcurrencyConflictError`, que el caso de uso traduce a un error estable (`TRIP_CHANGED_ELSEWHERE`). Nunca last-write-wins. `RootRecordMeta` (registro) extiende `EntityMetadata` del kernel y solo añade `schemaVersion` y `legacyId`.
+- Regla: dentro de la transacción **no se espera IO ajeno a Dexie** (red, canvas, FileReader). Comprimir o geocodificar se hace antes de abrirla.
 - Casos de uso multiraíz admitidos en V1: `ConvertStopToOrigin` (TripPlan + Trip), `SetAgendaRoute` (TripPlan + BookingGate vía evento), `ApplyImport`, `MigrateLegacyStorage`, `DeleteTrip` y `DuplicateTrip`. Quedan inventariados para V2.x.
 - Los componentes no conocen Dexie ni las tablas (lint y regla de dependencias).
 
@@ -220,7 +226,7 @@ Herramientas: **dependency-cruiser** (reglas y ciclos) más reglas de **ESLint**
 | DR-09 | Sin ciclos (`no-circular`), ni entre features ni dentro de una feature. El código copiado de Zard queda fuera: es de terceros y `alert-dialog` trae un ciclo interno (S02). |
 | DR-10 | Las referencias a adaptadores (`Dexie*`, `Nominatim*`, `Browser*`, `Canvas*`) solo están permitidas en `infrastructure/**` y en `*.providers.ts`. |
 | DR-11 | Las librerías del motor de mapa (`d3*`, `topojson*`, y preventivamente `maplibre-gl`, `ng-mapcn` prohibidas en V1 salvo nuevo ADR) solo se permiten en `features/planning/presentation/map/**` y `features/reporting/infrastructure/map-image/**`. |
-| DR-12 | Están prohibidos `innerHTML`, `outerHTML` (también con acceso computado, `el['innerHTML']`, con `Object.assign` y con `setProperty`/`setAttribute`, igual que `srcdoc`), `insertAdjacentHTML`, `document.write`, `bypassSecurityTrust*` y, en plantillas, `[innerHTML]`, `[outerHTML]` y `srcdoc`, sin distinguir mayúsculas (Angular remapea `[innerHtml]`). Excepción: lista blanca con justificación. Excepción vigente (S02): la plantilla de `alert-dialog-container` de Zard, porque el servicio y el contenedor que la usan están prohibidos: dependency-cruiser los vigila por ruta (DR-12b) y ESLint por nombre en el barril, con cualquier ruta de import y las confirmaciones van por `tr-confirm-dialog` (D-21). |
+| DR-12 | Están prohibidos `innerHTML`, `outerHTML` (también con acceso computado, `el['innerHTML']`, con `Object.assign` y con `setProperty`/`setAttribute`, igual que `srcdoc`), `insertAdjacentHTML`, `document.write`, `bypassSecurityTrust*` y, en plantillas, `[innerHTML]`, `[outerHTML]` y `srcdoc`, sin distinguir mayúsculas (Angular remapea `[innerHtml]`). Excepción: lista blanca con justificación. Excepción vigente (S02): la plantilla de `alert-dialog-container` de Zard, porque el servicio y el contenedor que la usan están prohibidos: dependency-cruiser los vigila por ruta (DR-12b) y ESLint por nombre en el barril, con cualquier ruta de import y las confirmaciones van por `tr-confirm-dialog` (D-21). **S03:** lo mismo con `dialog` (`dialog-container` y `ZardDialogService`): los modales usan solo `<z-dialog>` declarativo (`ZardDialogImports`). |
 | DR-13 | `localStorage` solo en `profile/infrastructure/theme` y `data-portability/infrastructure/legacy-storage`; `indexedDB` solo en `shared/infrastructure`; `sessionStorage` en ningún sitio. ESLint libera cada global solo en su carpeta. **Dexie (DR-13b, decidido en S02, segunda opinión S01 M3):** el esquema `TravelerDb` vive en `shared/infrastructure/db/` y es el único sitio que declara tablas; los repositorios de cada feature viven en `features/<x>/infrastructure/dexie/` y reciben `TravelerDb` por DI. Dexie no se importa en ningún otro sitio. |
 | DR-14 | La CI verifica `legacy/SHA256SUMS`. |
 | DR-15 | El shell (`core/**` y `src/app/*.ts`) solo importa de cada feature `public-api.ts`, `ui.ts`, `<x>.providers.ts` y `<x>.routes.ts` (DR-15a). `ui.ts` solo reexporta componentes y su estado o guards de UI de su propia `presentation` (DR-15b). El shell no importa Dexie (DR-15c). |

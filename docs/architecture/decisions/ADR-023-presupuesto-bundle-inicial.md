@@ -27,5 +27,13 @@ Diferir `import('dexie')` dentro de `shared/infrastructure/db/` reduciría el ch
 - (+) Sin latencia secuencial extra para leer el perfil en IndexedDB al arrancar la app.
 - (−) El bundle inicial raw tolerado sube de `500 kB` a `650 kB` (`~153 kB` transferidos actuales).
 
+## Seguimiento en S03 (segunda opinión, M1)
+- Con trips, planning, reporting y notifications compuestas en la raíz, el bundle inicial llegó a **649,45 kB** raw, a 0,55 kB del aviso.
+- Corrección (TV1-021):
+  - las features del shell se componen en la ruta diferida `core/shell/shell.routes.ts` (`loadChildren` con `import()`);
+  - la raíz importa de profile solo `profile.routes.ts` y `profile.providers.ts`, porque el barril `ui.ts` arrastraba el diálogo de cerrar sesión con `alert-dialog` y CDK.
+- Medición con `ng build --stats-json`: **493,38 kB** raw (unos 124 kB transferidos).
+- En `main` queda lo que se necesita antes del primer pintado: Angular, `dexie` (134 kB), el perfil, el tema y `TravelerDb`. Nada de S03 queda fuera de la regla.
+
 ## Requiere aprobación del PO
 **Sí.** Aprobado el 25-nov-2026 (`D-28`).
