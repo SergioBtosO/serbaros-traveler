@@ -6,6 +6,11 @@ export const PORTABILITY_ERRORS = {
   formatUnknown: () => domainError('IMPORT_FORMAT_UNKNOWN', 'Formato JSON no reconocido'),
   versionUnsupported: (v: unknown) =>
     domainError('IMPORT_VERSION_UNSUPPORTED', `Versión de respaldo no soportada: ${String(v)}`),
+  legacyV4Unreadable: () =>
+    domainError(
+      'IMPORT_LEGACY_V4_UNREADABLE',
+      'Los datos de la versión anterior (v4) están dañados y no hay datos alternativos',
+    ),
   storageUnavailable: (cause: unknown) =>
     domainError(
       'PORTABILITY_STORAGE_UNAVAILABLE',

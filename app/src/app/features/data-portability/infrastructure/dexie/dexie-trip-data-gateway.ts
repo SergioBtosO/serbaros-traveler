@@ -93,11 +93,12 @@ export class DexieTripDataGateway extends TripDataGateway {
     const domains = changes.put.map((t) => toDomain(t, at, []));
     const putIds = new Set(domains.map((d) => d.trip.id as string));
     await this.tx.run(async () => {
-      const existing = new Set((await this.listTrips.execute()).map((t) => t.id as string));
+      const existing = (await this.listTrips.execute()).map((t) => t.id as string);
+      const existingSet = new Set(existing);
       // Reemplazar = borrar + importar (control optimista: ImportTrip exige versión 1 y que no exista).
       const toDelete = new Set([
-        ...changes.delete.filter((id) => existing.has(id)),
-        ...[...putIds].filter((id) => existing.has(id)),
+        ...(changes.replaceAll ? existing : changes.delete.filter((id) => existingSet.has(id))),
+        ...[...putIds].filter((id) => existingSet.has(id)),
       ]);
       for (const id of toDelete) {
         const deleted = await this.deleteTrip.execute(id as Parameters<DeleteTrip['execute']>[0]);

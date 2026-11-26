@@ -25,6 +25,7 @@ import {
   type PendingTripPayload,
 } from '../../domain/pending-trip-payload';
 import {
+  isUnsafeKey,
   LIVES_AT_DESTINATION,
   PERSONAL_DATA_FIELDS,
   type LegacyTrace,
@@ -442,6 +443,10 @@ function toPaintedCountries(
   const out: Record<string, PaintedCountry> = {};
   for (const [key, c] of Object.entries(countries)) {
     const clean = key.trim();
+    if (isUnsafeKey(clean)) {
+      warn('UNSAFE_KEY_DROPPED', `selectedCountries.${clean}`);
+      continue;
+    }
     if (!clean) {
       warn('VALUE_DEFAULTED', 'selectedCountries:clave vacía');
       continue;

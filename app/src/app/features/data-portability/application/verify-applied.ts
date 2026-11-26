@@ -23,9 +23,12 @@ export async function verifyApplied(
       const diff = (Object.keys(a) as (keyof typeof a)[]).find((k) => a[k] !== b[k]);
       if (diff) return err(PORTABILITY_ERRORS.verificationFailed(`${trip.id}:${diff}`));
     }
-    const remaining = changes.delete.filter(
-      (id) => byId.has(id) && !changes.put.some((t) => t.id === id),
-    );
+    const putIds = new Set(changes.put.map((t) => t.id));
+    if (changes.replaceAll) {
+      const extra = stored.find((t) => !putIds.has(t.id));
+      if (extra) return err(PORTABILITY_ERRORS.verificationFailed(`sobra ${extra.id}`));
+    }
+    const remaining = changes.delete.filter((id) => byId.has(id) && !putIds.has(id));
     if (remaining.length > 0) {
       return err(PORTABILITY_ERRORS.verificationFailed(`no se borró ${remaining[0]}`));
     }

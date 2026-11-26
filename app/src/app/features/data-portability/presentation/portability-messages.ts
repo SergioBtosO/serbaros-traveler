@@ -8,6 +8,8 @@ const ERRORS: Readonly<Record<string, string>> = {
   IMPORT_JSON_INVALID: 'Archivo JSON no válido.',
   IMPORT_FORMAT_UNKNOWN: 'Formato JSON no reconocido.',
   IMPORT_VERSION_UNSUPPORTED: 'Este respaldo es de una versión que esta app no conoce.',
+  IMPORT_LEGACY_V4_UNREADABLE:
+    'Los datos de la versión anterior (v4) están dañados y no hay datos alternativos (v3/v2).',
   IMPORT_NOTHING_TO_IMPORT: 'El archivo no contiene viajes.',
   IMPORT_REPLACE_NOT_CONFIRMED: 'Para reemplazar todo tienes que confirmarlo.',
   IMPORT_NOT_A_CONFLICT: 'Ese viaje no coincide con ninguno guardado.',

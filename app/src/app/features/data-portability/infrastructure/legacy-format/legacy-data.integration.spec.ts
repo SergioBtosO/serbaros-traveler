@@ -139,6 +139,18 @@ describe('D-30: datos de la versión anterior (migración manual)', () => {
     expect(plan.value.warnings.map((w) => w.code)).toContain('LEGACY_V4_UNREADABLE');
   });
 
+  it('m2: un volcado con v4 corrupto y sin v3/v2 devuelve IMPORT_LEGACY_V4_UNREADABLE', async () => {
+    const dump = JSON.stringify({
+      format: LEGACY_DUMP_FORMAT,
+      version: 1,
+      exportedAt: '2026-11-25T10:00:00.000Z',
+      keys: { [LEGACY_KEYS.multitripV4]: '{corrupto' },
+    });
+    const plan = await portabilityHarness().preview.execute({ text: dump, sizeBytes: dump.length });
+    expect(plan.ok).toBe(false);
+    if (!plan.ok) expect(plan.error.code).toBe('IMPORT_LEGACY_V4_UNREADABLE');
+  });
+
   it('importar no sobrescribe por título: un volcado con el mismo título entra como copia', async () => {
     const h = portabilityHarness(LEGACY);
     await h.exportLegacy.execute({ personalDataAcknowledged: true });

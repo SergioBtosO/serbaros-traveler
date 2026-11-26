@@ -57,7 +57,11 @@ export class InMemoryTripDataGateway extends TripDataGateway {
       this.failNextApply = false;
       throw new Error('fallo simulado');
     }
-    for (const id of changes.delete) this.trips.delete(id);
+    if (changes.replaceAll) {
+      this.trips.clear();
+    } else {
+      for (const id of changes.delete) this.trips.delete(id);
+    }
     for (const trip of changes.put) this.trips.set(trip.id, clone(trip));
     if (this.migrationLog && changes.revokeMigrations?.length) {
       const revoke = new Set(changes.revokeMigrations);

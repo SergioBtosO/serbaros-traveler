@@ -23,13 +23,6 @@ export const DEFAULT_EXPORT_OPTIONS: ExportOptions = {
   includeAttachments: false,
 };
 
-/** Valor crudo de una clave legacy guardado en el snapshot previo a migrar (ADR-005 §3). */
-export interface LegacySourceSnapshot {
-  readonly key: string;
-  readonly checksum: string;
-  readonly raw: string;
-}
-
 export interface NativeBackupV5 {
   readonly format: typeof NATIVE_FORMAT;
   readonly version: typeof NATIVE_VERSION;
@@ -38,8 +31,6 @@ export interface NativeBackupV5 {
   readonly options: ExportOptions;
   readonly profile: PortableProfile | null;
   readonly trips: readonly PortableTrip[];
-  /** Solo en los snapshots previos a una migración: el valor exacto de cada clave legacy leída. */
-  readonly legacySources?: readonly LegacySourceSnapshot[];
 }
 
 /** Qué se ha quitado del respaldo, para avisar de que no restaura el viaje completo (ADR-007). */
@@ -107,7 +98,6 @@ export function buildNativeBackup(input: {
   readonly options: ExportOptions;
   readonly profile: PortableProfile | null;
   readonly trips: readonly PortableTrip[];
-  readonly legacySources?: readonly LegacySourceSnapshot[];
 }): { backup: NativeBackupV5; excluded: ExportExclusions } {
   const stripped = input.trips.map((t) => stripTrip(t, input.options));
   const excluded = stripped.reduce<ExportExclusions>(
@@ -127,7 +117,6 @@ export function buildNativeBackup(input: {
       options: input.options,
       profile: input.profile,
       trips: stripped.map((s) => s.trip),
-      ...(input.legacySources ? { legacySources: input.legacySources } : {}),
     },
     excluded,
   };

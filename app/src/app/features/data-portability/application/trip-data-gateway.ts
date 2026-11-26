@@ -7,6 +7,8 @@ export interface TripChanges {
   readonly put: readonly PortableTrip[];
   /** Ids de viajes V1 que se borran, con todo lo que cuelga de ellos. */
   readonly delete: readonly string[];
+  /** Si es true, borra dentro de la transacción cualquier viaje existente fuera de `put` (m1). */
+  readonly replaceAll?: boolean;
   /**
    * Ids de `MigrationRecord` que se borran en la misma transacción. Lo usa `RestoreBackup` al volver a
    * un snapshot anterior a una migración (M3). Desde D-30 V1 no escribe registros desde localStorage;

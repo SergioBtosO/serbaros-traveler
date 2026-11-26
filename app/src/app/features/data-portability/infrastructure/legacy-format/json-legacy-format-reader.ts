@@ -151,7 +151,7 @@ export class JsonLegacyFormatReader extends LegacyFormatReader {
         };
       }
     }
-    if (!parsed && !profile) return null;
+    if (!parsed && !profile && !v4Unreadable) return null;
     return {
       ...(parsed ?? { format: 'multitrip-v4', trips: [], activeTripId: null }),
       profile,
@@ -195,7 +195,12 @@ export class JsonLegacyFormatReader extends LegacyFormatReader {
       LEGACY_KEY_ORDER.map((k) => [k, typeof keys[k] === 'string' ? keys[k] : null]),
     ) as LegacyStorageSnapshot;
     const parsed = this.parseStorage(snapshot, now, { useOlderFormats: true });
-    if (!parsed || parsed.trips.length === 0) return err(IMPORT_ERRORS.empty());
+    if (!parsed || parsed.trips.length === 0) {
+      if (parsed?.warnings.some((w) => w.code === 'LEGACY_V4_UNREADABLE')) {
+        return err(PORTABILITY_ERRORS.legacyV4Unreadable());
+      }
+      return err(IMPORT_ERRORS.empty());
+    }
     return ok({ ...parsed, format: 'legacy-dump' });
   }
 

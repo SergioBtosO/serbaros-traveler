@@ -318,6 +318,29 @@ describe('ExportBackup y RestoreBackup (TV1-024, D-07, D-27)', () => {
     expect(!missing.ok && missing.error.code).toBe('BACKUP_NOT_FOUND');
   });
 
+  it('m1: RestoreBackup usa replaceAll y borra viajes creados en otra pestaña antes del commit', async () => {
+    const { h, firstIds } = await seeded();
+    const applied = await h.apply.execute(await planFor(h, FIXTURES.exportUnViajeV3), {
+      kind: 'replace-all',
+      confirmed: true,
+    });
+    const id = applied.ok ? applied.value.backupId! : '';
+    const sample = Array.from(h.gateway.trips.values())[0]!;
+    const originalApply = h.gateway.apply.bind(h.gateway);
+    h.gateway.apply = async (changes) => {
+      h.gateway.trips.set('extra-tab-trip', {
+        ...sample,
+        id: 'extra-tab-trip',
+        tripMeta: { ...sample.tripMeta, title: 'Otra pestaña' },
+      });
+      await originalApply(changes);
+    };
+
+    const restored = await h.restore.execute(id, { confirmed: true });
+    expect(restored.ok).toBe(true);
+    expect(Array.from(h.gateway.trips.keys()).sort()).toEqual([...firstIds].sort());
+  });
+
   it('ListLocalBackupsQuery no devuelve el contenido de los snapshots', async () => {
     const { h } = await seeded();
     await h.apply.execute(await planFor(h, FIXTURES.exportUnViajeV3), {

@@ -89,7 +89,8 @@ export class RestoreBackup {
       const keep = new Set(trips.map((t) => t.id));
       const changes: TripChanges = {
         put: trips,
-        delete: current.map((t) => t.id).filter((id) => !keep.has(id)),
+        delete: [],
+        replaceAll: true,
         revokeMigrations: revoke,
         ...(profile ? { restoreProfile: profile } : {}),
       };
@@ -98,7 +99,7 @@ export class RestoreBackup {
       if (!verified.ok) return verified;
       return ok({
         restoredTrips: trips.length,
-        removedTrips: changes.delete.length,
+        removedTrips: current.filter((t) => !keep.has(t.id)).length,
         profileRestored: profile !== null,
         revokedMigrations: revoke.length,
         preRestoreBackupId,
