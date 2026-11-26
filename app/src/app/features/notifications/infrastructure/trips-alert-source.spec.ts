@@ -1,36 +1,37 @@
 import { Injector } from '@angular/core';
-import { ListTripsQuery, type Trip } from '@/features/trips/public-api';
+import { ListTripSummariesQuery, type TripSummary } from '@/features/trips/public-api';
+import type { TripId } from '@/shared/kernel/domain/ids';
+import type { Instant, LocalDate } from '@/shared/kernel/domain/time';
 import { TripsAlertSource } from './trips-alert-source';
 
-const ORIGIN = '00000000-0000-4000-8000-000000050001';
+const summary = (hasOrigins: boolean): TripSummary => ({
+  id: '00000000-0000-4000-8000-000000010001' as TripId,
+  title: 'Japón',
+  startDate: '2026-12-09' as LocalDate,
+  endDate: null,
+  updatedAt: '2026-11-25T10:00:00.000Z' as Instant,
+  baseCurrency: 'EUR',
+  membersMin: 2,
+  membersMax: 8,
+  activeMembers: 3,
+  effectivePeople: 1,
+  hasOrigins,
+  membersWithoutOrigin: 2,
+  unconfirmedMembers: 2,
+});
 
-const trip = (members: { status: string; livesIn: string | null }[], withOrigin: boolean): Trip =>
-  ({
-    id: '00000000-0000-4000-8000-000000010001',
-    definition: { title: 'Japón', dates: { start: '2026-12-09', end: null } },
-    members,
-    origins: withOrigin ? [{ id: ORIGIN, name: 'Madrid' }] : [],
-  }) as unknown as Trip;
-
-function source(trips: Trip[]) {
+function source(trips: TripSummary[]) {
   return Injector.create({
     providers: [
-      { provide: ListTripsQuery, useValue: { execute: async () => trips } },
+      { provide: ListTripSummariesQuery, useValue: { execute: async () => trips } },
       { provide: TripsAlertSource, useClass: TripsAlertSource },
     ],
   }).get(TripsAlertSource);
 }
 
-describe('TripsAlertSource (ACL de notifications sobre trips, TV1-019)', () => {
-  const members = [
-    { status: 'confirmed', livesIn: ORIGIN },
-    { status: 'pending', livesIn: null },
-    { status: 'pending', livesIn: null },
-    { status: 'inactive', livesIn: null }, // baja (D-16): no cuenta
-  ];
-
-  it('cuenta personas sin origen e integrantes sin confirmar, sin las bajas', async () => {
-    const [alert] = await source([trip(members, true)]).list();
+describe('TripsAlertSource (ACL de notifications sobre trips, TV1-019, m10)', () => {
+  it('mapea TripSummary a TripAlertInput sin leer el agregado completo', async () => {
+    const [alert] = await source([summary(true)]).list();
     expect(alert).toEqual({
       tripId: '00000000-0000-4000-8000-000000010001',
       title: 'Japón',
@@ -43,8 +44,8 @@ describe('TripsAlertSource (ACL de notifications sobre trips, TV1-019)', () => {
     });
   });
 
-  it('indica si el viaje no tiene orígenes (la política entonces no avisa de «sin origen»)', async () => {
-    const [alert] = await source([trip(members, false)]).list();
+  it('indica si el viaje no tiene orígenes', async () => {
+    const [alert] = await source([summary(false)]).list();
     expect(alert?.hasOrigins).toBe(false);
   });
 });
