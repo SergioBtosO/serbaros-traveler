@@ -1,0 +1,74 @@
+import { type EnvironmentProviders, makeEnvironmentProviders } from '@angular/core';
+import { Clock } from '@/shared/kernel/application/clock';
+import { IdGenerator } from '@/shared/kernel/application/id-generator';
+import { TransactionRunner } from '@/shared/kernel/application/transaction-runner';
+import { TripScopedDataEraser } from '@/shared/kernel/application/trip-scoped-data-eraser';
+import { CreateTrip } from './application/create-trip.use-case';
+import { CurrentTravelerReader } from './application/current-traveler-reader';
+import { DeleteTrip } from './application/delete-trip.use-case';
+import { DuplicateTrip } from './application/duplicate-trip.use-case';
+import { GetTripQuery } from './application/get-trip.query';
+import { ImportTrip } from './application/import-trip.use-case';
+import { ListTripsQuery } from './application/list-trips.query';
+import { TripDependents } from './application/trip-dependents';
+import { TripRepository } from './application/trip-repository';
+import { UpdateTripDefinition } from './application/update-trip-definition.use-case';
+import { PlanningTripDependents } from './infrastructure/acl/planning-trip-dependents';
+import { ProfileCurrentTravelerReader } from './infrastructure/acl/profile-current-traveler-reader';
+import { DexieTripRepository } from './infrastructure/dexie/dexie-trip-repository';
+
+/** Composición DI de trips (hexagonal-architecture §6). */
+export function provideTripsFeature(): EnvironmentProviders {
+  return makeEnvironmentProviders([
+    { provide: TripRepository, useClass: DexieTripRepository },
+    { provide: CurrentTravelerReader, useClass: ProfileCurrentTravelerReader },
+    { provide: TripDependents, useClass: PlanningTripDependents },
+    {
+      provide: CreateTrip,
+      useFactory: (r: TripRepository, t: CurrentTravelerReader, ids: IdGenerator, c: Clock) =>
+        new CreateTrip(r, t, ids, c),
+      deps: [TripRepository, CurrentTravelerReader, IdGenerator, Clock],
+    },
+    {
+      provide: UpdateTripDefinition,
+      useFactory: (r: TripRepository, c: Clock) => new UpdateTripDefinition(r, c),
+      deps: [TripRepository, Clock],
+    },
+    {
+      provide: DeleteTrip,
+      useFactory: (
+        r: TripRepository,
+        d: TripDependents,
+        tx: TransactionRunner,
+        e: TripScopedDataEraser,
+      ) => new DeleteTrip(r, d, tx, e),
+      deps: [TripRepository, TripDependents, TransactionRunner, TripScopedDataEraser],
+    },
+    {
+      provide: DuplicateTrip,
+      useFactory: (
+        r: TripRepository,
+        d: TripDependents,
+        tx: TransactionRunner,
+        ids: IdGenerator,
+        c: Clock,
+      ) => new DuplicateTrip(r, d, tx, ids, c),
+      deps: [TripRepository, TripDependents, TransactionRunner, IdGenerator, Clock],
+    },
+    {
+      provide: ImportTrip,
+      useFactory: (r: TripRepository) => new ImportTrip(r),
+      deps: [TripRepository],
+    },
+    {
+      provide: ListTripsQuery,
+      useFactory: (r: TripRepository) => new ListTripsQuery(r),
+      deps: [TripRepository],
+    },
+    {
+      provide: GetTripQuery,
+      useFactory: (r: TripRepository) => new GetTripQuery(r),
+      deps: [TripRepository],
+    },
+  ]);
+}

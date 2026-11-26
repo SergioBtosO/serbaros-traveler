@@ -1,33 +1,68 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { provideNotificationsFeature } from '@/features/notifications/notifications.providers';
+import { TripPlanRepository } from '@/features/planning/application/trip-plan-repository';
+import { InMemoryTripPlanRepository } from '@/features/planning/testing/in-memory-trip-plan-repository';
 import { TravelerProfileRepository } from '@/features/profile/application/traveler-profile-repository';
 import { provideProfileFeature } from '@/features/profile/profile.providers';
 import { InMemoryTravelerProfileRepository } from '@/features/profile/testing/in-memory-traveler-profile-repository';
 import { SAMPLE_PROFILE } from '@/features/profile/testing/traveler-profile-repository.contract';
-import { provideReportingFeature } from '@/features/reporting/reporting.providers';
+import { TripRepository } from '@/features/trips/application/trip-repository';
+import { InMemoryTripRepository } from '@/features/trips/testing/in-memory-trip-repository';
+import { sampleTrip } from '@/features/trips/testing/trip-fixtures';
 import { provideZard } from '@/shared/core/provider/providezard';
 import { Clock } from '@/shared/kernel/application/clock';
 import { IdGenerator } from '@/shared/kernel/application/id-generator';
+import { LocalStoreStatus } from '@/shared/kernel/application/local-store-status';
+import { TransactionRunner } from '@/shared/kernel/application/transaction-runner';
+import { TripScopedDataEraser } from '@/shared/kernel/application/trip-scoped-data-eraser';
 import { FixedClock } from '@/shared/kernel/testing/fixed-clock';
+import { ImmediateTransactionRunner } from '@/shared/kernel/testing/immediate-transaction-runner';
+import { RecordingTripScopedDataEraser } from '@/shared/kernel/testing/recording-trip-scoped-data-eraser';
+import { ManualLocalStoreStatus } from '@/shared/kernel/testing/manual-local-store-status';
 import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-generator';
 import { routes } from './app.routes';
+import { SHELL_FEATURE_PROVIDERS, shellRoutes } from './core/shell/shell.routes';
+import type { Routes } from '@angular/router';
+
+/**
+ * Las rutas reales, pero la ruta diferida del shell carga sus features con dobles en memoria al
+ * final de sus `providers` (el último proveedor de un token gana).
+ */
+function withTestShell(appRoutes: Routes, trips: InMemoryTripRepository): Routes {
+  return appRoutes.map((route) =>
+    route.path === '' && route.loadChildren
+      ? {
+          ...route,
+          loadChildren: () =>
+            shellRoutes([
+              ...SHELL_FEATURE_PROVIDERS,
+              { provide: TripRepository, useValue: trips },
+              { provide: TripPlanRepository, useValue: new InMemoryTripPlanRepository() },
+              { provide: TransactionRunner, useClass: ImmediateTransactionRunner },
+              { provide: TripScopedDataEraser, useClass: RecordingTripScopedDataEraser },
+            ]),
+        }
+      : route,
+  );
+}
 
 /** App completa con el perfil en memoria (sin IndexedDB). */
-async function boot(profile = SAMPLE_PROFILE as typeof SAMPLE_PROFILE | null) {
+async function boot(
+  profile = SAMPLE_PROFILE as typeof SAMPLE_PROFILE | null,
+  trips = new InMemoryTripRepository(),
+) {
   localStorage.clear();
   const repository = new InMemoryTravelerProfileRepository(profile);
   TestBed.configureTestingModule({
     providers: [
-      provideRouter(routes, withComponentInputBinding()),
+      provideRouter(withTestShell(routes, trips), withComponentInputBinding()),
       provideZard(),
       provideProfileFeature(),
-      provideReportingFeature(),
-      provideNotificationsFeature(),
       { provide: TravelerProfileRepository, useValue: repository },
       { provide: Clock, useClass: FixedClock },
       { provide: IdGenerator, useClass: SequentialIdGenerator },
+      { provide: LocalStoreStatus, useClass: ManualLocalStoreStatus },
     ],
   });
   const harness = await RouterTestingHarness.create();
@@ -116,6 +151,24 @@ describe('App: rutas y shell', () => {
     expect(
       text(root.querySelector('nav[aria-label="Fases del viaje"] [aria-current="page"]')),
     ).toBe('Reservas');
+  });
+
+  it('el espacio de un viaje real muestra su título y «Editar viaje» (TV1-019)', async () => {
+    const trip = sampleTrip(1);
+    const { go } = await boot(SAMPLE_PROFILE, new InMemoryTripRepository([trip]));
+    const root = await go(`/viajes/${trip.id}/agenda`);
+    await new Promise((resolve) => setTimeout(resolve));
+    await go(`/viajes/${trip.id}/agenda`);
+    expect(text(root.querySelector('[data-testid="workspace-trip-title"]'))).toBe('Japón');
+    expect(root.querySelector('a[href$="(modal:editar-viaje/' + trip.id + ')"]')).not.toBeNull();
+  });
+
+  it('el espacio de un viaje que no existe lo dice en lugar de abrir la fase', async () => {
+    const { go } = await boot();
+    const root = await go('/viajes/no-existe/agenda');
+    await new Promise((resolve) => setTimeout(resolve));
+    await go('/viajes/no-existe/agenda');
+    expect(text(root.querySelector('[role="alert"] h1'))).toBe('Este viaje no existe');
   });
 
   it('el menú lateral flotante incluye el logo completo al expandir y el símbolo T al replegarse', async () => {

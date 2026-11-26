@@ -16,6 +16,13 @@ import { ProfileStore } from './presentation/profile.store';
 import { ThemeStore } from './presentation/theme.store';
 
 /**
+ * La raíz (`app.ts`) crea ThemeStore desde el arranque. Se exporta aquí, junto a su composición, y no
+ * solo en `ui.ts`: el barril de UI arrastraba al bundle inicial componentes del shell con
+ * alert-dialog y CDK (ADR-023, S03 M1).
+ */
+export { ThemeStore };
+
+/**
  * Composición DI de la feature profile (hexagonal-architecture §6):
  * puerto → adaptador, y casos de uso con `useFactory` y `deps` explícitos.
  */

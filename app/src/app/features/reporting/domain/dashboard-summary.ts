@@ -15,10 +15,36 @@ export interface TripMetrics {
   readonly stops: number;
   readonly nights: number;
   readonly distanceKm: number;
+  /** Integrantes registrados (sin las bajas). */
   readonly travelers: number;
+  /** Rango de integrantes de la definición, para «Sin integrantes (2–8)» y «3 / 8 integrantes». */
+  readonly membersMin: number;
+  readonly membersMax: number;
+  /** Personas efectivas (D-01: confirmados → registrados → mínimo), el «×N» de Grupo. */
+  readonly effectivePeople: number;
+  /** Moneda base del viaje (m5): la tarjeta muestra los importes en ella, como el legacy. */
+  readonly currency: DisplayCurrency;
   readonly perPersonEurCents: number;
   readonly groupTotalEurCents: number;
 }
+
+/** Monedas en que se muestran importes (RN-04). */
+export type DisplayCurrency = 'EUR' | 'USD' | 'COP';
+
+/**
+ * Tasas desde EUR de la tabla del legacy (`CURRENCY_RATES`, versión `legacy-2026-11`, ADR-018 y
+ * domain-model §3). Solo para mostrar (`formatEurWithCurrency`); el puerto ExchangeRateProvider de
+ * S06 las sustituirá.
+ */
+export const LEGACY_RATES_FROM_EUR: Readonly<Record<DisplayCurrency, number>> = {
+  EUR: 1,
+  USD: 1.08,
+  COP: 4650,
+};
+
+/** Importe en unidades mayores de `currency` a partir de céntimos de euro (solo presentación). */
+export const eurCentsIn = (cents: number, currency: DisplayCurrency): number =>
+  (cents / 100) * LEGACY_RATES_FROM_EUR[currency];
 
 /** Países del atlas 110m que usa el legacy cuando aún no tiene la geometría cargada (RN-32). */
 export const WORLD_COUNTRIES_FALLBACK = 177;

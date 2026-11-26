@@ -103,6 +103,13 @@ const ZARD_ALERT_SERVICE = {
     'DR-12: usa tr-confirm-dialog de shared/ui; el servicio de Zard pinta la descripción con [innerHTML].',
 };
 
+/** DR-12: lo mismo para dialog (S03, M02): el servicio y su contenedor pintan `zContent` con [innerHTML]. */
+const ZARD_DIALOG_SERVICE = {
+  importNames: ['ZardDialogService', 'ZardDialogContainerComponent'],
+  message:
+    'DR-12: usa la variante declarativa <z-dialog> (ZardDialogImports); el servicio de Zard pinta el contenido con [innerHTML].',
+};
+
 /** DR-03: el núcleo no usa reloj, azar ni temporizadores del sistema (ADR-019). */
 const CORE_PROPERTIES = [
   { object: 'Date', property: 'now', message: 'DR-03: el tiempo viene de Clock (ADR-019).' },
@@ -148,7 +155,11 @@ module.exports = defineConfig([
         {
           // Cualquier forma de llegar al barril de alert-dialog: alias, ruta relativa o /index
           // (segunda opinión S02, M1). Los archivos del servicio y del contenedor los vigila DR-12b.
-          patterns: [{ regex: 'shared/components/alert-dialog(/index)?$', ...ZARD_ALERT_SERVICE }],
+          patterns: [
+            { regex: 'shared/components/alert-dialog(/index)?$', ...ZARD_ALERT_SERVICE },
+            // Igual con dialog (S03, M02): solo la variante declarativa z-dialog (ZardDialogImports).
+            { regex: 'shared/components/dialog(/index)?$', ...ZARD_DIALOG_SERVICE },
+          ],
         },
       ],
       ...storageRules(),
@@ -245,7 +256,11 @@ module.exports = defineConfig([
     // DR-12, excepción con justificación (hexagonal-architecture §9): el contenedor del servicio de
     // alert-dialog de Zard usa [innerHTML] para la descripción. Es código de terceros que no se edita,
     // Angular sanea ese binding y el servicio está prohibido por no-restricted-imports (ZARD_ALERT_SERVICE).
-    files: ['src/app/shared/components/alert-dialog/alert-dialog-container.component.ts/**/*.html'],
+    // Lo mismo para el contenedor del servicio de dialog (S03), prohibido por ZARD_DIALOG_SERVICE y DR-12b.
+    files: [
+      'src/app/shared/components/alert-dialog/alert-dialog-container.component.ts/**/*.html',
+      'src/app/shared/components/dialog/dialog-container.component.ts/**/*.html',
+    ],
     rules: { 'no-restricted-syntax': 'off' },
   },
 ]);

@@ -4,6 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 import { ZardButtonComponent } from '@/shared/components/button';
 import { DashboardStore } from './dashboard.store';
 import { LoadStateComponent } from './load-state.component';
+import { NEW_TRIP_LINK, reloadOnNavigation } from './modal-links';
 import { TripCardComponent } from './trip-card.component';
 
 /** Dashboard · Inicio (P02, TV1-017): 5 KPI globales, viajes recientes y accesos a los módulos. */
@@ -51,7 +52,7 @@ import { TripCardComponent } from './trip-card.component';
         </div>
         <div class="flex gap-2">
           <a z-button zType="outline" routerLink="/viajes">Ver viajes</a>
-          <a z-button routerLink="/viajes/nuevo">Nuevo viaje</a>
+          <a z-button [routerLink]="newTrip">Nuevo viaje</a>
         </div>
       </section>
 
@@ -106,7 +107,7 @@ import { TripCardComponent } from './trip-card.component';
           @if (s.recent.length) {
             <ul class="mt-3 grid gap-3 sm:grid-cols-2">
               @for (trip of s.recent; track trip.id) {
-                <li><tr-trip-card [trip]="trip" /></li>
+                <li><tr-trip-card variant="recent" [trip]="trip" /></li>
               }
             </ul>
           } @else {
@@ -141,6 +142,7 @@ import { TripCardComponent } from './trip-card.component';
 export class HomePage implements OnInit {
   protected readonly store = inject(DashboardStore);
   protected readonly welcomeNotice = signal(false);
+  protected readonly newTrip = NEW_TRIP_LINK;
   protected readonly modules = [
     { path: '/viajes', title: 'Viajes', text: 'Lista de viajes y acceso al Planificador' },
     { path: '/finanzas', title: 'Finanzas', text: 'Presupuestos, metas y gasto grupal' },
@@ -156,6 +158,7 @@ export class HomePage implements OnInit {
     const nav = router.currentNavigation() ?? router.lastSuccessfulNavigation();
     const navState = nav?.extras.state as { welcomed?: boolean } | undefined;
     if (navState?.welcomed) this.welcomeNotice.set(true);
+    reloadOnNavigation(() => this.store.refresh());
   }
 
   ngOnInit(): void {

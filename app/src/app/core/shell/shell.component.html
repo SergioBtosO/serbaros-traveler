@@ -119,8 +119,11 @@
     </header>
 
     <main id="contenido" #main tabindex="-1" class="flex-1 pb-20 outline-none md:pb-0">
+      <tr-local-store-banner />
       <router-outlet />
     </main>
+    <!-- Modales enlazables de las features (M02), sobre la página actual. -->
+    <router-outlet name="modal" />
 
     <footer
       class="text-muted-foreground hidden items-center gap-3 border-t px-4 py-3 text-xs md:flex"

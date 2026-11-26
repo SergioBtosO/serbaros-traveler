@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
-import { ThemeStore } from '@/features/profile/ui';
+import { ThemeStore } from '@/features/profile/profile.providers';
 
 /**
  * Raíz de la app: solo el router. El shell (core/shell) envuelve las rutas con Viajero y la portada

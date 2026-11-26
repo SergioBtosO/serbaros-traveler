@@ -1,6 +1,12 @@
 import type { Routes } from '@angular/router';
 import { requireNoTraveler } from './presentation/traveler.guards';
 
+/**
+ * Guard de las rutas con Viajero, exportado aquí y no solo en `ui.ts`: importarlo del barril de UI
+ * arrastraba al bundle inicial el diálogo de cerrar sesión con alert-dialog y CDK (ADR-023, S03 M1).
+ */
+export { requireTraveler } from './presentation/traveler.guards';
+
 /** Portada sin perfil (P01). Va fuera del shell, a pantalla completa, como en el legacy. */
 export const WELCOME_ROUTES: Routes = [
   {
