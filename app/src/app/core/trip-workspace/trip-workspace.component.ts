@@ -28,59 +28,7 @@ type TripHeader = { kind: 'loading' } | { kind: 'missing' } | { kind: 'ready'; t
     provideIcons({ lucideArrowLeft, lucideMap, lucideTicket, lucideCalendarDays, lucideScale }),
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <div class="mx-auto flex max-w-6xl flex-col gap-4 p-4 md:p-6">
-      <div class="flex flex-wrap items-center gap-3">
-        <a
-          class="hover:bg-muted inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm"
-          routerLink="/viajes"
-        >
-          <ng-icon name="lucideArrowLeft" aria-hidden="true" /> Volver a Mis viajes
-        </a>
-        <nav aria-label="Fases del viaje" class="ms-auto">
-          <ul class="bg-muted flex gap-1 rounded-lg p-1">
-            @for (phase of phases; track phase.path) {
-              <li>
-                <a
-                  class="flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm"
-                  [routerLink]="['/viajes', tripId(), phase.path]"
-                  routerLinkActive="bg-background font-semibold shadow-sm"
-                  #rla="routerLinkActive"
-                  [attr.aria-current]="rla.isActive ? 'page' : null"
-                >
-                  <ng-icon [name]="phase.icon" aria-hidden="true" />
-                  <span>{{ phase.label }}</span>
-                </a>
-              </li>
-            }
-          </ul>
-        </nav>
-      </div>
-      @switch (header().kind) {
-        @case ('missing') {
-          <div role="alert" class="rounded-xl border border-dashed p-6 text-center">
-            <h1 class="font-display text-lg font-bold">Este viaje no existe</h1>
-            <p class="text-muted-foreground text-sm">
-              Puede que se haya eliminado en este dispositivo.
-            </p>
-          </div>
-        }
-        @case ('ready') {
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <h1 class="font-display text-xl font-bold" data-testid="workspace-trip-title">
-              {{ title() }}
-            </h1>
-            <a
-              class="hover:bg-muted rounded-md border px-2.5 py-1 text-sm"
-              [routerLink]="['/', { outlets: { modal: ['editar-viaje', tripId()] } }]"
-              >Editar viaje</a
-            >
-          </div>
-          <router-outlet />
-        }
-      }
-    </div>
-  `,
+  templateUrl: './trip-workspace.component.html',
 })
 export default class TripWorkspaceComponent {
   /** Vinculado desde el parámetro `:tripId` (withComponentInputBinding). */

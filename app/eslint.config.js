@@ -120,6 +120,65 @@ const CORE_PROPERTIES = [
   },
 ];
 
+/**
+ * DR-16: en los componentes propios, una plantilla de más de 30 líneas o unos estilos de más de 20 van
+ * en su propio archivo (`templateUrl`, `styleUrl`). Se cuentan las líneas no vacías del literal. El código
+ * copiado de Zard y los tests quedan fuera. Los `.html` siguen pasando DR-12 y las reglas de accesibilidad.
+ */
+const INLINE_LIMITS = { template: 30, styles: 20 };
+
+/** Texto de un literal de cadena o de plantilla; `null` si no es literal (p. ej. una constante). */
+function literalText(node) {
+  if (node.type === 'TemplateLiteral') return node.quasis.map((q) => q.value.raw).join('${}');
+  if (node.type === 'Literal' && typeof node.value === 'string') return node.value;
+  return null;
+}
+
+const countLines = (text) => text.split('\n').filter((line) => line.trim()).length;
+
+const travelerPlugin = {
+  meta: { name: 'traveler' },
+  rules: {
+    'inline-template-size': {
+      meta: {
+        type: 'suggestion',
+        schema: [
+          {
+            type: 'object',
+            properties: { template: { type: 'integer' }, styles: { type: 'integer' } },
+            additionalProperties: false,
+          },
+        ],
+      },
+      create(context) {
+        const limits = { ...INLINE_LIMITS, ...context.options[0] };
+        return {
+          "Decorator > CallExpression[callee.name='Component'] > ObjectExpression > Property"(
+            property,
+          ) {
+            const key = property.key.name ?? property.key.value;
+            if (key !== 'template' && key !== 'styles') return;
+            const parts =
+              property.value.type === 'ArrayExpression'
+                ? property.value.elements
+                : [property.value];
+            const texts = parts.map((part) => (part ? literalText(part) : null));
+            if (texts.some((text) => text === null)) return;
+            const lines = texts.reduce((sum, text) => sum + countLines(text), 0);
+            const max = limits[key];
+            if (lines <= max) return;
+            const target = key === 'template' ? 'un .html con templateUrl' : 'un .css con styleUrl';
+            context.report({
+              node: property,
+              message: `DR-16: ${key} en línea de ${lines} líneas (máximo ${max}); muévelo a ${target}.`,
+            });
+          },
+        };
+      },
+    },
+  },
+};
+
 module.exports = defineConfig([
   globalIgnores([
     'dist/**',
@@ -140,7 +199,9 @@ module.exports = defineConfig([
       angular.configs.tsRecommended,
     ],
     processor: angular.processInlineTemplates,
+    plugins: { traveler: travelerPlugin },
     rules: {
+      'traveler/inline-template-size': ['error', INLINE_LIMITS],
       '@angular-eslint/directive-selector': [
         'error',
         { type: 'attribute', prefix: ['tr', 'app'], style: 'camelCase' },
@@ -170,6 +231,8 @@ module.exports = defineConfig([
   { files: STORAGE_ALLOWED.indexedDB, rules: storageRules(['indexedDB']) },
   // Los tests (jsdom y E2E) pueden preparar el almacenamiento para probar los adaptadores.
   { files: ['src/app/**/*.spec.ts', 'e2e/**/*.ts'], rules: storageRules(STORAGE_NAMES) },
+  // DR-16 no aplica a los componentes de prueba de los tests.
+  { files: ['src/app/**/*.spec.ts'], rules: { 'traveler/inline-template-size': 'off' } },
   {
     // DR-02/DR-03: domain y application son TypeScript puro, sin globales del navegador ni reloj del sistema.
     files: CORE,
@@ -231,6 +294,8 @@ module.exports = defineConfig([
       '@typescript-eslint/array-type': 'off',
       '@typescript-eslint/class-literal-property-style': 'off',
       'no-useless-escape': 'off',
+      // DR-16: el código de Zard se actualiza con la CLI y conserva sus plantillas en línea.
+      'traveler/inline-template-size': 'off',
     },
   },
   {

@@ -64,6 +64,7 @@ Sí es un formato de datos real que hay que leer: el export unificado (`trips` v
 - Domain/application: unit tests puros.
 - Adaptadores: tests de contrato e integración.
 - Angular: TestBed/component tests; E2E Playwright.
+- Componentes Angular propios: si la plantilla pasa de 30 líneas o los estilos de 20, van en `.html`/`.css` junto al `.ts` (`templateUrl`/`styleUrl`). ESLint lo exige (DR-16). El código de Zard queda fuera.
 - NestJS: unit/integration/API y autorización horizontal/vertical.
 - Mobile: pruebas físicas Android/iOS, permisos, WebView, rendimiento, batería y ciclo de vida.
 - CI: build, lint, typecheck, unit, architecture boundaries y E2E smoke.

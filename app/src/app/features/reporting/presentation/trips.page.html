@@ -1,0 +1,67 @@
+<div class="mx-auto flex max-w-6xl flex-col gap-4 p-4 md:p-6">
+  <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+    <p class="text-muted-foreground text-sm">
+      <span class="text-foreground font-semibold"
+        >{{ count() }} {{ count() === 1 ? 'viaje' : 'viajes' }}</span
+      >
+      · Selecciona un viaje o crea uno nuevo para abrir el Planificador (Mapa, Definición, Rutas,
+      Integrantes y Presupuesto).
+    </p>
+    <a z-button [routerLink]="newTrip">Nuevo viaje</a>
+  </div>
+
+  <p
+    aria-live="polite"
+    data-testid="trips-notice"
+    class="text-sm"
+    [class.text-destructive]="store.notice()?.error"
+  >
+    {{ store.notice()?.text }}
+  </p>
+
+  <tr-load-state [state]="store.state()" (retry)="store.load()">
+    @if (count() > 0) {
+      <div class="flex flex-col gap-1">
+        <label for="dash-trips-search" class="sr-only">Buscar viajes</label>
+        <input
+          z-input
+          id="dash-trips-search"
+          type="search"
+          placeholder="Buscar viajes"
+          [value]="query()"
+          (input)="query.set($any($event.target).value)"
+        />
+      </div>
+    }
+    @if (filtered().length) {
+      <ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        @for (trip of filtered(); track trip.id) {
+          <li>
+            <tr-trip-card
+              [trip]="trip"
+              (duplicate)="store.duplicate($event.id)"
+              (remove)="askRemove($event)"
+            />
+          </li>
+        }
+      </ul>
+    } @else {
+      <z-empty
+        [zTitle]="count() > 0 ? 'Sin coincidencias' : 'Empieza tu primer viaje'"
+        zDescription="Define título, fechas, integrantes y presupuesto estimado para abrir el Planificador."
+      />
+      <div class="flex justify-center">
+        <a z-button [routerLink]="newTrip">+ Nuevo viaje</a>
+      </div>
+    }
+  </tr-load-state>
+</div>
+
+<tr-confirm-dialog
+  [(visible)]="confirmOpen"
+  title="¿Eliminar este viaje?"
+  [description]="confirmText()"
+  confirmLabel="Eliminar viaje"
+  [destructive]="true"
+  (confirmed)="remove()"
+/>

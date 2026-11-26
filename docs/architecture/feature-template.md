@@ -22,6 +22,7 @@ src/app/features/<feature>/
     <tecnologia>/<adaptador>.ts
     <tecnologia>/<adaptador>.spec.ts   # pasa el test de contrato del puerto
   presentation/                # Componentes standalone, stores de UI con Signals. Solo llama a casos de uso.
+                               # Plantilla > 30 líneas o estilos > 20: <nombre>.html / .css con templateUrl / styleUrl (DR-16).
     <vista>.component.ts
     <vista>.store.ts
   testing/                     # Dobles en memoria y tests de contrato. Excluido del build de la app.

@@ -1,0 +1,27 @@
+.f-ink {
+  fill: var(--tr-ink);
+}
+.f-acc {
+  fill: var(--tr-acc);
+}
+.f-gold {
+  fill: var(--tr-gold);
+}
+.f-bg {
+  fill: var(--tr-bg);
+}
+.f-muted {
+  fill: var(--tr-muted);
+}
+.s-ink {
+  stroke: var(--tr-ink);
+}
+.s-acc {
+  stroke: var(--tr-acc);
+}
+.s-gold {
+  stroke: var(--tr-gold);
+}
+.s-bg {
+  stroke: var(--tr-bg);
+}
