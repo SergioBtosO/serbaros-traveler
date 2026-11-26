@@ -5,6 +5,7 @@ import { TransactionRunner } from '@/shared/kernel/application/transaction-runne
 import { CreateTrip } from './application/create-trip.use-case';
 import { CurrentTravelerReader } from './application/current-traveler-reader';
 import { DeleteTrip } from './application/delete-trip.use-case';
+import { DuplicateTrip } from './application/duplicate-trip.use-case';
 import { GetTripQuery } from './application/get-trip.query';
 import { ImportTrip } from './application/import-trip.use-case';
 import { ListTripsQuery } from './application/list-trips.query';
@@ -37,6 +38,17 @@ export function provideTripsFeature(): EnvironmentProviders {
       useFactory: (r: TripRepository, d: TripDependents, tx: TransactionRunner) =>
         new DeleteTrip(r, d, tx),
       deps: [TripRepository, TripDependents, TransactionRunner],
+    },
+    {
+      provide: DuplicateTrip,
+      useFactory: (
+        r: TripRepository,
+        d: TripDependents,
+        tx: TransactionRunner,
+        ids: IdGenerator,
+        c: Clock,
+      ) => new DuplicateTrip(r, d, tx, ids, c),
+      deps: [TripRepository, TripDependents, TransactionRunner, IdGenerator, Clock],
     },
     {
       provide: ImportTrip,

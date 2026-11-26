@@ -1,6 +1,9 @@
-import type { TripId } from '@/shared/kernel/domain/ids';
+import type { IdGenerator } from '@/shared/kernel/application/id-generator';
+import { newMetadata } from '@/shared/kernel/domain/entity-metadata';
+import type { StopId, TripId } from '@/shared/kernel/domain/ids';
+import type { Instant } from '@/shared/kernel/domain/time';
 import { routeDistanceKm, routeNights } from '../domain/route-metrics';
-import { agendaRoute, validateTripPlan, type TripPlan } from '../domain/trip-plan';
+import { agendaRoute, copyTripPlan, validateTripPlan, type TripPlan } from '../domain/trip-plan';
 import type { TripPlanRepository } from './trip-plan-repository';
 
 /**
@@ -12,6 +15,31 @@ export class RemoveTripPlan {
 
   execute(tripId: TripId): Promise<void> {
     return this.plans.delete(tripId);
+  }
+}
+
+/**
+ * Comando interno CopyTripPlan: la parte de planning de DuplicateTrip (trips), dentro de su
+ * transacción. Copia el plan con rutas y paradas nuevas (C7) y devuelve el mapa de paradas para que
+ * trips remapee el itinerario de los integrantes. Un viaje sin plan devuelve un mapa vacío.
+ */
+export class CopyTripPlan {
+  constructor(
+    private readonly plans: TripPlanRepository,
+    private readonly ids: IdGenerator,
+  ) {}
+
+  async execute(from: TripId, to: TripId, at: Instant): Promise<ReadonlyMap<StopId, StopId>> {
+    const original = await this.plans.get(from);
+    if (!original) return new Map();
+    const copied = copyTripPlan(original, {
+      tripId: to,
+      meta: newMetadata(at),
+      newId: () => this.ids.next(),
+    });
+    if (!copied.ok) throw new InvalidTripPlanError(copied.error.code);
+    await this.plans.save(copied.value.plan);
+    return copied.value.stopIdMap;
   }
 }
 

@@ -1,6 +1,9 @@
 import { InMemoryTripPlanRepository } from '../testing/in-memory-trip-plan-repository';
 import { planTripId, samplePlan } from '../testing/trip-plan-fixtures';
+import type { Instant } from '@/shared/kernel/domain/time';
+import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-generator';
 import {
+  CopyTripPlan,
   GetPlanSummariesQuery,
   ImportTripPlan,
   InvalidTripPlanError,
@@ -19,6 +22,38 @@ describe('GetPlanSummariesQuery', () => {
     // Tokio → Kioto (~370 km) → Seúl (~820 km), redondeado.
     expect(summary!.distanceKm).toBeGreaterThan(1000);
     expect(summary!.distanceKm).toBeLessThan(1400);
+  });
+});
+
+describe('CopyTripPlan', () => {
+  const AT = '2026-11-26T09:00:00.000Z' as Instant;
+
+  it('copia el plan con rutas y paradas nuevas y devuelve el mapa de paradas (C7)', async () => {
+    const original = samplePlan(1);
+    const plans = new InMemoryTripPlanRepository([original]);
+    const map = await new CopyTripPlan(plans, new SequentialIdGenerator()).execute(
+      planTripId(1),
+      planTripId(2),
+      AT,
+    );
+    const copy = await plans.get(planTripId(2));
+    expect(copy?.meta).toEqual({ createdAt: AT, updatedAt: AT, version: 1 });
+    expect(copy?.routes[0]?.id).not.toBe(original.routes[0]?.id);
+    const originalStops = original.routes[0]!.stops.map((s) => s.id);
+    expect([...map.keys()]).toEqual(originalStops);
+    expect(copy?.routes[0]?.stops.map((s) => s.id)).toEqual(originalStops.map((id) => map.get(id)));
+    expect(copy?.paintedCountries).toEqual(original.paintedCountries);
+  });
+
+  it('un viaje sin plan devuelve un mapa vacío y no crea nada', async () => {
+    const plans = new InMemoryTripPlanRepository();
+    const map = await new CopyTripPlan(plans, new SequentialIdGenerator()).execute(
+      planTripId(1),
+      planTripId(2),
+      AT,
+    );
+    expect(map.size).toBe(0);
+    expect(await plans.get(planTripId(2))).toBeNull();
   });
 });
 

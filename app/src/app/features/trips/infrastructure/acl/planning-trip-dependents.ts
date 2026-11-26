@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
-import { RemoveTripPlan } from '@/features/planning/public-api';
-import type { TripId } from '@/shared/kernel/domain/ids';
+import { CopyTripPlan, RemoveTripPlan } from '@/features/planning/public-api';
+import type { StopId, TripId } from '@/shared/kernel/domain/ids';
+import type { Instant } from '@/shared/kernel/domain/time';
 import { TripDependents } from '../../application/trip-dependents';
 
 /**
@@ -10,6 +11,11 @@ import { TripDependents } from '../../application/trip-dependents';
 @Injectable()
 export class PlanningTripDependents extends TripDependents {
   private readonly removePlan = inject(RemoveTripPlan);
+  private readonly copyPlan = inject(CopyTripPlan);
+
+  copy(from: TripId, to: TripId, at: Instant): Promise<ReadonlyMap<StopId, StopId>> {
+    return this.copyPlan.execute(from, to, at);
+  }
 
   remove(tripId: TripId): Promise<void> {
     return this.removePlan.execute(tripId);

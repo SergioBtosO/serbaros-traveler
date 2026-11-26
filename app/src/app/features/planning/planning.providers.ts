@@ -1,6 +1,8 @@
 import { type EnvironmentProviders, makeEnvironmentProviders } from '@angular/core';
+import { IdGenerator } from '@/shared/kernel/application/id-generator';
 import { TripPlanRepository } from './application/trip-plan-repository';
 import {
+  CopyTripPlan,
   GetPlanSummariesQuery,
   ImportTripPlan,
   RemoveTripPlan,
@@ -18,6 +20,11 @@ export function providePlanningFeature(): EnvironmentProviders {
       provide: RemoveTripPlan,
       useFactory: (r: TripPlanRepository) => new RemoveTripPlan(r),
       deps: [TripPlanRepository],
+    },
+    {
+      provide: CopyTripPlan,
+      useFactory: (r: TripPlanRepository, ids: IdGenerator) => new CopyTripPlan(r, ids),
+      deps: [TripPlanRepository, IdGenerator],
     },
     {
       provide: ImportTripPlan,
