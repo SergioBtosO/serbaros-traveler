@@ -54,6 +54,19 @@ export class DashboardStore {
     }
   }
 
+  /**
+   * Recarga sin pasar por `loading`: la lista no se desmonta y el foco no se pierde (O5). Si falla,
+   * pasa a `error` como `load`. Para refrescar tras cerrar el modal M02 o tras una acción.
+   */
+  async refresh(): Promise<void> {
+    if (this._state() !== 'ready') return this.load();
+    try {
+      this._view.set(await this.query.execute());
+    } catch {
+      this._state.set('error');
+    }
+  }
+
   /** «Duplicar viaje»: como el legacy, avisa «Viaje duplicado» y recarga. */
   async duplicate(tripId: string): Promise<void> {
     await this.afterAction(await this.duplicateTrip.execute(tripId), () => 'Viaje duplicado');
@@ -73,6 +86,6 @@ export class DashboardStore {
         ? { text: success(outcome.title), error: false }
         : { text: actionError(outcome.code), error: true },
     );
-    await this.load();
+    await this.refresh();
   }
 }

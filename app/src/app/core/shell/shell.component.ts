@@ -89,6 +89,7 @@ export default class ShellComponent implements OnInit {
   private readonly headingEl = viewChild.required<ElementRef<HTMLElement>>('headingEl');
   private readonly mainEl = viewChild.required<ElementRef<HTMLElement>>('main');
   private navigations = 0;
+  private lastPage: string | null = null;
 
   constructor() {
     this.updateHeading();
@@ -103,7 +104,14 @@ export default class ShellComponent implements OnInit {
         // En móvil el menú es un cajón: se cierra al completar cada navegación.
         this.sidebar().sidebarService.setOpenMobile(false);
         // Tras navegar (no en la carga inicial), el foco va al título para lectores de pantalla.
-        if (++this.navigations > 1) queueMicrotask(() => this.headingEl().nativeElement.focus());
+        // Si solo cambió el outlet `modal` (abrir o cerrar M02), la página es la misma: el foco lo
+        // lleva el diálogo y vuelve a quien lo abrió (O5).
+        const page = this.primaryPage();
+        const samePage = page === this.lastPage;
+        this.lastPage = page;
+        if (++this.navigations > 1 && !samePage) {
+          queueMicrotask(() => this.headingEl().nativeElement.focus());
+        }
       });
   }
 
@@ -114,6 +122,13 @@ export default class ShellComponent implements OnInit {
   protected skipToContent(event: Event): void {
     event.preventDefault();
     this.mainEl().nativeElement.focus();
+  }
+
+  /** URL de la página principal, sin outlets secundarios (el modal). */
+  private primaryPage(): string {
+    const tree = this.router.parseUrl(this.router.url);
+    const primary = tree.root.children['primary'];
+    return `${primary?.toString() ?? ''}?${new URLSearchParams(tree.queryParams).toString()}`;
   }
 
   private updateHeading(): void {

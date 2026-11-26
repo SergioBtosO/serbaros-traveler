@@ -106,10 +106,12 @@ describe('DashboardStore (m8)', () => {
     const catalog = new RecordingCatalog();
     let loads = 0;
     const store = setup({ list: async () => (loads++, []) }, 'Ana', catalog);
+    await store.load();
     await store.duplicate('t1');
     expect(catalog.calls).toEqual(['duplicate:t1']);
     expect(store.notice()).toEqual({ text: 'Viaje duplicado', error: false });
-    expect(loads).toBe(1);
+    expect(loads).toBe(2);
+    expect(store.state()).toBe('ready');
   });
 
   it('eliminar avisa con el título y un error se muestra con su texto', async () => {

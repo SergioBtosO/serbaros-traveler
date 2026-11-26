@@ -119,7 +119,7 @@ export class TripsPage implements OnInit {
   );
 
   constructor() {
-    reloadOnNavigation(() => this.store.load());
+    reloadOnNavigation(() => this.store.refresh());
   }
 
   ngOnInit(): void {

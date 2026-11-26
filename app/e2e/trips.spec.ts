@@ -95,8 +95,16 @@ test('editar, duplicar y eliminar desde la tarjeta (D-21: confirmar al borrar)',
   await createTrip(page, 'Japón');
   await page.goto('/viajes');
 
+  // O5: al cerrar M02 sin guardar, el foco vuelve al botón que lo abrió (no al título de la página).
+  const editButton = card(page, 'Japón').getByRole('button', { name: 'Editar viaje Japón' });
+  await editButton.click();
+  await expect(modal(page).getByRole('heading', { name: 'Editar tu viaje' })).toBeVisible();
+  await modal(page).getByRole('button', { name: 'Cancelar' }).click();
+  await expect(modal(page)).toHaveCount(0);
+  await expect(editButton).toBeFocused();
+
   // Editar: el modal se abre sobre Mis viajes y la tarjeta se actualiza al guardar.
-  await card(page, 'Japón').getByRole('button', { name: 'Editar viaje Japón' }).click();
+  await editButton.click();
   await expect(modal(page).getByRole('heading', { name: 'Editar tu viaje' })).toBeVisible();
   await expect(modal(page).getByLabel('Título del viaje')).toHaveValue('Japón');
   await modal(page).getByLabel('Título del viaje').fill('Japón y Corea');
@@ -125,6 +133,10 @@ test('editar, duplicar y eliminar desde la tarjeta (D-21: confirmar al borrar)',
   await expect(confirm).toContainText('No se puede deshacer');
   await confirm.getByRole('button', { name: 'Cancelar' }).click();
   await expect(card(page, 'Japón y Corea (Copia)')).toBeVisible();
+  // O5: al cancelar la confirmación, el foco vuelve al botón «Eliminar viaje».
+  await expect(
+    copy.getByRole('button', { name: 'Eliminar viaje Japón y Corea (Copia)' }),
+  ).toBeFocused();
 
   await copy.getByRole('button', { name: 'Eliminar viaje Japón y Corea (Copia)' }).click();
   await page.getByTestId('confirm-dialog-ok').click();

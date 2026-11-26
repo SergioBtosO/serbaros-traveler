@@ -158,7 +158,7 @@ export class HomePage implements OnInit {
     const nav = router.currentNavigation() ?? router.lastSuccessfulNavigation();
     const navState = nav?.extras.state as { welcomed?: boolean } | undefined;
     if (navState?.welcomed) this.welcomeNotice.set(true);
-    reloadOnNavigation(() => this.store.load());
+    reloadOnNavigation(() => this.store.refresh());
   }
 
   ngOnInit(): void {
