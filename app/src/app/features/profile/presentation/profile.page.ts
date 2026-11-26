@@ -1,5 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { ZardAvatarComponent } from '@/shared/components/avatar';
 import { ZardButtonComponent } from '@/shared/components/button';
 import { ZardCardImports } from '@/shared/components/card';
@@ -12,8 +13,8 @@ import { SignOutDialogComponent } from './sign-out-dialog.component';
 import { ThemeStore } from './theme.store';
 
 /**
- * Perfil (P07, TV1-018): nombre, apariencia y sesión. Pendiente de S03: los KPI del Viajero (RN-69,
- * necesitan viajes), el respaldo JSON (data-portability) y «Borrar todos los datos» (F-Q11).
+ * Perfil (P07, TV1-018): nombre, apariencia, respaldo y sesión. El respaldo JSON y «Borrar todos los
+ * datos» (D-26) viven en `/respaldo` (data-portability). Pendiente: los KPI del Viajero (RN-69).
  */
 @Component({
   selector: 'tr-profile-page',
@@ -22,6 +23,7 @@ import { ThemeStore } from './theme.store';
     ZardAvatarComponent,
     ZardButtonComponent,
     ZardInputComponent,
+    RouterLink,
     SignOutDialogComponent,
     ...ZardCardImports,
   ],
@@ -104,6 +106,20 @@ import { ThemeStore } from './theme.store';
                 </button>
               }
             </div>
+          </z-card-content>
+        </z-card>
+
+        <z-card>
+          <z-card-header>
+            <h3 data-slot="card-title" class="font-heading text-base/snug font-medium">
+              Respaldo y datos
+            </h3>
+          </z-card-header>
+          <z-card-content class="flex flex-col items-start gap-2">
+            <a z-button zType="outline" routerLink="/respaldo">Exportar, importar o borrar datos</a>
+            <p class="text-muted-foreground text-sm">
+              Descarga un respaldo, carga uno o borra los datos de este navegador.
+            </p>
           </z-card-content>
         </z-card>
 
