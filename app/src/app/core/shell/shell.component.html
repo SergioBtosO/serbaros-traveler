@@ -50,12 +50,6 @@
         </z-sidebar-group-content>
       </z-sidebar-group>
     </z-sidebar-content>
-    <z-sidebar-footer class="group-data-[collapsible=icon]:hidden">
-      <div class="text-muted-foreground flex flex-col gap-1 px-2 py-2 text-xs">
-        <tr-brand-logo variant="full" [height]="36" decorative />
-        <span>© 2026 Serbaros Developing Technology</span>
-      </div>
-    </z-sidebar-footer>
   </z-sidebar>
 
   <div z-sidebar-inset class="flex min-h-dvh flex-col">
@@ -68,8 +62,14 @@
         class="border-border/80 bg-card/70 hover:bg-muted size-10 rounded-xl border"
         aria-label="Mostrar u ocultar el menú"
       ></button>
-      <a routerLink="/" class="flex items-center md:hidden" aria-label="Traveler, ir al inicio">
-        <tr-brand-logo variant="compact" [height]="46" decorative />
+      <!-- En móvil el logo va siempre replegado (símbolo T) para que la cabecera quepa en una fila. -->
+      <a
+        routerLink="/"
+        class="flex size-10 items-center justify-center md:hidden"
+        aria-label="Traveler, ir al inicio"
+        data-testid="header-home-link"
+      >
+        <tr-brand-logo variant="mark-small" [height]="32" decorative />
       </a>
       <h1
         #headingEl

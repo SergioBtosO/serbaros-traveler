@@ -65,6 +65,7 @@ test('sin Viajero se muestra la portada, sin violaciones de CSP ni errores', asy
 
 test('onboarding: valida el nombre, crea el perfil y lo conserva al recargar (J01)', async ({
   page,
+  isMobile,
 }) => {
   const problems = await watch(page);
   await page.goto('/bienvenida');
@@ -77,14 +78,17 @@ test('onboarding: valida el nombre, crea el perfil y lo conserva al recargar (J0
   await expect(page.getByTestId('welcome-notice')).toContainText(
     'Hola, Viajera E2E. Crea tu primer viaje cuando quieras.',
   );
-  // Logo compacto en la cabecera (móvil) o en el menú lateral (escritorio), enlazado al inicio.
-  await expect(
-    page
-      .getByRole('link', { name: 'Traveler, ir al inicio' })
-      .filter({ visible: true })
-      .first()
-      .locator('svg'),
-  ).toBeVisible();
+  // Logo enlazado al inicio: en móvil, el símbolo T de la cabecera; en escritorio, el del menú lateral.
+  if (isMobile) {
+    await expect(page.getByTestId('header-home-link').locator('svg')).toBeVisible();
+  } else {
+    await expect(
+      page
+        .getByRole('link', { name: 'Traveler, ir al inicio' })
+        .locator('svg')
+        .filter({ visible: true }),
+    ).toHaveCount(1);
+  }
   await expect(page.getByText('Aún no tienes viajes creados.')).toBeVisible();
 
   await page.reload();
@@ -248,4 +252,51 @@ test('no se escriben cookies (el sidebar de Zard ni el perfil)', async ({
   await startAs(page, 'Viajera E2E');
   if (!isMobile) await page.getByRole('button', { name: 'Mostrar u ocultar el menú' }).click();
   expect(await context.cookies()).toEqual([]);
+});
+
+test('móvil: la cabecera cabe en una fila y la navegación va por la barra inferior', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'Cabecera y barra inferior de móvil.');
+  await startAs(page, 'Viajera E2E');
+  const header = page.locator('header').first();
+  // Controles de la primera fila: menú, logo T, campana, tema y menú del Viajero, a la misma altura.
+  const controls = [
+    page.getByRole('button', { name: 'Mostrar u ocultar el menú' }),
+    page.getByTestId('header-home-link'),
+    page.getByTestId('notification-bell'),
+    page.getByRole('button', { name: /Cambiar a tema/ }),
+    page.getByRole('button', { name: 'Menú del Viajero' }),
+  ];
+  const tops = [];
+  for (const control of controls) {
+    const box = await control.boundingBox();
+    expect(box, 'control visible').not.toBeNull();
+    tops.push(Math.round(box!.y));
+  }
+  expect(new Set(tops).size, `alturas: ${tops.join(', ')}`).toBe(1);
+  // Fila de controles más fila del título (m6): no más de 120 px.
+  expect((await header.boundingBox())!.height).toBeLessThanOrEqual(120);
+  // Sin desbordamiento horizontal.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+
+  // La barra inferior lleva a cada sección y marca la activa.
+  const bottom = page.getByRole('navigation', { name: 'Navegación inferior' });
+  await expect(bottom).toBeVisible();
+  for (const [link, heading] of [
+    ['Viajes', 'Mis viajes'],
+    ['Notificaciones', 'Notificaciones'],
+    ['Perfil', 'Mi perfil'],
+    ['Inicio', 'Inicio'],
+  ]) {
+    await bottom.getByRole('link', { name: link, exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
+    await expect(bottom.getByRole('link', { name: link, exact: true })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  }
 });
