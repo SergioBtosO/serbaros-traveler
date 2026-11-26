@@ -191,4 +191,21 @@ describe('App: rutas y shell', () => {
     expect(collapsed?.getAttribute('viewBox')).toBe('0 3 76 62');
     expect(collapsed?.getAttribute('height')).toBe('26');
   });
+
+  it('RN-65: renombrar el Viajero en /perfil actualiza al integrante enlazado en sus viajes', async () => {
+    const base = sampleTrip(1);
+    const trip = {
+      ...base,
+      members: [{ ...base.members[0], travelerProfileId: SAMPLE_PROFILE.id }],
+    };
+    const trips = new InMemoryTripRepository([trip]);
+    const { go } = await boot(SAMPLE_PROFILE, trips);
+    const root = await go('/perfil');
+    const input = root.querySelector<HTMLInputElement>('#profile-name')!;
+    input.value = 'Nombre Nuevo';
+    input.dispatchEvent(new Event('input'));
+    root.querySelector<HTMLFormElement>('form')!.dispatchEvent(new Event('submit'));
+    await new Promise((resolve) => setTimeout(resolve));
+    expect((await trips.get(trip.id))?.members[0].name).toBe('Nombre Nuevo');
+  });
 });

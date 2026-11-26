@@ -14,3 +14,4 @@ export { COPY_SUFFIX, DuplicateTrip } from './application/duplicate-trip.use-cas
 export { GetTripQuery } from './application/get-trip.query';
 export { ImportTrip, InvalidTripError } from './application/import-trip.use-case';
 export { ListTripsQuery } from './application/list-trips.query';
+export { RenameLinkedMembers } from './application/rename-linked-members.use-case';

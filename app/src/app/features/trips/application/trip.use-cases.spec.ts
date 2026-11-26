@@ -15,6 +15,7 @@ import { CreateTrip } from './create-trip.use-case';
 import { DeleteTrip } from './delete-trip.use-case';
 import { GetTripQuery } from './get-trip.query';
 import { ListTripsQuery } from './list-trips.query';
+import { RenameLinkedMembers } from './rename-linked-members.use-case';
 import { UpdateTripDefinition } from './update-trip-definition.use-case';
 
 const errorCode = (result: { ok: boolean; error?: { code: string } }) =>
@@ -190,5 +191,26 @@ describe('ListTripsQuery y GetTripQuery', () => {
     ]);
     expect(await new GetTripQuery(trips).execute(old.id)).toEqual(old);
     expect(await new GetTripQuery(trips).execute(tripId(9))).toBeNull();
+  });
+});
+
+describe('RenameLinkedMembers (RN-65)', () => {
+  it('actualiza los integrantes enlazados, sube versión y omite viajes sin enlace', async () => {
+    const base = sampleTrip(1);
+    const linked = {
+      ...base,
+      members: [{ ...base.members[0], travelerProfileId: SAMPLE_TRAVELER.id }],
+    };
+    const other = sampleTrip(2);
+    const unlinked = { ...other, members: [] };
+    const trips = new InMemoryTripRepository([linked, unlinked]);
+    const clock = new FixedClock('2026-11-27T10:00:00.000Z');
+
+    await new RenameLinkedMembers(trips, clock).execute(SAMPLE_TRAVELER.id, '  Viajera Nueva ');
+
+    const saved = await trips.get(linked.id);
+    expect(saved?.members[0].name).toBe('Viajera Nueva');
+    expect(saved?.meta).toMatchObject({ version: 2, updatedAt: '2026-11-27T10:00:00.000Z' });
+    expect(await trips.get(unlinked.id)).toEqual(unlinked);
   });
 });

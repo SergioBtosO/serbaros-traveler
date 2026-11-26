@@ -1,5 +1,8 @@
+import { ConcurrencyConflictError } from '@/shared/kernel/application/concurrency-conflict';
+import type { TransactionRunner } from '@/shared/kernel/application/transaction-runner';
 import { FixedClock } from '@/shared/kernel/testing/fixed-clock';
 import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-generator';
+import { LinkedMemberRenamer } from './linked-member-renamer';
 import { InMemoryTravelerProfileRepository } from '../testing/in-memory-traveler-profile-repository';
 import { SAMPLE_PROFILE } from '../testing/traveler-profile-repository.contract';
 import { GetProfileQuery } from './get-profile.query';
@@ -76,6 +79,39 @@ describe('Casos de uso del perfil', () => {
       const repo = new InMemoryTravelerProfileRepository(SAMPLE_PROFILE);
       expect((await new RenameTraveler(repo).execute('  ')).ok).toBe(false);
       expect(repo.profile).toEqual(SAMPLE_PROFILE);
+    });
+
+    it('propaga el nuevo nombre al puerto LinkedMemberRenamer dentro de la transacción', async () => {
+      const repo = new InMemoryTravelerProfileRepository(SAMPLE_PROFILE);
+      const calls: [string, string][] = [];
+      let txRuns = 0;
+      const renamer: LinkedMemberRenamer = {
+        renameForProfile: async (profileId, name) => {
+          calls.push([profileId, name]);
+        },
+      };
+      const tx: TransactionRunner = {
+        run: async (work) => {
+          txRuns++;
+          return work();
+        },
+      };
+      const result = await new RenameTraveler(repo, renamer, tx).execute('  Bea ');
+      expect(result.ok).toBe(true);
+      expect(txRuns).toBe(1);
+      expect(calls).toEqual([[SAMPLE_PROFILE.id, 'Bea']]);
+    });
+
+    it('si un viaje enlazado tiene conflicto optimista, devuelve TRIP_CHANGED_ELSEWHERE', async () => {
+      const repo = new InMemoryTravelerProfileRepository(SAMPLE_PROFILE);
+      const conflictRenamer: LinkedMemberRenamer = {
+        renameForProfile: async () => {
+          throw new ConcurrencyConflictError('Trip', 't1');
+        },
+      };
+      const result = await new RenameTraveler(repo, conflictRenamer).execute('Bea');
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.error.code).toBe('TRIP_CHANGED_ELSEWHERE');
     });
   });
 

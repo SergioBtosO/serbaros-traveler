@@ -15,6 +15,8 @@ export function profileErrorMessage(error: DomainError): string {
       return 'Este navegador no deja guardar datos en el dispositivo (por ejemplo, en modo privado). Prueba en una ventana normal.';
     case 'PROFILE_NOT_PERSISTED':
       return 'No se pudo guardar en este dispositivo. Revisa el espacio disponible o el modo privado del navegador.';
+    case 'TRIP_CHANGED_ELSEWHERE':
+      return 'Uno de tus viajes cambió en otra pestaña mientras se guardaba tu nombre. Vuelve a intentarlo.';
     default:
       return 'No se pudo completar la acción.';
   }
