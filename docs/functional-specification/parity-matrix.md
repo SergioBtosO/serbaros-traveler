@@ -23,10 +23,10 @@
 | `P06` | Notificaciones | `notifications` | S02 (`TV1-019`) | Paridad (política `RN-66/67` sin gateway en V1, C6) | Hecho para trips (S03, TV1-019: `TripsAlertSource` con viajes reales y destino correcto, con E2E); reservas pendientes y bitácora en S05 |
 | `P07` | Perfil | `profile` / `data-portability` | S02 (`TV1-018`), S03 | Cambio `D-11` (`ThemePort`); cerrar sesión con paridad `D-20`; pendiente `F-Q11` | Parcial (S03: acceso a «Respaldo y datos» con exportar, importar, restaurar y borrar todo; KPI del Viajero pendientes) |
 | `P08` | Planificador · Resumen | `planning` / `trips` | S04 (`TV1-028/029`) | Paridad (preparación 0/3, cuenta regresiva, bitácora) | Pendiente |
-| `P09` | Planificador · Definición | `trips` | S03 (`TV1-020`) | Paridad (`MemberFieldsConfig`, `ADR-007`) | Pendiente |
+| `P09` | Planificador · Definición | `trips` | S03 (`TV1-020`) | Paridad (`MemberFieldsConfig`, `ADR-007`) | Parcial (S03, TV1-020: `MemberFieldsConfig` y definición en el dominio; pantalla del Planificador en S04) |
 | `P10` | Planificador · Rutas | `planning` | S04 (`TV1-028`) | Paridad (≤3 rutas, `agendaRouteId` / `editingRouteId`, C2) | Pendiente |
-| `P11` | Planificador · Integrantes | `trips` | S03 (`TV1-020`) | Cambio `D-16` (estado `baja`) + `StopId` (C11) | Pendiente |
-| `P12` | Planificador · Grupos | `trips` | S03 (`TV1-020`) | Paridad (`AutoOriginGroups` + `Group` personalizado) | Pendiente |
+| `P11` | Planificador · Integrantes | `trips` | S03 (`TV1-020`) | Cambio `D-16` (estado `baja`) + `StopId` (C11) | Parcial (S03, TV1-020: integrantes con estado `baja` (D-16) e itinerario por `StopId` (C11) en el dominio; pantalla en S04) |
+| `P12` | Planificador · Grupos | `trips` | S03 (`TV1-020`) | Paridad (`AutoOriginGroups` + `Group` personalizado) | Parcial (S03, TV1-020: `Group` y `AutoOriginGroups` en el dominio; pantalla en S04) |
 | `P13` | Planificador · Presupuesto | `planning` | S04 (`TV1-030`) | Cambios `D-01`, `D-02`, `D-13`, `D-17` (casos `PRE-01..04`) | Pendiente |
 | `P14` | Mapa del Planificador | `planning` (`presentation/map`) | S04 (`TV1-025..027`) | Cambio `D-10` / `ADR-004` (solo D3 encapsulado, sin CDN) | Pendiente |
 | `P15` | Reservas · Puerta de aprobación | `bookings` | S05 (`TV1-031`) | Paridad (pendiente `F-Q1`: exigir 3/3) | Pendiente |
@@ -52,12 +52,12 @@
 |---|---|---|---|---|---|
 | `M01` | Confirmación "Limpiar todo el mapa" | `planning` | S04 | Paridad (`ZardAlertDialog`) | Pendiente |
 | `M02` | Define tu viaje / Editar tu viaje | `trips` | S02/S03 | Paridad + cambio `D-25` (moneda base siempre editable, con aviso); modal enlazable en el outlet `modal` | Parcial (S03, TV1-021: título, fechas, mín./máx., moneda y meta; pendientes la portada con `FileStorage` y los integrantes del borrador) |
-| `M03` | Datos del integrante | `trips` | S03 | Paridad + `PersonalData` opcional (`D-07`) + `StopId` (`C11`) | Pendiente |
+| `M03` | Datos del integrante | `trips` | S03 | Paridad + `PersonalData` opcional (`D-07`) + `StopId` (`C11`) | Parcial (S03: `Member` con `PersonalData` opcional (D-07) en el dominio; formulario en S04) |
 | `M04` | Reserva / gasto | `bookings` / `finance` | S05/S06 | Paridad (`BookingItem` único, C3; `SafeUrl` `ADR-016`) | Pendiente |
 | `M05` | Registrar pago | `finance` | S06 | Cambio `D-13` (pre-rellenado exacto `R7`; comprobante `ADR-017`) | Pendiente |
 | `M06` | Aportar al fondo común | `finance` | S06 | Paridad (`Money > 0`) | Pendiente |
-| `M07` | Nuevo / editar grupo | `trips` | S03 | Paridad | Pendiente |
-| `M08` | Origen | `trips` / `planning` | S03/S04 | Paridad + `StopId` (`C11`) | Pendiente |
+| `M07` | Nuevo / editar grupo | `trips` | S03 | Paridad | Parcial (S03: `Group` con fusión por conjunto igual (RN-19) en el dominio; formulario en S04) |
+| `M08` | Origen | `trips` / `planning` | S03/S04 | Paridad + `StopId` (`C11`) | Parcial (S03: `Origin` en el dominio; formulario en S04) |
 | `M09` | Nueva actividad del día | `agenda` | S05 | Paridad | Pendiente |
 | `M10` | Calificar y reseñar | `agenda` | S05 | Paridad + foto en `FileStorage` (`ADR-017`) | Pendiente |
 | `M11` | Lightbox de foto | `agenda` | S05 | Paridad (dialog + `blob:` `ADR-016/017`) | Pendiente |
@@ -70,16 +70,16 @@
 | Rango / ID | Resumen de regla | Contexto | Sprint | Tratamiento | Estado |
 |---|---|---|---|---|---|
 | `RN-01`–`RN-03` | Título obligatorio, `start ≤ end`, min/max integrantes (auto-sube max) | `trips` | S03 | Paridad (mensaje del legacy «La fecha de regreso no puede ser anterior al inicio»; tope 99) | Hecho (S03: `createTripDefinition`/`addMember` en TV1-020; validados en M02 y E2E en TV1-021) |
-| `RN-04` | Monedas `EUR`, `USD`, `COP` con tasas fijas | `shared/kernel` | S03/S04/S06 | Cambio `D-13` / `ADR-018` (`Money` escala 2, half-even, tarifas en moneda escrita, 2 dec. EUR/USD y 0 COP) | Pendiente |
+| `RN-04` | Monedas `EUR`, `USD`, `COP` con tasas fijas | `shared/kernel` | S03/S04/S06 | Cambio `D-13` / `ADR-018` (`Money` escala 2, half-even, tarifas en moneda escrita, 2 dec. EUR/USD y 0 COP) | Parcial (S03: `Currency` y `Money` en unidades menores en el kernel (D-13, ADR-018); conversión y tasas en S04/S06) |
 | `RN-05` | Bloqueo de moneda base en "borrador" | `trips` | S03 | Cambio aprobado `D-25` (se puede cambiar siempre, con recálculo y aviso; la meta conserva su moneda) | Hecho (S03: `UpdateTripDefinition` devuelve `baseCurrencyChanged`, M02 avisa y hay E2E) |
 | `RN-06` | Meta de presupuesto por persona o grupo | `trips` / `planning` | S04 | Cambio `D-01` (meta de grupo usa `HeadcountPolicy`, no `membersMax`; caso `PRE-03`) | Pendiente |
-| `RN-07` | Portada JPEG 1280×800 máx., calidad 0,8 | `trips` / `kernel` | S03 | Corregido `ADR-017` (`Blob` en `FileStorage`, límite de entrada, sin borrado silencioso) | Pendiente |
+| `RN-07` | Portada JPEG 1280×800 máx., calidad 0,8 | `trips` / `kernel` | S03 | Corregido `ADR-017` (`Blob` en `FileStorage`, límite de entrada, sin borrado silencioso) | Parcial (S03: las portadas legacy se conservan en `legacyPayloads`, sin borrado silencioso; `FileStorage` con Blob pendiente, ADR-017) |
 | `RN-08`–`RN-09` | Estado temporal y preparación 0/3 indicativa | `planning` / `trips` | S04 | Paridad | Pendiente |
-| `RN-10` | Bitácora máx. 50 entradas; borrar sin confirmar | `trips` | S03 | Paridad de límite (sin PII `ADR-007`); cambio aprobado `D-21` (confirmar al borrar) | Pendiente |
-| `RN-11` | `MemberFieldsConfig` obligatorio/opcional | `trips` | S03 | Paridad + `D-07` (`PersonalData` opcional por defecto) | Pendiente |
-| `RN-12` | Texto "Solo el Líder ve estos datos" sin control | `trips` | S02/S03 | Cambio aprobado `D-23` (texto honesto sin roles en V1) | Pendiente |
-| `RN-13`–`RN-19` | Roles, paleta 8 colores, orígenes únicos, convertir parada, presencia, grupos | `trips` / `planning` | S03/S04 | Paridad (`StopId` sustituye a nombre de parada en `C11`) | Pendiente |
-| `RN-20` | Eliminar integrante sin confirmar ni limpiar referencias | `trips` | S03/S06 | Cambio `D-16` (estado `baja`, conserva historial/saldo, sin nuevas asignaciones; caso `LIM-01`) | Pendiente |
+| `RN-10` | Bitácora máx. 50 entradas; borrar sin confirmar | `trips` | S03 | Paridad de límite (sin PII `ADR-007`); cambio aprobado `D-21` (confirmar al borrar) | Parcial (S03: la bitácora legacy se conserva en `legacyPayloads`; su modelo y la confirmación al borrar (D-21) llegan con su pantalla) |
+| `RN-11` | `MemberFieldsConfig` obligatorio/opcional | `trips` | S03 | Paridad + `D-07` (`PersonalData` opcional por defecto) | Parcial (S03: `MemberFieldsConfig` en el dominio con `PersonalData` opcional (D-07); pantalla en S04) |
+| `RN-12` | Texto "Solo el Líder ve estos datos" sin control | `trips` | S02/S03 | Cambio aprobado `D-23` (texto honesto sin roles en V1) | Pendiente (D-23: el texto honesto se aplica con la pantalla de configuración de integrantes en S04) |
+| `RN-13`–`RN-19` | Roles, paleta 8 colores, orígenes únicos, convertir parada, presencia, grupos | `trips` / `planning` | S03/S04 | Paridad (`StopId` sustituye a nombre de parada en `C11`) | Parcial (S03: roles, colores, orígenes únicos (RN-15), quitar origen (RN-16) y grupos (RN-19) en el dominio; presencia y convertir parada en S04) |
+| `RN-20` | Eliminar integrante sin confirmar ni limpiar referencias | `trips` | S03/S06 | Cambio `D-16` (estado `baja`, conserva historial/saldo, sin nuevas asignaciones; caso `LIM-01`) | Parcial (S03: baja `D-16` en el dominio, sin nuevas asignaciones; efectos en saldos con S06) |
 | `RN-21` | Migración V30 de orígenes | `data-portability` | S03 | Paridad en ACL `LegacyFormatReader` | Hecho (S03: `migrateV30Origins` en el ACL, con fixture `formato-v30-origenes`) |
 | `RN-22`–`RN-23` | ≤3 rutas (nunca 0), nombre 1–40 chars | `planning` | S04 | Paridad | Pendiente |
 | `RN-24` | Cambiar ruta de agenda: confirma si hay trabajo, `routeApproved=false` | `planning` / `bookings` | S04/S05 | Paridad vía `AgendaRouteChanged` (`ADR-020`); pendiente `F-Q1` | Pendiente |
@@ -105,7 +105,7 @@
 | `RN-62` | Cierre del fondo y devolución proporcional (> 0,5 €) | `finance` | S06 | Cambios `D-04`, `D-13`, `D-15` (mayor resto en céntimos; saldo en vivo evita doble conteo; `FON-01..04`) | Pendiente |
 | `RN-63` | Eliminar gasto, pago o aporte sin confirmar | `bookings` / `finance` | S05/S06 | Cambio aprobado `D-21` (confirmar al borrar) | Pendiente |
 | `RN-64` | Comprobante dataURL sin límite de tamaño ni compresión | `finance` | S06 | Corregido `ADR-017` (`Blob` en `FileStorage` con límite y validación MIME) | Pendiente |
-| `RN-65` | Nombre del perfil ≤60 chars; al renombrar propaga `viajeroId` | `profile` / `trips` | S02/S03 | Paridad | Parcial (S02: validación y renombrado en IndexedDB con `RenameTraveler`; propagación con `LinkedMemberRenamer` en S03) |
+| `RN-65` | Nombre del perfil ≤60 chars; al renombrar propaga `viajeroId` | `profile` / `trips` | S02/S03 | Paridad | Parcial (S02: validación y renombrado; la propagación a las fichas con `LinkedMemberRenamer` se aplaza al inicio de S04, resolución S03 m3) |
 | `RN-66` | Notificaciones pendientes (0–30 días, reservas, sin origen, sin confirmar) y actividad (15/viaje, máx. 30) | `notifications` | S02/S03 | Paridad | Parcial (S02: política pura `NotificationPolicy` con claves `start_`/`pend_`/`nohome_`/`trvpend_`; datos reales con `trips` en S03) |
 | `RN-67` | Abrir Notificaciones marca todas las pendientes como vistas (`seenNotifications`) | `notifications` / `profile` | S02 | Paridad | Hecho (S02: `MarkPendingAsSeen` → ACL `ProfileSeenNotificationsStore` → `MarkNotificationsSeen`) |
 | `RN-68` | Cerrar sesión (solo perfil) / Borrar todo (deja claves v3/v2) | `profile` | S02/S03 | Cerrar sesión: paridad `D-20`. Borrar todo: `D-26` (solo IndexedDB) | Hecho (S03: «Borrar todos los datos» en `/respaldo`, D-26: borra solo IndexedDB con confirmación D-21 y respaldo previo opcional; no toca claves legacy) |
@@ -118,7 +118,7 @@
 
 | Código / Origen | Comportamiento observado en `legacy/index.html` | Tratamiento en Traveler V1 | Sprint | Estado |
 |---|---|---|---|---|
-| `D1c-1` (`ADR-013/017`) | Al llenarse `localStorage`, borra sin aviso portadas > 500 KB (`persistAppStore`) | **NO replicar.** Almacenamiento `Blob` en IndexedDB (`FileStorage`), aviso explícito ante `QuotaExceededError` | S03 | Pendiente |
+| `D1c-1` (`ADR-013/017`) | Al llenarse `localStorage`, borra sin aviso portadas > 500 KB (`persistAppStore`) | **NO replicar.** Almacenamiento `Blob` en IndexedDB (`FileStorage`), aviso explícito ante `QuotaExceededError` | S03 | Parcial (S03: nada se borra en silencio, las portadas legacy quedan en `legacyPayloads` y hay retención de respaldos con aviso (m8); `FileStorage` con Blob y aviso de cuota pendientes) |
 | `D1c-2` (`ADR-014`) | Importar varios viajes reemplaza todos los existentes sin backup previo | **NO replicar.** Vista previa + backup automático previo + copiar con UUID nuevos por defecto (`D-06`) | S03 | Hecho (S03, TV1-024: copia con UUID nuevos por defecto; reemplazar exige confirmación y snapshot previo) |
 | `D1c-3` (`ADR-014`) | Importar un viaje sobrescribe sin confirmar si coincide el título | **NO replicar.** Identidad por `id`/`legacyId`; nunca sobrescribir por título sin elección explícita y backup (`D-06`) | S03 | Hecho (S03, TV1-024: identidad por `id`/`legacyId`; el título solo avisa) |
 | `D1c-4` (`ADR-005/014`) | Export unificado (`trips` v4 + 5 campos del viaje activo) y portadas JPEG 1280×800 | **Sí se lee** en ACL `LegacyFormatReader`; export V1 excluye PII por defecto (`D-07`) | S03 | Hecho (S03: el ACL lee el export unificado; export V1 sin PII por defecto; volcado legacy completo con aviso de PII, D-30) |
@@ -126,7 +126,7 @@
 | `D1c-6` (`ADR-015`) | Nominatim sin throttle 1 req/s, sin caché, sin atribución visible ni kill switch | **Corregido (`D-12`).** `NominatimGeocoder` con cola 1/s, caché 30 días, atribución OSM y `/config/features.json` | S04 | Pendiente |
 | `D1c-7` (`ADR-016`) | `innerHTML`, `escapeHtml` sin `'`, `document.write`, `javascript:` en URLs, CDN sin SRI | **Corregido.** Plantillas Angular + lint `DR-12` + `SafeUrl` + CSP estricta + ruta `/print` | S01–S06 | Parcial (S01: `DR-12` y CSP verificadas por E2E; `DR-12` endurecida en S02; pendientes `SafeUrl` y `/print`) |
 | `D1c-8` (`ADR-007`) | `DEFAULT_USER_BACKUP` y preset Eurotrip con datos reales | **NO portar.** Datos sintéticos; eventual demo solo sintética (`F-Q16`, `T-Q6`) | S03/S04 | Pendiente |
-| `D1c-9` (`ADR-019`) | Duplicar ruta comparte IDs de parada (`C7`); IDs con `Math.random` | **Corregido.** UUID nuevo por `IdGenerator` (`crypto.randomUUID`), conservando `legacyId` | S03/S04 | Pendiente |
+| `D1c-9` (`ADR-019`) | Duplicar ruta comparte IDs de parada (`C7`); IDs con `Math.random` | **Corregido.** UUID nuevo por `IdGenerator` (`crypto.randomUUID`), conservando `legacyId` | S03/S04 | Hecho (S03: IDs UUID por `IdGenerator`, `StopId` nuevos al duplicar (`copyTrip`/`copyTripPlan`, C7) y `LegacyId` aparte) |
 
 ## Cambio aprobado D-30 (S03)
 
