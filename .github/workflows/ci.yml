@@ -80,7 +80,7 @@ jobs:
       - name: Dependencias (lockfile)
         run: npm ci --no-audit --no-fund
 
-      - name: Lint (incluye DR-03, DR-12, DR-13)
+      - name: Lint (incluye DR-03, DR-12, DR-13, DR-16)
         run: npm run lint
 
       - name: Formato (Prettier)

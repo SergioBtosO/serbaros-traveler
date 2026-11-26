@@ -236,6 +236,7 @@ Herramientas: **dependency-cruiser** (reglas y ciclos) más reglas de **ESLint**
 | DR-13 | `localStorage` solo en `profile/infrastructure/theme` y `data-portability/infrastructure/legacy-storage`; `indexedDB` solo en `shared/infrastructure`; `sessionStorage` en ningún sitio. ESLint libera cada global solo en su carpeta. **Dexie (DR-13b, decidido en S02, segunda opinión S01 M3):** el esquema `TravelerDb` vive en `shared/infrastructure/db/` y es el único sitio que declara tablas; los repositorios de cada feature viven en `features/<x>/infrastructure/dexie/` y reciben `TravelerDb` por DI. Dexie no se importa en ningún otro sitio. |
 | DR-14 | La CI verifica `legacy/SHA256SUMS`. |
 | DR-15 | El shell (`core/**` y `src/app/*.ts`) solo importa de cada feature `public-api.ts`, `ui.ts`, `<x>.providers.ts` y `<x>.routes.ts` (DR-15a). `ui.ts` solo reexporta componentes y su estado o guards de UI de su propia `presentation` (DR-15b). El shell no importa Dexie (DR-15c). |
+| DR-16 | En los componentes propios, una plantilla en línea de más de 30 líneas no vacías o unos estilos de más de 20 van en su propio archivo: `templateUrl` (`<nombre>.html`) y `styleUrl` (`<nombre>.css`) junto al `.ts`. Los componentes pequeños pueden seguir en línea, y las dos formas conviven. Quedan fuera el código copiado de Zard, que se actualiza con la CLI, y los componentes de prueba de los `*.spec.ts`. Los `.html` externos pasan DR-12 y las reglas de accesibilidad igual que las plantillas en línea. ESLint lo comprueba con `traveler/inline-template-size`. |
 | testing | Los dobles de `testing/` solo se importan desde `*.spec.ts` u otros archivos de `testing/`. |
 
 ## 10. Estrategia de pruebas por capa
@@ -247,7 +248,7 @@ Herramientas: **dependency-cruiser** (reglas y ciclos) más reglas de **ESLint**
 | infrastructure | Contrato por puerto (la misma batería contra el doble en memoria y contra Dexie con `fake-indexeddb`). ACL legacy con round-trip. Nominatim con HTTP simulado (cola de 1/s, abort, `!ok`) | Fixtures sintéticos sin PII |
 | presentation | TestBed y tests de componente; tests de contrato de `WorldMapRenderer`; teardown del mapa verificado | — |
 | e2e | Playwright: migración desde LocalStorage sembrado, import/restore, offline | — |
-| arquitectura | dependency-cruiser (`.dependency-cruiser.cjs`) + ESLint (`eslint.config.js`) en CI | DR-01, 02, 04–11, 15 y `testing` en dependency-cruiser; DR-03, 12, 13 en ESLint; DR-14 en el job de guardarraíles; `npm run arch:selftest` prueba las reglas con infracciones sembradas. Plantilla: `feature-template.md` |
+| arquitectura | dependency-cruiser (`.dependency-cruiser.cjs`) + ESLint (`eslint.config.js`) en CI | DR-01, 02, 04–11, 15 y `testing` en dependency-cruiser; DR-03, 12, 13 y 16 en ESLint; DR-14 en el job de guardarraíles; `npm run arch:selftest` prueba las reglas con infracciones sembradas. Plantilla: `feature-template.md` |
 
 ## 11. Errores y logging
 

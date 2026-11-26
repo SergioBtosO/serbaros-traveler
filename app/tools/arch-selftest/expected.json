@@ -53,6 +53,7 @@
       "eslint:DR-12",
       "eslint:DR-12"
     ],
+    "src/app/features/alpha/presentation/bad-dr12-external.component.html": ["eslint:DR-12"],
     "src/app/features/alpha/presentation/bad-dr12.component.ts": [
       "eslint:DR-12",
       "eslint:DR-12",
@@ -68,6 +69,7 @@
       "eslint:DR-13"
     ],
     "src/app/features/alpha/presentation/bad-dr15d.ts": ["dc:DR-15d-features-sin-core"],
+    "src/app/features/alpha/presentation/bad-dr16.component.ts": ["eslint:DR-16", "eslint:DR-16"],
     "src/app/features/alpha/presentation/bad-testing.ts": ["dc:testing-fuera-de-produccion"],
     "src/app/features/alpha/presentation/bad-zard-alert-container.ts": [
       "dc:DR-12b-sin-servicio-alert-dialog-de-zard"
