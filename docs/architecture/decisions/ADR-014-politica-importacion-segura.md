@@ -39,3 +39,7 @@ Producción reemplaza todos los viajes al importar un archivo con `trips[]` (sol
 - formatos y versiones soportados (T-Q1);
 - límite de tamaño;
 - export compatible con v4.
+
+## Nota de implementación (S03, 26-nov-2026)
+- **Validación sin zod.** El paso 4 del pipeline («validación de esquema en el ACL, zod en `infrastructure`») se implementa con un validador propio en `data-portability/infrastructure/legacy-format` (`normalize-legacy-trip.ts`), sin dependencias nuevas: zod no está instalado y añadirlo exige un ADR y regenerar el lockfile (ADR-021). Cubre tipos, monedas, fechas, URL `http(s)`, adjuntos por magic bytes y tamaño (D-27), claves inseguras y campos desconocidos, y avisa de todo con códigos estables. Si en el futuro se adopta zod, solo cambia ese adaptador.
+- **Respaldo nativo v5.** Es el modelo v4 normalizado con UUID y una traza `legacy` (`id` original e `idMap`). Por defecto excluye datos personales, localizadores y adjuntos (D-07, D-27).

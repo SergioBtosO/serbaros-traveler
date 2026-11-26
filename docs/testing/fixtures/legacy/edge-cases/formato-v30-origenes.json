@@ -1,0 +1,122 @@
+{
+  "activeTripId": "trip_1805000000000_v30a",
+  "trips": [
+    {
+      "id": "trip_1805000000000_v30a",
+      "createdAt": "2027-03-01T09:00:00.000Z",
+      "updatedAt": "2027-03-02T09:00:00.000Z",
+      "tripMeta": {
+        "title": "Ruta por Austria (formato V30)",
+        "startDate": "2027-08-01",
+        "endDate": "2027-08-08",
+        "membersMin": 2,
+        "membersMax": 6,
+        "baseCurrency": "EUR",
+        "coverImage": "",
+        "estimatedBudget": {
+          "scope": "person",
+          "amount": 900,
+          "currency": "EUR"
+        },
+        "travelers": [
+          {
+            "id": "trv_1805000000000_aa01",
+            "name": "Viajera Ejemplo 1",
+            "role": "Organizador",
+            "status": "confirmed",
+            "color": "#22d3ee",
+            "viajeroId": "vjr_1800900000000_ab12",
+            "livesIn": "",
+            "originCity": ""
+          },
+          {
+            "id": "trv_1805000000000_aa02",
+            "name": "Viajero Ejemplo 2",
+            "role": "Viajero",
+            "status": "confirmed",
+            "color": "#fbbf24",
+            "livesIn": "",
+            "originCity": "Viena"
+          },
+          {
+            "id": "trv_1805000000000_aa03",
+            "name": "Viajera Ejemplo 3",
+            "role": "Pareja",
+            "status": "pending",
+            "color": "#10b981",
+            "livesIn": "",
+            "originCity": "Linz"
+          }
+        ],
+        "memberFieldsConfig": {}
+      },
+      "selectedCountries": {
+        "040": {
+          "color": "#10b981",
+          "category": "wishlist",
+          "nameEs": "Austria",
+          "nameEn": "Austria"
+        }
+      },
+      "pinnedCities": [
+        {
+          "id": "stop_1805000000000_vie01",
+          "name": "Viena",
+          "countryEs": "Austria",
+          "countryEn": "Austria",
+          "lat": 48.2082,
+          "lon": 16.3738,
+          "color": "#10b981",
+          "category": "wishlist",
+          "connectFromPrev": true,
+          "transportFromPrev": "plane",
+          "nights": 0
+        },
+        {
+          "id": "stop_1805000000000_sal01",
+          "name": "Salzburgo",
+          "countryEs": "Austria",
+          "countryEn": "Austria",
+          "lat": 47.8095,
+          "lon": 13.055,
+          "color": "#10b981",
+          "category": "wishlist",
+          "connectFromPrev": true,
+          "transportFromPrev": "train",
+          "nights": 3
+        }
+      ],
+      "booking": {
+        "approved": false,
+        "routeApproved": false,
+        "budgetApproved": false,
+        "membersConfirmed": false,
+        "items": [],
+        "payments": [],
+        "fund": { "closed": false, "contributions": [] },
+        "subgroups": [
+          {
+            "id": "sg_1805000000000_or01",
+            "name": "Desde Graz",
+            "type": "Origen",
+            "originCity": "Graz",
+            "joinCity": "Viena",
+            "leaveCity": "Salzburgo",
+            "arrivalMode": "train",
+            "departureMode": "bus",
+            "memberIds": ["trv_1805000000000_aa01"]
+          },
+          {
+            "id": "sg_1805000000000_pa01",
+            "name": "Pareja Ejemplo",
+            "type": "Pareja",
+            "memberIds": ["trv_1805000000000_aa02", "trv_1805000000000_aa03"]
+          }
+        ],
+        "checklist": []
+      },
+      "agenda": { "entries": [], "meta": {} },
+      "history": []
+    }
+  ]
+}
