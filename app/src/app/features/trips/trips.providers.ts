@@ -2,6 +2,7 @@ import { type EnvironmentProviders, makeEnvironmentProviders } from '@angular/co
 import { Clock } from '@/shared/kernel/application/clock';
 import { IdGenerator } from '@/shared/kernel/application/id-generator';
 import { TransactionRunner } from '@/shared/kernel/application/transaction-runner';
+import { TripScopedDataEraser } from '@/shared/kernel/application/trip-scoped-data-eraser';
 import { CreateTrip } from './application/create-trip.use-case';
 import { CurrentTravelerReader } from './application/current-traveler-reader';
 import { DeleteTrip } from './application/delete-trip.use-case';
@@ -35,9 +36,13 @@ export function provideTripsFeature(): EnvironmentProviders {
     },
     {
       provide: DeleteTrip,
-      useFactory: (r: TripRepository, d: TripDependents, tx: TransactionRunner) =>
-        new DeleteTrip(r, d, tx),
-      deps: [TripRepository, TripDependents, TransactionRunner],
+      useFactory: (
+        r: TripRepository,
+        d: TripDependents,
+        tx: TransactionRunner,
+        e: TripScopedDataEraser,
+      ) => new DeleteTrip(r, d, tx, e),
+      deps: [TripRepository, TripDependents, TransactionRunner, TripScopedDataEraser],
     },
     {
       provide: DuplicateTrip,

@@ -29,8 +29,21 @@ export interface MigrationRecord {
   readonly idMap: Readonly<Record<string, string>>;
 }
 
+/**
+ * Lo que V1 aún no modela de un viaje migrado (reservas, pagos, aportes, subgrupos, checklist, agenda,
+ * bitácora y portada), guardado por viaje (decisión B1, opción A). `payload` es el JSON de
+ * `PendingTripPayload` de data-portability. Se borra en cascada con DeleteTrip (TripScopedDataEraser).
+ */
+export interface LegacyPayloadRecord {
+  readonly tripId: string;
+  readonly payloadVersion: 1;
+  readonly payload: string;
+  readonly createdAt: string;
+}
+
 /** Tablas de Dexie accesibles desde `data-portability` (DR-13c, m11). */
 export abstract class DataPortabilityDbTables {
   abstract readonly backups: Table<BackupRecord, string>;
   abstract readonly migrations: Table<MigrationRecord, string>;
+  abstract readonly legacyPayloads: Table<LegacyPayloadRecord, string>;
 }

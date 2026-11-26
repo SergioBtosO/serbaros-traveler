@@ -3,13 +3,21 @@ import type { LocalStoreEvent } from '@/shared/kernel/application/local-store-st
 import {
   DataPortabilityDbTables,
   type BackupRecord,
+  type LegacyPayloadRecord,
   type MigrationRecord,
 } from './data-portability-tables';
 import { PlanningDbTables, type TripPlanRecord } from './planning-tables';
 import { ProfileDbTables, type ProfileRecord } from './profile-tables';
 import { TripsDbTables, type TripRecord } from './trips-tables';
 
-export type { BackupRecord, MigrationRecord, ProfileRecord, TripPlanRecord, TripRecord };
+export type {
+  BackupRecord,
+  LegacyPayloadRecord,
+  MigrationRecord,
+  ProfileRecord,
+  TripPlanRecord,
+  TripRecord,
+};
 
 /** Nombre de la base IndexedDB de Traveler V1 (ADR-009). */
 export const TRAVELER_DB_NAME = 'serbaros-traveler';
@@ -20,7 +28,7 @@ export const TRAVELER_DB_NAME = 'serbaros-traveler';
  *
  * Versiones (nunca se edita una ya publicada; se añade otra con su `upgrade` y su test):
  * - v1 (S02): `profile`.
- * - v2 (S03, TV1-021): `trips` y `tripPlans` (trips/planning), `backups` y `migrations`
+ * - v2 (S03, TV1-021): `trips` y `tripPlans` (trips/planning), `backups`, `migrations` y `legacyPayloads`
  *   (data-portability, TV1-022/024). Solo añade tablas: no transforma datos de v1.
  *
  * Entre pestañas (O4): si otra pestaña abre una versión más nueva, esta cierra su conexión para no
@@ -37,6 +45,7 @@ export class TravelerDb
   declare readonly tripPlans: Table<TripPlanRecord, string>;
   declare readonly backups: Table<BackupRecord, string>;
   declare readonly migrations: Table<MigrationRecord, string>;
+  declare readonly legacyPayloads: Table<LegacyPayloadRecord, string>;
 
   private readonly lifecycleListeners = new Set<(event: LocalStoreEvent) => void>();
 
@@ -49,6 +58,7 @@ export class TravelerDb
       tripPlans: 'tripId',
       backups: 'id, createdAt, reason',
       migrations: 'id, [sourceKey+checksum], appliedAt',
+      legacyPayloads: 'tripId',
     });
 
     this.on('versionchange', () => {

@@ -87,6 +87,7 @@ Convención: hay un caso de uso por intención. Los comandos devuelven `Promise<
 | `IdGenerator` (kernel) | UUID | `CryptoIdGenerator` (`crypto.randomUUID`) | — |
 | `TransactionRunner` (kernel) | Atomicidad local entre raíces: `run(work)` sobre todas las tablas, con rollback y anidamiento (O2) | `DexieTransactionRunner` | — |
 | `LocalStoreStatus` (kernel) | Avisos `outdated`/`blocked` cuando otra pestaña cambia la versión de IndexedDB (O4) | `DexieLocalStoreStatus` (aviso en el shell, sin recarga automática) | — |
+| `TripScopedDataEraser` (kernel) | Borrar por `tripId` lo que cuelga de un viaje sin dueño en trips ni planning (hoy `legacyPayloads`, datos legacy aún no modelados), dentro de la transacción de `DeleteTrip` | `DexieTripScopedDataEraser` | Se amplía con cada tabla de ese tipo |
 | `DomainEventPublisher` (kernel) | Eventos in-process (ADR-020) | `InProcessEventPublisher` | Outbox (V2.x) |
 | `ActivityRecorder` (kernel) | Bitácora (RN-10, máx. 50) | `DexieActivityLog` | API |
 | `Geocoder` (planning) | Buscar lugares | `CompositeGeocoder` = `PopularCitiesGeocoder` (offline) + `NominatimGeocoder` | Proxy propio (V2) |
@@ -144,7 +145,7 @@ Convención: hay un caso de uso por intención. Los comandos devuelven `Promise<
 
 ## 7. Persistencia y transacciones (Dexie)
 
-- Esquema `TravelerDb` en `shared/infrastructure` (único dueño, ADR-009): `trips`, `tripPlans`, `bookingItems` (índice `[tripId+sourceKey]`, RN-40), `bookingGates`, `agendaEntries`, `experiences` (clave `[tripId+itemKey]`), `payments`, `funds`, `profile`, `files`, `activity`, `backups`, `migrations`, `meta`.
+- Esquema `TravelerDb` en `shared/infrastructure` (único dueño, ADR-009): `trips`, `tripPlans`, `bookingItems` (índice `[tripId+sourceKey]`, RN-40), `bookingGates`, `agendaEntries`, `experiences` (clave `[tripId+itemKey]`), `payments`, `funds`, `profile`, `files`, `activity`, `backups`, `migrations`, `legacyPayloads` (S03, clave `tripId`), `meta`.
 - Cada repositorio mapea registro ↔ entidad mediante un mapper propio. Los registros llevan `schemaVersion` y `version`; las actualizaciones de esquema van en `db.version(n).upgrade()` con tests.
 - `TransactionRunner.run(fn)` envuelve `db.transaction('rw', db.tables, fn)`: todas las tablas, y las transacciones anidadas reutilizan la exterior.
 - Control optimista (O2): `save` exige que lo guardado tenga `meta.version − 1` (o que no exista si es 1). Si no, lanza `ConcurrencyConflictError`, que el caso de uso traduce a un error estable (`TRIP_CHANGED_ELSEWHERE`). Nunca last-write-wins. `RootRecordMeta` (registro) extiende `EntityMetadata` del kernel y solo añade `schemaVersion` y `legacyId`.

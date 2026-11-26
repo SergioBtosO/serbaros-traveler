@@ -28,12 +28,13 @@ function runnerFor(db: TravelerDb) {
 }
 
 describe('TravelerDb · esquema', () => {
-  it('v2 declara profile, trips, tripPlans, backups y migrations con sus índices', async () => {
+  it('v2 declara profile, trips, tripPlans, backups, migrations y legacyPayloads con sus índices', async () => {
     const db = new TravelerDb('schema-v2', options(new IDBFactory()));
     await db.open();
     expect(db.verno).toBe(2);
     expect(db.tables.map((t) => t.name).sort()).toEqual([
       'backups',
+      'legacyPayloads',
       'migrations',
       'profile',
       'tripPlans',

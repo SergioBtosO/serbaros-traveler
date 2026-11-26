@@ -2,6 +2,7 @@ import type { TripId } from '@/shared/kernel/domain/ids';
 import type { LocalDate } from '@/shared/kernel/domain/time';
 import { FixedClock } from '@/shared/kernel/testing/fixed-clock';
 import { ImmediateTransactionRunner } from '@/shared/kernel/testing/immediate-transaction-runner';
+import { RecordingTripScopedDataEraser } from '@/shared/kernel/testing/recording-trip-scoped-data-eraser';
 import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-generator';
 import { InMemoryTripRepository } from '../testing/in-memory-trip-repository';
 import {
@@ -151,12 +152,14 @@ describe('DeleteTrip', () => {
     const trips = new InMemoryTripRepository([sampleTrip(1), sampleTrip(2)]);
     const dependents = new RecordingTripDependents();
     const tx = new ImmediateTransactionRunner();
-    return { trips, dependents, tx, remove: new DeleteTrip(trips, dependents, tx) };
+    const eraser = new RecordingTripScopedDataEraser();
+    return { trips, dependents, tx, eraser, remove: new DeleteTrip(trips, dependents, tx, eraser) };
   }
 
   it('borra el viaje y lo que cuelga de él dentro de una transacción', async () => {
-    const { trips, dependents, tx, remove } = setup();
+    const { trips, dependents, tx, eraser, remove } = setup();
     expect((await remove.execute(tripId(1))).ok).toBe(true);
+    expect(eraser.erased).toEqual([tripId(1)]); // datos legacy sin modelar: sin PII huérfana
     expect(await trips.get(tripId(1))).toBeNull();
     expect(await trips.get(tripId(2))).not.toBeNull();
     expect(dependents.removed).toEqual([tripId(1)]);

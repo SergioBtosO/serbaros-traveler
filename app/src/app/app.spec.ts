@@ -15,8 +15,10 @@ import { Clock } from '@/shared/kernel/application/clock';
 import { IdGenerator } from '@/shared/kernel/application/id-generator';
 import { LocalStoreStatus } from '@/shared/kernel/application/local-store-status';
 import { TransactionRunner } from '@/shared/kernel/application/transaction-runner';
+import { TripScopedDataEraser } from '@/shared/kernel/application/trip-scoped-data-eraser';
 import { FixedClock } from '@/shared/kernel/testing/fixed-clock';
 import { ImmediateTransactionRunner } from '@/shared/kernel/testing/immediate-transaction-runner';
+import { RecordingTripScopedDataEraser } from '@/shared/kernel/testing/recording-trip-scoped-data-eraser';
 import { ManualLocalStoreStatus } from '@/shared/kernel/testing/manual-local-store-status';
 import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-generator';
 import { routes } from './app.routes';
@@ -38,6 +40,7 @@ function withTestShell(appRoutes: Routes, trips: InMemoryTripRepository): Routes
               { provide: TripRepository, useValue: trips },
               { provide: TripPlanRepository, useValue: new InMemoryTripPlanRepository() },
               { provide: TransactionRunner, useClass: ImmediateTransactionRunner },
+              { provide: TripScopedDataEraser, useClass: RecordingTripScopedDataEraser },
             ]),
         }
       : route,
