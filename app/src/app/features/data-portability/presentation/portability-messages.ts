@@ -35,7 +35,10 @@ export const WARNING_TEXT: Readonly<Record<ImportWarningCode, string>> = {
   MISSING_ID_GENERATED: 'Algunos elementos no tenían identificador y se les ha asignado uno.',
   V30_ORIGINS_MIGRATED: 'Los grupos «Origen» antiguos se han convertido en orígenes del viaje.',
   ORPHAN_REFERENCE: 'Hay referencias a integrantes o paradas que ya no existen: se conservan.',
-  AMBIGUOUS_STOP_NAME: 'Hay paradas con el mismo nombre.',
+  AMBIGUOUS_STOP_NAME:
+    'Hay paradas con el mismo nombre: los integrantes se unen o se separan en la primera.',
+  AMOUNT_ROUNDED: 'Algunos importes se han redondeado a céntimos.',
+  STOP_NOT_FOUND: 'Algunas ciudades de unión o separación no están en la ruta de agenda.',
   ATTACHMENT_DROPPED:
     'Algunas imágenes o recibos no son válidos o superan el límite y no se importan.',
   URL_DROPPED: 'Algunos enlaces no eran http(s) y se han quitado.',
