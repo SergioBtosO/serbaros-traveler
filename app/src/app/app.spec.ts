@@ -2,16 +2,24 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { provideNotificationsFeature } from '@/features/notifications/notifications.providers';
+import { TripPlanRepository } from '@/features/planning/application/trip-plan-repository';
+import { providePlanningFeature } from '@/features/planning/planning.providers';
+import { InMemoryTripPlanRepository } from '@/features/planning/testing/in-memory-trip-plan-repository';
 import { TravelerProfileRepository } from '@/features/profile/application/traveler-profile-repository';
 import { provideProfileFeature } from '@/features/profile/profile.providers';
 import { InMemoryTravelerProfileRepository } from '@/features/profile/testing/in-memory-traveler-profile-repository';
 import { SAMPLE_PROFILE } from '@/features/profile/testing/traveler-profile-repository.contract';
 import { provideReportingFeature } from '@/features/reporting/reporting.providers';
+import { TripRepository } from '@/features/trips/application/trip-repository';
+import { InMemoryTripRepository } from '@/features/trips/testing/in-memory-trip-repository';
+import { provideTripsFeature } from '@/features/trips/trips.providers';
 import { provideZard } from '@/shared/core/provider/providezard';
 import { Clock } from '@/shared/kernel/application/clock';
 import { IdGenerator } from '@/shared/kernel/application/id-generator';
 import { LocalStoreStatus } from '@/shared/kernel/application/local-store-status';
+import { TransactionRunner } from '@/shared/kernel/application/transaction-runner';
 import { FixedClock } from '@/shared/kernel/testing/fixed-clock';
+import { ImmediateTransactionRunner } from '@/shared/kernel/testing/immediate-transaction-runner';
 import { ManualLocalStoreStatus } from '@/shared/kernel/testing/manual-local-store-status';
 import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-generator';
 import { routes } from './app.routes';
@@ -27,6 +35,11 @@ async function boot(profile = SAMPLE_PROFILE as typeof SAMPLE_PROFILE | null) {
       provideProfileFeature(),
       provideReportingFeature(),
       provideNotificationsFeature(),
+      provideTripsFeature(),
+      providePlanningFeature(),
+      { provide: TripRepository, useValue: new InMemoryTripRepository() },
+      { provide: TripPlanRepository, useValue: new InMemoryTripPlanRepository() },
+      { provide: TransactionRunner, useClass: ImmediateTransactionRunner },
       { provide: TravelerProfileRepository, useValue: repository },
       { provide: Clock, useClass: FixedClock },
       { provide: IdGenerator, useClass: SequentialIdGenerator },

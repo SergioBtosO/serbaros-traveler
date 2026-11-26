@@ -1,0 +1,15 @@
+/**
+ * Contrato público de planning para otras features (DR-07). Solo se usa desde su infrastructure o
+ * sus *.providers.ts (adaptadores ACL).
+ * - trips: RemoveTripPlan, en la cascada de DeleteTrip.
+ * - reporting y notifications: GetPlanSummariesQuery (países, paradas, noches y km).
+ * - data-portability: ImportTripPlan, dentro de la transacción del importador.
+ */
+export type { TripPlan } from './domain/trip-plan';
+export {
+  GetPlanSummariesQuery,
+  ImportTripPlan,
+  InvalidTripPlanError,
+  RemoveTripPlan,
+  type TripPlanSummary,
+} from './application/trip-plan.use-cases';

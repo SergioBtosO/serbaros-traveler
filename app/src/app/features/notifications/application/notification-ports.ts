@@ -2,7 +2,7 @@ import type { TripAlertInput } from '../domain/notification-policy';
 
 /**
  * Puerto de salida: lo que la política de notificaciones necesita de cada viaje (RN-66).
- * S02: NoTripsYetAlertSource. S03 en adelante: ACL sobre la public-api de trips (y de bookings).
+ * Adaptador: TripsAlertSource, ACL sobre la public-api de trips (S03); bookings se suma en S05.
  */
 export abstract class TripAlertSource {
   abstract list(): Promise<readonly TripAlertInput[]>;
