@@ -68,6 +68,40 @@ describe('TravelerDb · esquema', () => {
     db.close();
   });
 
+  it('actualizar de v2 a v3 conserva las filas de todas las tablas (M2)', async () => {
+    const factory = new IDBFactory();
+    const v2 = new Dexie('upgrade-v2-v3', options(factory));
+    v2.version(1).stores({ profile: 'key' });
+    v2.version(2).stores({
+      trips: 'id, updatedAt, legacyId',
+      tripPlans: 'tripId',
+      backups: 'id, createdAt, reason',
+      migrations: 'id, [sourceKey+checksum], appliedAt',
+      legacyPayloads: 'tripId',
+    });
+    const rows: Record<string, object[]> = {
+      profile: [{ key: 'current', id: '00000000-0000-4000-8000-000000000001', name: 'Viajera' }],
+      trips: [trip('t1'), trip('t2', '2026-11-26T10:00:00.000Z')],
+      tripPlans: [{ ...trip('p1'), tripId: 't1' }],
+      backups: [{ id: 'b1', createdAt: '2026-11-25T10:00:00.000Z', reason: 'manual' }],
+      migrations: [
+        { id: 'm1', sourceKey: 'k', checksum: 'c', appliedAt: '2026-11-25T10:00:00.000Z' },
+      ],
+      legacyPayloads: [{ tripId: 't1', payloadVersion: 1 }],
+    };
+    for (const [table, values] of Object.entries(rows)) await v2.table(table).bulkPut(values);
+    v2.close();
+
+    const db = new TravelerDb('upgrade-v2-v3', options(factory));
+    await db.open();
+    expect(db.verno).toBe(3);
+    for (const [table, values] of Object.entries(rows)) {
+      expect(await db.table(table).toArray()).toEqual(values);
+    }
+    expect(await db.table('meta').count()).toBe(0);
+    db.close();
+  });
+
   it('ordena por updatedAt con el índice', async () => {
     const db = new TravelerDb('order', options(new IDBFactory()));
     await db.trips.bulkPut([
