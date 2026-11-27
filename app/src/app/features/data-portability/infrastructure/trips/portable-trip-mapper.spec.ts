@@ -144,4 +144,16 @@ describe('Mapeo portable ↔ Trip/TripPlan (B1, ADR-018, C11)', () => {
     expect(plan.routes[0]!.stops).toHaveLength(route.pinnedCities.length - 1);
     expect(warnings.map((w) => w.code)).toContain('STOP_WITHOUT_COORDINATES');
   });
+
+  it('m4: toPaintedCountries descarta claves inseguras como __proto__ con aviso', async () => {
+    const [a] = await uuidTrips(FIXTURES.multitripV4);
+    const unsafeCountries = JSON.parse(
+      '{"__proto__":{"color":"#000000","category":"visited","nameEs":"X","nameEn":"X"},"ES":{"color":"#10b981","category":"visited","nameEs":"España","nameEn":"Spain"}}',
+    ) as PortableTrip['selectedCountries'];
+    const trip: PortableTrip = { ...a!, selectedCountries: unsafeCountries };
+    const warnings: ImportWarning[] = [];
+    const domain = toDomain(trip, AT, warnings);
+    expect(Object.keys(domain.plan.paintedCountries)).toEqual(['ES']);
+    expect(warnings.map((w) => w.code)).toContain('UNSAFE_KEY_DROPPED');
+  });
 });

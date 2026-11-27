@@ -3,6 +3,7 @@ import type { Routes } from '@angular/router';
 import { provideNotificationsFeature } from '@/features/notifications/notifications.providers';
 import { NOTIFICATIONS_ROUTES } from '@/features/notifications/notifications.routes';
 import { providePlanningFeature } from '@/features/planning/planning.providers';
+import { provideProfileShellIntegration } from '@/features/profile/profile-shell.providers';
 import { PROFILE_ROUTES } from '@/features/profile/profile.routes';
 import { provideReportingFeature } from '@/features/reporting/reporting.providers';
 import { DASHBOARD_ROUTES } from '@/features/reporting/reporting.routes';
@@ -21,6 +22,7 @@ type RouteProviders = (Provider | EnvironmentProviders)[];
  */
 export const SHELL_FEATURE_PROVIDERS: RouteProviders = [
   provideTripsFeature(),
+  provideProfileShellIntegration(),
   providePlanningFeature(),
   provideReportingFeature(),
   provideNotificationsFeature(),

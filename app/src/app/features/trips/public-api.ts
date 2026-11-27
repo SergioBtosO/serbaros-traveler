@@ -1,16 +1,20 @@
 /**
  * Contrato público de trips para otras features (DR-07). Solo se usa desde su infrastructure o sus
  * *.providers.ts (adaptadores ACL).
- * - reporting y notifications: ListTripsQuery y GetTripQuery (lectura).
+ * - reporting y notifications: ListTripSummariesQuery y TripSummary (proyección sin PII, m10).
  * - reporting: DuplicateTrip y DeleteTrip, acciones de la tarjeta de Mis viajes (borrar con D-21).
- * - data-portability: ImportTrip y DeleteTrip, dentro de la transacción del importador.
+ * - data-portability: ListTripsQuery, ImportTrip y DeleteTrip, dentro de la transacción del importador.
+ * - profile: RenameLinkedMembers (RN-65).
  * - el shell (DR-15): GetTripQuery para el espacio del viaje.
  */
 export type { Trip } from './domain/trip';
 export type { Member } from './domain/member';
+export type { TripSummary } from './application/list-trip-summaries.query';
 export { effectiveHeadcount } from './domain/headcount-policy';
 export { DeleteTrip } from './application/delete-trip.use-case';
 export { COPY_SUFFIX, DuplicateTrip } from './application/duplicate-trip.use-case';
 export { GetTripQuery } from './application/get-trip.query';
 export { ImportTrip, InvalidTripError } from './application/import-trip.use-case';
+export { ListTripSummariesQuery } from './application/list-trip-summaries.query';
 export { ListTripsQuery } from './application/list-trips.query';
+export { RenameLinkedMembers } from './application/rename-linked-members.use-case';

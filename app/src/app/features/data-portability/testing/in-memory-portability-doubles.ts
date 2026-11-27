@@ -3,6 +3,7 @@ import { BackupStore, type BackupSummary, type StoredBackup } from '../applicati
 import { FileExporter } from '../application/file-exporter';
 import { Hasher } from '../application/hasher';
 import { LegacyNoticeState } from '../application/legacy-notice-state';
+import { LEGACY_ERASABLE_KEYS, LegacyStorageEraser } from '../application/legacy-storage-eraser';
 import {
   LEGACY_KEY_ORDER,
   LegacyStorageReader,
@@ -56,7 +57,11 @@ export class InMemoryTripDataGateway extends TripDataGateway {
       this.failNextApply = false;
       throw new Error('fallo simulado');
     }
-    for (const id of changes.delete) this.trips.delete(id);
+    if (changes.replaceAll) {
+      this.trips.clear();
+    } else {
+      for (const id of changes.delete) this.trips.delete(id);
+    }
     for (const trip of changes.put) this.trips.set(trip.id, clone(trip));
     if (this.migrationLog && changes.revokeMigrations?.length) {
       const revoke = new Set(changes.revokeMigrations);
@@ -144,14 +149,40 @@ export class TestHasher extends Hasher {
   }
 }
 
-/** Estado del aviso legacy en memoria (D-30). */
+/** Estado del aviso legacy en memoria (D-30, D-37). */
 export class InMemoryLegacyNoticeState extends LegacyNoticeState {
   dismissedAt: string | null = null;
+  exportedAt: string | null = null;
   async isDismissed(): Promise<boolean> {
     return this.dismissedAt !== null;
   }
   async dismiss(at: string): Promise<void> {
     this.dismissedAt = at;
+  }
+  async hasExported(): Promise<boolean> {
+    return this.exportedAt !== null;
+  }
+  async markExported(at: string): Promise<void> {
+    this.exportedAt = at;
+  }
+}
+
+/** Borrado simulado de claves legacy de viajes y mapas sobre el lector en memoria (D-37). */
+export class InMemoryLegacyStorageEraser extends LegacyStorageEraser {
+  calls = 0;
+  constructor(private readonly reader: InMemoryLegacyStorageReader) {
+    super();
+  }
+  async eraseTripKeys(): Promise<readonly LegacyKey[]> {
+    this.calls++;
+    const removed: LegacyKey[] = [];
+    for (const key of LEGACY_ERASABLE_KEYS) {
+      if (this.reader.values[key] !== undefined) {
+        removed.push(key);
+        delete this.reader.values[key];
+      }
+    }
+    return removed;
   }
 }
 

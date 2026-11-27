@@ -4,6 +4,7 @@ import { ApplyImport } from '../application/apply-import.use-case';
 import { ExportBackup } from '../application/export-backup.use-case';
 import {
   EraseAllData,
+  EraseLegacyStorage,
   ExportLegacyData,
   GetLegacyDataStatusQuery,
 } from '../application/legacy-data.use-cases';
@@ -35,6 +36,7 @@ function setup(
       { provide: ListLocalBackupsQuery, useValue: h.listBackups },
       { provide: GetLegacyDataStatusQuery, useValue: h.legacyStatus },
       { provide: ExportLegacyData, useValue: h.exportLegacy },
+      { provide: EraseLegacyStorage, useValue: h.eraseLegacy },
       { provide: EraseAllData, useValue: h.eraseAll },
     ],
   });
@@ -95,10 +97,17 @@ describe('BackupPage (TV1-024, D-26, D-30)', () => {
     const { fixture, el, h } = setup({ [LEGACY_KEYS.multitripV4]: '{"trips":[]}' });
     await settle(fixture);
     expect(el.querySelector('[data-testid=legacy-data-card]')).not.toBeNull();
+    expect(button(el, 'Borrar datos de la versión anterior')).toBeUndefined();
     button(el, 'Exportar datos de la versión anterior').click();
     await settle(fixture);
     expect(document.body.textContent).toContain('Este archivo contiene datos personales');
     expect(h.exporter.files).toHaveLength(0);
+
+    Array.from(document.querySelectorAll<HTMLButtonElement>('[data-testid=confirm-dialog-ok]'))
+      .find((b) => b.closest('[role=alertdialog]')?.textContent?.includes('datos personales'))!
+      .click();
+    await settle(fixture);
+    expect(button(el, 'Borrar datos de la versión anterior')).toBeDefined();
   });
 
   it('tras importar muestra, sin repetir, los avisos de lo que se ajustó al escribir (M1)', async () => {

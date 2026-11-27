@@ -38,3 +38,7 @@ Hay datos personales de terceros en claro: documento, fecha de nacimiento, telé
 - Antes de descargar se muestra un aviso claro: el archivo contiene datos personales de los integrantes (documento, fecha de nacimiento, teléfono y correo) y solo debe enviarse a sergio.barrientos@serbaros.com.
 - El respaldo nativo v5 (`ExportBackup`) sigue excluyendo PII, localizadores y adjuntos por defecto (D-07, D-27).
 
+## Nota por D-37 (PO, 26-nov-2026): limpieza opcional de claves legacy tras el volcado
+- Una vez descargado el volcado legacy (D-30) y tras confirmación explícita (D-21), la app ofrece borrar `serbaros_tracker_multitrip_v4`, `geotracker_saved_map_v3` y `geotracker_saved_map_v2` para reducir la duplicación de datos personales en `localStorage` sin perder la copia descargada.
+- `serbaros_traveler_theme_v1` y `serbaros_traveler_profile_v1` permanecen intactos.
+

@@ -3,6 +3,7 @@ import { inspectDataUrl, sniffMime, base64DecodedLength } from '../domain/import
 import { remapMetaKey, uuidFromDigest } from '../domain/id-remap';
 import { isUuid } from '@/shared/kernel/domain/id';
 import { WebCryptoHasher } from './crypto/web-crypto-hasher';
+import { BrowserLegacyStorageEraser } from './legacy-storage/browser-legacy-storage-eraser';
 import { BrowserLegacyStorageReader } from './legacy-storage/browser-legacy-storage-reader';
 
 describe('BrowserLegacyStorageReader', () => {
@@ -33,6 +34,42 @@ describe('BrowserLegacyStorageReader', () => {
     const b = await new BrowserLegacyStorageReader(null).read();
     expect(Object.values(a).every((v) => v === null)).toBe(true);
     expect(Object.values(b).every((v) => v === null)).toBe(true);
+  });
+});
+
+describe('BrowserLegacyStorageEraser (D-37)', () => {
+  it('borra solo v4, v3 y v2; deja intactos tema, perfil y cualquier otra clave', async () => {
+    const store: Record<string, string> = {
+      [LEGACY_KEYS.multitripV4]: '{"trips":[]}',
+      [LEGACY_KEYS.savedMapV3]: '{"pinnedCities":[]}',
+      [LEGACY_KEYS.savedMapV2]: '{"pinnedCities":[]}',
+      [LEGACY_KEYS.profileV1]: '{"id":"vjr_1","name":"Ana"}',
+      [LEGACY_KEYS.themeV1]: 'obsidian',
+      otra_clave: 'valor',
+    };
+    const storage = {
+      getItem: vi.fn((k: string) => store[k] ?? null),
+      removeItem: vi.fn((k: string) => {
+        delete store[k];
+      }),
+      setItem: vi.fn(),
+      clear: vi.fn(),
+    };
+
+    const removed = await new BrowserLegacyStorageEraser(storage).eraseTripKeys();
+    expect(removed).toEqual([
+      LEGACY_KEYS.multitripV4,
+      LEGACY_KEYS.savedMapV3,
+      LEGACY_KEYS.savedMapV2,
+    ]);
+    expect(store).toEqual({
+      [LEGACY_KEYS.profileV1]: '{"id":"vjr_1","name":"Ana"}',
+      [LEGACY_KEYS.themeV1]: 'obsidian',
+      otra_clave: 'valor',
+    });
+    expect(storage.setItem).not.toHaveBeenCalled();
+    expect(storage.clear).not.toHaveBeenCalled();
+    expect(await new BrowserLegacyStorageEraser(null).eraseTripKeys()).toEqual([]);
   });
 });
 

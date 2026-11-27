@@ -8,6 +8,8 @@ const ERRORS: Readonly<Record<string, string>> = {
   IMPORT_JSON_INVALID: 'Archivo JSON no válido.',
   IMPORT_FORMAT_UNKNOWN: 'Formato JSON no reconocido.',
   IMPORT_VERSION_UNSUPPORTED: 'Este respaldo es de una versión que esta app no conoce.',
+  IMPORT_LEGACY_V4_UNREADABLE:
+    'Los datos de la versión anterior (v4) están dañados y no hay datos alternativos (v3/v2).',
   IMPORT_NOTHING_TO_IMPORT: 'El archivo no contiene viajes.',
   IMPORT_REPLACE_NOT_CONFIRMED: 'Para reemplazar todo tienes que confirmarlo.',
   IMPORT_NOT_A_CONFLICT: 'Ese viaje no coincide con ninguno guardado.',
@@ -21,6 +23,9 @@ const ERRORS: Readonly<Record<string, string>> = {
   EXPORT_FAILED: 'No se pudo exportar el respaldo.',
   LEGACY_EXPORT_NOT_CONFIRMED: 'Para descargar los datos tienes que aceptar el aviso.',
   LEGACY_DATA_NOT_FOUND: 'No hay datos de la versión anterior en este navegador.',
+  LEGACY_ERASE_NOT_CONFIRMED: 'Para borrar los datos antiguos tienes que confirmarlo.',
+  LEGACY_ERASE_WITHOUT_EXPORT: 'Descarga antes el volcado de tus datos para poder borrarlos.',
+  LEGACY_ERASE_FAILED: 'No se pudieron borrar los datos antiguos.',
   START_FRESH_NOT_CONFIRMED: 'Para empezar de cero tienes que confirmarlo.',
   ERASE_NOT_CONFIRMED: 'Para borrar todos los datos tienes que confirmarlo.',
   ERASE_FAILED: 'No se pudieron borrar los datos.',

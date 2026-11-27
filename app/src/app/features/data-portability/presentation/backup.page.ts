@@ -47,6 +47,7 @@ export class BackupPage {
   protected readonly confirmReplace = signal(false);
   protected readonly confirmRestore = signal(false);
   protected readonly confirmErase = signal(false);
+  protected readonly confirmEraseLegacy = signal(false);
   private readonly restoreId = signal<string | null>(null);
   protected readonly formatText = FORMAT_TEXT;
   protected readonly warningText = WARNING_TEXT;

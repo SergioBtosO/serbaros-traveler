@@ -3,6 +3,7 @@ import { ZardButtonComponent } from '@/shared/components/button';
 import { ConfirmDialogComponent } from '@/shared/ui/confirm-dialog.component';
 import {
   DismissLegacyNotice,
+  EraseLegacyStorage,
   ExportLegacyData,
   GetLegacyDataStatusQuery,
 } from '../application/legacy-data.use-cases';
@@ -28,16 +29,24 @@ export class LegacyDataNoticeComponent {
   private readonly status = inject(GetLegacyDataStatusQuery);
   private readonly exportLegacy = inject(ExportLegacyData);
   private readonly dismiss = inject(DismissLegacyNotice);
+  private readonly eraseLegacyStorage = inject(EraseLegacyStorage);
 
   protected readonly recipient = LEGACY_DUMP_RECIPIENT;
   protected readonly visible = signal(false);
+  protected readonly hasErasableData = signal(false);
+  protected readonly exportedDump = signal(false);
   protected readonly busy = signal(false);
   protected readonly message = signal<string | null>(null);
   protected readonly confirmFresh = signal(false);
+  protected readonly confirmErase = signal(false);
 
   constructor() {
     void this.status.execute().then(
-      (s) => this.visible.set(s.showNotice),
+      (s) => {
+        this.visible.set(s.showNotice);
+        this.hasErasableData.set(s.hasErasableData);
+        this.exportedDump.set(s.hasExportedDump);
+      },
       () => this.visible.set(false),
     );
   }
@@ -46,6 +55,7 @@ export class LegacyDataNoticeComponent {
     this.busy.set(true);
     const result = await this.exportLegacy.execute({ personalDataAcknowledged: true });
     this.busy.set(false);
+    if (result.ok) this.exportedDump.set(true);
     this.message.set(
       result.ok
         ? `Datos descargados (${result.value.fileName}). Envíalos a ${this.recipient}.`
@@ -59,5 +69,17 @@ export class LegacyDataNoticeComponent {
     this.busy.set(false);
     if (result.ok) this.visible.set(false);
     else this.message.set(portabilityErrorMessage(result.error));
+  }
+
+  protected async eraseLegacy(): Promise<void> {
+    this.busy.set(true);
+    const result = await this.eraseLegacyStorage.execute({ confirmed: true });
+    this.busy.set(false);
+    if (result.ok) {
+      this.hasErasableData.set(false);
+      this.visible.set(false);
+    } else {
+      this.message.set(portabilityErrorMessage(result.error));
+    }
   }
 }

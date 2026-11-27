@@ -12,6 +12,9 @@ export interface RetainedBackup {
   readonly reason: string;
 }
 
+const newestFirst = (a: RetainedBackup, b: RetainedBackup): number =>
+  b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id);
+
 /** Ids que sobran: los más antiguos de cada motivo por encima de `keep`. */
 export function backupsToPrune(
   backups: readonly RetainedBackup[],
@@ -21,8 +24,8 @@ export function backupsToPrune(
   for (const b of backups) byReason.set(b.reason, [...(byReason.get(b.reason) ?? []), b]);
   const prune: string[] = [];
   for (const list of byReason.values()) {
-    const newestFirst = [...list].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    prune.push(...newestFirst.slice(keep).map((b) => b.id));
+    const sorted = [...list].sort(newestFirst);
+    prune.push(...sorted.slice(keep).map((b) => b.id));
   }
   return prune;
 }
@@ -36,8 +39,6 @@ export function nextToPrune(
   reason: string,
   keep: number = BACKUPS_KEPT_PER_REASON,
 ): string | null {
-  const same = backups
-    .filter((b) => b.reason === reason)
-    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-  return same.length >= keep ? same[0]!.id : null;
+  const sorted = backups.filter((b) => b.reason === reason).sort(newestFirst);
+  return sorted.length >= keep ? sorted.at(-1)!.id : null;
 }

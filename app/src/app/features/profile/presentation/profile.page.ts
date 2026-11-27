@@ -5,6 +5,7 @@ import { ZardAvatarComponent } from '@/shared/components/avatar';
 import { ZardButtonComponent } from '@/shared/components/button';
 import { ZardCardImports } from '@/shared/components/card';
 import { ZardInputComponent } from '@/shared/components/input';
+import { RenameTraveler } from '../application/rename-traveler.use-case';
 import { TRAVELER_NAME_MAX } from '../domain/traveler-profile';
 import type { ThemeName } from '../domain/theme';
 import { ProfileStore } from './profile.store';
@@ -33,6 +34,7 @@ import { ThemeStore } from './theme.store';
 export class ProfilePage {
   protected readonly store = inject(ProfileStore);
   protected readonly theme = inject(ThemeStore);
+  private readonly renameTraveler = inject(RenameTraveler);
   protected readonly max = TRAVELER_NAME_MAX;
   protected readonly draft = signal<string | null>(null);
   protected readonly nameError = signal<string | null>(null);
@@ -45,7 +47,7 @@ export class ProfilePage {
   protected async rename(event: Event): Promise<void> {
     event.preventDefault();
     const name = this.draft() ?? this.store.profile()?.name ?? '';
-    const result = await this.store.rename(name);
+    const result = await this.store.rename(name, this.renameTraveler);
     this.nameError.set(result.ok ? null : profileErrorMessage(result.error));
     this.saved.set(result.ok);
     if (result.ok) this.draft.set(null);

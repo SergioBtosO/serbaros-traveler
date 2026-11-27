@@ -19,11 +19,18 @@ describe('D-30: datos de la versión anterior (migración manual)', () => {
   it('con claves legacy se muestra el aviso; solo con el tema, no', async () => {
     expect(await portabilityHarness(LEGACY).legacyStatus.execute()).toEqual({
       hasLegacyData: true,
+      hasErasableData: true,
       showNotice: true,
+      hasExportedDump: false,
     });
     expect(
       await portabilityHarness({ [LEGACY_KEYS.themeV1]: 'daylight' }).legacyStatus.execute(),
-    ).toEqual({ hasLegacyData: false, showNotice: false });
+    ).toEqual({
+      hasLegacyData: false,
+      hasErasableData: false,
+      showNotice: false,
+      hasExportedDump: false,
+    });
   });
 
   it('«Exportar mis datos» exige aceptar el aviso de PII y descarga las claves sin transformar', async () => {
@@ -49,10 +56,44 @@ describe('D-30: datos de la versión anterior (migración manual)', () => {
     const refused = await h.dismissNotice.execute({ confirmed: false });
     expect(!refused.ok && refused.error.code).toBe('START_FRESH_NOT_CONFIRMED');
     expect((await h.dismissNotice.execute({ confirmed: true })).ok).toBe(true);
-    expect(await h.legacyStatus.execute()).toEqual({ hasLegacyData: true, showNotice: false });
+    expect(await h.legacyStatus.execute()).toEqual({
+      hasLegacyData: true,
+      hasErasableData: true,
+      showNotice: false,
+      hasExportedDump: false,
+    });
     expect(h.storage.values).toEqual(before);
     // Se pueden seguir exportando desde /respaldo.
     expect((await h.exportLegacy.execute({ personalDataAcknowledged: true })).ok).toBe(true);
+  });
+
+  it('D-37: rechaza borrar sin exportar o sin confirmar; tras exportar borra solo v4/v3/v2 y cierra el aviso', async () => {
+    const h = portabilityHarness({
+      ...LEGACY,
+      [LEGACY_KEYS.savedMapV3]: raw(FIXTURES.savedMapV3),
+      [LEGACY_KEYS.savedMapV2]: '{"pinnedCities":[]}',
+    });
+    const unconfirmed = await h.eraseLegacy.execute({ confirmed: false });
+    expect(!unconfirmed.ok && unconfirmed.error.code).toBe('LEGACY_ERASE_NOT_CONFIRMED');
+    const withoutExport = await h.eraseLegacy.execute({ confirmed: true });
+    expect(!withoutExport.ok && withoutExport.error.code).toBe('LEGACY_ERASE_WITHOUT_EXPORT');
+    expect(h.legacyEraser.calls).toBe(0);
+
+    expect((await h.exportLegacy.execute({ personalDataAcknowledged: true })).ok).toBe(true);
+    const erased = await h.eraseLegacy.execute({ confirmed: true });
+    expect(erased.ok).toBe(true);
+    expect(h.legacyEraser.calls).toBe(1);
+    expect(h.storage.values[LEGACY_KEYS.multitripV4]).toBeUndefined();
+    expect(h.storage.values[LEGACY_KEYS.savedMapV3]).toBeUndefined();
+    expect(h.storage.values[LEGACY_KEYS.savedMapV2]).toBeUndefined();
+    expect(h.storage.values[LEGACY_KEYS.profileV1]).toBe(LEGACY[LEGACY_KEYS.profileV1]);
+    expect(h.storage.values[LEGACY_KEYS.themeV1]).toBe(LEGACY[LEGACY_KEYS.themeV1]);
+    expect(await h.legacyStatus.execute()).toEqual({
+      hasLegacyData: true,
+      hasErasableData: false,
+      showNotice: false,
+      hasExportedDump: true,
+    });
   });
 
   it('importar el volcado en /respaldo: vista previa, copia y round-trip sin pérdida', async () => {
@@ -96,6 +137,18 @@ describe('D-30: datos de la versión anterior (migración manual)', () => {
     if (!plan.ok) throw new Error(plan.error.code);
     expect(plan.value.candidates).toHaveLength(1);
     expect(plan.value.warnings.map((w) => w.code)).toContain('LEGACY_V4_UNREADABLE');
+  });
+
+  it('m2: un volcado con v4 corrupto y sin v3/v2 devuelve IMPORT_LEGACY_V4_UNREADABLE', async () => {
+    const dump = JSON.stringify({
+      format: LEGACY_DUMP_FORMAT,
+      version: 1,
+      exportedAt: '2026-11-25T10:00:00.000Z',
+      keys: { [LEGACY_KEYS.multitripV4]: '{corrupto' },
+    });
+    const plan = await portabilityHarness().preview.execute({ text: dump, sizeBytes: dump.length });
+    expect(plan.ok).toBe(false);
+    if (!plan.ok) expect(plan.error.code).toBe('IMPORT_LEGACY_V4_UNREADABLE');
   });
 
   it('importar no sobrescribe por título: un volcado con el mismo título entra como copia', async () => {

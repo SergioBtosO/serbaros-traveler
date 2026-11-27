@@ -30,4 +30,16 @@ describe('Retención de respaldos locales (m8)', () => {
     const five = [...four, b('r4', 9, 'pre-restore')];
     expect(nextToPrune(five, 'pre-restore')).toBe('r0');
   });
+
+  it('m3: desempata por id cuando dos respaldos comparten createdAt', () => {
+    const a1 = b('a1', 1, 'pre-import');
+    const a2 = b('a2', 1, 'pre-import');
+    const newer = [2, 3, 4, 5].map((d, i) => b(`n${i}`, d, 'pre-import'));
+    expect(backupsToPrune([a1, a2, ...newer])).toEqual(['a1']);
+    expect(backupsToPrune([a2, a1, ...newer])).toEqual(['a1']);
+
+    const five = [a1, a2, ...newer.slice(0, 3)];
+    expect(nextToPrune(five, 'pre-import')).toBe('a1');
+    expect(nextToPrune([a2, a1, ...newer.slice(0, 3)], 'pre-import')).toBe('a1');
+  });
 });

@@ -4,6 +4,7 @@ import { FixedClock } from '@/shared/kernel/testing/fixed-clock';
 import { ImmediateTransactionRunner } from '@/shared/kernel/testing/immediate-transaction-runner';
 import { RecordingTripScopedDataEraser } from '@/shared/kernel/testing/recording-trip-scoped-data-eraser';
 import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-generator';
+import { addMember, addOrigin, deactivateMember } from '../domain/trip';
 import { InMemoryTripRepository } from '../testing/in-memory-trip-repository';
 import {
   FixedCurrentTravelerReader,
@@ -14,7 +15,9 @@ import { DEFINITION, nextVersion, sampleTrip, tripId } from '../testing/trip-fix
 import { CreateTrip } from './create-trip.use-case';
 import { DeleteTrip } from './delete-trip.use-case';
 import { GetTripQuery } from './get-trip.query';
+import { ListTripSummariesQuery } from './list-trip-summaries.query';
 import { ListTripsQuery } from './list-trips.query';
+import { RenameLinkedMembers } from './rename-linked-members.use-case';
 import { UpdateTripDefinition } from './update-trip-definition.use-case';
 
 const errorCode = (result: { ok: boolean; error?: { code: string } }) =>
@@ -190,5 +193,85 @@ describe('ListTripsQuery y GetTripQuery', () => {
     ]);
     expect(await new GetTripQuery(trips).execute(old.id)).toEqual(old);
     expect(await new GetTripQuery(trips).execute(tripId(9))).toBeNull();
+  });
+});
+
+describe('ListTripSummariesQuery (m10)', () => {
+  it('proyecta métricas y alertas sin PII ni bajas (D-16) en orden de actualización', async () => {
+    const unwrap = <T>(r: { ok: true; value: T } | { ok: false; error: { code: string } }): T => {
+      if (!r.ok) throw new Error(r.error.code);
+      return r.value;
+    };
+    const originId = '00000000-0000-4000-8000-000000050001' as Parameters<
+      typeof addOrigin
+    >[1]['id'];
+    let t1 = unwrap(
+      addOrigin(sampleTrip(1, '2026-11-24T10:00:00.000Z'), { id: originId, name: 'Madrid' }),
+    );
+    t1 = unwrap(
+      addMember(t1, {
+        id: '00000000-0000-4000-8000-000000000202' as Parameters<typeof addMember>[1]['id'],
+        name: 'Pendiente 1',
+        status: 'pending',
+        personalData: { email: 'secreto@example.com' },
+      }),
+    );
+    t1 = unwrap(
+      addMember(t1, {
+        id: '00000000-0000-4000-8000-000000000203' as Parameters<typeof addMember>[1]['id'],
+        name: 'Baja',
+        status: 'pending',
+      }),
+    );
+    t1 = unwrap(
+      deactivateMember(
+        t1,
+        '00000000-0000-4000-8000-000000000203' as Parameters<typeof deactivateMember>[1],
+      ),
+    );
+    const t2 = sampleTrip(2, '2026-11-26T10:00:00.000Z');
+
+    const summaries = await new ListTripSummariesQuery(
+      new InMemoryTripRepository([t1, t2]),
+    ).execute();
+    expect(summaries.map((s) => s.id)).toEqual([t2.id, t1.id]);
+    expect(summaries[1]).toEqual({
+      id: t1.id,
+      title: 'Japón',
+      startDate: '2026-12-09',
+      endDate: '2026-12-16',
+      updatedAt: '2026-11-24T10:00:00.000Z',
+      baseCurrency: 'EUR',
+      membersMin: 2,
+      membersMax: 8,
+      activeMembers: 2,
+      effectivePeople: 1,
+      hasOrigins: true,
+      membersWithoutOrigin: 2,
+      unconfirmedMembers: 1,
+    });
+    expect(summaries[1]).not.toHaveProperty('members');
+    expect(summaries[1]).not.toHaveProperty('origins');
+  });
+});
+
+describe('RenameLinkedMembers (RN-65)', () => {
+  it('actualiza los integrantes enlazados, sube versión y omite viajes sin enlace', async () => {
+    const base = sampleTrip(1);
+    const linked = {
+      ...base,
+      members: [{ ...base.members[0], travelerProfileId: SAMPLE_TRAVELER.id }],
+    };
+    const other = sampleTrip(2);
+    const unlinked = { ...other, members: [] };
+    const trips = new InMemoryTripRepository([linked, unlinked]);
+    const clock = new FixedClock('2026-11-27T10:00:00.000Z');
+
+    await new RenameLinkedMembers(trips, clock).execute(SAMPLE_TRAVELER.id, '  Viajera Nueva ');
+
+    const saved = await trips.get(linked.id);
+    expect(saved?.members[0].name).toBe('Viajera Nueva');
+    expect(saved?.meta).toMatchObject({ version: 2, updatedAt: '2026-11-27T10:00:00.000Z' });
+    expect(await trips.get(unlinked.id)).toEqual(unlinked);
   });
 });

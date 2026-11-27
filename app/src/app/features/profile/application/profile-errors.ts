@@ -17,4 +17,9 @@ export const PROFILE_ERRORS = {
       'PROFILE_NOT_PERSISTED',
       `No se pudo guardar el perfil: ${cause instanceof Error ? cause.name : 'error'}`,
     ),
+  conflict: () =>
+    domainError(
+      'TRIP_CHANGED_ELSEWHERE',
+      'Un viaje cambió en otra pestaña mientras se actualizaba tu nombre',
+    ),
 };

@@ -9,7 +9,9 @@ import { DeleteTrip } from './application/delete-trip.use-case';
 import { DuplicateTrip } from './application/duplicate-trip.use-case';
 import { GetTripQuery } from './application/get-trip.query';
 import { ImportTrip } from './application/import-trip.use-case';
+import { ListTripSummariesQuery } from './application/list-trip-summaries.query';
 import { ListTripsQuery } from './application/list-trips.query';
+import { RenameLinkedMembers } from './application/rename-linked-members.use-case';
 import { TripDependents } from './application/trip-dependents';
 import { TripRepository } from './application/trip-repository';
 import { UpdateTripDefinition } from './application/update-trip-definition.use-case';
@@ -66,9 +68,19 @@ export function provideTripsFeature(): EnvironmentProviders {
       deps: [TripRepository],
     },
     {
+      provide: ListTripSummariesQuery,
+      useFactory: (r: TripRepository) => new ListTripSummariesQuery(r),
+      deps: [TripRepository],
+    },
+    {
       provide: GetTripQuery,
       useFactory: (r: TripRepository) => new GetTripQuery(r),
       deps: [TripRepository],
+    },
+    {
+      provide: RenameLinkedMembers,
+      useFactory: (r: TripRepository, c: Clock) => new RenameLinkedMembers(r, c),
+      deps: [TripRepository, Clock],
     },
   ]);
 }

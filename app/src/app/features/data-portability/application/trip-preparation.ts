@@ -6,7 +6,6 @@ import {
   NATIVE_FORMAT,
   NATIVE_VERSION,
 } from '../domain/backup-format';
-import type { LegacySourceSnapshot } from '../domain/backup-format';
 import { backupsToPrune } from '../domain/backup-retention';
 import { collectIdKeys, remapTrip, uuidFromDigest, type IdKey } from '../domain/id-remap';
 import type { ImportWarning } from '../domain/import-plan';
@@ -101,7 +100,6 @@ export async function snapshotCurrentData(deps: {
   readonly id: string;
   readonly now: string;
   readonly reason: BackupReason;
-  readonly legacySources?: readonly LegacySourceSnapshot[];
 }): Promise<string> {
   const trips = await deps.gateway.exportAll();
   const profile: PortableProfile | null = await deps.profiles.current();
@@ -111,7 +109,6 @@ export async function snapshotCurrentData(deps: {
     options: { ...DEFAULT_EXPORT_OPTIONS, includePersonalData: true, includeAttachments: true },
     profile,
     trips,
-    ...(deps.legacySources ? { legacySources: deps.legacySources } : {}),
   });
   const payload = JSON.stringify(backup);
   await deps.backups.save({

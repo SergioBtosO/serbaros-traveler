@@ -26,14 +26,14 @@
 | **M5** | **ACEPTADO, aplicado** | ADR-019: `deviceId` y `createdBy` aplazados con motivo, UUID v8 deterministas (D-24) y efecto en V2.x. ADR-014: validación propia sin zod | #20, #21 y #23 |
 | **m1** | **ACEPTADO, aplicado** | Claves `__proto__`, `constructor` y `prototype` descartadas con `UNSAFE_KEY_DROPPED` | #21 |
 | **m2** | **PENDIENTE DEL PO** | Las paradas sin coordenadas se omiten con aviso, que ahora es visible tras importar (#23, M1) | Ronda del PO |
-| **m3** | **APLAZADO** | `LinkedMemberRenamer` (RN-65) | Inicio de S04 |
+| **m3** | **APLAZADO → aplicado en S04** | `LinkedMemberRenamer` (RN-65): el perfil y los viajes enlazados se renombran en una transacción | Primer PR de S04 (`61f5643`) |
 | **m4** | **PENDIENTE DEL PO** | Fechas obligatorias en M02 frente a «Fechas por definir» (RN-08) | Ronda del PO |
 | **m5** | **MATIZADO** | El commit `wip` no se reescribe (exigiría forzar el push, que no está aprobado). Queda anotado en el #22 | #22 |
 | **m6** | **ACEPTADO, aplicado** | Persistencia documentada en `hexagonal-architecture.md`, `feature-template.md`, la matriz y ADR-023 | #22 y #23 |
 | **m7** | **ACEPTADO, aplicado** | E2E del foco al cerrar M02 y la confirmación de borrar (O5 de S02) | #22 |
 | **m8** | **ACEPTADO, aplicado** | Retención: los 5 últimos respaldos por motivo, con aviso antes de podar | #23 |
 | **m9** | **ACEPTADO, aplicado** | `RestoreTravelerProfile` dentro de la transacción. El `legacyId` del perfil no se guarda (C1) | #23 |
-| **m10** | **APLAZADO** | `TripSummary` en la public-api de trips | Inicio de S04 |
+| **m10** | **APLAZADO → aplicado en S04** | `TripSummary` y `ListTripSummariesQuery` en la public-api de trips; los ACL de reporting y notifications los usan | Primer PR de S04 (`9e788a8`) |
 | **m11** | **ACEPTADO, aplicado** | `EraseAllData` (D-26): solo IndexedDB, con confirmación y opción de exportar antes | #23 |
 
 **Observaciones:**
@@ -51,10 +51,10 @@
 | **M1** | **ACEPTADO, aplicado** (`c236b87`) | `/respaldo` muestra los avisos de `ImportSummary.warnings` tras importar: importes redondeados, paradas no encontradas o ambiguas y paradas sin coordenadas |
 | **M2** | **ACEPTADO, aplicado** (`6af4cd9`) | Test de subida v2 → v3 que conserva todas las tablas |
 | **M3** | **ACEPTADO, aplicado** (`a5a4e5a`) | `hexagonal-architecture.md` alineado con D-30 y con los puertos reales. Notas en ADR-014 (volcado legacy) y ADR-023 (medición) |
-| **m1** | **APLAZADO** | `replaceAll` transaccional en `RestoreBackup` (concurrencia entre pestañas) |
-| **m2** | **APLAZADO** | Error específico para un volcado con v4 corrupto y sin v3/v2 |
-| **m3** | **APLAZADO** | Desempate por `id` en `backup-retention.ts` |
-| **m4** | **APLAZADO** | `isUnsafeKey` en `toPaintedCountries`; limpiar `legacySources` |
+| **m1** | **Aplicado en S04** (`3a209b1`) | `replaceAll` transaccional en `RestoreBackup` (concurrencia entre pestañas) |
+| **m2** | **Aplicado en S04** (`3a209b1`) | Error específico para un volcado con v4 corrupto y sin v3/v2 |
+| **m3** | **Aplicado en S04** (`3a209b1`) | Desempate por `id` en `backup-retention.ts` |
+| **m4** | **Aplicado en S04** (`3a209b1`) | `isUnsafeKey` en `toPaintedCountries`; limpiar `legacySources` |
 | **m5** | **Informativo** | Pendientes de cierre, recogidos en §4 |
 
 Observaciones: O1 (verificación del perfil en `verifyApplied`, cubierta por la transacción), O2 (E2E de foco en `/respaldo`) y O3 (notas de ADR, aplicadas con M3).
@@ -64,4 +64,4 @@ Observaciones: O1 (verificación del perfil en `verifyApplied`, cubierta por la 
 | Tipo | Qué | Cuándo |
 |---|---|---|
 | Decisión del PO | **Decididas el 26-nov-2026 como D-31 a D-37** (`S03-decisiones-po.md`, ronda 5): tope de 99, reactivar una baja, convertir la meta, 2 noches también en la 1.ª parada, omitir las paradas sin coordenadas con aviso, fechas opcionales en M02 y ofrecer el borrado de las claves legacy tras exportar | D-32 y D-37 en el primer PR de S04; D-33 con la tabla de tasas |
-| Técnico | m3 y m10 de S03; m1–m4 del #23; E2E de foco en `/respaldo` | Primer PR de S04 |
+| Técnico | m3 y m10 de S03; m1–m4 del #23; E2E de foco en `/respaldo` | **Hechos** en el primer PR de S04, junto con D-32 y D-37 |

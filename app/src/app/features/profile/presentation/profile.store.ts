@@ -42,8 +42,11 @@ export class ProfileStore {
     return this.track(await this.startAsTraveler.execute(name));
   }
 
-  async rename(name: string): Promise<Result<TravelerProfile, DomainError>> {
-    return this.track(await this.renameTraveler.execute(name));
+  async rename(
+    name: string,
+    useCase: RenameTraveler = this.renameTraveler,
+  ): Promise<Result<TravelerProfile, DomainError>> {
+    return this.track(await useCase.execute(name));
   }
 
   async signOut(): Promise<Result<void, DomainError>> {

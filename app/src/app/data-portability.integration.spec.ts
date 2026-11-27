@@ -108,4 +108,16 @@ describe('DexieTripDataGateway (integración con trips, planning y profile)', ()
     await gateway.apply({ put: [], delete: [], restoreProfile: profile });
     expect(await db.profile.get('current')).toMatchObject({ id: profile.id, name: profile.name });
   });
+
+  it('m1: DexieTripDataGateway.apply con replaceAll vacía viajes previos dentro de la transacción', async () => {
+    const { db, gateway } = setup();
+    const [a, b] = await tripsOf(FIXTURES.multitripV4);
+    await gateway.apply({ put: [a!, b!], delete: [] });
+    expect(await db.trips.count()).toBe(2);
+
+    await gateway.apply({ put: [a!], delete: [], replaceAll: true });
+    expect(await db.trips.count()).toBe(1);
+    expect(await db.trips.get(a!.id)).toBeDefined();
+    expect(await db.trips.get(b!.id)).toBeUndefined();
+  });
 });
