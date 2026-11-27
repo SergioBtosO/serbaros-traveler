@@ -3,7 +3,7 @@ import type { DomainError } from '@/shared/kernel/domain/domain-error';
 import { touch } from '@/shared/kernel/domain/entity-metadata';
 import type { TripId } from '@/shared/kernel/domain/ids';
 import { err, ok, type Result } from '@/shared/kernel/domain/result';
-import { updateTripDefinition, type Trip } from '../domain/trip';
+import { updateTripDefinition, type GoalConversion, type Trip } from '../domain/trip';
 import type { TripDefinitionInput } from '../domain/trip-definition';
 import { writeError } from './save-guard';
 import { TRIP_ERRORS } from './trip-errors';
@@ -20,6 +20,8 @@ export interface UpdatedTripDefinition {
   readonly trip: Trip;
   /** D-25: la moneda base cambió; la UI avisa de que presupuesto e importes se recalculan. */
   readonly baseCurrencyChanged: boolean;
+  /** D-33: la meta que estaba en la moneda base anterior, convertida; la UI avisa del nuevo importe. */
+  readonly goalConversion: GoalConversion | null;
 }
 
 /** Comando UpdateTripDefinition (M02 «Editar tu viaje»). */
@@ -49,6 +51,10 @@ export class UpdateTripDefinition {
     } catch (cause) {
       return err(writeError(cause));
     }
-    return ok({ trip, baseCurrencyChanged: updated.value.baseCurrencyChanged });
+    return ok({
+      trip,
+      baseCurrencyChanged: updated.value.baseCurrencyChanged,
+      goalConversion: updated.value.goalConversion,
+    });
   }
 }
