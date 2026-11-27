@@ -1,0 +1,32 @@
+<section
+  aria-labelledby="planner-map-title"
+  class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start"
+>
+  <h2 id="planner-map-title" class="sr-only">Mapa del viaje</h2>
+
+  <div class="flex min-w-0 flex-col gap-3">
+    <tr-brush-palette [brush]="store.brush()" (brushChange)="store.brush.set($event)" />
+    <tr-world-map
+      class="h-[55dvh] min-h-80 md:h-[calc(100dvh-19rem)]"
+      [paintedCountries]="store.paintedColors()"
+      [describeCountry]="store.describe"
+      (countryClicked)="store.paint($event)"
+    />
+    <p role="status" class="text-muted-foreground min-h-5 text-sm" data-testid="planner-status">
+      {{ store.announcement() }}
+    </p>
+    @if (store.error(); as error) {
+      <p role="alert" class="text-destructive text-sm">{{ error }}</p>
+    }
+  </div>
+
+  <tr-country-list
+    class="bg-card flex max-h-[28rem] min-h-0 flex-col rounded-xl border p-3 lg:max-h-[calc(100dvh-15rem)]"
+    [countries]="store.countries()"
+    [painted]="store.painted()"
+    [paintedCount]="store.paintedCount()"
+    [total]="store.total()"
+    [percent]="store.percent()"
+    (countryToggled)="store.paint($event)"
+  />
+</section>
