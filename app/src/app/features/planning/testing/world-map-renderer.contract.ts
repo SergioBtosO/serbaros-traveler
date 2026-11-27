@@ -3,6 +3,7 @@ import {
   DEFAULT_MAP_ROUTE_STYLE,
   type CountryHover,
   type MapLeg,
+  type MapOrigin,
   type MapStop,
   type MapViewModel,
   type MapViewport,
@@ -57,6 +58,15 @@ const LEG_BACK: MapLeg = {
   occurrence: 2,
 };
 
+const HOME: MapOrigin = {
+  id: 'origin-1',
+  lat: 5,
+  lon: -5,
+  label: 'Casa',
+  joinsAt: { lat: 0, lon: 0 },
+  tooltip: { title: 'Casa', detail: 'Origen • 2 personas', color: '#f59e0b' },
+};
+
 /** Antípoda de PIN_A: en el globo sin girar queda detrás. */
 const PIN_FAR: MapStop = { ...PIN_A, id: '0.000_180.000', lon: 180, label: 'Lejos' };
 
@@ -66,6 +76,7 @@ const model = (patch: Partial<MapViewModel> = {}): MapViewModel => ({
   stops: [],
   legs: [],
   routeStyle: DEFAULT_MAP_ROUTE_STYLE,
+  origins: [],
   ...patch,
 });
 
@@ -240,6 +251,21 @@ export function worldMapRendererContract(
       const d = harness.svg.querySelector('[data-leg]')?.getAttribute('d') ?? '';
       expect(d).toMatch(/^M/);
       expect(d).not.toMatch(/Q/);
+    });
+
+    it('dibuja la casa de cada origen y la línea punteada hasta donde se unen', () => {
+      harness.renderer.render(
+        model({ origins: [HOME, { ...HOME, id: 'origin-2', joinsAt: null }] }),
+      );
+      expect(harness.svg.querySelectorAll('[data-origin]')).toHaveLength(2);
+      expect(harness.svg.querySelector('[data-origin="origin-1"]')?.textContent).toContain('Casa');
+      // Sin parada a la que unirse, no hay línea.
+      expect(harness.svg.querySelectorAll('[data-origin-line]')).toHaveLength(1);
+      const pin = harness.svg.querySelector('[data-origin="origin-1"]')!;
+      pin.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 2, clientY: 2 }));
+      expect(harness.stopHovers.at(-1)?.key).toBe('origin-1');
+      harness.renderer.render(model({ origins: [] }));
+      expect(harness.svg.querySelectorAll('[data-origin], [data-origin-line]')).toHaveLength(0);
     });
 
     it('acerca y aleja dentro de los límites de 1 a 18', () => {
