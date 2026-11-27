@@ -23,6 +23,8 @@ import {
 } from '../application/route.use-cases';
 import { SearchPlacesQuery } from '../application/search-places.query';
 import { ToggleCountry } from '../application/toggle-country.use-case';
+import { UpdateRouteStyle } from '../application/update-route-style.use-case';
+import { DEFAULT_ROUTE_STYLE, type RouteStyle } from '../domain/plan-settings';
 import { GetTripPlanQuery } from '../application/trip-plan.use-cases';
 import { countryNameEs } from '../domain/country-names-es';
 import {
@@ -38,7 +40,7 @@ import { MAX_ROUTES, type Route } from '../domain/route';
 import { routeDistanceKm, routeNights } from '../domain/route-metrics';
 import { canAddRoute, editingRoute, type TripPlan } from '../domain/trip-plan';
 import { CATEGORY_LABELS, countryTooltip, DEFAULT_BRUSH } from './country-categories';
-import { toMapStops } from './map-stops';
+import { toMapLegs, toMapRouteStyle, toMapStops } from './map-stops';
 import { locateCountry } from './map/locate-country';
 import type { CountryDescriber, MapCountry } from './map/map-view-model';
 import { WORLD_ATLAS_LOADER, type CountryShape } from './map/world-atlas';
@@ -94,6 +96,7 @@ export class PlannerStore {
   private readonly selectEditingRoute = inject(SelectEditingRoute);
   private readonly setAgendaRoute = inject(SetAgendaRoute);
   private readonly deleteRouteCommand = inject(DeleteRoute);
+  private readonly updateRouteStyleCommand = inject(UpdateRouteStyle);
   private readonly searchPlaces = inject(SearchPlacesQuery);
   private readonly loadAtlas = inject(WORLD_ATLAS_LOADER);
 
@@ -119,6 +122,14 @@ export class PlannerStore {
     return plan ? editingRoute(plan).stops : NO_STOPS;
   });
   readonly mapStops = computed(() => toMapStops(this.stops()));
+  /** Ajustes mientras se arrastra un control: el mapa los muestra antes de guardarlos. */
+  private readonly styleDraft = signal<RouteStyle | null>(null);
+  /** Cómo se dibujan las líneas (legacy `routeConfig` + `showRoutes`). */
+  readonly routeStyle = computed(
+    () => this.styleDraft() ?? this.plan()?.routeStyle ?? DEFAULT_ROUTE_STYLE,
+  );
+  readonly mapLegs = computed(() => toMapLegs(this.stops(), this.routeStyle()));
+  readonly mapRouteStyle = computed(() => toMapRouteStyle(this.routeStyle()));
   readonly maxRoutes = MAX_ROUTES;
   /** Rutas del plan (RN-22). Sin plan todavía, el viaje tiene «Ruta 1» vacía, que se crea al editar. */
   readonly routes = computed<readonly RouteCard[]>(() => {
@@ -358,6 +369,20 @@ export class PlannerStore {
       (tripId) => this.deleteRouteCommand.execute({ tripId, routeId: route.id }),
       () => `«${route.name}» eliminada`,
     );
+  }
+
+  /**
+   * Cambia cómo se dibujan las líneas (TV1-028, «Ajustar línea» y «Ver ruta»). Con `commit = false`
+   * solo se previsualiza (arrastrar un deslizador); al soltarlo, se guarda en el plan.
+   */
+  updateRouteStyle(patch: Partial<RouteStyle>, commit = true): Promise<void> {
+    const style = { ...this.routeStyle(), ...patch };
+    this.styleDraft.set(style);
+    if (!commit) return Promise.resolve();
+    return this.run(
+      (tripId) => this.updateRouteStyleCommand.execute({ tripId, style }),
+      () => '',
+    ).finally(() => this.styleDraft.set(null));
   }
 
   // ------------------------------------------------------------ común

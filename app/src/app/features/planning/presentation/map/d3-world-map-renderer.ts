@@ -21,10 +21,14 @@ import {
 import {
   MAP_ZOOM_MAX,
   MAP_ZOOM_MIN,
+  DEFAULT_MAP_ROUTE_STYLE,
+  type MapLeg,
   type MapProjection,
+  type MapRouteStyle,
   type MapStop,
   type MapViewModel,
 } from './map-view-model';
+import { dashArray, legGeometry, type LegGeometry } from './route-geometry';
 import type { CountryShape } from './world-atlas';
 import type { WorldMapCallbacks, WorldMapRenderer } from './world-map-renderer';
 
@@ -36,6 +40,11 @@ export interface D3WorldMapRendererOptions {
 type Svg = Selection<SVGSVGElement, unknown, null, undefined>;
 type Layer = Selection<SVGGElement, unknown, null, undefined>;
 type StopPin = Selection<SVGGElement, MapStop, SVGGElement, unknown>;
+/** Tramo con su geometría ya calculada para la proyección y el zoom actuales. */
+interface DrawnLeg {
+  readonly leg: MapLeg;
+  readonly geometry: LegGeometry;
+}
 
 /** El globo no pasa de ±75° de latitud al girarlo (legacy l. 6109). */
 const GLOBE_LATITUDE_LIMIT = 75;
@@ -71,6 +80,9 @@ export class D3WorldMapRenderer implements WorldMapRenderer {
   private svg: Svg | null = null;
   private layers: readonly Layer[] = [];
   private countries: Layer | null = null;
+  private routesLayer: Layer | null = null;
+  private legs: readonly MapLeg[] = [];
+  private routeStyle: MapRouteStyle = DEFAULT_MAP_ROUTE_STYLE;
   private stopsLayer: Layer | null = null;
   private stops: readonly MapStop[] = [];
   private zoom: ZoomBehavior<SVGSVGElement, unknown> | null = null;
@@ -107,6 +119,7 @@ export class D3WorldMapRenderer implements WorldMapRenderer {
     const countryLayer = layer('countries');
     this.layers = [sphere, graticule, countryLayer];
     this.countries = countryLayer;
+    this.routesLayer = layer('routes');
     this.stopsLayer = layer('stops');
 
     sphere.append('path').datum({ type: 'Sphere' } as GeoPermissibleObjects);
@@ -156,6 +169,11 @@ export class D3WorldMapRenderer implements WorldMapRenderer {
     if (model.stops !== this.stops) {
       this.stops = model.stops;
       this.drawStops();
+    }
+    if (model.legs !== this.legs || model.routeStyle !== this.routeStyle) {
+      this.legs = model.legs;
+      this.routeStyle = model.routeStyle;
+      this.drawRoutes();
     }
   }
 
@@ -207,6 +225,8 @@ export class D3WorldMapRenderer implements WorldMapRenderer {
       svg.on('.zoom', null);
       this.countries?.selectAll('path').on('click pointerenter pointermove pointerleave', null);
       this.stopsLayer?.selectAll('g').on('pointerenter pointermove pointerleave', null);
+      this.routesLayer?.selectAll('circle').on('pointerenter pointermove pointerleave', null);
+      this.routesLayer?.remove();
       for (const layer of this.layers) layer.remove();
       this.stopsLayer?.remove();
       // d3-zoom guarda la transformación en el propio nodo.
@@ -217,16 +237,111 @@ export class D3WorldMapRenderer implements WorldMapRenderer {
     this.layers = [];
     this.countries = null;
     this.stopsLayer = null;
+    this.routesLayer = null;
     this.callbacks = null;
   }
 
   /** Tooltip con ratón o lápiz (legacy `handleMouseEnter`/`handleMouseMove`, l. 7002). */
-  private hover(event: PointerEvent, key: string, target: 'country' | 'stop' = 'country'): void {
+  private hover(
+    event: PointerEvent,
+    key: string,
+    target: 'country' | 'stop' | 'leg' = 'country',
+  ): void {
     if (!this.svg || event.pointerType === 'touch') return;
     const box = (this.svg.node() as SVGSVGElement).getBoundingClientRect();
     const hover = { key, x: event.clientX - box.left, y: event.clientY - box.top };
     if (target === 'stop') this.callbacks?.stopHovered(hover);
+    else if (target === 'leg') this.callbacks?.legHovered(hover);
     else this.callbacks?.countryHovered(hover);
+  }
+
+  /**
+   * Líneas de ruta (legacy `renderCitiesAndRoutes`, parte 1, l. 6190–6425): un trazado por tramo, una
+   * flecha de dirección y una insignia con el color del transporte en el centro. Se calculan en las
+   * coordenadas de la proyección; en las planas la capa lleva el zoom y el grosor no escala
+   * (`vector-effect`).
+   */
+  private drawRoutes(): void {
+    const layer = this.routesLayer;
+    if (!layer) return;
+    const style = this.routeStyle;
+    const globe = this.projectionName === 'orthographic';
+    const ctx = {
+      project: (p: [number, number]) => this.projection(p),
+      path: this.path,
+      globe,
+      center: [-this.rotation[0], -this.rotation[1]] as [number, number],
+    };
+    const drawn: DrawnLeg[] = this.legs.flatMap((leg) => {
+      const geometry = legGeometry(leg, style, ctx);
+      return geometry ? [{ leg, geometry }] : [];
+    });
+    const dash = dashArray(style);
+    layer
+      .selectAll<SVGPathElement, DrawnLeg>('path.tr-map-route')
+      .data(drawn, (d) => d.leg.id)
+      .join('path')
+      .attr('class', 'tr-map-route')
+      .classed('is-animated', style.dashStyle === 'animated')
+      .attr('data-leg', (d) => d.leg.id)
+      .attr('d', (d) => d.geometry.d)
+      .attr('stroke-dasharray', dash)
+      .style('stroke', (d) => d.leg.color)
+      .style('stroke-width', `${style.width}px`)
+      .style('stroke-opacity', style.opacity);
+
+    const placed = (d: DrawnLeg, point: 'arrow' | 'mid') =>
+      point === 'arrow' ? Number.isFinite(d.geometry.arrow.x) : Number.isFinite(d.geometry.mid[0]);
+    layer
+      .selectAll<SVGPathElement, DrawnLeg>('path.tr-map-route-arrow')
+      .data(style.showArrows ? drawn.filter((d) => placed(d, 'arrow')) : [], (d) => d.leg.id)
+      .join('path')
+      .attr('class', 'tr-map-route-arrow')
+      .attr('d', 'M-4.2,-3.2L4.5,0L-4.2,3.2L-2.2,0Z')
+      .style('fill', (d) => d.leg.color)
+      .style('fill-opacity', Math.min(1, style.opacity + 0.1));
+    layer
+      .selectAll<SVGCircleElement, DrawnLeg>('circle.tr-map-route-badge')
+      .data(
+        drawn.filter((d) => placed(d, 'mid')),
+        (d) => d.leg.id,
+      )
+      .join((enter) =>
+        enter
+          .append('circle')
+          .attr('class', 'tr-map-route-badge')
+          .attr('r', 5)
+          .on('pointerenter pointermove', (event: PointerEvent, d) =>
+            this.hover(event, d.leg.id, 'leg'),
+          )
+          .on('pointerleave', () => this.callbacks?.legHovered(null)),
+      )
+      .attr('data-leg-badge', (d) => d.leg.id)
+      .style('stroke', (d) => d.leg.transportColor);
+    this.positionRouteMarks();
+  }
+
+  /** Flechas e insignias crecen menos que el mapa al acercar, como los pines. */
+  private positionRouteMarks(): void {
+    const layer = this.routesLayer;
+    if (!layer) return;
+    const globe = this.projectionName === 'orthographic';
+    const k = this.transform.k;
+    const scale = globe ? Math.pow(k, 1 - PIN_ZOOM_EXPONENT) : Math.pow(k, -PIN_ZOOM_EXPONENT);
+    layer.attr('transform', globe ? null : this.transform.toString());
+    layer
+      .selectAll<SVGPathElement, DrawnLeg>('path.tr-map-route-arrow')
+      .attr(
+        'transform',
+        (d) =>
+          `translate(${d.geometry.arrow.x},${d.geometry.arrow.y}) rotate(${d.geometry.arrow.angle}) scale(${scale})`,
+      );
+    layer
+      .selectAll<SVGCircleElement, DrawnLeg>('circle.tr-map-route-badge')
+      .attr(
+        'transform',
+        (d) => `translate(${d.geometry.mid[0]},${d.geometry.mid[1]}) scale(${scale})`,
+      );
   }
 
   /** Pines de las paradas (legacy `renderCitiesAndRoutes`, parte 2, l. 6427–6560). */
@@ -341,6 +456,9 @@ export class D3WorldMapRenderer implements WorldMapRenderer {
       for (const layer of this.layers) layer.attr('transform', transform);
     }
     this.positionStops();
+    // En el globo los tramos cambian con cada giro; en las planas basta con mover flechas e insignias.
+    if (redrawPaths || this.projectionName === 'orthographic') this.drawRoutes();
+    else this.positionRouteMarks();
     if (!redrawPaths) return;
     for (const layer of this.layers)
       layer

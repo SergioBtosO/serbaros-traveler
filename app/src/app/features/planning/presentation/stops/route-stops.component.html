@@ -1,4 +1,4 @@
-<section aria-labelledby="route-stops-title" class="flex min-h-0 flex-col gap-3">
+<section aria-labelledby="route-stops-title" class="flex flex-col gap-3">
   <tr-route-bar />
 
   <div class="flex items-baseline justify-between gap-2">
@@ -60,6 +60,8 @@
     />
     Pintar el país al añadir
   </label>
+
+  <tr-route-style />
 
   @let search = store.search();
   @if (search.status !== 'idle') {
@@ -131,7 +133,7 @@
   }
 
   @if (store.stops().length) {
-    <ol class="-mx-1 flex min-h-0 flex-col gap-1 overflow-y-auto px-1" data-testid="stop-list">
+    <ol class="flex flex-col gap-1" data-testid="stop-list">
       @for (stop of store.stops(); track stop.id; let i = $index, first = $first, last = $last) {
         <li class="flex flex-col gap-1 rounded-md border px-2 py-1.5" [attr.data-stop-id]="stop.id">
           @if (!first) {

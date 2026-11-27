@@ -148,7 +148,8 @@ El PO aprueba el puerto independiente del motor, pero **descarta el spike**:
   | S10 (desmontaje) | Cumplido. `destroy` probado en el contrato. E2E con 20 ciclos de montar y desmontar (con un zoom en cada uno), tras 10 de calentamiento: el heap tras recolectar varía entre −0,17 % y +0,23 % en tres ejecuciones (límite +5 %), no queda vivo ningún SVG ni trazado de los mapas desmontados y los listeners de `window` y `document` no cambian. Sin calentamiento el heap sube ~4,4 % en los primeros ciclos y luego se queda plano: es el arranque del motor JS, no una fuga |
   | S11 (peso) | Chunk `planner-page` de 93,17 kB raw (28,85 kB transferidos). El bundle inicial no cambia por D3 |
   | S13 (dependencias) | Versiones exactas en el lockfile. `docs/analysis/04-dependencias-licencias.md` |
-  | S1, S5 y S6 | Llegan con TV1-027 (pintar), TV1-028 (rutas) y el PNG de reporting |
+  | S1 y S5 | Cumplidos en TV1-027 y TV1-028: países pintados, pines y líneas de ruta (arco, geodésica o recta, flechas e insignias de transporte) a partir de `MapViewModel`. La geometría de las líneas está en `route-geometry.ts`, función pura con tests |
+  | S6 | Llega con el PNG de reporting |
   | S3 (offline) | Llega con el service worker (S07) |
 - **DR-11 (S04):** la regla no veía `d3-geo`, porque `exclude: 'dist/'` en `.dependency-cruiser.cjs` no estaba anclado y también excluía `node_modules/d3-geo/dist/d3-geo.mjs`. Ahora el exclude está anclado (`^dist/`) y la autoprueba tiene fixtures de DR-11.
 

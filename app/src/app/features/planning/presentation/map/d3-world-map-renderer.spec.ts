@@ -2,6 +2,7 @@ import type { Topology } from 'topojson-specification';
 import { FIXTURE_COUNTRY_KEYS, WORLD_ATLAS_FIXTURE } from '../../testing/world-atlas.fixture';
 import { worldMapRendererContract } from '../../testing/world-map-renderer.contract';
 import { D3WorldMapRenderer } from './d3-world-map-renderer';
+import { DEFAULT_MAP_ROUTE_STYLE } from './map-view-model';
 import { toCountryShapes } from './world-atlas';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -10,6 +11,7 @@ const noCallbacks = {
   countryClicked: () => undefined,
   countryHovered: () => undefined,
   stopHovered: () => undefined,
+  legHovered: () => undefined,
   viewportChanged: () => undefined,
 };
 
@@ -37,6 +39,7 @@ describe('D3WorldMapRenderer', () => {
       'tr-map-sphere',
       'tr-map-graticule',
       'tr-map-countries',
+      'tr-map-routes',
       'tr-map-stops',
     ]);
     expect(svg.querySelector('.tr-map-sphere path')?.getAttribute('d')).toMatch(/^M/);
@@ -60,7 +63,13 @@ describe('D3WorldMapRenderer', () => {
     renderer.resize(800, 450);
     renderer.zoomBy(2);
     expect(svg.querySelector('.tr-map-countries')?.getAttribute('transform')).toContain('scale(2)');
-    renderer.render({ projection: 'orthographic', paintedCountries: new Map(), stops: [] });
+    renderer.render({
+      projection: 'orthographic',
+      paintedCountries: new Map(),
+      stops: [],
+      legs: [],
+      routeStyle: DEFAULT_MAP_ROUTE_STYLE,
+    });
     renderer.zoomBy(2);
     expect(svg.querySelector('.tr-map-countries')?.hasAttribute('transform')).toBe(false);
     renderer.destroy();
@@ -76,7 +85,13 @@ describe('D3WorldMapRenderer', () => {
     renderer.zoomBy(2);
     renderer.resetView();
     expect(setAttribute).not.toHaveBeenCalledWith('d', expect.anything());
-    renderer.render({ projection: 'mercator', paintedCountries: new Map(), stops: [] });
+    renderer.render({
+      projection: 'mercator',
+      paintedCountries: new Map(),
+      stops: [],
+      legs: [],
+      routeStyle: DEFAULT_MAP_ROUTE_STYLE,
+    });
     expect(setAttribute).toHaveBeenCalledWith('d', expect.anything());
     renderer.destroy();
   });
@@ -91,7 +106,13 @@ describe('D3WorldMapRenderer', () => {
       viewportChanged: (v) => viewports.push(v.rotation),
     });
     renderer.resize(800, 450);
-    renderer.render({ projection: 'orthographic', paintedCountries: new Map(), stops: [] });
+    renderer.render({
+      projection: 'orthographic',
+      paintedCountries: new Map(),
+      stops: [],
+      legs: [],
+      routeStyle: DEFAULT_MAP_ROUTE_STYLE,
+    });
     // Giro de partida sin arrastre real: el mismo estado que deja un arrastre del globo.
     (renderer as unknown as { rotation: [number, number] }).rotation = [40, 20];
     const country = svg.querySelector('[data-country]')!;

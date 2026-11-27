@@ -35,6 +35,37 @@
   filter: brightness(1.15);
 }
 
+/* Líneas de ruta (legacy `.route-arc`, l. 6355). El grosor no escala con el zoom. */
+.tr-world-map .tr-map-route {
+  fill: none;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+/* «Flujo animado» (legacy `route-arc-animated`). */
+.tr-world-map .tr-map-route.is-animated {
+  animation: tr-map-route-flow 1.2s linear infinite;
+}
+
+@keyframes tr-map-route-flow {
+  to {
+    stroke-dashoffset: -21;
+  }
+}
+
+.tr-world-map .tr-map-route-arrow {
+  stroke: var(--tr-map-label-stroke);
+  stroke-width: 0.7;
+  pointer-events: none;
+}
+
+.tr-world-map .tr-map-route-badge {
+  fill: var(--tr-map-label-stroke);
+  stroke-width: 2;
+  cursor: default;
+}
+
 /* Pines de las paradas (legacy `city-pin-group`, l. 6455; marca: ui/mapa/marcador-parada.svg). */
 .tr-world-map .tr-map-stop {
   cursor: default;
@@ -83,5 +114,9 @@
 @media (prefers-reduced-motion: reduce) {
   .tr-world-map .tr-map-country {
     transition: none;
+  }
+
+  .tr-world-map .tr-map-route.is-animated {
+    animation: none;
   }
 }
