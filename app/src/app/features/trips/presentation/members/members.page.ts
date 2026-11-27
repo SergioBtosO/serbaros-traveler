@@ -1,0 +1,115 @@
+import { DatePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import {
+  lucidePencil,
+  lucidePlus,
+  lucideRotateCcw,
+  lucideSlidersHorizontal,
+  lucideTrash2,
+  lucideUserMinus,
+} from '@ng-icons/lucide';
+import { map } from 'rxjs';
+import { ZardButtonComponent } from '@/shared/components/button';
+import type { TripId } from '@/shared/kernel/domain/ids';
+import { ConfirmDialogComponent } from '@/shared/ui/confirm-dialog.component';
+import type { Member } from '../../domain/member';
+import { initials, PERSONAL_DATA_NOTICE, ROLE_LABELS, STATUS_LABELS } from './member-labels';
+import { MemberFieldsDialogComponent } from './member-fields-dialog.component';
+import { MemberFormDialogComponent } from './member-form-dialog.component';
+import { MembersStore } from './members.store';
+
+/** Busca `:tripId` en la ruta o en sus antecesoras (la página cuelga de `viajes/:tripId/planificador`). */
+function tripIdFrom(route: ActivatedRoute) {
+  return route.paramMap.pipe(
+    map(
+      () => route.pathFromRoot.map((r) => r.snapshot.paramMap.get('tripId')).find(Boolean) ?? null,
+    ),
+  );
+}
+
+/**
+ * Integrantes del viaje (TV1-029, P11, legacy `#panel-members`, l. 2572): alta, edición, confirmado o
+ * pendiente, baja (D-16) y reactivación (D-32), borrado con confirmación (D-21) y datos solicitados
+ * (RN-11) con el texto honesto de D-23. El recorrido de cada persona llega con los orígenes.
+ */
+@Component({
+  selector: 'tr-members-page',
+  imports: [
+    ConfirmDialogComponent,
+    DatePipe,
+    MemberFieldsDialogComponent,
+    MemberFormDialogComponent,
+    NgIcon,
+    ZardButtonComponent,
+  ],
+  viewProviders: [
+    provideIcons({
+      lucidePencil,
+      lucidePlus,
+      lucideRotateCcw,
+      lucideSlidersHorizontal,
+      lucideTrash2,
+      lucideUserMinus,
+    }),
+  ],
+  providers: [MembersStore],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './members.page.html',
+})
+export class MembersPage {
+  protected readonly store = inject(MembersStore);
+  protected readonly roles = ROLE_LABELS;
+  protected readonly statuses = STATUS_LABELS;
+  protected readonly notice = PERSONAL_DATA_NOTICE;
+  protected readonly initials = initials;
+
+  protected readonly formOpen = signal(false);
+  protected readonly editing = signal<Member | null>(null);
+  protected readonly fieldsOpen = signal(false);
+  /** Integrante a borrar. Se conserva al cerrar el diálogo: `confirmed` llega después de cerrarse. */
+  protected readonly toDelete = signal<Member | null>(null);
+  protected readonly deleteOpen = signal(false);
+
+  private readonly tripId = toSignal(tripIdFrom(inject(ActivatedRoute)), { initialValue: null });
+
+  constructor() {
+    effect(() => {
+      const id = this.tripId();
+      if (id) void this.store.open(id as TripId);
+    });
+  }
+
+  protected add(): void {
+    this.editing.set(null);
+    this.formOpen.set(true);
+  }
+
+  protected edit(member: Member): void {
+    this.editing.set(member);
+    this.formOpen.set(true);
+  }
+
+  /** Color del estado: verde confirmado, ámbar pendiente (legacy `data-ws-trv-toggle`). */
+  protected statusClass(status: Member['status']): string {
+    return status === 'confirmed'
+      ? 'border-emerald-500 text-emerald-700 dark:text-emerald-300'
+      : 'border-amber-500 text-amber-700 dark:text-amber-300';
+  }
+
+  protected place(member: Member): string {
+    return [member.personalData.city, member.personalData.country].filter(Boolean).join(', ');
+  }
+
+  protected askDelete(member: Member): void {
+    this.toDelete.set(member);
+    this.deleteOpen.set(true);
+  }
+
+  protected confirmDelete(): void {
+    const member = this.toDelete();
+    if (member) void this.store.remove(member);
+  }
+}

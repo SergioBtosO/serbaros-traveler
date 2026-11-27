@@ -1,5 +1,6 @@
 import type { Routes } from '@angular/router';
 import { PLANNER_ROUTES } from '@/features/planning/planning.routes';
+import { TRIP_PLANNER_ROUTES } from '@/features/trips/trips.routes';
 
 const placeholder = () => import('../shell/placeholder-page.component');
 
@@ -10,7 +11,12 @@ export const TRIP_WORKSPACE_ROUTES: Routes = [
     loadComponent: () => import('./trip-workspace.component'),
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'planificador' },
-      ...PLANNER_ROUTES,
+      {
+        path: 'planificador',
+        data: { heading: 'Planificador' },
+        loadComponent: () => import('./planner-layout.component'),
+        children: [...PLANNER_ROUTES, ...TRIP_PLANNER_ROUTES],
+      },
       {
         path: 'reservas',
         title: 'Reservas · Traveler',

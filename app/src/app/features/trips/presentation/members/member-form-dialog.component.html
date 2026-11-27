@@ -1,0 +1,95 @@
+<z-dialog
+  [zVisible]="visible()"
+  (zVisibleChange)="visible.set($event)"
+  zWidth="min(40rem, calc(100vw - 2rem))"
+>
+  <z-dialog-header>
+    <z-dialog-title [zTitle]="heading()" />
+    <z-dialog-description [zDescription]="notice" />
+  </z-dialog-header>
+
+  <form
+    id="member-form"
+    class="grid max-h-[65vh] gap-4 overflow-y-auto px-1 sm:grid-cols-2"
+    novalidate
+    (submit)="submit($event)"
+  >
+    <div class="flex flex-col gap-1.5 sm:col-span-2">
+      <label for="member-name" class="text-sm font-medium">Nombre (obligatorio)</label>
+      <input
+        z-input
+        id="member-name"
+        type="text"
+        required
+        autocomplete="off"
+        placeholder="Nombre completo"
+        [value]="form().name"
+        (input)="patch({ name: $any($event.target).value })"
+      />
+    </div>
+
+    @for (field of fields; track field) {
+      <div class="flex flex-col gap-1.5">
+        <label [attr.for]="'member-' + field" class="text-sm font-medium">
+          {{ labels[field] }} ({{ required(field) ? 'obligatorio' : 'opcional' }})
+        </label>
+        <input
+          z-input
+          [id]="'member-' + field"
+          [type]="inputs[field].type"
+          [attr.autocomplete]="inputs[field].autocomplete"
+          [attr.placeholder]="placeholders[field] || null"
+          [required]="required(field)"
+          [value]="form().personalData[field]"
+          (input)="patchData(field, $any($event.target).value)"
+        />
+      </div>
+    }
+
+    <div class="flex flex-col gap-1.5">
+      <label for="member-role" class="text-sm font-medium">Rol</label>
+      <select
+        id="member-role"
+        class="border-input bg-background h-9 rounded-md border px-2 text-sm"
+        (change)="patch({ role: $any($event.target).value })"
+      >
+        @for (option of roles; track option.value) {
+          <option [value]="option.value" [selected]="form().role === option.value">
+            {{ option.label }}
+          </option>
+        }
+      </select>
+    </div>
+    <div class="flex flex-col gap-1.5">
+      <label for="member-status" class="text-sm font-medium">Estado</label>
+      @if (inactive()) {
+        <p id="member-status" class="text-muted-foreground text-sm">
+          De baja. Reactívalo desde su tarjeta.
+        </p>
+      } @else {
+        <select
+          id="member-status"
+          class="border-input bg-background h-9 rounded-md border px-2 text-sm"
+          (change)="patch({ status: $any($event.target).value })"
+        >
+          @for (option of statuses; track option.value) {
+            <option [value]="option.value" [selected]="form().status === option.value">
+              {{ option.label }}
+            </option>
+          }
+        </select>
+      }
+    </div>
+
+    @if (error(); as message) {
+      <p role="alert" class="text-destructive text-sm sm:col-span-2">{{ message }}</p>
+    }
+  </form>
+
+  <z-dialog-footer>
+    <button z-button zType="outline" type="button" (click)="visible.set(false)">Cancelar</button>
+    <button z-button type="submit" form="member-form" [disabled]="busy()">
+      Guardar integrante
+    </button>
+  </z-dialog-footer>
+</z-dialog>

@@ -15,6 +15,17 @@ import { RenameLinkedMembers } from './application/rename-linked-members.use-cas
 import { TripDependents } from './application/trip-dependents';
 import { TripRepository } from './application/trip-repository';
 import { UpdateTripDefinition } from './application/update-trip-definition.use-case';
+import { MemberReferences } from './application/member-references';
+import {
+  AddMember,
+  ConfigureMemberFields,
+  DeactivateMember,
+  RemoveMember,
+  SetMemberStatus,
+  UpdateMember,
+} from './application/member.use-cases';
+import { TripEditor } from './application/trip-editor';
+import { NoMemberReferences } from './infrastructure/references/no-member-references';
 import { PlanningTripDependents } from './infrastructure/acl/planning-trip-dependents';
 import { ProfileCurrentTravelerReader } from './infrastructure/acl/profile-current-traveler-reader';
 import { DexieTripRepository } from './infrastructure/dexie/dexie-trip-repository';
@@ -25,6 +36,42 @@ export function provideTripsFeature(): EnvironmentProviders {
     { provide: TripRepository, useClass: DexieTripRepository },
     { provide: CurrentTravelerReader, useClass: ProfileCurrentTravelerReader },
     { provide: TripDependents, useClass: PlanningTripDependents },
+    { provide: MemberReferences, useClass: NoMemberReferences },
+    {
+      provide: TripEditor,
+      useFactory: (r: TripRepository, c: Clock) => new TripEditor(r, c),
+      deps: [TripRepository, Clock],
+    },
+    {
+      provide: AddMember,
+      useFactory: (e: TripEditor, ids: IdGenerator) => new AddMember(e, ids),
+      deps: [TripEditor, IdGenerator],
+    },
+    {
+      provide: UpdateMember,
+      useFactory: (e: TripEditor) => new UpdateMember(e),
+      deps: [TripEditor],
+    },
+    {
+      provide: SetMemberStatus,
+      useFactory: (e: TripEditor) => new SetMemberStatus(e),
+      deps: [TripEditor],
+    },
+    {
+      provide: DeactivateMember,
+      useFactory: (e: TripEditor) => new DeactivateMember(e),
+      deps: [TripEditor],
+    },
+    {
+      provide: RemoveMember,
+      useFactory: (e: TripEditor, r: MemberReferences) => new RemoveMember(e, r),
+      deps: [TripEditor, MemberReferences],
+    },
+    {
+      provide: ConfigureMemberFields,
+      useFactory: (e: TripEditor) => new ConfigureMemberFields(e),
+      deps: [TripEditor],
+    },
     {
       provide: CreateTrip,
       useFactory: (r: TripRepository, t: CurrentTravelerReader, ids: IdGenerator, c: Clock) =>

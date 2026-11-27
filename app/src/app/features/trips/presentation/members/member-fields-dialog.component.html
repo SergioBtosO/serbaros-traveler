@@ -1,0 +1,31 @@
+<z-dialog [zVisible]="visible()" (zVisibleChange)="visible.set($event)">
+  <z-dialog-header>
+    <z-dialog-title zTitle="Datos solicitados a los integrantes" />
+    <z-dialog-description [zDescription]="notice" />
+  </z-dialog-header>
+  <form id="member-fields-form" class="flex flex-col gap-2" (submit)="submit($event)">
+    <div class="flex items-center justify-between border-b pb-1 text-sm">
+      <span>Nombre</span><span class="text-muted-foreground">Obligatorio (fijo)</span>
+    </div>
+    @for (field of fields; track field) {
+      <label class="flex items-center justify-between gap-2 text-sm">
+        <span>{{ labels[field] }}</span>
+        <select
+          class="border-input bg-background h-8 rounded-md border px-2"
+          [attr.aria-label]="labels[field] + ': se pide como'"
+          (change)="set(field, $any($event.target).value)"
+        >
+          <option value="optional" [selected]="config()[field] === 'optional'">Opcional</option>
+          <option value="required" [selected]="config()[field] === 'required'">Obligatorio</option>
+        </select>
+      </label>
+    }
+    <p class="text-muted-foreground text-xs">
+      Se aplica al añadir o editar integrantes; no cambia los ya guardados.
+    </p>
+  </form>
+  <z-dialog-footer>
+    <button z-button zType="outline" type="button" (click)="visible.set(false)">Cancelar</button>
+    <button z-button type="submit" form="member-fields-form">Guardar campos</button>
+  </z-dialog-footer>
+</z-dialog>
