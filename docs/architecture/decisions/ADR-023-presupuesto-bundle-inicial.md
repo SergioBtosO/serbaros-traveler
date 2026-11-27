@@ -78,6 +78,7 @@ Diferir `import('dexie')` dentro de `shared/infrastructure/db/` reduciría el ch
 ## Medición con el presupuesto (S04, TV1-030 PR 1, 27-nov-2026)
 - `ng build`: bundle inicial de **511,53 kB** raw (**127,87 kB** transferidos), +1,6 kB por la cuarta subpestaña y la ruta diferida.
 - `budget-page` va en su propio chunk diferido: **12,47 kB** raw (4,10 kB transferidos), con las tablas de tarifas del legacy. `planner-page`: 168,50 kB, sin cambios relevantes.
+- TV1-030 PR 2 (meta y total del grupo, D-33 y estimados del dashboard): inicial **512,13 kB** raw (**127,92 kB** transferidos), +0,6 kB; `budget-page` **15,30 kB** (5,02 kB); `planner-page` 168,49 kB.
 
 ## Requiere aprobación del PO
 **Sí.** Aprobado el 25-nov-2026 (`D-28`).
