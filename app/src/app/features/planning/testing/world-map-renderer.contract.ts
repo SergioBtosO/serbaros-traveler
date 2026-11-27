@@ -1,5 +1,5 @@
 import type { CountryShape } from '../presentation/map/world-atlas';
-import type { MapViewModel, MapViewport } from '../presentation/map/map-view-model';
+import type { CountryHover, MapViewModel, MapViewport } from '../presentation/map/map-view-model';
 import type { WorldMapCallbacks, WorldMapRenderer } from '../presentation/map/world-map-renderer';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -8,6 +8,7 @@ interface Harness {
   readonly renderer: WorldMapRenderer;
   readonly svg: SVGSVGElement;
   readonly clicked: string[];
+  readonly hovers: (CountryHover | null)[];
   readonly viewports: MapViewport[];
   countryPath(key: string): SVGPathElement;
 }
@@ -34,9 +35,11 @@ export function worldMapRendererContract(
       const svg = document.createElementNS(SVG_NS, 'svg');
       document.body.append(svg);
       const clicked: string[] = [];
+      const hovers: (CountryHover | null)[] = [];
       const viewports: MapViewport[] = [];
       const callbacks: WorldMapCallbacks = {
         countryClicked: (key) => clicked.push(key),
+        countryHovered: (hover) => hovers.push(hover),
         viewportChanged: (viewport) => viewports.push(viewport),
       };
       const renderer = create();
@@ -47,6 +50,7 @@ export function worldMapRendererContract(
         renderer,
         svg,
         clicked,
+        hovers,
         viewports,
         countryPath: (key) => {
           const path = svg.querySelector<SVGPathElement>(`[data-country="${key}"]`);
@@ -85,6 +89,23 @@ export function worldMapRendererContract(
         .countryPath(first.key)
         .dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
       expect(harness.clicked).toEqual([first.key]);
+    });
+
+    it('con ratón emite el país bajo el puntero y `null` al salir; con el dedo, nada', () => {
+      const [first] = countries();
+      const path = harness.countryPath(first.key);
+      const pointer = (type: string, pointerType: string) => {
+        const event = new MouseEvent(type, { bubbles: true, clientX: 30, clientY: 40 });
+        Object.defineProperty(event, 'pointerType', { value: pointerType });
+        path.dispatchEvent(event);
+      };
+      pointer('pointerenter', 'touch');
+      expect(harness.hovers).toEqual([]);
+      pointer('pointermove', 'mouse');
+      expect(harness.hovers.at(-1)?.key).toBe(first.key);
+      expect(typeof harness.hovers.at(-1)?.x).toBe('number');
+      pointer('pointerleave', 'mouse');
+      expect(harness.hovers.at(-1)).toBeNull();
     });
 
     it('acerca y aleja dentro de los límites de 1 a 18', () => {

@@ -1,10 +1,12 @@
 import { InjectionToken } from '@angular/core';
 import type { CountryShape } from './world-atlas';
-import type { MapViewModel, MapViewport } from './map-view-model';
+import type { CountryHover, MapViewModel, MapViewport } from './map-view-model';
 
 /** Intenciones que el mapa emite hacia la pantalla (ADR-004). */
 export interface WorldMapCallbacks {
   countryClicked(key: string): void;
+  /** Ratón o lápiz sobre un país (`null` al salir). El dedo no emite: no hay hover estable. */
+  countryHovered(hover: CountryHover | null): void;
   viewportChanged(viewport: MapViewport): void;
 }
 

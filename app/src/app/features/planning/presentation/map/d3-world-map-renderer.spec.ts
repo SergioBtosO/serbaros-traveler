@@ -6,7 +6,11 @@ import { toCountryShapes } from './world-atlas';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const countries = () => toCountryShapes(WORLD_ATLAS_FIXTURE as unknown as Topology);
-const noCallbacks = { countryClicked: () => undefined, viewportChanged: () => undefined };
+const noCallbacks = {
+  countryClicked: () => undefined,
+  countryHovered: () => undefined,
+  viewportChanged: () => undefined,
+};
 
 worldMapRendererContract('D3', () => new D3WorldMapRenderer({ animationMs: 0 }), countries);
 

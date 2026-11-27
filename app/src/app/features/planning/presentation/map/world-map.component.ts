@@ -24,6 +24,10 @@ import {
   MAP_ZOOM_MAX,
   MAP_ZOOM_MIN,
   MAP_ZOOM_STEP,
+  type CountryDescriber,
+  type CountryHover,
+  type CountryTooltip,
+  type MapCountry,
   type MapProjection,
   type MapViewport,
 } from './map-view-model';
@@ -38,6 +42,13 @@ type MapStatus = 'loading' | 'ready' | 'error';
 
 const prefersReducedMotion = (): boolean =>
   typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** Sin quien lo describa, el tooltip muestra el nombre del atlas. */
+const ATLAS_NAME: CountryDescriber = (country) => ({
+  title: country.nameEn,
+  detail: '',
+  color: null,
+});
 
 /** Tolerancia al comparar el zoom con sus límites (las transiciones dejan decimales). */
 const ZOOM_EPSILON = 1e-3;
@@ -67,7 +78,9 @@ const ZOOM_EPSILON = 1e-3;
 export class WorldMapComponent {
   /** Clave del país → color (países pintados del plan). */
   readonly paintedCountries = input<ReadonlyMap<string, string>>(new Map());
-  readonly countryClicked = output<string>();
+  /** Texto del tooltip de cada país (TV1-027). Se vuelve a pedir al repintar, así refleja el cambio. */
+  readonly describeCountry = input<CountryDescriber>(ATLAS_NAME);
+  readonly countryClicked = output<MapCountry>();
 
   protected readonly projections = MAP_PROJECTIONS;
   protected readonly projectionLabels = MAP_PROJECTION_LABELS;
@@ -77,6 +90,16 @@ export class WorldMapComponent {
   protected readonly canZoomIn = computed(
     () => this.status() === 'ready' && this.viewport().zoom < MAP_ZOOM_MAX - ZOOM_EPSILON,
   );
+  private readonly hover = signal<CountryHover | null>(null);
+  private readonly names = signal<ReadonlyMap<string, string>>(new Map());
+  /** Tooltip del país bajo el puntero y su posición (legacy `#map-tooltip`, l. 2977). */
+  protected readonly tooltip = computed<(CountryTooltip & { x: number; y: number }) | null>(() => {
+    const hover = this.hover();
+    const nameEn = hover ? this.names().get(hover.key) : undefined;
+    if (!hover || nameEn === undefined) return null;
+    this.paintedCountries(); // depende de los países pintados: el tooltip cambia al pintar
+    return { ...this.describeCountry()({ key: hover.key, nameEn }), x: hover.x, y: hover.y };
+  });
   protected readonly canZoomOut = computed(
     () => this.status() === 'ready' && this.viewport().zoom > MAP_ZOOM_MIN + ZOOM_EPSILON,
   );
@@ -126,9 +149,15 @@ export class WorldMapComponent {
     try {
       const countries = await this.loadAtlas();
       if (this.destroyed) return;
+      const names = new Map(countries.map((c) => [c.key, c.nameEn]));
+      this.names.set(names);
       const renderer = this.createRenderer();
       renderer.mount(this.svg().nativeElement, countries, {
-        countryClicked: (key) => this.countryClicked.emit(key),
+        countryClicked: (key) => {
+          const nameEn = names.get(key);
+          if (nameEn !== undefined) this.countryClicked.emit({ key, nameEn });
+        },
+        countryHovered: (hover) => this.hover.set(hover),
         viewportChanged: (viewport) => this.viewport.set(viewport),
       });
       this.renderer = renderer;

@@ -35,6 +35,15 @@
   filter: brightness(1.15);
 }
 
+/* Tooltip encima del puntero (legacy `#map-tooltip`); el punto gris es «sin seleccionar». */
+.tr-world-map .tr-map-tooltip {
+  transform: translate(-50%, calc(-100% - 12px));
+}
+
+.tr-world-map .tr-map-tooltip-dot {
+  background-color: var(--tr-map-unpainted, #64748b);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .tr-world-map .tr-map-country {
     transition: none;

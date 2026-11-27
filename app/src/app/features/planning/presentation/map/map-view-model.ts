@@ -32,4 +32,28 @@ export interface MapViewport {
   readonly rotation: readonly [number, number];
 }
 
+/** País del mapa: su clave y su nombre en el atlas (inglés). */
+export interface MapCountry {
+  readonly key: string;
+  readonly nameEn: string;
+}
+
+/** Puntero sobre un país, en píxeles relativos a la esquina del mapa (para colocar el tooltip). */
+export interface CountryHover {
+  readonly key: string;
+  readonly x: number;
+  readonly y: number;
+}
+
+/** Lo que muestra el tooltip de un país (legacy `updateTooltipContent`, l. 6989). */
+export interface CountryTooltip {
+  readonly title: string;
+  readonly detail: string;
+  /** Color del punto; `null` para el gris de «sin seleccionar». */
+  readonly color: string | null;
+}
+
+/** Quien pinta el mapa decide qué dice el tooltip de cada país. */
+export type CountryDescriber = (country: MapCountry) => CountryTooltip;
+
 export const INITIAL_VIEWPORT: MapViewport = { zoom: MAP_ZOOM_MIN, rotation: [0, 0] };
