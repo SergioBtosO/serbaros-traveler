@@ -28,6 +28,7 @@ import { timesInRoute } from '../map-stops';
 import { PlannerStore } from '../planner.store';
 import { TRANSPORT_LABELS, TRANSPORT_OPTIONS } from '../transport-modes';
 import { RouteBarComponent } from './route-bar.component';
+import { RouteStyleComponent } from './route-style.component';
 
 /**
  * Paradas de la ruta en edición (TV1-027, legacy `#panel-cities`, l. 2636): buscar una ciudad (lista
@@ -36,7 +37,13 @@ import { RouteBarComponent } from './route-bar.component';
  */
 @Component({
   selector: 'tr-route-stops',
-  imports: [NgIcon, RouteBarComponent, ZardButtonComponent, ZardInputComponent],
+  imports: [
+    NgIcon,
+    RouteBarComponent,
+    RouteStyleComponent,
+    ZardButtonComponent,
+    ZardInputComponent,
+  ],
   viewProviders: [
     provideIcons({
       lucideArrowDown,

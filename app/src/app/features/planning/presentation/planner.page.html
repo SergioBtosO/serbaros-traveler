@@ -10,6 +10,8 @@
       class="h-[55dvh] min-h-80 md:h-[calc(100dvh-19rem)]"
       [paintedCountries]="store.paintedColors()"
       [stops]="store.mapStops()"
+      [legs]="store.mapLegs()"
+      [routeStyle]="store.mapRouteStyle()"
       [describeCountry]="store.describe"
       (countryClicked)="store.paint($event)"
     />
@@ -45,7 +47,7 @@
     </div>
 
     @if (panel() === 'stops') {
-      <tr-route-stops class="flex min-h-0 flex-col" />
+      <tr-route-stops class="flex flex-col" />
     } @else {
       <tr-country-list
         class="flex min-h-0 flex-col"

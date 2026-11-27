@@ -360,6 +360,63 @@ test('TV1-028: rutas alternativas, transporte por tramo y tramos cortados, y se 
   expect(problems).toEqual([]);
 });
 
+test('TV1-028: líneas de ruta en el mapa, «Ver ruta» y «Ajustar línea», y se conservan al recargar', async ({
+  page,
+  baseURL,
+}) => {
+  const problems = watch(page, new URL(baseURL ?? '').origin);
+  await startAs(page, 'Viajero Líneas');
+  await openPlannerOfNewTrip(page, 'Líneas de prueba');
+  await expect(worldMap(page).locator('[data-country]')).toHaveCount(177);
+  const status = page.getByTestId('planner-status');
+  for (const [query, name] of [
+    ['madr', 'Madrid'],
+    ['valen', 'Valencia'],
+    ['bogot', 'Bogotá'],
+  ]) {
+    await page.getByLabel('Buscar ciudad').fill(query);
+    await page
+      .getByTestId('city-results')
+      .getByRole('button', { name: new RegExp(name) })
+      .first()
+      .click();
+    await expect(status).toContainText(`${name} añadida`);
+  }
+  const routes = worldMap(page).locator('[data-leg]');
+  await expect(routes).toHaveCount(2);
+  await expect(worldMap(page).locator('.tr-map-route-arrow')).toHaveCount(2);
+  await expect(routes.first()).toHaveAttribute('d', /Q/);
+
+  // Un tramo cortado no se dibuja (RN-29).
+  await page.getByRole('button', { name: 'Cortar el tramo a Bogotá' }).click();
+  await expect(routes).toHaveCount(1);
+
+  // «Ajustar línea»: recta y sin flechas; se guarda en el plan.
+  await page.getByRole('button', { name: 'Ajustar línea' }).click();
+  await page.getByLabel('Trazado').selectOption('straight');
+  await expect(routes.first()).toHaveAttribute('d', /^M[^Q]+L/);
+  await page.getByLabel('Flechas de dirección').uncheck();
+  await expect(worldMap(page).locator('.tr-map-route-arrow')).toHaveCount(0);
+
+  // «Ver ruta» apagado: sin líneas.
+  await page.getByLabel('Ver ruta').uncheck();
+  await expect(routes).toHaveCount(0);
+
+  await page.reload();
+  await expect(worldMap(page).locator('[data-stop]')).toHaveCount(3);
+  await expect(routes).toHaveCount(0);
+  await page.getByLabel('Ver ruta').check();
+  await expect(routes).toHaveCount(1);
+  await expect(routes.first()).toHaveAttribute('d', /^M[^Q]+L/);
+  await expect(worldMap(page).locator('.tr-map-route-arrow')).toHaveCount(0);
+
+  // En el globo, las líneas son geodésicas.
+  await page.getByRole('button', { name: 'Globo 3D' }).click();
+  await expect(worldMap(page)).toHaveAttribute('data-projection', 'orthographic');
+  await expect(routes.first()).toHaveAttribute('d', /^M/);
+  expect(problems).toEqual([]);
+});
+
 /** Escala actual de la capa de países en las proyecciones planas (`scale(k)` del zoom). */
 async function layerScale(page: Page): Promise<number> {
   const transform = (await countriesLayer(page).getAttribute('transform')) ?? '';

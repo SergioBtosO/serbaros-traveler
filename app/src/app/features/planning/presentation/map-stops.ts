@@ -1,7 +1,9 @@
 import { normalizeForComparison } from '@/shared/kernel/domain/text';
 import type { Stop } from '../domain/stop';
 import { CATEGORY_LABELS } from './country-categories';
-import type { MapStop } from './map/map-view-model';
+import type { RouteStyle } from '../domain/plan-settings';
+import type { MapLeg, MapRouteStyle, MapStop } from './map/map-view-model';
+import { TRANSPORT_COLORS, TRANSPORT_LABELS } from './transport-modes';
 
 /**
  * Pines del mapa a partir de las paradas de la ruta (legacy l. 6427–6460): las paradas en el mismo
@@ -55,3 +57,56 @@ export function timesInRoute(
       Math.abs(s.place.point.lon - place.point.lon) < 0.25,
   ).length;
 }
+
+/**
+ * Tramos que dibuja el mapa (legacy l. 6197–6235): sin los cortados (RN-29) ni los que unen dos paradas
+ * en el mismo sitio. El color sale del modo de la ruta: único, según el transporte o según la parada de
+ * llegada. Con «Ver ruta» apagado no hay tramos.
+ */
+export function toMapLegs(stops: readonly Stop[], style: RouteStyle): readonly MapLeg[] {
+  if (!style.showRoutes) return [];
+  const visits = new Map<string, number>();
+  const key = (p: { lat: number; lon: number }) => `${p.lat.toFixed(2)},${p.lon.toFixed(2)}`;
+  return stops.slice(1).flatMap((to, i) => {
+    const from = stops[i];
+    const a = from.place.point;
+    const b = to.place.point;
+    if (!to.connectedFromPrev) return [];
+    if (Math.abs(a.lat - b.lat) < 0.001 && Math.abs(a.lon - b.lon) < 0.001) return [];
+    const pair = [key(a), key(b)].sort().join('|');
+    const occurrence = (visits.get(pair) ?? 0) + 1;
+    visits.set(pair, occurrence);
+    const mode = to.transportFromPrev;
+    const color =
+      style.colorMode === 'transport'
+        ? TRANSPORT_COLORS[mode]
+        : style.colorMode === 'target'
+          ? to.paint.color
+          : style.color;
+    return [
+      {
+        id: to.id,
+        from: a,
+        to: b,
+        color,
+        occurrence,
+        transportColor: TRANSPORT_COLORS[mode],
+        tooltip: {
+          title: `${from.place.name} → ${to.place.name}`,
+          detail: `Transporte: ${TRANSPORT_LABELS[mode]}`,
+          color: TRANSPORT_COLORS[mode],
+        },
+      },
+    ];
+  });
+}
+
+/** Lo que el motor necesita del estilo de la ruta. */
+export const toMapRouteStyle = (style: RouteStyle): MapRouteStyle => ({
+  curveStyle: style.curveStyle,
+  dashStyle: style.dashStyle,
+  width: style.width,
+  curvature: style.curvature,
+  opacity: style.opacity,
+  showArrows: style.showArrows,
+});

@@ -23,6 +23,7 @@ import {
 } from '../application/route.use-cases';
 import { SearchPlacesQuery } from '../application/search-places.query';
 import { ToggleCountry } from '../application/toggle-country.use-case';
+import { UpdateRouteStyle } from '../application/update-route-style.use-case';
 import { GetTripPlanQuery } from '../application/trip-plan.use-cases';
 import type { CountryKey } from '../domain/painted-country';
 import { editingRoute, type TripPlan } from '../domain/trip-plan';
@@ -128,6 +129,7 @@ async function setup(plan: TripPlan | null = samplePlan(1)) {
       { provide: SelectEditingRoute, useValue: new SelectEditingRoute(editor) },
       { provide: SetAgendaRoute, useValue: new SetAgendaRoute(editor) },
       { provide: DeleteRoute, useValue: new DeleteRoute(editor) },
+      { provide: UpdateRouteStyle, useValue: new UpdateRouteStyle(editor) },
       { provide: SearchPlacesQuery, useValue: new SearchPlacesQuery(geocoder) },
       {
         provide: ActivatedRoute,
@@ -433,5 +435,56 @@ describe('PlannerPage · rutas y tramos (TV1-028)', () => {
     await settle();
     expect(stopNames()).toEqual(['Tokio', 'Kioto', 'Seúl', 'Tokio']);
     expect(status()).toBe('Tokio añadida de nuevo (Parada #4)');
+  });
+});
+
+describe('PlannerPage · líneas de ruta (TV1-028)', () => {
+  it('pasa al mapa los tramos conectados con el estilo de la ruta; «Ver ruta» los quita', async () => {
+    const { el, models, settle, saved } = await setup();
+    expect(models.at(-1)?.legs.map((l) => l.tooltip.title)).toEqual([
+      'Tokio → Kioto',
+      'Kioto → Seúl',
+    ]);
+    const showRoutes = Array.from(el.querySelectorAll<HTMLLabelElement>('label'))
+      .find((l) => l.textContent?.includes('Ver ruta'))!
+      .querySelector('input')!;
+    showRoutes.click();
+    await settle();
+    expect(models.at(-1)?.legs).toEqual([]);
+    expect((await saved()).routeStyle.showRoutes).toBe(false);
+  });
+
+  it('«Ajustar línea» cambia el trazado y el color, y los guarda en el plan', async () => {
+    const { el, button, models, settle, saved } = await setup();
+    button('Ajustar línea').click();
+    await settle();
+    expect(button('Ajustar línea').getAttribute('aria-expanded')).toBe('true');
+    const selects = el.querySelectorAll<HTMLSelectElement>('#route-style-panel select');
+    selects[0].value = 'straight';
+    selects[0].dispatchEvent(new Event('change'));
+    await settle();
+    expect(models.at(-1)?.routeStyle.curveStyle).toBe('straight');
+
+    selects[2].value = 'transport';
+    selects[2].dispatchEvent(new Event('change'));
+    await settle();
+    const plan = await saved();
+    expect(plan.routeStyle).toMatchObject({ curveStyle: 'straight', colorMode: 'transport' });
+    expect(models.at(-1)?.legs.map((l) => l.color)).toEqual(['#84cc16', '#38bdf8']);
+  });
+
+  it('el deslizador previsualiza al arrastrar y guarda al soltar', async () => {
+    const { el, button, models, settle, saved } = await setup();
+    button('Ajustar línea').click();
+    await settle();
+    const width = el.querySelector<HTMLInputElement>('#route-style-panel input[type=range]')!;
+    width.value = '4';
+    width.dispatchEvent(new Event('input'));
+    await settle();
+    expect(models.at(-1)?.routeStyle.width).toBe(4);
+    expect((await saved()).routeStyle.width).toBe(2.2);
+    width.dispatchEvent(new Event('change'));
+    await settle();
+    expect((await saved()).routeStyle.width).toBe(4);
   });
 });
