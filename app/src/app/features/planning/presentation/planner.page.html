@@ -1,6 +1,6 @@
 <section
   aria-labelledby="planner-map-title"
-  class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start"
+  class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start"
 >
   <h2 id="planner-map-title" class="sr-only">Mapa del viaje</h2>
 
@@ -9,6 +9,7 @@
     <tr-world-map
       class="h-[55dvh] min-h-80 md:h-[calc(100dvh-19rem)]"
       [paintedCountries]="store.paintedColors()"
+      [stops]="store.mapStops()"
       [describeCountry]="store.describe"
       (countryClicked)="store.paint($event)"
     />
@@ -20,13 +21,41 @@
     }
   </div>
 
-  <tr-country-list
-    class="bg-card flex max-h-[28rem] min-h-0 flex-col rounded-xl border p-3 lg:max-h-[calc(100dvh-15rem)]"
-    [countries]="store.countries()"
-    [painted]="store.painted()"
-    [paintedCount]="store.paintedCount()"
-    [total]="store.total()"
-    [percent]="store.percent()"
-    (countryToggled)="store.paint($event)"
-  />
+  <div
+    class="bg-card flex max-h-[32rem] min-h-0 flex-col gap-3 rounded-xl border p-3 lg:max-h-[calc(100dvh-15rem)]"
+  >
+    <div
+      role="group"
+      aria-label="Panel del Planificador"
+      class="bg-muted flex gap-1 rounded-lg p-1"
+    >
+      @for (option of panels; track option.id) {
+        <button
+          z-button
+          type="button"
+          zSize="sm"
+          class="min-h-9 flex-1 md:min-h-7"
+          [zType]="panel() === option.id ? 'secondary' : 'ghost'"
+          [attr.aria-pressed]="panel() === option.id"
+          (click)="panel.set(option.id)"
+        >
+          {{ option.label }}
+        </button>
+      }
+    </div>
+
+    @if (panel() === 'stops') {
+      <tr-route-stops class="flex min-h-0 flex-col" />
+    } @else {
+      <tr-country-list
+        class="flex min-h-0 flex-col"
+        [countries]="store.countries()"
+        [painted]="store.painted()"
+        [paintedCount]="store.paintedCount()"
+        [total]="store.total()"
+        [percent]="store.percent()"
+        (countryToggled)="store.paint($event)"
+      />
+    }
+  </div>
 </section>

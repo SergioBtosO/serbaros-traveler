@@ -7,7 +7,7 @@ import { expect, test, type CDPSession, type Page } from '@playwright/test';
  */
 
 /** Errores de consola (incluidas las violaciones de CSP) y peticiones fuera del origen. */
-function watch(page: Page, origin: string) {
+function watch(page: Page, origin: string, allowed: readonly string[] = []) {
   const problems: string[] = [];
   page.on('console', (msg) => {
     if (msg.type() === 'error') problems.push(`console: ${msg.text()}`);
@@ -15,7 +15,11 @@ function watch(page: Page, origin: string) {
   page.on('pageerror', (err) => problems.push(`pageerror: ${err.message}`));
   page.on('request', (request) => {
     const url = new URL(request.url());
-    if (!['data:', 'blob:'].includes(url.protocol) && url.origin !== origin)
+    if (
+      !['data:', 'blob:'].includes(url.protocol) &&
+      url.origin !== origin &&
+      !allowed.includes(url.origin)
+    )
       problems.push(`petición externa: ${request.url()}`);
   });
   return problems;
@@ -174,6 +178,11 @@ test('TV1-027: pintar países desde el mapa y desde la lista, con tooltip, y se 
   await expect(worldMap(page).locator('[data-country]')).toHaveCount(177);
   const list = page.getByTestId('country-list');
   const status = page.getByTestId('planner-status');
+  const showCountries = () =>
+    page
+      .getByRole('group', { name: 'Panel del Planificador' })
+      .getByRole('button', { name: 'Países' })
+      .click();
 
   // Desde el mapa: Brasil, con el pincel por defecto (Visitado).
   await country(page, '076').click();
@@ -189,6 +198,7 @@ test('TV1-027: pintar países desde el mapa y desde la lista, con tooltip, y se 
 
   // Desde la lista, con otro pincel y buscando sin tilde.
   await page.getByRole('button', { name: 'Favorito', exact: true }).click();
+  await showCountries();
   await page.getByLabel('Buscar país').fill('japon');
   await list.getByRole('button', { name: /Japón/ }).click();
   await expect(status).toHaveText('Japón pintado como Favorito');
@@ -199,6 +209,7 @@ test('TV1-027: pintar países desde el mapa y desde la lista, con tooltip, y se 
   await page.reload();
   await expect(worldMap(page).locator('[data-country]')).toHaveCount(177);
   await expect(country(page, '076')).toHaveClass(/is-painted/);
+  await showCountries();
   await page.getByRole('button', { name: /^Pintados/ }).click();
   await expect(list.getByRole('button')).toHaveText([/Brasil\s+Visitado/, /Japón\s+Favorito/]);
 
@@ -207,6 +218,76 @@ test('TV1-027: pintar países desde el mapa y desde la lista, con tooltip, y se 
   await list.getByRole('button', { name: /Brasil/ }).click();
   await expect(status).toHaveText('Brasil desmarcado');
   await expect(country(page, '076')).not.toHaveClass(/is-painted/);
+  expect(problems).toEqual([]);
+});
+
+const NOMINATIM = 'https://nominatim.openstreetmap.org';
+
+test('TV1-027: añadir ciudades de la lista rápida y del mundo, con pines, reordenar, noches y quitar', async ({
+  page,
+  baseURL,
+}) => {
+  // Nominatim se intercepta: el E2E no depende de la red ni manda tráfico a OSMF (ADR-015).
+  const nominatim: string[] = [];
+  await page.route(`${NOMINATIM}/search**`, (route) => {
+    nominatim.push(route.request().url());
+    return route.fulfill({
+      json: [
+        {
+          lat: '-12.0464',
+          lon: '-77.0428',
+          name: 'Lima',
+          address: { city: 'Lima', country: 'Perú' },
+        },
+      ],
+    });
+  });
+  const problems = watch(page, new URL(baseURL ?? '').origin, [NOMINATIM]);
+  await startAs(page, 'Viajero Rutas');
+  await openPlannerOfNewTrip(page, 'Ciudades de prueba');
+  await expect(worldMap(page).locator('[data-country]')).toHaveCount(177);
+  const status = page.getByTestId('planner-status');
+  const stops = page.getByTestId('stop-list').locator('li');
+  const search = page.getByLabel('Buscar ciudad');
+
+  // Lista rápida, sin red: Madrid. «Pintar el país al añadir» pinta España (RN-30).
+  await search.fill('madr');
+  await page
+    .getByTestId('city-results')
+    .getByRole('button', { name: /Madrid/ })
+    .click();
+  await expect(status).toHaveText('Madrid añadida (Parada #1)');
+  await expect(worldMap(page).locator('[data-stop]')).toHaveCount(1);
+  await expect(country(page, '724')).toHaveClass(/is-painted/);
+  expect(nominatim).toEqual([]);
+
+  // Todo el mundo, con «Buscar»: Lima, con la atribución de OpenStreetMap.
+  await search.fill('Lima');
+  await page.getByRole('button', { name: 'Buscar', exact: true }).click();
+  const results = page.getByTestId('city-results');
+  await expect(results).toContainText('colaboradores de OpenStreetMap');
+  await results.getByRole('button', { name: /Lima/ }).click();
+  await expect(status).toHaveText('Lima añadida (Parada #2)');
+  expect(nominatim).toHaveLength(1);
+  expect(new URL(nominatim[0]).searchParams.get('accept-language')).toBe('es');
+  await expect(country(page, '604')).toHaveClass(/is-painted/);
+  await expect(worldMap(page).locator('[data-stop]')).toHaveCount(2);
+
+  // Reordenar y noches; se guardan en el plan y siguen al recargar.
+  await page.getByRole('button', { name: 'Subir Lima' }).click();
+  await expect(stops).toHaveText([/Lima/, /Madrid/]);
+  await page.getByLabel('Noches en Madrid').fill('5');
+  await page.getByLabel('Noches en Madrid').press('Tab');
+  await expect(status).toHaveText('Madrid: 5 noches');
+  await page.reload();
+  await expect(stops).toHaveText([/Lima/, /Madrid/]);
+  await expect(page.getByLabel('Noches en Madrid')).toHaveValue('5');
+  await expect(worldMap(page).locator('[data-stop]')).toHaveCount(2);
+
+  await page.getByRole('button', { name: 'Quitar Lima' }).click();
+  await expect(status).toHaveText('Lima eliminada');
+  await expect(stops).toHaveText([/Madrid/]);
+  await expect(worldMap(page).locator('[data-stop]')).toHaveCount(1);
   expect(problems).toEqual([]);
 });
 
