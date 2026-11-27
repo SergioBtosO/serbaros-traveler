@@ -79,6 +79,10 @@ test('crear un viaje: valida en el dominio, lo guarda y lo conserva al recargar'
   // El Viajero entra como primer integrante (getViajeroAsTraveler).
   await expect(japan).toContainText('1 / 8 integrantes');
   await expect(japan).toContainText('€0');
+  // M1 (second review de S04): «Integrantes» abre su subpestaña, no «Mapa y rutas».
+  await japan.getByRole('button', { name: 'Integrantes' }).click();
+  await expect(page).toHaveURL(/\/viajes\/[0-9a-f-]{36}\/planificador\/integrantes$/);
+  await page.goto('/viajes');
 
   await page.reload();
   await expect(card(page, 'Japón')).toBeVisible();
