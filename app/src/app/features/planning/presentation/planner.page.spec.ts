@@ -10,8 +10,17 @@ import {
   AddRouteStop,
   MoveRouteStop,
   RemoveRouteStop,
+  SetLegConnection,
   SetStopNights,
+  SetStopTransport,
 } from '../application/route-stop.use-cases';
+import {
+  CreateRoute,
+  DeleteRoute,
+  RenameRoute,
+  SelectEditingRoute,
+  SetAgendaRoute,
+} from '../application/route.use-cases';
 import { SearchPlacesQuery } from '../application/search-places.query';
 import { ToggleCountry } from '../application/toggle-country.use-case';
 import { GetTripPlanQuery } from '../application/trip-plan.use-cases';
@@ -109,6 +118,16 @@ async function setup(plan: TripPlan | null = samplePlan(1)) {
       { provide: RemoveRouteStop, useValue: new RemoveRouteStop(editor) },
       { provide: MoveRouteStop, useValue: new MoveRouteStop(editor) },
       { provide: SetStopNights, useValue: new SetStopNights(editor) },
+      { provide: SetStopTransport, useValue: new SetStopTransport(editor) },
+      { provide: SetLegConnection, useValue: new SetLegConnection(editor) },
+      {
+        provide: CreateRoute,
+        useValue: new CreateRoute(editor, new SequentialIdGenerator(), new FixedClock()),
+      },
+      { provide: RenameRoute, useValue: new RenameRoute(editor) },
+      { provide: SelectEditingRoute, useValue: new SelectEditingRoute(editor) },
+      { provide: SetAgendaRoute, useValue: new SetAgendaRoute(editor) },
+      { provide: DeleteRoute, useValue: new DeleteRoute(editor) },
       { provide: SearchPlacesQuery, useValue: new SearchPlacesQuery(geocoder) },
       {
         provide: ActivatedRoute,
@@ -306,5 +325,113 @@ describe('PlannerPage · paradas (TV1-027)', () => {
     expect(stopNames()).toEqual(['Seúl', 'Kioto']);
     expect(status()).toBe('Tokio eliminada');
     expect(editingRoute(await saved()).stops.map((s) => s.place.name)).toEqual(['Seúl', 'Kioto']);
+  });
+});
+
+describe('PlannerPage · rutas y tramos (TV1-028)', () => {
+  const tabs = (el: HTMLElement) =>
+    Array.from(el.querySelectorAll<HTMLButtonElement>('[role=tab]')).map((t) => ({
+      name: t.querySelector('.truncate')?.textContent?.trim(),
+      selected: t.getAttribute('aria-selected') === 'true',
+      agenda: t.textContent?.includes('Agenda') ?? false,
+    }));
+
+  it('crea rutas vacías y copias hasta 3, cambia la que se edita y la de agenda', async () => {
+    const { el, button, settle, status, stopNames, saved } = await setup();
+    expect(tabs(el)).toEqual([{ name: 'Ruta 1', selected: true, agenda: true }]);
+
+    button('Duplicar').click();
+    await settle();
+    expect(status()).toBe('Creada «Ruta 1 (copia)» a partir de «Ruta 1»');
+    expect(stopNames()).toEqual(['Tokio', 'Kioto', 'Seúl']);
+
+    button('Ruta vacía').click();
+    await settle();
+    expect(tabs(el).map((t) => t.name)).toEqual(['Ruta 1', 'Ruta 1 (copia)', 'Ruta 2']);
+    expect(stopNames()).toEqual([]);
+    expect(button('Ruta vacía').disabled).toBe(true);
+    expect(el.querySelector('[data-testid=routes-count]')?.textContent).toContain('3 de 3');
+
+    button('Usar para la agenda').click();
+    await settle();
+    expect(tabs(el).find((t) => t.agenda)?.name).toBe('Ruta 2');
+    expect(status()).toBe('«Ruta 2» es ahora la ruta de Reservas, Agenda y Balance');
+
+    el.querySelector<HTMLButtonElement>('[role=tab]')!.click();
+    await settle();
+    expect(tabs(el)[0].selected).toBe(true);
+    const plan = await saved();
+    expect(plan.editingRouteId).toBe(plan.routes[0].id);
+    expect(plan.agendaRouteId).toBe(plan.routes[2].id);
+  });
+
+  it('renombra la ruta en edición y, si el nombre queda vacío, vuelve al anterior', async () => {
+    const { el, settle, saved } = await setup();
+    const input = el.querySelector<HTMLInputElement>('#route-name')!;
+    input.value = 'Japón y Corea';
+    input.dispatchEvent(new Event('change'));
+    await settle();
+    expect((await saved()).routes[0].name).toBe('Japón y Corea');
+    input.value = '   ';
+    input.dispatchEvent(new Event('change'));
+    await settle();
+    expect(input.value).toBe('Japón y Corea');
+  });
+
+  it('eliminar una ruta pide confirmación (D-21) y la agenda pasa a la que queda', async () => {
+    const { el, button, settle, saved } = await setup();
+    button('Ruta vacía').click();
+    await settle();
+    button('Usar para la agenda').click();
+    await settle();
+    button('Eliminar ruta').click();
+    await settle();
+    expect(document.body.textContent).toContain('Es la ruta usada en Reservas, Agenda y Balance');
+    document.querySelector<HTMLButtonElement>('[data-testid=confirm-dialog-ok]')!.click();
+    await settle();
+    const plan = await saved();
+    expect(plan.routes.map((r) => r.name)).toEqual(['Ruta 1']);
+    expect(plan.agendaRouteId).toBe(plan.routes[0].id);
+    expect(tabs(el)).toEqual([{ name: 'Ruta 1', selected: true, agenda: true }]);
+  });
+
+  it('cambia el transporte de un tramo y lo corta o reconecta, con sus km (RN-27, RN-29)', async () => {
+    const { el, settle, status, saved } = await setup();
+    const leg = (name: string) =>
+      Array.from(el.querySelectorAll<HTMLElement>('[data-testid=stop-list] li')).find((li) =>
+        li.textContent?.includes(name),
+      )!;
+    expect(leg('Kioto').querySelector('[data-testid=leg-summary]')?.textContent).toMatch(
+      /Auto • \d+ km/,
+    );
+    leg('Kioto').querySelector<HTMLButtonElement>('[aria-label="Tren"]')!.click();
+    await settle();
+    expect(status()).toBe('Tramo a Kioto: Tren');
+    expect(leg('Kioto').querySelector('[aria-label="Tren"]')?.getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+
+    leg('Seúl').querySelector<HTMLButtonElement>('[aria-label="Cortar el tramo a Seúl"]')!.click();
+    await settle();
+    expect(leg('Seúl').textContent).toContain('Tramo cortado (sin línea desde Kioto)');
+    expect(editingRoute(await saved()).stops[2].connectedFromPrev).toBe(false);
+    // RN-29: los km del tramo cortado no cuentan en la ruta.
+    expect(el.querySelector('[role=tab]')?.textContent).not.toMatch(/1\.\d{3} km/);
+
+    leg('Seúl')
+      .querySelector<HTMLButtonElement>('[aria-label="Reconectar el tramo a Seúl"]')!
+      .click();
+    await settle();
+    expect(editingRoute(await saved()).stops[2].connectedFromPrev).toBe(true);
+    // El destino no tiene tramo.
+    expect(leg('Tokio').querySelector('[data-testid=leg]')).toBeNull();
+  });
+
+  it('«Repetir» vuelve a añadir la ciudad al final (RN-26)', async () => {
+    const { byLabel, settle, stopNames, status } = await setup();
+    byLabel('Repetir Tokio al final de la ruta').click();
+    await settle();
+    expect(stopNames()).toEqual(['Tokio', 'Kioto', 'Seúl', 'Tokio']);
+    expect(status()).toBe('Tokio añadida de nuevo (Parada #4)');
   });
 });

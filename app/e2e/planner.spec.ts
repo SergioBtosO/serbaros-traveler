@@ -291,6 +291,75 @@ test('TV1-027: añadir ciudades de la lista rápida y del mundo, con pines, reor
   expect(problems).toEqual([]);
 });
 
+test('TV1-028: rutas alternativas, transporte por tramo y tramos cortados, y se conservan al recargar', async ({
+  page,
+  baseURL,
+}) => {
+  const problems = watch(page, new URL(baseURL ?? '').origin);
+  await startAs(page, 'Viajero Rutas Alternativas');
+  await openPlannerOfNewTrip(page, 'Rutas alternativas de prueba');
+  await expect(worldMap(page).locator('[data-country]')).toHaveCount(177);
+  const status = page.getByTestId('planner-status');
+  const tabs = page.getByRole('tablist', { name: 'Rutas del viaje' }).getByRole('tab');
+  const stops = page.getByTestId('stop-list').locator('li');
+  const addPopular = async (query: string, name: string) => {
+    await page.getByLabel('Buscar ciudad').fill(query);
+    await page
+      .getByTestId('city-results')
+      .getByRole('button', { name: new RegExp(name) })
+      .first()
+      .click();
+    await expect(status).toContainText(`${name} añadida`);
+  };
+
+  // Ruta 1: Madrid → Valencia (a menos de 450 km: auto, RN-27).
+  await addPopular('madr', 'Madrid');
+  await addPopular('valen', 'Valencia');
+  await expect(stops.nth(1).getByTestId('leg-summary')).toContainText(/Auto • \d+ km/);
+  await expect(tabs).toHaveText([/Ruta 1.*Agenda/]);
+
+  // Tren en el tramo y luego cortarlo: no cuenta en los km de la ruta (RN-29).
+  const leg = stops.nth(1);
+  await leg.getByRole('button', { name: 'Tren', exact: true }).click();
+  await expect(status).toHaveText('Tramo a Valencia: Tren');
+  await leg.getByRole('button', { name: 'Cortar el tramo a Valencia' }).click();
+  await expect(leg).toContainText('Tramo cortado (sin línea desde Madrid)');
+  await expect(tabs.first()).toContainText('· 0 km');
+
+  // Duplicar y crear una vacía: 3 de 3, y la vacía se edita.
+  await page.getByRole('button', { name: 'Duplicar' }).click();
+  await expect(status).toHaveText('Creada «Ruta 1 (copia)» a partir de «Ruta 1»');
+  await page.getByRole('button', { name: 'Ruta vacía' }).click();
+  await expect(tabs).toHaveCount(3);
+  await expect(page.getByTestId('routes-count')).toContainText('3 de 3');
+  await expect(page.getByRole('button', { name: 'Ruta vacía' })).toBeDisabled();
+  await expect(stops).toHaveCount(0);
+  await page.getByLabel('Nombre', { exact: true }).fill('Plan B');
+  await page.getByLabel('Nombre', { exact: true }).press('Enter');
+  await expect(tabs.nth(2)).toContainText('Plan B');
+  await page.getByRole('button', { name: 'Usar para la agenda' }).click();
+  await expect(tabs.nth(2)).toContainText('Agenda');
+
+  // Se guarda: al recargar siguen las 3 rutas, la de edición y la de agenda.
+  await page.reload();
+  await expect(tabs).toHaveCount(3);
+  await expect(tabs.nth(2)).toHaveAttribute('aria-selected', 'true');
+  await expect(tabs.nth(2)).toContainText('Agenda');
+  await tabs.first().click();
+  await expect(stops).toHaveCount(2);
+  await expect(stops.nth(1)).toContainText('Tramo cortado');
+
+  // Eliminar la ruta de agenda pide confirmación; la agenda pasa a la primera (RN-25).
+  await tabs.nth(2).click();
+  await page.getByRole('button', { name: 'Eliminar ruta' }).click();
+  const dialog = page.getByRole('alertdialog').filter({ hasText: '¿Eliminar «Plan B»?' });
+  await expect(dialog).toContainText('Es la ruta usada en Reservas, Agenda y Balance');
+  await dialog.getByRole('button', { name: 'Eliminar ruta' }).click();
+  await expect(tabs).toHaveCount(2);
+  await expect(tabs.first()).toContainText('Agenda');
+  expect(problems).toEqual([]);
+});
+
 /** Escala actual de la capa de países en las proyecciones planas (`scale(k)` del zoom). */
 async function layerScale(page: Page): Promise<number> {
   const transform = (await countriesLayer(page).getAttribute('transform')) ?? '';

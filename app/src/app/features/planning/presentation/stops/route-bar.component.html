@@ -1,0 +1,128 @@
+<section aria-labelledby="route-bar-title" class="flex flex-col gap-2">
+  <div class="flex items-center justify-between gap-2">
+    <h3 id="route-bar-title" class="text-sm font-semibold">
+      Rutas del viaje
+      <span class="text-muted-foreground text-xs font-normal" data-testid="routes-count">
+        {{ store.routes().length || 1 }} de {{ store.maxRoutes }}
+      </span>
+    </h3>
+    <div class="flex gap-1">
+      <button
+        z-button
+        type="button"
+        zType="outline"
+        zSize="sm"
+        class="min-h-9 md:min-h-7"
+        [zDisabled]="!store.canAddRoute()"
+        [attr.title]="store.canAddRoute() ? null : 'Máximo ' + store.maxRoutes + ' rutas por viaje'"
+        (click)="store.createRoute('copy')"
+      >
+        <ng-icon name="lucideCopy" aria-hidden="true" /> Duplicar
+      </button>
+      <button
+        z-button
+        type="button"
+        zType="outline"
+        zSize="sm"
+        class="min-h-9 md:min-h-7"
+        [zDisabled]="!store.canAddRoute()"
+        [attr.title]="store.canAddRoute() ? null : 'Máximo ' + store.maxRoutes + ' rutas por viaje'"
+        (click)="store.createRoute('empty')"
+      >
+        <ng-icon name="lucidePlus" aria-hidden="true" /> Ruta vacía
+      </button>
+    </div>
+  </div>
+  <p class="text-muted-foreground text-[11px]">
+    Compara hasta {{ store.maxRoutes }} rutas. La marcada como Agenda es la que usan Reservas,
+    Agenda y Balance.
+  </p>
+
+  @if (store.routes().length) {
+    <div
+      role="tablist"
+      aria-label="Rutas del viaje"
+      class="grid gap-1.5 sm:grid-cols-3 lg:grid-cols-1"
+    >
+      @for (route of store.routes(); track route.id; let i = $index) {
+        <button
+          type="button"
+          role="tab"
+          class="focus-visible:ring-ring/50 rounded-lg border px-2.5 py-1.5 text-start outline-none focus-visible:ring-3"
+          [class.border-primary]="route.editing"
+          [class.bg-muted]="route.editing"
+          [attr.aria-selected]="route.editing"
+          [attr.tabindex]="route.editing ? 0 : -1"
+          [attr.data-route-id]="route.id"
+          (click)="store.selectRoute(route.id)"
+          (keydown)="onTabKey($event, i)"
+        >
+          <span class="flex items-center justify-between gap-2">
+            <span class="truncate text-sm font-semibold">{{ route.name }}</span>
+            @if (route.agenda) {
+              <span
+                class="flex shrink-0 items-center gap-1 rounded-md bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-bold text-amber-700 dark:text-amber-300"
+              >
+                <ng-icon name="lucideCalendarCheck" aria-hidden="true" /> Agenda
+              </span>
+            }
+          </span>
+          <span class="text-muted-foreground block text-xs">{{ summary(route) }}</span>
+        </button>
+      }
+    </div>
+
+    @if (store.editingRouteCard(); as route) {
+      <div class="flex items-center gap-2">
+        <label for="route-name" class="text-muted-foreground text-xs">Nombre</label>
+        <input
+          z-input
+          id="route-name"
+          type="text"
+          autocomplete="off"
+          class="min-w-0 flex-1"
+          [attr.maxlength]="nameMax"
+          [value]="route.name"
+          (change)="rename($any($event.target))"
+        />
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        @if (route.agenda) {
+          <span class="text-muted-foreground text-xs"
+            >Ruta usada en Reservas, Agenda y Balance</span
+          >
+        } @else {
+          <button
+            z-button
+            type="button"
+            zType="outline"
+            zSize="sm"
+            class="min-h-9 md:min-h-7"
+            (click)="store.useForAgenda()"
+          >
+            <ng-icon name="lucideCalendarCheck" aria-hidden="true" /> Usar para la agenda
+          </button>
+        }
+        @if (store.routes().length > 1) {
+          <button
+            z-button
+            type="button"
+            zType="ghost"
+            zSize="sm"
+            class="text-destructive min-h-9 md:min-h-7"
+            (click)="confirmDelete.set(true)"
+          >
+            <ng-icon name="lucideTrash2" aria-hidden="true" /> Eliminar ruta
+          </button>
+        }
+      </div>
+      <tr-confirm-dialog
+        [(visible)]="confirmDelete"
+        [title]="'¿Eliminar «' + route.name + '»?'"
+        [description]="deleteText()"
+        confirmLabel="Eliminar ruta"
+        (confirmed)="store.deleteEditingRoute()"
+      />
+    }
+  }
+</section>

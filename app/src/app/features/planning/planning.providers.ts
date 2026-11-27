@@ -7,8 +7,17 @@ import {
   AddRouteStop,
   MoveRouteStop,
   RemoveRouteStop,
+  SetLegConnection,
   SetStopNights,
+  SetStopTransport,
 } from './application/route-stop.use-cases';
+import {
+  CreateRoute,
+  DeleteRoute,
+  RenameRoute,
+  SelectEditingRoute,
+  SetAgendaRoute,
+} from './application/route.use-cases';
 import { SearchPlacesQuery } from './application/search-places.query';
 import { ToggleCountry } from './application/toggle-country.use-case';
 import { PlanTripReader } from './application/plan-trip-reader';
@@ -64,6 +73,33 @@ export function providePlanningFeature(): EnvironmentProviders {
       useFactory: (e: PlanEditor) => new SetStopNights(e),
       deps: [PlanEditor],
     },
+    {
+      provide: SetStopTransport,
+      useFactory: (e: PlanEditor) => new SetStopTransport(e),
+      deps: [PlanEditor],
+    },
+    {
+      provide: SetLegConnection,
+      useFactory: (e: PlanEditor) => new SetLegConnection(e),
+      deps: [PlanEditor],
+    },
+    {
+      provide: CreateRoute,
+      useFactory: (e: PlanEditor, ids: IdGenerator, clock: Clock) => new CreateRoute(e, ids, clock),
+      deps: [PlanEditor, IdGenerator, Clock],
+    },
+    { provide: RenameRoute, useFactory: (e: PlanEditor) => new RenameRoute(e), deps: [PlanEditor] },
+    {
+      provide: SelectEditingRoute,
+      useFactory: (e: PlanEditor) => new SelectEditingRoute(e),
+      deps: [PlanEditor],
+    },
+    {
+      provide: SetAgendaRoute,
+      useFactory: (e: PlanEditor) => new SetAgendaRoute(e),
+      deps: [PlanEditor],
+    },
+    { provide: DeleteRoute, useFactory: (e: PlanEditor) => new DeleteRoute(e), deps: [PlanEditor] },
     {
       provide: SearchPlacesQuery,
       useFactory: (g: Geocoder) => new SearchPlacesQuery(g),
