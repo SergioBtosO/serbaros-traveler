@@ -93,7 +93,7 @@ Convención: hay un caso de uso por intención. Los comandos devuelven `Promise<
 | `Geocoder` (planning) | Buscar lugares | `CompositeGeocoder` = `PopularCitiesGeocoder` (offline) + `NominatimGeocoder` | Proxy propio (V2) |
 | `TravelRateCatalog` (planning) | Tarifas por ciudad, país y tramo (RN-33/35) | `StaticRateCatalog` (tablas legacy versionadas) | API |
 | `CountryCatalog` (planning) | Nombres ES/EN, total de países (RN-32) | `BundledCountryCatalog` | — |
-| `WorldAtlasSource` (planning/presentation) | Geometría TopoJSON | `BundledWorldAtlas` (asset autoalojado) | — |
+| `WORLD_ATLAS_LOADER` (planning/presentation/map) | Geometría TopoJSON de los países (`CountryShape`) | Carga de `/atlas/countries-110m.json`, asset autoalojado copiado de `world-atlas` (S04) | — |
 | `WorldMapRenderer` (planning/presentation) | Pintar `MapViewModel` y emitir intenciones | `D3WorldMapRenderer` (D-10 / ADR-004) | Adaptador nativo, WebView o MapLibre para mapas de calle con nuevo ADR |
 | `ExchangeRateProvider` (shared kernel) | Tasas versionadas | `StaticExchangeRateTable` (`legacy-2026-11`) | Fuente externa (F-Q14) |
 | `FileStorage` (kernel) | Blobs (portada, foto, recibo) | `IndexedDbFileStorage` | S3 (V2), Filesystem (V3) |
