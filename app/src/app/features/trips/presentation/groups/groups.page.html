@@ -1,0 +1,179 @@
+<section aria-labelledby="groups-title" class="flex flex-col gap-4">
+  <div class="flex flex-wrap items-start justify-between gap-3">
+    <div>
+      <h2 id="groups-title" class="font-display text-lg font-bold">Grupos del viaje</h2>
+      <p class="text-muted-foreground text-sm" data-testid="groups-summary">
+        {{ store.origins().length }} {{ store.origins().length === 1 ? 'origen' : 'orígenes' }} ·
+        {{ store.custom().length }}
+        {{ store.custom().length === 1 ? 'grupo personalizado' : 'grupos personalizados' }}
+      </p>
+    </div>
+    <button z-button type="button" (click)="add()">
+      <ng-icon name="lucidePlus" aria-hidden="true" /> Nuevo grupo
+    </button>
+  </div>
+
+  <p role="status" class="text-muted-foreground min-h-5 text-sm" data-testid="groups-status">
+    {{ store.announcement() }}
+  </p>
+  @if (store.error(); as error) {
+    <p role="alert" class="text-destructive text-sm">{{ error }}</p>
+  }
+
+  @switch (store.state()) {
+    @case ('loading') {
+      <p class="text-muted-foreground text-sm">Cargando grupos…</p>
+    }
+    @case ('missing') {
+      <p role="alert" class="text-sm">Este viaje ya no existe en el dispositivo.</p>
+    }
+    @case ('error') {
+      <p role="alert" class="text-sm">No se pudieron leer los grupos de este viaje.</p>
+    }
+    @default {
+      <section aria-labelledby="groups-origin-title" class="flex flex-col gap-2">
+        <div>
+          <h3 id="groups-origin-title" class="text-sm font-semibold">Por origen</h3>
+          <p class="text-muted-foreground text-xs">
+            Se forman solos según dónde vive cada persona. Los orígenes se añaden en
+            <a routerLink="../" class="underline">Mapa y rutas</a>.
+          </p>
+        </div>
+        @if (store.auto().length) {
+          <ul class="grid gap-3 md:grid-cols-2" data-testid="groups-origin-list">
+            @for (group of store.auto(); track $index) {
+              <li class="bg-card flex flex-col gap-2 rounded-xl border p-3">
+                <div class="flex items-center justify-between gap-2">
+                  <h4 class="truncate text-sm font-bold">{{ title(group) }}</h4>
+                  <span
+                    class="rounded-md border px-1.5 py-0.5 text-[11px] font-bold"
+                    [class.border-amber-500]="group.kind !== 'origin'"
+                  >
+                    {{
+                      group.kind === 'origin'
+                        ? 'Origen'
+                        : group.kind === 'destination'
+                          ? 'Destino'
+                          : 'Pendiente'
+                    }}
+                  </span>
+                </div>
+                <p class="text-muted-foreground text-xs">{{ people(group.memberIds.length) }}</p>
+                @if (routeOf(group); as route) {
+                  <p class="text-xs" data-testid="group-route">{{ route }}</p>
+                }
+                <div class="flex flex-wrap gap-1">
+                  @for (id of group.memberIds; track id) {
+                    @if (member(id); as m) {
+                      <span
+                        class="flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px]"
+                      >
+                        <span
+                          class="size-2 rounded-full"
+                          aria-hidden="true"
+                          [style.background-color]="m.color"
+                        ></span>
+                        {{ m.name }}
+                      </span>
+                    }
+                  } @empty {
+                    <span class="text-muted-foreground text-[11px]">Nadie asignado todavía</span>
+                  }
+                </div>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="text-muted-foreground rounded-xl border border-dashed p-3 text-xs">
+            Todavía no hay orígenes. En «Mapa y rutas», elige «Origen» y busca la ciudad donde viven
+            integrantes.
+          </p>
+        }
+      </section>
+
+      <section aria-labelledby="groups-custom-title" class="flex flex-col gap-2">
+        <div>
+          <h3 id="groups-custom-title" class="text-sm font-semibold">Personalizados</h3>
+          <p class="text-muted-foreground text-xs">
+            Parejas, familias, habitaciones o amigos. Un grupo puede tener varios tipos si son las
+            mismas personas.
+          </p>
+        </div>
+        @if (store.custom().length) {
+          <ul class="grid gap-3 md:grid-cols-2" data-testid="groups-custom-list">
+            @for (group of store.custom(); track group.id) {
+              <li class="bg-card flex flex-col gap-2 rounded-xl border p-3">
+                <div class="flex items-center justify-between gap-2">
+                  <h4 class="truncate text-sm font-bold">{{ group.name }}</h4>
+                  <div class="flex">
+                    <button
+                      z-button
+                      type="button"
+                      zType="ghost"
+                      zSize="icon"
+                      class="size-9 md:size-7"
+                      [attr.aria-label]="'Editar grupo ' + group.name"
+                      (click)="edit(group)"
+                    >
+                      <ng-icon name="lucidePencil" aria-hidden="true" />
+                    </button>
+                    <button
+                      z-button
+                      type="button"
+                      zType="ghost"
+                      zSize="icon"
+                      class="size-9 md:size-7"
+                      [attr.aria-label]="'Eliminar grupo ' + group.name"
+                      (click)="askRemove(group)"
+                    >
+                      <ng-icon name="lucideTrash2" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+                <div class="flex flex-wrap gap-1">
+                  @for (type of group.types; track type) {
+                    <span class="rounded-md border px-1.5 py-0.5 text-[11px] font-bold">
+                      {{ typeLabels[type] }}
+                    </span>
+                  }
+                  <span class="text-muted-foreground text-xs">{{
+                    people(group.memberIds.length)
+                  }}</span>
+                </div>
+                <div class="flex flex-wrap gap-1">
+                  @for (id of group.memberIds; track id) {
+                    @if (member(id); as m) {
+                      <span
+                        class="flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px]"
+                      >
+                        <span
+                          class="size-2 rounded-full"
+                          aria-hidden="true"
+                          [style.background-color]="m.color"
+                        ></span>
+                        {{ m.name }}
+                      </span>
+                    }
+                  }
+                </div>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="text-muted-foreground rounded-xl border border-dashed p-3 text-xs">
+            Sin grupos personalizados. Pulsa «Nuevo grupo» para crear uno.
+          </p>
+        }
+      </section>
+    }
+  }
+</section>
+
+<tr-group-dialog [(visible)]="dialogOpen" [(group)]="editing" />
+<tr-confirm-dialog
+  [(visible)]="confirmOpen"
+  [title]="'¿Eliminar el grupo «' + (toRemove()?.name ?? '') + '»?'"
+  description="Las personas siguen en el viaje."
+  confirmLabel="Eliminar grupo"
+  (confirmed)="remove()"
+/>

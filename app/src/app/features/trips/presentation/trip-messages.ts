@@ -36,6 +36,11 @@ export function tripErrorMessage(error: DomainError): string {
       return 'El integrante está de baja: reactívalo antes de cambiar su estado.';
     case 'MEMBER_HAS_REFERENCES':
       return 'Tiene reservas, pagos o aportes: no se puede borrar. Puedes darlo de baja y conservar su historial.';
+    case 'GROUP_INCOMPLETE':
+      return 'Escribe un nombre y elige al menos una persona.';
+    case 'GROUP_MEMBER_NOT_FOUND':
+    case 'GROUP_NOT_FOUND':
+      return 'El grupo o alguna de sus personas ya no está en el viaje. Recarga la página.';
     default:
       return 'No se pudo completar la acción.';
   }
