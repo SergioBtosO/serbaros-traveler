@@ -1,16 +1,18 @@
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import type { Currency } from '@/shared/kernel/domain/currency';
 import type { Money } from '@/shared/kernel/domain/money';
 import { FixedClock } from '@/shared/kernel/testing/fixed-clock';
 import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-generator';
 import {
+  GetBudgetContextQuery,
   ResetCustomRates,
   SetBudgetSettings,
   SetCustomRate,
 } from '../../application/budget.use-cases';
 import { PlanEditor } from '../../application/plan-editor';
+import type { TripBudgetContext } from '../../application/plan-trip-reader';
 import { TravelRateCatalog } from '../../application/travel-rate-catalog';
 import { GetTripPlanQuery } from '../../application/trip-plan.use-cases';
 import type { LegRates, StopRates } from '../../domain/budget-estimate';
@@ -39,20 +41,24 @@ class FixedRateCatalog extends TravelRateCatalog {
   }
 }
 
-async function setup(plan: TripPlan | null = samplePlan(1)) {
+async function setup(
+  plan: TripPlan | null = samplePlan(1),
+  context: TripBudgetContext | null = null,
+) {
   const tripId = plan?.tripId ?? planTripId(9);
   const plans = new InMemoryTripPlanRepository(plan ? [plan] : []);
-  const editor = new PlanEditor(
-    plans,
-    new StubPlanTripReader(new Map([[tripId, 'EUR' as Currency]])),
-    new SequentialIdGenerator(),
-    new FixedClock(),
+  const reader = new StubPlanTripReader(
+    new Map([[tripId, 'EUR' as Currency]]),
+    context ? new Map([[tripId, context]]) : new Map(),
   );
+  const editor = new PlanEditor(plans, reader, new SequentialIdGenerator(), new FixedClock());
   const paramMap = convertToParamMap({ tripId });
   TestBed.configureTestingModule({
     imports: [BudgetPage],
     providers: [
+      provideRouter([]),
       { provide: GetTripPlanQuery, useValue: new GetTripPlanQuery(plans) },
+      { provide: GetBudgetContextQuery, useValue: new GetBudgetContextQuery(reader) },
       { provide: TravelRateCatalog, useValue: new FixedRateCatalog() },
       { provide: SetBudgetSettings, useValue: new SetBudgetSettings(editor) },
       { provide: SetCustomRate, useValue: new SetCustomRate(editor) },
@@ -155,6 +161,50 @@ describe('BudgetPage (TV1-030, P13)', () => {
       editingRoute(await stored()).stops.every((s) => Object.keys(s.customRates).length === 0),
     ).toBe(true);
     expect(text('budget-total')).toBe('€650,00');
+  });
+
+  it('total del grupo y meta de grupo con las personas efectivas (D-01, PRE-03)', async () => {
+    const { text, el } = await setup(samplePlan(1), {
+      headcount: { count: 3, basis: 'confirmed' },
+      goal: { scope: 'group', amount: { amountMinor: 324000, currency: 'USD' } },
+    });
+    expect(el.textContent).toContain('Total grupo (3 confirmados)');
+    // 650 € × 3.
+    expect(text('budget-group-total')).toBe('€1950,00');
+    expect(text('budget-goal-label')).toBe('Meta del grupo (3 pers.)');
+    expect(text('budget-goal-values')).toBe('€1950,00 / €3000,00 (65 %)');
+    expect(text('budget-goal-note')).toContain('Disponible dentro de tu meta: €1050,00');
+    const bar = el.querySelector('[role="progressbar"]')!;
+    expect(bar.getAttribute('aria-valuenow')).toBe('65');
+    expect(bar.firstElementChild?.className).toContain('bg-cyan-500');
+    expect(el.querySelector('a[href*="editar-viaje"]')).not.toBeNull();
+  });
+
+  it('meta por persona excedida y grupo por el mínimo del viaje', async () => {
+    const { text, el } = await setup(samplePlan(1), {
+      headcount: { count: 2, basis: 'minimum' },
+      goal: { scope: 'person', amount: { amountMinor: 60000, currency: 'EUR' } },
+    });
+    expect(el.textContent).toContain('Total grupo (mín. 2 pers.)');
+    expect(text('budget-goal-label')).toBe('Meta por persona');
+    expect(text('budget-goal-values')).toBe('€650,00 / €600,00 (108 %)');
+    expect(text('budget-goal-note')).toContain('Excede tu meta estimada por €50,00');
+    expect(el.querySelector('[role="progressbar"]')?.firstElementChild?.className).toContain(
+      'bg-rose-500',
+    );
+  });
+
+  it('sin meta, invita a definirla; sin datos del viaje, no muestra el grupo', async () => {
+    const withoutGoal = await setup(samplePlan(1), {
+      headcount: { count: 1, basis: 'registered' },
+      goal: null,
+    });
+    expect(withoutGoal.el.textContent).toContain('Total grupo (1 viajero)');
+    expect(withoutGoal.text('budget-goal-empty')).toContain('Sin meta de presupuesto');
+    TestBed.resetTestingModule();
+    const unknown = await setup();
+    expect(unknown.el.querySelector('[data-testid="budget-group"]')).toBeNull();
+    expect(unknown.el.querySelector('[data-testid="budget-goal"]')).toBeNull();
   });
 
   it('sin plan, avisa de que el viaje no existe', async () => {

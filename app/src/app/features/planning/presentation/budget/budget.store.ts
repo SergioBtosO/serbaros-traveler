@@ -6,11 +6,13 @@ import { moneyFromDecimal } from '@/shared/kernel/domain/money';
 import type { Result } from '@/shared/kernel/domain/result';
 import {
   budgetOf,
+  GetBudgetContextQuery,
   ResetCustomRates,
   SetBudgetSettings,
   SetCustomRate,
 } from '../../application/budget.use-cases';
 import type { PlanChange } from '../../application/plan-editor';
+import type { TripBudgetContext } from '../../application/plan-trip-reader';
 import { TravelRateCatalog } from '../../application/travel-rate-catalog';
 import { GetTripPlanQuery } from '../../application/trip-plan.use-cases';
 import type { BudgetTier } from '../../domain/plan-settings';
@@ -20,11 +22,13 @@ import { planErrorMessage } from '../planning-messages';
 
 /**
  * Estado de la subpestaña Presupuesto (TV1-030, P13): el presupuesto estimado por persona de la ruta
- * en edición, el estilo, la moneda y las tarifas personalizadas. Solo invoca casos de uso.
+ * en edición, el estilo, la moneda, las tarifas personalizadas y, con los datos del viaje, el total
+ * del grupo y la meta. Solo invoca casos de uso.
  */
 @Injectable()
 export class BudgetStore {
   private readonly getPlan = inject(GetTripPlanQuery);
+  private readonly getContext = inject(GetBudgetContextQuery);
   private readonly catalog = inject(TravelRateCatalog);
   private readonly setSettings = inject(SetBudgetSettings);
   private readonly setCustomRate = inject(SetCustomRate);
@@ -34,13 +38,15 @@ export class BudgetStore {
   private queue: Promise<unknown> = Promise.resolve();
 
   readonly plan = signal<TripPlan | null>(null);
+  /** Personas efectivas y meta del viaje; `null` si no se pudieron leer. */
+  readonly context = signal<TripBudgetContext | null>(null);
   readonly loading = signal(true);
   readonly announcement = signal('');
   readonly error = signal<string | null>(null);
 
   readonly budget = computed(() => {
     const plan = this.plan();
-    return plan ? budgetOf(plan, this.catalog) : null;
+    return plan ? budgetOf(plan, this.catalog, this.context()) : null;
   });
   readonly stops = computed<readonly Stop[]>(() => {
     const plan = this.plan();
@@ -58,13 +64,31 @@ export class BudgetStore {
     this.tripId = tripId;
     this.loading.set(true);
     try {
-      const plan = await this.getPlan.execute(tripId);
-      if (this.tripId === tripId) this.plan.set(plan);
+      const [plan, context] = await Promise.all([
+        this.getPlan.execute(tripId),
+        this.getContext.execute(tripId),
+      ]);
+      if (this.tripId === tripId) {
+        this.plan.set(plan);
+        this.context.set(context);
+      }
     } catch {
       if (this.tripId === tripId)
         this.error.set(planErrorMessage(domainError('PLAN_UNAVAILABLE', '')));
     } finally {
       if (this.tripId === tripId) this.loading.set(false);
+    }
+  }
+
+  /** Vuelve a leer la meta y las personas (al cerrar «Editar viaje» o cambiar integrantes). */
+  async refreshContext(): Promise<void> {
+    const tripId = this.tripId;
+    if (!tripId) return;
+    try {
+      const context = await this.getContext.execute(tripId);
+      if (this.tripId === tripId) this.context.set(context);
+    } catch {
+      // Se conserva el último contexto leído: el estimado por persona no depende de él.
     }
   }
 

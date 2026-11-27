@@ -1,9 +1,13 @@
 import type { IdGenerator } from '@/shared/kernel/application/id-generator';
 import { newMetadata } from '@/shared/kernel/domain/entity-metadata';
 import type { StopId, TripId } from '@/shared/kernel/domain/ids';
+import type { Money } from '@/shared/kernel/domain/money';
 import type { Instant } from '@/shared/kernel/domain/time';
 import { routeDistanceKm, routeNights } from '../domain/route-metrics';
 import { agendaRoute, copyTripPlan, validateTripPlan, type TripPlan } from '../domain/trip-plan';
+import { estimateBudget } from '../domain/budget-estimate';
+import { rateLookup } from './budget.use-cases';
+import type { TravelRateCatalog } from './travel-rate-catalog';
 import type { TripPlanRepository } from './trip-plan-repository';
 
 /**
@@ -84,11 +88,19 @@ export interface TripPlanSummary {
   readonly stops: number;
   readonly nights: number;
   readonly distanceKm: number;
+  /**
+   * Presupuesto estimado por persona de la ruta de agenda, en EUR y con el estilo del plan (legacy
+   * `computeTripMetricsEur`, l. 8646): el dashboard lo multiplica por las personas efectivas (D-01).
+   */
+  readonly perPersonEstimateEur: Money;
 }
 
 /** Consulta GetPlanSummariesQuery. Un viaje sin plan todavía no aparece en el resultado. */
 export class GetPlanSummariesQuery {
-  constructor(private readonly plans: TripPlanRepository) {}
+  constructor(
+    private readonly plans: TripPlanRepository,
+    private readonly catalog: TravelRateCatalog,
+  ) {}
 
   async execute(tripIds: readonly TripId[]): Promise<readonly TripPlanSummary[]> {
     const plans = await this.plans.getMany(tripIds);
@@ -100,6 +112,11 @@ export class GetPlanSummariesQuery {
         stops: route.stops.length,
         nights: routeNights(route),
         distanceKm: Math.round(routeDistanceKm(route)),
+        perPersonEstimateEur: estimateBudget(
+          route.stops,
+          'EUR',
+          rateLookup(this.catalog, plan.budget.tier),
+        ).perPerson,
       };
     });
   }

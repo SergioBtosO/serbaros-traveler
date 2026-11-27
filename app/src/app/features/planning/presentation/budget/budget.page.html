@@ -114,6 +114,64 @@
           </dd>
         </div>
       </dl>
+
+      @if (budget.group; as group) {
+        <div
+          class="flex flex-wrap items-baseline justify-between gap-2 rounded-lg border p-3"
+          data-testid="budget-group"
+        >
+          <span class="text-muted-foreground text-xs font-semibold uppercase">{{
+            groupLabel(group.headcount)
+          }}</span>
+          <span class="font-semibold" data-testid="budget-group-total">{{
+            format(group.total)
+          }}</span>
+        </div>
+      }
+
+      @if (budget.goal; as goal) {
+        @let texts = goalTexts(goal);
+        <div class="space-y-2 rounded-lg border p-3" data-testid="budget-goal">
+          <div class="flex flex-wrap items-baseline justify-between gap-2 text-sm">
+            <span class="font-semibold" data-testid="budget-goal-label">{{ texts.label }}</span>
+            <span data-testid="budget-goal-values">{{ texts.values }}</span>
+          </div>
+          <div
+            class="bg-muted h-2 overflow-hidden rounded-full"
+            role="progressbar"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            [attr.aria-valuenow]="goal.percent > 100 ? 100 : goal.percent"
+            [attr.aria-valuetext]="goal.percent + ' % de la meta'"
+            [attr.aria-label]="texts.label"
+          >
+            <div
+              class="h-full transition-all"
+              [class]="texts.bar"
+              [style.width]="texts.width"
+            ></div>
+          </div>
+          <p class="text-muted-foreground text-xs" data-testid="budget-goal-note">
+            {{ texts.note }}
+            ·
+            <a
+              class="underline underline-offset-2"
+              [routerLink]="['/', { outlets: { modal: ['editar-viaje', tripId()] } }]"
+              >Cambiar la meta</a
+            >
+          </p>
+        </div>
+      } @else if (budget.group) {
+        <p class="text-muted-foreground text-xs" data-testid="budget-goal-empty">
+          Sin meta de presupuesto.
+          <a
+            class="underline underline-offset-2"
+            [routerLink]="['/', { outlets: { modal: ['editar-viaje', tripId()] } }]"
+            >Defínela en «Editar viaje»</a
+          >.
+        </p>
+      }
+
       <p class="text-muted-foreground text-xs">
         Tarifas orientativas ({{ budget.ratesVersion }}). Las personalizadas se guardan en la moneda
         en que se escriben y se convierten para mostrarlas.

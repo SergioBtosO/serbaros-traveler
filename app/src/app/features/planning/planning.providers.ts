@@ -3,7 +3,12 @@ import { Clock } from '@/shared/kernel/application/clock';
 import { IdGenerator } from '@/shared/kernel/application/id-generator';
 import { TransactionRunner } from '@/shared/kernel/application/transaction-runner';
 import { ConvertStopToOrigin } from './application/convert-stop-to-origin.use-case';
-import { ResetCustomRates, SetBudgetSettings, SetCustomRate } from './application/budget.use-cases';
+import {
+  GetBudgetContextQuery,
+  ResetCustomRates,
+  SetBudgetSettings,
+  SetCustomRate,
+} from './application/budget.use-cases';
 import { TravelRateCatalog } from './application/travel-rate-catalog';
 import { TripOrigins } from './application/trip-origins';
 import { Geocoder } from './application/geocoder';
@@ -67,6 +72,11 @@ export function providePlanningFeature(): EnvironmentProviders {
       provide: ResetCustomRates,
       useFactory: (e: PlanEditor) => new ResetCustomRates(e),
       deps: [PlanEditor],
+    },
+    {
+      provide: GetBudgetContextQuery,
+      useFactory: (t: PlanTripReader) => new GetBudgetContextQuery(t),
+      deps: [PlanTripReader],
     },
     {
       provide: ConvertStopToOrigin,
@@ -169,8 +179,8 @@ export function providePlanningFeature(): EnvironmentProviders {
     },
     {
       provide: GetPlanSummariesQuery,
-      useFactory: (r: TripPlanRepository) => new GetPlanSummariesQuery(r),
-      deps: [TripPlanRepository],
+      useFactory: (r: TripPlanRepository, c: TravelRateCatalog) => new GetPlanSummariesQuery(r, c),
+      deps: [TripPlanRepository, TravelRateCatalog],
     },
   ]);
 }

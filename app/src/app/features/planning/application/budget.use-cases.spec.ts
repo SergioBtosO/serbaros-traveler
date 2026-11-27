@@ -2,31 +2,23 @@ import type { Currency } from '@/shared/kernel/domain/currency';
 import type { Money } from '@/shared/kernel/domain/money';
 import { FixedClock } from '@/shared/kernel/testing/fixed-clock';
 import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-generator';
-import type { LegRates, StopRates } from '../domain/budget-estimate';
 import type { BudgetTier } from '../domain/plan-settings';
-import type { Place } from '../domain/stop';
 import { editingRoute } from '../domain/trip-plan';
-import type { TransportMode } from '@/shared/kernel/domain/transport-mode';
+import { FixedRateCatalog } from '../testing/fixed-rate-catalog';
 import { InMemoryTripPlanRepository } from '../testing/in-memory-trip-plan-repository';
 import { StubPlanTripReader } from '../testing/stub-plan-trip-reader';
 import { planTripId, samplePlan, stopId } from '../testing/trip-plan-fixtures';
-import { budgetOf, ResetCustomRates, SetBudgetSettings, SetCustomRate } from './budget.use-cases';
+import {
+  budgetOf,
+  GetBudgetContextQuery,
+  ResetCustomRates,
+  SetBudgetSettings,
+  SetCustomRate,
+} from './budget.use-cases';
 import { PlanEditor } from './plan-editor';
-import { TravelRateCatalog } from './travel-rate-catalog';
 
 const eur = (amount: number): Money => ({ amountMinor: amount * 100, currency: 'EUR' });
 const cop = (amount: number): Money => ({ amountMinor: amount * 100, currency: 'COP' });
-
-/** Catálogo fijo: 100 €/noche y 30 €/día; cada tramo cuesta 50 € en Estándar y el doble en Confort. */
-class FixedRateCatalog extends TravelRateCatalog {
-  readonly version = 'prueba-1';
-  stopRates(_place: Place, tier: BudgetTier): StopRates {
-    return { lodging: eur(tier === 'comfort' ? 200 : 100), food: eur(30), note: null };
-  }
-  legRates(_from: Place, _to: Place, _mode: TransportMode, tier: BudgetTier): LegRates {
-    return { cost: eur(tier === 'comfort' ? 100 : 50), km: 400, description: 'Tramo' };
-  }
-}
 
 function setup() {
   const plans = new InMemoryTripPlanRepository([samplePlan(1)]);
@@ -114,5 +106,37 @@ describe('Presupuesto del Planificador (TV1-030)', () => {
       editingRoute(await plan()).stops.every((s) => Object.keys(s.customRates).length === 0),
     ).toBe(true);
     expect(budgetOf(await plan(), catalog).estimate.perPerson).toEqual(eur(650));
+  });
+
+  it('con el viaje: total del grupo con las personas efectivas y avance de la meta (D-01, RN-06)', async () => {
+    const { plan, catalog } = setup();
+    const context = {
+      headcount: { count: 3, basis: 'confirmed' as const },
+      goal: { scope: 'group' as const, amount: { amountMinor: 324000, currency: 'USD' as const } },
+    };
+    const budget = budgetOf(await plan(), catalog, context);
+    // 650 € × 3 = 1950 €; la meta de 3240 $ son 3000 € → 65 %, disponibles 1050 €.
+    expect(budget.group).toEqual({ headcount: context.headcount, total: eur(1950) });
+    expect(budget.goal).toMatchObject({
+      scope: 'group',
+      headcount: 3,
+      actual: eur(1950),
+      target: eur(3000),
+      percent: 65,
+      remaining: eur(1050),
+      level: 'within',
+    });
+
+    expect(budgetOf(await plan(), catalog, { ...context, goal: null }).goal).toBeNull();
+    expect(budgetOf(await plan(), catalog)).toMatchObject({ group: null, goal: null });
+  });
+
+  it('GetBudgetContextQuery lee el contexto del viaje por el puerto', async () => {
+    const context = { headcount: { count: 2, basis: 'minimum' as const }, goal: null };
+    const query = new GetBudgetContextQuery(
+      new StubPlanTripReader(new Map(), new Map([[planTripId(1), context]])),
+    );
+    expect(await query.execute(planTripId(1))).toEqual(context);
+    expect(await query.execute(planTripId(9))).toBeNull();
   });
 });
