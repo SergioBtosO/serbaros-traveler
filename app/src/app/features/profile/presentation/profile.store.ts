@@ -2,7 +2,7 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import type { DomainError } from '@/shared/kernel/domain/domain-error';
 import type { Result } from '@/shared/kernel/domain/result';
 import { GetProfileQuery } from '../application/get-profile.query';
-import { RenameTraveler } from '../application/rename-traveler.use-case';
+import type { RenameTraveler } from '../application/rename-traveler.use-case';
 import { SignOut } from '../application/sign-out.use-case';
 import { StartAsTraveler } from '../application/start-as-traveler.use-case';
 import { getInitials, type TravelerProfile } from '../domain/traveler-profile';
@@ -15,7 +15,6 @@ import { getInitials, type TravelerProfile } from '../domain/traveler-profile';
 export class ProfileStore {
   private readonly getProfile = inject(GetProfileQuery);
   private readonly startAsTraveler = inject(StartAsTraveler);
-  private readonly renameTraveler = inject(RenameTraveler);
   private readonly signOutUseCase = inject(SignOut);
 
   private readonly _profile = signal<TravelerProfile | null>(null);
@@ -42,9 +41,13 @@ export class ProfileStore {
     return this.track(await this.startAsTraveler.execute(name));
   }
 
+  /**
+   * Renombra con el `RenameTraveler` del shell, que propaga el nombre a los viajes (RN-65). Es
+   * obligatorio a propósito: la raíz no provee uno, para que no exista un renombrado sin propagar.
+   */
   async rename(
     name: string,
-    useCase: RenameTraveler = this.renameTraveler,
+    useCase: RenameTraveler,
   ): Promise<Result<TravelerProfile, DomainError>> {
     return this.track(await useCase.execute(name));
   }

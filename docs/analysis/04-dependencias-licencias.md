@@ -108,6 +108,7 @@ Notas:
    - fuentes con `font-display: swap`, solo el subset `latin` + `latin-ext`.
 2. **S04** (mapa, tras el spike de ADR-004): `d3-geo`, `d3-selection`, `d3-zoom`, `d3-drag` y `topojson-client` como imports ES en el chunk lazy de planning.
    - `world-atlas/countries-110m.json` se copia a `assets` con `angular.json > assets` (glob desde `node_modules/world-atlas`) y se precachea en el SW.
+   - Al ir como asset, Angular **no** incluye `world-atlas` en `3rdpartylicenses.txt` (solo recoge los paquetes del grafo JS). Su aviso ISC se añade a mano en la pantalla de licencias de S07 o con un paso de build (second review de S04, m3).
    - Si gana Zard Map: `maplibre-gl` y `ng-mapcn` con versión exacta, más el worker CSP copiado a `assets`.
 3. **Licencias**: build con `extractLicenses: true` (Angular genera `3rdpartylicenses.txt`; **pendiente** de verificar que incluye las fuentes y el JSON copiado como asset). Generar además una página «Licencias» a partir de él.
 4. **CI**:
