@@ -12,14 +12,14 @@ describe('notificationLink (J24, `openNotificationTarget` del legacy)', () => {
     });
   });
 
-  it('grupos e integrantes abren el Planificador en su sección', () => {
+  it('grupos e integrantes abren su subpestaña del Planificador (rutas de TV1-029)', () => {
     expect(notificationLink('t1', 'groups')).toEqual({
-      commands: ['/viajes', 't1', 'planificador'],
-      queryParams: { seccion: 'grupos' },
+      commands: ['/viajes', 't1', 'planificador', 'grupos'],
+      queryParams: {},
     });
     expect(notificationLink('t1', 'members')).toEqual({
-      commands: ['/viajes', 't1', 'planificador'],
-      queryParams: { seccion: 'integrantes' },
+      commands: ['/viajes', 't1', 'planificador', 'integrantes'],
+      queryParams: {},
     });
   });
 });

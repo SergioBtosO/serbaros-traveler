@@ -41,7 +41,8 @@ createServer(async (req, res) => {
   const headers = {
     'Content-Security-Policy': CSP,
     'X-Content-Type-Options': 'nosniff',
-    'Referrer-Policy': 'no-referrer',
+    // ADR-015: Nominatim identifica la app por el origen en `Referer` (m1, second review de S04).
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
   };
   if (!file) {
     res.writeHead(404, headers).end('Not found');
