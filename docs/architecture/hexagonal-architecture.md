@@ -100,6 +100,7 @@ Convención: hay un caso de uso por intención. Los comandos devuelven `Promise<
 | `ImageCompressor` (kernel) | Redimensionar y recomprimir | `CanvasImageCompressor` (OffscreenCanvas si está disponible) | Cámara nativa (V3) |
 | `FileExporter` / `FilePicker` (data-portability, reporting) | Descargar y leer archivos | `BrowserFileExporter` (`<a download>`, `Blob`) | Share (V3) |
 | `LegacyStorageReader` (data-portability) | Leer claves legacy **solo lectura** | `BrowserLegacyStorageReader` | — |
+| `LegacyStorageEraser` (data-portability) | Borrar solo `serbaros_tracker_multitrip_v4` y `geotracker_saved_map_v3/v2`, tras descargar el volcado y confirmar (D-37). Nunca el tema ni el perfil | `BrowserLegacyStorageEraser` (misma carpeta que el lector, DR-13) | — |
 | `BackupStore` (data-portability) | Snapshots previos a importar o restaurar, con retención de 5 por motivo (m8) | `DexieBackupStore` | — |
 | `MigrationLog` (data-portability) | `MigrationRecord`; `RestoreBackup` revoca los posteriores al respaldo (M3). Con D-30 no hay registros ligados a `localStorage` | `DexieMigrationLog` | — |
 | `PendingTripPayloadStore` (data-portability) | Lectura del payload pendiente de cada viaje (reservas, pagos, agenda, bitácora, portada, traza legacy), para S05/S06 (B1) | `DexiePendingTripPayloadStore` (tabla `legacyPayloads`) | — |
@@ -179,10 +180,14 @@ No hay migración automática al arrancar: la versión actual tiene 2 o 3 usuari
 2. Si hay datos y el aviso no se cerró, `LegacyDataNoticeComponent` (raíz, `@defer`) muestra «Hemos encontrado datos de la versión anterior» con dos opciones:
    - **«Exportar mis datos»** → `ExportLegacyData`: tras el aviso de PII (ADR-007), descarga el volcado `serbaros-traveler-legacy-dump` v1 con las claves **tal cual**. Solo debe enviarse a Serbaros.
    - **«Empezar de cero»** → `DismissLegacyNotice`: confirmación D-21; cierra el aviso para siempre y V1 empieza vacío.
-3. Mientras existan claves legacy, `/respaldo` mantiene «Exportar datos de la versión anterior».
-4. **Carga:** el PO importa el volcado con el flujo de §8.2. `LegacyFormatReader` (ACL, `data-portability/infrastructure/legacy-format`) lo lee con la prioridad del legacy (v4 > v3/v2; un v4 ilegible pasa a v3/v2 con el aviso `LEGACY_V4_UNREADABLE`), valida el esquema y aplica los mismos defaults que `normalizeTripObject` y `migrateV30Origins` (RN-21).
+3. Mientras existan claves legacy, `/respaldo` mantiene «Exportar datos de la versión anterior». `ExportLegacyData` anota la descarga en `LegacyNoticeState` (tabla `meta`).
+4. **Carga:** el PO importa el volcado con el flujo de §8.2. `LegacyFormatReader` (ACL, `data-portability/infrastructure/legacy-format`) lo lee con la prioridad del legacy (v4 > v3/v2; un v4 ilegible pasa a v3/v2 con el aviso `LEGACY_V4_UNREADABLE` y, si no hay v3/v2, la importación se rechaza con `IMPORT_LEGACY_V4_UNREADABLE`), valida el esquema y aplica los mismos defaults que `normalizeTripObject` y `migrateV30Origins` (RN-21).
 5. `ApplyImport` asigna UUID nuevos (con `legacyId` e `idMap` en la traza), ajusta con `conform` y escribe `Trip`, `TripPlan` y el payload pendiente en una sola transacción. Los avisos se muestran en la vista previa y al terminar.
-6. Las claves legacy **no se escriben ni se borran** en ningún paso. Borrarlas queda pendiente de decisión del PO.
+6. Las claves legacy **no se escriben** en ningún paso y **nunca se borran automáticamente**. D-37 permite borrarlas solo a petición del Viajero:
+   - `EraseLegacyStorage` exige que se haya descargado antes el volcado (paso 3) y una confirmación explícita (D-21);
+   - borra únicamente `serbaros_tracker_multitrip_v4` y `geotracker_saved_map_v3/v2` con `LegacyStorageEraser`, y cierra el aviso;
+   - el tema y el perfil legacy se conservan;
+   - «Borrar todos los datos» (D-26) vacía también la tabla `meta`, así que tras usarlo hay que volver a exportar antes de poder borrar las claves legacy.
 
 ### 8.2 Importación de un respaldo (ADR-014)
 
