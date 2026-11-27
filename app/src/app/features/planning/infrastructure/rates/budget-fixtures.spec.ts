@@ -105,11 +105,13 @@ describe('Presupuesto estimado frente a los casos de S00 (TV1-030)', () => {
     const c = byId('PRE-02');
     const expected = c.v1Expected as Record<string, unknown>;
     const route = c.input['route'] as FixtureStop[];
+    // Lo que escribe el usuario, del propio JSON (4c, second review de S04).
+    const typed = c.input['userTyped'] as { lodgingPerNight: string; foodPerDay: string };
     const stops = toStops(route).map((s) => ({
       ...s,
       customRates: {
-        lodging: parse('100000 COP'),
-        food: parse('50000 COP'),
+        lodging: parse(typed.lodgingPerNight),
+        food: parse(typed.foodPerDay),
       },
     }));
     const budget = estimateBudget(stops, 'COP', lookup('mid'));

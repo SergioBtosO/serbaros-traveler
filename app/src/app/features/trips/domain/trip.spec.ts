@@ -386,6 +386,19 @@ describe('TripDefinition (RN-01, RN-02, RN-03, RN-06, D-25)', () => {
     expect(back.trip.definition.budgetGoal?.amount).toEqual(usd(10.05));
   });
 
+  it('D-33: una meta que se redondea a 0 al convertirla se quita, y se informa (4b)', () => {
+    // 0,01 COP son 0,0000021 €: half-even a céntimos da 0.
+    const trip = emptyTrip({
+      baseCurrency: 'COP',
+      budgetGoal: { scope: 'person', amount: { amountMinor: 1, currency: 'COP' } },
+    });
+    const changed = unwrap(
+      updateTripDefinition(trip, { ...toDefinitionInput(trip.definition), baseCurrency: 'EUR' }),
+    );
+    expect(changed.trip.definition.budgetGoal).toBeNull();
+    expect(changed.goalConversion?.to).toEqual({ amountMinor: 0, currency: 'EUR' });
+  });
+
   it('D-33: una meta en otra moneda, elegida a propósito, se conserva', () => {
     const trip = emptyTrip({
       budgetGoal: { scope: 'group', amount: unwrap(moneyFromDecimal(3240, 'USD')) },

@@ -48,6 +48,13 @@ function currencyNotice(definition: TripDefinition, conversion: GoalConversion |
       : '';
     return `Has cambiado la moneda base. ${recalculated}${kept}`;
   }
+  // 4b (second review de S04): si la meta convertida se redondea a 0, el dominio la quita.
+  if (!goal) {
+    return (
+      `Has cambiado la moneda base. La meta de ${formatMoney(conversion.from)} queda en 0 ` +
+      `${definition.baseCurrency} al convertirla, así que se ha quitado. ${recalculated}`
+    );
+  }
   return (
     `Has cambiado la moneda base. La meta pasa de ${formatMoney(conversion.from)} a ` +
     `${formatMoney(conversion.to)} con la tabla de tasas ${conversion.ratesVersion}. Si vuelves a ` +
