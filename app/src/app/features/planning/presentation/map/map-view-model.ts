@@ -30,17 +30,65 @@ export interface MapStop {
   readonly tooltip: CountryTooltip;
 }
 
+/** Punto geográfico de un tramo. */
+export interface MapPoint {
+  readonly lat: number;
+  readonly lon: number;
+}
+
+/**
+ * Tramo conectado de la ruta en edición (legacy `routeSegments`, l. 6197). Los tramos cortados (RN-29)
+ * y los que unen dos paradas en el mismo sitio no llegan al mapa.
+ */
+export interface MapLeg {
+  /** Clave estable: el `StopId` de la parada de llegada. */
+  readonly id: string;
+  readonly from: MapPoint;
+  readonly to: MapPoint;
+  /** Color ya resuelto según el modo de color de la ruta. */
+  readonly color: string;
+  /** Cuántas veces se ha recorrido ya este par de ciudades: separa los arcos de ida y vuelta. */
+  readonly occurrence: number;
+  /** Color del medio de transporte, para la insignia del centro del tramo. */
+  readonly transportColor: string;
+  readonly tooltip: CountryTooltip;
+}
+
+/** Cómo se dibujan las líneas (subconjunto de `RouteStyle` que necesita el motor). */
+export interface MapRouteStyle {
+  readonly curveStyle: 'arc' | 'geodesic' | 'straight';
+  readonly dashStyle: 'animated' | 'dashed' | 'dotted' | 'solid';
+  /** Grosor en píxeles de pantalla. */
+  readonly width: number;
+  /** Altura del arco, 0–85 (%). */
+  readonly curvature: number;
+  /** 0–1. */
+  readonly opacity: number;
+  readonly showArrows: boolean;
+}
+
 /**
  * Lo que el mapa tiene que pintar (ADR-004). Es inmutable y no conoce el motor.
- * TV1-025/026: proyección y países pintados. TV1-027: pines de las paradas. Los orígenes y los tramos
- * se añaden con TV1-028.
+ * TV1-025/026: proyección y países pintados. TV1-027: pines de las paradas. TV1-028: líneas de ruta.
  */
 export interface MapViewModel {
   readonly projection: MapProjection;
   /** Clave del país (`CountryKey`) → color hexadecimal ya validado por el dominio. */
   readonly paintedCountries: ReadonlyMap<string, string>;
   readonly stops: readonly MapStop[];
+  /** Tramos que se dibujan; vacío si «Ver ruta» está apagado. */
+  readonly legs: readonly MapLeg[];
+  readonly routeStyle: MapRouteStyle;
 }
+
+export const DEFAULT_MAP_ROUTE_STYLE: MapRouteStyle = {
+  curveStyle: 'arc',
+  dashStyle: 'animated',
+  width: 2.2,
+  curvature: 35,
+  opacity: 0.9,
+  showArrows: true,
+};
 
 /** Vista actual del mapa, para los controles (deshabilitar acercar o alejar en los límites). */
 export interface MapViewport {

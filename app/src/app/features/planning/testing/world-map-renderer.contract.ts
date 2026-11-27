@@ -1,9 +1,11 @@
 import type { CountryShape } from '../presentation/map/world-atlas';
-import type {
-  CountryHover,
-  MapStop,
-  MapViewModel,
-  MapViewport,
+import {
+  DEFAULT_MAP_ROUTE_STYLE,
+  type CountryHover,
+  type MapLeg,
+  type MapStop,
+  type MapViewModel,
+  type MapViewport,
 } from '../presentation/map/map-view-model';
 import type { WorldMapCallbacks, WorldMapRenderer } from '../presentation/map/world-map-renderer';
 
@@ -15,6 +17,7 @@ interface Harness {
   readonly clicked: string[];
   readonly hovers: (CountryHover | null)[];
   readonly stopHovers: (CountryHover | null)[];
+  readonly legHovers: (CountryHover | null)[];
   readonly viewports: MapViewport[];
   countryPath(key: string): SVGPathElement;
 }
@@ -37,6 +40,23 @@ const PIN_B: MapStop = {
   label: 'B (2,3)',
   repeated: true,
 };
+const LEG_AB: MapLeg = {
+  id: 'leg-b',
+  from: { lat: 0, lon: 0 },
+  to: { lat: 10, lon: 10 },
+  color: '#38bdf8',
+  occurrence: 1,
+  transportColor: '#14b8a6',
+  tooltip: { title: 'Origen → B', detail: 'Transporte: Tren', color: '#14b8a6' },
+};
+const LEG_BACK: MapLeg = {
+  ...LEG_AB,
+  id: 'leg-back',
+  from: LEG_AB.to,
+  to: LEG_AB.from,
+  occurrence: 2,
+};
+
 /** Antípoda de PIN_A: en el globo sin girar queda detrás. */
 const PIN_FAR: MapStop = { ...PIN_A, id: '0.000_180.000', lon: 180, label: 'Lejos' };
 
@@ -44,6 +64,8 @@ const model = (patch: Partial<MapViewModel> = {}): MapViewModel => ({
   projection: 'naturalEarth',
   paintedCountries: new Map(),
   stops: [],
+  legs: [],
+  routeStyle: DEFAULT_MAP_ROUTE_STYLE,
   ...patch,
 });
 
@@ -65,11 +87,13 @@ export function worldMapRendererContract(
       const clicked: string[] = [];
       const hovers: (CountryHover | null)[] = [];
       const stopHovers: (CountryHover | null)[] = [];
+      const legHovers: (CountryHover | null)[] = [];
       const viewports: MapViewport[] = [];
       const callbacks: WorldMapCallbacks = {
         countryClicked: (key) => clicked.push(key),
         countryHovered: (hover) => hovers.push(hover),
         stopHovered: (hover) => stopHovers.push(hover),
+        legHovered: (hover) => legHovers.push(hover),
         viewportChanged: (viewport) => viewports.push(viewport),
       };
       const renderer = create();
@@ -82,6 +106,7 @@ export function worldMapRendererContract(
         clicked,
         hovers,
         stopHovers,
+        legHovers,
         viewports,
         countryPath: (key) => {
           const path = svg.querySelector<SVGPathElement>(`[data-country="${key}"]`);
@@ -168,6 +193,53 @@ export function worldMapRendererContract(
         harness.svg.querySelector(`[data-stop="${id}"]`)?.getAttribute('display');
       expect(display(PIN_A.id)).toBeNull();
       expect(display(PIN_FAR.id)).toBe('none');
+    });
+
+    it('dibuja una línea, una flecha y una insignia por tramo, con el estilo del modelo', () => {
+      harness.renderer.render(model({ legs: [LEG_AB, LEG_BACK] }));
+      const routes = harness.svg.querySelectorAll<SVGPathElement>('[data-leg]');
+      expect(routes).toHaveLength(2);
+      // Ida y vuelta: arcos distintos aunque unan las mismas ciudades.
+      expect(routes[0].getAttribute('d')).not.toBe(routes[1].getAttribute('d'));
+      expect(routes[0].getAttribute('d')).toMatch(/Q/);
+      expect(harness.svg.querySelectorAll('.tr-map-route-arrow')).toHaveLength(2);
+      expect(harness.svg.querySelectorAll('[data-leg-badge]')).toHaveLength(2);
+      expect(routes[0].classList).toContain('is-animated');
+
+      harness.renderer.render(
+        model({
+          legs: [LEG_AB],
+          routeStyle: {
+            ...DEFAULT_MAP_ROUTE_STYLE,
+            curveStyle: 'straight',
+            dashStyle: 'solid',
+            showArrows: false,
+          },
+        }),
+      );
+      const straight = harness.svg.querySelector('[data-leg]')!;
+      expect(straight.getAttribute('d')).toMatch(/^M[^Q]+L/);
+      expect(straight.hasAttribute('stroke-dasharray')).toBe(false);
+      expect(harness.svg.querySelectorAll('.tr-map-route-arrow')).toHaveLength(0);
+
+      harness.renderer.render(model({ legs: [] }));
+      expect(harness.svg.querySelectorAll('[data-leg]')).toHaveLength(0);
+    });
+
+    it('con ratón emite el tramo de la insignia bajo el puntero', () => {
+      harness.renderer.render(model({ legs: [LEG_AB] }));
+      const badge = harness.svg.querySelector('[data-leg-badge]')!;
+      badge.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 3, clientY: 3 }));
+      expect(harness.legHovers.at(-1)?.key).toBe(LEG_AB.id);
+      badge.dispatchEvent(new MouseEvent('pointerleave', { bubbles: true }));
+      expect(harness.legHovers.at(-1)).toBeNull();
+    });
+
+    it('en el globo los tramos son geodésicas', () => {
+      harness.renderer.render(model({ projection: 'orthographic', legs: [LEG_AB] }));
+      const d = harness.svg.querySelector('[data-leg]')?.getAttribute('d') ?? '';
+      expect(d).toMatch(/^M/);
+      expect(d).not.toMatch(/Q/);
     });
 
     it('acerca y aleja dentro de los límites de 1 a 18', () => {

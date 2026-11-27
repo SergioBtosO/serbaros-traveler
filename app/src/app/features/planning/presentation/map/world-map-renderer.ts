@@ -9,6 +9,8 @@ export interface WorldMapCallbacks {
   countryHovered(hover: CountryHover | null): void;
   /** Ratón o lápiz sobre el pin de una parada (`key` = `MapStop.id`), o `null` al salir. */
   stopHovered(hover: CountryHover | null): void;
+  /** Ratón o lápiz sobre la insignia de un tramo (`key` = `MapLeg.id`), o `null` al salir. */
+  legHovered(hover: CountryHover | null): void;
   viewportChanged(viewport: MapViewport): void;
 }
 
