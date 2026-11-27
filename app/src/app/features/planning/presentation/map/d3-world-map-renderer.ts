@@ -112,7 +112,9 @@ export class D3WorldMapRenderer implements WorldMapRenderer {
       .on('click', (event: MouseEvent, d) => {
         event.stopPropagation();
         this.callbacks?.countryClicked(d.key);
-      });
+      })
+      .on('pointerenter pointermove', (event: PointerEvent, d) => this.hover(event, d.key))
+      .on('pointerleave', () => this.callbacks?.countryHovered(null));
 
     this.zoom = d3Zoom<SVGSVGElement, unknown>()
       .scaleExtent([MAP_ZOOM_MIN, MAP_ZOOM_MAX])
@@ -191,7 +193,7 @@ export class D3WorldMapRenderer implements WorldMapRenderer {
     if (svg) {
       svg.interrupt();
       svg.on('.zoom', null);
-      this.countries?.selectAll('path').on('click', null);
+      this.countries?.selectAll('path').on('click pointerenter pointermove pointerleave', null);
       for (const layer of this.layers) layer.remove();
       // d3-zoom guarda la transformación en el propio nodo.
       delete (svg.node() as { __zoom?: unknown } | null)?.__zoom;
@@ -201,6 +203,17 @@ export class D3WorldMapRenderer implements WorldMapRenderer {
     this.layers = [];
     this.countries = null;
     this.callbacks = null;
+  }
+
+  /** Tooltip con ratón o lápiz (legacy `handleMouseEnter`/`handleMouseMove`, l. 7002). */
+  private hover(event: PointerEvent, key: string): void {
+    if (!this.svg || event.pointerType === 'touch') return;
+    const box = (this.svg.node() as SVGSVGElement).getBoundingClientRect();
+    this.callbacks?.countryHovered({
+      key,
+      x: event.clientX - box.left,
+      y: event.clientY - box.top,
+    });
   }
 
   private onZoom(event: D3ZoomEvent<SVGSVGElement, unknown>): void {

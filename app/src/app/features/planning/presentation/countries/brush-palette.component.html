@@ -1,0 +1,39 @@
+<div role="group" aria-labelledby="brush-palette-title" class="flex flex-wrap items-center gap-2">
+  <span id="brush-palette-title" class="text-muted-foreground text-xs font-semibold">
+    Color para marcar países
+  </span>
+  @for (preset of presets; track preset.category) {
+    <button
+      z-button
+      type="button"
+      zSize="sm"
+      class="min-h-9 md:min-h-7"
+      [zType]="isSelected(preset) ? 'secondary' : 'outline'"
+      [attr.aria-pressed]="isSelected(preset)"
+      (click)="select(preset)"
+    >
+      <span
+        class="size-2.5 shrink-0 rounded-full"
+        aria-hidden="true"
+        [style.background-color]="preset.color"
+      ></span>
+      {{ preset.label }}
+    </button>
+  }
+  <label
+    class="border-border hover:bg-muted flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-[0.8rem] font-medium md:min-h-7"
+    [class.bg-secondary]="isCustom()"
+  >
+    <input
+      type="color"
+      class="size-5 cursor-pointer rounded border-0 bg-transparent p-0"
+      data-testid="brush-custom-color"
+      [value]="customColor()"
+      (input)="selectCustom($any($event.target).value)"
+    />
+    {{ customLabel }}
+    @if (isCustom()) {
+      <span class="sr-only">(en uso)</span>
+    }
+  </label>
+</div>

@@ -1,3 +1,4 @@
+export * from './country-names-es';
 export * from './painted-country';
 export * from './plan-settings';
 export * from './route';

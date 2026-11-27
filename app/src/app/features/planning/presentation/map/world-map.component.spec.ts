@@ -1,6 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import type { MapViewModel } from './map-view-model';
+import type { CountryDescriber, MapCountry, MapViewModel } from './map-view-model';
 import { WORLD_ATLAS_LOADER, type CountryShape, type WorldAtlasLoader } from './world-atlas';
 import { WorldMapComponent } from './world-map.component';
 import {
@@ -50,13 +50,22 @@ const SHAPES: readonly CountryShape[] = [
 @Component({
   imports: [WorldMapComponent],
   template: `@if (shown()) {
-    <tr-world-map [paintedCountries]="painted()" (countryClicked)="clicked.push($event)" />
+    <tr-world-map
+      [paintedCountries]="painted()"
+      [describeCountry]="describe"
+      (countryClicked)="clicked.push($event)"
+    />
   }`,
 })
 class HostComponent {
   readonly shown = signal(true);
   readonly painted = signal<ReadonlyMap<string, string>>(new Map());
-  readonly clicked: string[] = [];
+  readonly clicked: MapCountry[] = [];
+  readonly describe: CountryDescriber = (country) => ({
+    title: `ES ${country.nameEn}`,
+    detail: this.painted().has(country.key) ? 'Pintado' : 'Sin seleccionar',
+    color: this.painted().get(country.key) ?? null,
+  });
 }
 
 function setup(loader: WorldAtlasLoader = () => Promise.resolve(SHAPES)) {
@@ -162,7 +171,30 @@ describe('WorldMapComponent (TV1-025, TV1-026)', () => {
     fixture.detectChanges();
     await settle(fixture);
     renderers[0].callbacks?.countryClicked('010');
-    expect(host.clicked).toEqual(['010']);
+    renderers[0].callbacks?.countryClicked('999');
+    expect(host.clicked).toEqual([{ key: '010', nameEn: 'Alpha' }]);
+  });
+
+  it('TV1-027: muestra el tooltip del país bajo el puntero, lo actualiza al pintar y lo quita al salir', async () => {
+    const { fixture, renderers, host, el } = setup();
+    fixture.detectChanges();
+    await settle(fixture);
+    const tooltip = () => el.querySelector<HTMLElement>('[data-testid=map-tooltip]');
+    expect(tooltip()).toBeNull();
+
+    renderers[0].callbacks?.countryHovered({ key: '010', x: 120, y: 80 });
+    await settle(fixture);
+    expect(tooltip()?.textContent).toContain('ES Alpha');
+    expect(tooltip()?.textContent).toContain('Sin seleccionar');
+    expect(tooltip()?.style.left).toBe('120px');
+
+    host.painted.set(new Map([['010', '#10b981']]));
+    await settle(fixture);
+    expect(tooltip()?.textContent).toContain('Pintado');
+
+    renderers[0].callbacks?.countryHovered(null);
+    await settle(fixture);
+    expect(tooltip()).toBeNull();
   });
 
   it('si el atlas no carga, avisa y «Reintentar» lo vuelve a pedir', async () => {

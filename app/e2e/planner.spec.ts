@@ -164,6 +164,52 @@ test('al cambiar de fase el mapa se desmonta, y al volver se monta de nuevo sin 
   expect(problems).toEqual([]);
 });
 
+test('TV1-027: pintar países desde el mapa y desde la lista, con tooltip, y se conservan al recargar', async ({
+  page,
+  baseURL,
+}, testInfo) => {
+  const problems = watch(page, new URL(baseURL ?? '').origin);
+  await startAs(page, 'Viajero Pintor');
+  await openPlannerOfNewTrip(page, 'Países de prueba');
+  await expect(worldMap(page).locator('[data-country]')).toHaveCount(177);
+  const list = page.getByTestId('country-list');
+  const status = page.getByTestId('planner-status');
+
+  // Desde el mapa: Brasil, con el pincel por defecto (Visitado).
+  await country(page, '076').click();
+  await expect(status).toHaveText('Brasil pintado como Visitado');
+  await expect(country(page, '076')).toHaveClass(/is-painted/);
+  await expect(country(page, '076')).toHaveCSS('fill', 'rgb(16, 185, 129)');
+  if (testInfo.project.name === 'escritorio') {
+    // El tooltip solo existe con ratón: nombre en español y estado.
+    await country(page, '076').hover();
+    await expect(page.getByTestId('map-tooltip')).toContainText('Brasil');
+    await expect(page.getByTestId('map-tooltip')).toContainText('Visitado');
+  }
+
+  // Desde la lista, con otro pincel y buscando sin tilde.
+  await page.getByRole('button', { name: 'Favorito', exact: true }).click();
+  await page.getByLabel('Buscar país').fill('japon');
+  await list.getByRole('button', { name: /Japón/ }).click();
+  await expect(status).toHaveText('Japón pintado como Favorito');
+  await expect(country(page, '392')).toHaveCSS('fill', 'rgb(244, 63, 94)');
+  await expect(page.getByTestId('country-stats')).toContainText('2 de 177 países');
+
+  // Se guardan en el plan del viaje (IndexedDB): siguen al recargar.
+  await page.reload();
+  await expect(worldMap(page).locator('[data-country]')).toHaveCount(177);
+  await expect(country(page, '076')).toHaveClass(/is-painted/);
+  await page.getByRole('button', { name: /^Pintados/ }).click();
+  await expect(list.getByRole('button')).toHaveText([/Brasil\s+Visitado/, /Japón\s+Favorito/]);
+
+  // Mismo color sobre un país pintado: se desmarca (RN-31).
+  await page.getByRole('button', { name: 'Visitado', exact: true }).click();
+  await list.getByRole('button', { name: /Brasil/ }).click();
+  await expect(status).toHaveText('Brasil desmarcado');
+  await expect(country(page, '076')).not.toHaveClass(/is-painted/);
+  expect(problems).toEqual([]);
+});
+
 /** Escala actual de la capa de países en las proyecciones planas (`scale(k)` del zoom). */
 async function layerScale(page: Page): Promise<number> {
   const transform = (await countriesLayer(page).getAttribute('transform')) ?? '';

@@ -9,6 +9,28 @@
     [attr.aria-busy]="status() === 'loading'"
   ></svg>
 
+  @if (tooltip(); as tip) {
+    <!-- Solo para ratón y lápiz: la misma información está en la lista de países del Planificador. -->
+    <div
+      class="tr-map-tooltip bg-popover text-popover-foreground pointer-events-none absolute z-10 max-w-56 rounded-lg border px-2.5 py-1.5 shadow-md"
+      aria-hidden="true"
+      data-testid="map-tooltip"
+      [style.left.px]="tip.x"
+      [style.top.px]="tip.y"
+    >
+      <div class="flex items-center gap-1.5 text-xs font-semibold">
+        <span
+          class="tr-map-tooltip-dot size-2.5 shrink-0 rounded-full"
+          [style.background-color]="tip.color"
+        ></span>
+        <span>{{ tip.title }}</span>
+      </div>
+      @if (tip.detail) {
+        <div class="text-muted-foreground mt-0.5 text-[11px]">{{ tip.detail }}</div>
+      }
+    </div>
+  }
+
   @switch (status()) {
     @case ('loading') {
       <p
