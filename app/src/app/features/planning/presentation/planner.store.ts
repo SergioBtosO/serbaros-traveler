@@ -1,6 +1,6 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { domainError, type DomainError } from '@/shared/kernel/domain/domain-error';
-import type { RouteId, TripId } from '@/shared/kernel/domain/ids';
+import type { MemberId, OriginId, RouteId, TripId } from '@/shared/kernel/domain/ids';
 import type { TransportMode } from '@/shared/kernel/domain/transport-mode';
 import type { Result } from '@/shared/kernel/domain/result';
 import { normalizeForComparison } from '@/shared/kernel/domain/text';
@@ -24,6 +24,13 @@ import {
 import { SearchPlacesQuery } from '../application/search-places.query';
 import { ToggleCountry } from '../application/toggle-country.use-case';
 import { UpdateRouteStyle } from '../application/update-route-style.use-case';
+import { ConvertStopToOrigin } from '../application/convert-stop-to-origin.use-case';
+import {
+  TripOrigins,
+  type OriginPreferencesView,
+  type OriginView,
+  type TripOriginsSnapshot,
+} from '../application/trip-origins';
 import { DEFAULT_ROUTE_STYLE, type RouteStyle } from '../domain/plan-settings';
 import { GetTripPlanQuery } from '../application/trip-plan.use-cases';
 import { countryNameEs } from '../domain/country-names-es';
@@ -38,11 +45,11 @@ import {
 import type { Place, Stop } from '../domain/stop';
 import { MAX_ROUTES, type Route } from '../domain/route';
 import { routeDistanceKm, routeNights } from '../domain/route-metrics';
-import { canAddRoute, editingRoute, type TripPlan } from '../domain/trip-plan';
+import { agendaRoute, canAddRoute, editingRoute, type TripPlan } from '../domain/trip-plan';
 import { CATEGORY_LABELS, countryTooltip, DEFAULT_BRUSH } from './country-categories';
 import { toMapLegs, toMapRouteStyle, toMapStops } from './map-stops';
 import { locateCountry } from './map/locate-country';
-import type { CountryDescriber, MapCountry } from './map/map-view-model';
+import type { CountryDescriber, MapCountry, MapOrigin } from './map/map-view-model';
 import { WORLD_ATLAS_LOADER, type CountryShape } from './map/world-atlas';
 import { planErrorMessage } from './planning-messages';
 import { TRANSPORT_LABELS } from './transport-modes';
@@ -97,11 +104,13 @@ export class PlannerStore {
   private readonly setAgendaRoute = inject(SetAgendaRoute);
   private readonly deleteRouteCommand = inject(DeleteRoute);
   private readonly updateRouteStyleCommand = inject(UpdateRouteStyle);
+  private readonly tripOrigins = inject(TripOrigins);
+  private readonly convertStopToOrigin = inject(ConvertStopToOrigin);
   private readonly searchPlaces = inject(SearchPlacesQuery);
   private readonly loadAtlas = inject(WORLD_ATLAS_LOADER);
 
   private tripId: TripId | null = null;
-  private queue: Promise<void> = Promise.resolve();
+  private queue: Promise<unknown> = Promise.resolve();
   private searchRun = 0;
   private shapes: readonly CountryShape[] = [];
 
@@ -111,6 +120,10 @@ export class PlannerStore {
   /** RN-30, «Pintar país al añadir» (legacy `autoPaintCountry`, activado por defecto). */
   readonly autoPaint = signal(true);
   readonly search = signal<PlaceSearch>(NO_SEARCH);
+  /** «Añadir ciudad como»: parada de la ruta u origen donde viven integrantes (legacy, l. 2672). */
+  readonly addMode = signal<'stop' | 'origin'>('stop');
+  /** Orígenes del viaje y dónde vive cada integrante (Trip Management, por su ACL). */
+  readonly origins = signal<TripOriginsSnapshot | null>(null);
   /** Último cambio, para la región `aria-live` (legacy `showToast`). */
   readonly announcement = signal('');
   readonly error = signal<string | null>(null);
@@ -122,6 +135,39 @@ export class PlannerStore {
     return plan ? editingRoute(plan).stops : NO_STOPS;
   });
   readonly mapStops = computed(() => toMapStops(this.stops()));
+  /** Paradas de la ruta de agenda (C2): dónde se unen y dejan la ruta los integrantes (C11). */
+  readonly agendaStops = computed(() => {
+    const plan = this.plan();
+    return plan ? agendaRoute(plan).stops : NO_STOPS;
+  });
+  /**
+   * Casas de los orígenes en el mapa con una línea punteada hasta donde se unen (legacy
+   * `drawOriginsOnMap`, l. 14095): la parada indicada si está en la ruta en edición, o el destino.
+   */
+  readonly mapOrigins = computed<readonly MapOrigin[]>(() => {
+    const stops = this.stops();
+    const snapshot = this.origins();
+    if (!snapshot) return [];
+    return snapshot.origins.flatMap((origin) => {
+      if (!origin.point) return [];
+      const target = stops.find((s) => s.id === origin.preferences.joinStopId) ?? stops[0] ?? null;
+      const people = snapshot.members.filter((m) => m.livesIn === origin.id).length;
+      return [
+        {
+          id: origin.id,
+          lat: origin.point.lat,
+          lon: origin.point.lon,
+          label: origin.name,
+          joinsAt: target ? target.place.point : null,
+          tooltip: {
+            title: origin.countryName ? `${origin.name} (${origin.countryName})` : origin.name,
+            detail: `Origen • ${people} ${people === 1 ? 'persona' : 'personas'}`,
+            color: '#f59e0b',
+          },
+        },
+      ];
+    });
+  });
   /** Ajustes mientras se arrastra un control: el mapa los muestra antes de guardarlos. */
   private readonly styleDraft = signal<RouteStyle | null>(null);
   /** Cómo se dibujan las líneas (legacy `routeConfig` + `showRoutes`). */
@@ -174,6 +220,11 @@ export class PlannerStore {
     this.announcement.set('');
     this.search.set(NO_SEARCH);
     void this.loadCountries();
+    this.origins.set(null);
+    void this.tripOrigins.snapshot(tripId).then(
+      (snapshot) => this.tripId === tripId && this.origins.set(snapshot),
+      () => undefined,
+    );
     try {
       const plan = await this.getPlan.execute(tripId);
       if (this.tripId === tripId) this.plan.set(plan);
@@ -234,8 +285,12 @@ export class PlannerStore {
     this.search.set(NO_SEARCH);
   }
 
-  /** Añade la ciudad al final de la ruta en edición, con el pincel actual (legacy `addCityPin`). */
+  /**
+   * Añade la ciudad: como parada al final de la ruta en edición, con el pincel actual (legacy
+   * `addCityPin`), o como origen si «Añadir ciudad como» está en Origen (legacy `addTripOrigin`).
+   */
   addPlace(candidate: PlaceCandidate): Promise<void> {
+    if (this.addMode() === 'origin') return this.addOrigin(candidate);
     const shape = this.shapes.length ? locateCountry(this.shapes, candidate) : null;
     const country: CountryRef | null = shape
       ? { key: shape.key as CountryKey, nameEs: countryNameEs(shape.nameEn), nameEn: shape.nameEn }
@@ -315,6 +370,86 @@ export class PlannerStore {
         this.addRouteStop.execute({ tripId, place: stop.place, paint, autoPaintCountry: null }),
       (added) => `${stop.place.name} añadida de nuevo (Parada #${added.position})`,
     );
+  }
+
+  // ------------------------------------------------------------ orígenes
+
+  private async addOrigin(candidate: PlaceCandidate): Promise<void> {
+    this.clearSearch();
+    await this.runOrigins(
+      (tripId) =>
+        this.tripOrigins.add(tripId, {
+          name: candidate.name,
+          countryName: candidate.countryNameEs,
+          point: candidate.point,
+        }),
+      () => `${candidate.name} añadido como origen. Asigna quién vive allí.`,
+    );
+  }
+
+  /** Guarda la ventana M08 de un origen o del destino: preferencias y quién vive ahí. */
+  saveOrigin(
+    residence: OriginId | 'destination',
+    preferences: OriginPreferencesView | null,
+    residents: readonly MemberId[],
+    label: string,
+  ): Promise<string | null> {
+    return this.runOrigins(
+      (tripId) => this.tripOrigins.update(tripId, residence, preferences, residents),
+      () => `Origen ${label} guardado`,
+    );
+  }
+
+  /** Quita un origen (RN-16); la confirmación la pide la pantalla. */
+  removeOrigin(origin: OriginView): Promise<string | null> {
+    return this.runOrigins(
+      (tripId) => this.tripOrigins.remove(tripId, origin.id),
+      () => `Origen ${origin.name} quitado`,
+    );
+  }
+
+  /** Convierte una parada en origen (legacy `convertStopToOrigin`); la confirmación es de la pantalla. */
+  convertStop(stop: Stop): Promise<void> {
+    const next = this.queue.then(async () => {
+      const tripId = this.tripId;
+      if (!tripId) return;
+      const result = await this.convertStopToOrigin.execute({ tripId, stopId: stop.id });
+      if (this.tripId !== tripId) return;
+      if (!result.ok) {
+        this.error.set(planErrorMessage(result.error));
+        return;
+      }
+      this.error.set(null);
+      this.plan.set(result.value.plan);
+      this.origins.set(result.value.origins);
+      this.announcement.set(`${stop.place.name} ahora es un origen`);
+    });
+    this.queue = next.catch(() => undefined);
+    return next;
+  }
+
+  /** Como `run`, para los cambios de orígenes: aplica los orígenes nuevos o devuelve el error. */
+  private runOrigins(
+    command: (tripId: TripId) => Promise<Result<TripOriginsSnapshot, DomainError>>,
+    announce: () => string,
+  ): Promise<string | null> {
+    const next = this.queue.then(async () => {
+      const tripId = this.tripId;
+      if (!tripId) return null;
+      const result = await command(tripId);
+      if (this.tripId !== tripId) return null;
+      if (!result.ok) {
+        const message = planErrorMessage(result.error);
+        this.error.set(message);
+        return message;
+      }
+      this.error.set(null);
+      this.origins.set(result.value);
+      this.announcement.set(announce());
+      return null;
+    });
+    this.queue = next.catch(() => undefined);
+    return next as Promise<string | null>;
   }
 
   // ------------------------------------------------------------ rutas

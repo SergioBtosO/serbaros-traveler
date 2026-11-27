@@ -23,6 +23,7 @@ import {
   MAP_ZOOM_MIN,
   DEFAULT_MAP_ROUTE_STYLE,
   type MapLeg,
+  type MapOrigin,
   type MapProjection,
   type MapRouteStyle,
   type MapStop,
@@ -85,6 +86,7 @@ export class D3WorldMapRenderer implements WorldMapRenderer {
   private routeStyle: MapRouteStyle = DEFAULT_MAP_ROUTE_STYLE;
   private stopsLayer: Layer | null = null;
   private stops: readonly MapStop[] = [];
+  private origins: readonly MapOrigin[] = [];
   private zoom: ZoomBehavior<SVGSVGElement, unknown> | null = null;
   private callbacks: WorldMapCallbacks | null = null;
   private destroyed = false;
@@ -170,6 +172,11 @@ export class D3WorldMapRenderer implements WorldMapRenderer {
       this.stops = model.stops;
       this.drawStops();
     }
+    if (model.origins !== this.origins) {
+      this.origins = model.origins;
+      this.drawOrigins();
+      this.drawRoutes();
+    }
     if (model.legs !== this.legs || model.routeStyle !== this.routeStyle) {
       this.legs = model.legs;
       this.routeStyle = model.routeStyle;
@@ -225,6 +232,9 @@ export class D3WorldMapRenderer implements WorldMapRenderer {
       svg.on('.zoom', null);
       this.countries?.selectAll('path').on('click pointerenter pointermove pointerleave', null);
       this.stopsLayer?.selectAll('g').on('pointerenter pointermove pointerleave', null);
+      this.stopsLayer
+        ?.selectAll('g.tr-map-origin')
+        .on('pointerenter pointermove pointerleave', null);
       this.routesLayer?.selectAll('circle').on('pointerenter pointermove pointerleave', null);
       this.routesLayer?.remove();
       for (const layer of this.layers) layer.remove();
@@ -318,7 +328,61 @@ export class D3WorldMapRenderer implements WorldMapRenderer {
       )
       .attr('data-leg-badge', (d) => d.leg.id)
       .style('stroke', (d) => d.leg.transportColor);
+    // Líneas punteadas de los orígenes al sitio donde se unen (legacy `origin-arc`).
+    layer
+      .selectAll<SVGPathElement, MapOrigin>('path.tr-map-origin-line')
+      .data(
+        this.origins.filter((o) => o.joinsAt),
+        (d) => d.id,
+      )
+      .join('path')
+      .attr('class', 'tr-map-origin-line')
+      .attr('data-origin-line', (d) => d.id)
+      .attr(
+        'd',
+        (d) =>
+          this.path({
+            type: 'LineString',
+            coordinates: [
+              [d.lon, d.lat],
+              [d.joinsAt!.lon, d.joinsAt!.lat],
+            ],
+          }) ?? '',
+      );
     this.positionRouteMarks();
+  }
+
+  /** Casas de los orígenes (legacy `origin-pin`, l. 14105). Comparten capa con los pines. */
+  private drawOrigins(): void {
+    if (!this.stopsLayer) return;
+    this.stopsLayer
+      .selectAll<SVGGElement, MapOrigin>('g.tr-map-origin')
+      .data(this.origins, (d) => d.id)
+      .join((enter) => {
+        const pin = enter
+          .append('g')
+          .attr('class', 'tr-map-origin')
+          .on('pointerenter pointermove', (event: PointerEvent, d) =>
+            this.hover(event, d.id, 'stop'),
+          )
+          .on('pointerleave', () => this.callbacks?.stopHovered(null));
+        pin.append('circle').attr('class', 'tr-map-origin-bg').attr('r', 9);
+        pin
+          .append('path')
+          .attr('class', 'tr-map-origin-glyph')
+          .attr('transform', 'scale(0.45)')
+          .attr('d', 'M0 -10.5 L-10.5 -1.5 H-7.5 V9.5 H-2.5 V3.5 H2.5 V9.5 H7.5 V-1.5 H10.5 Z');
+        pin
+          .append('text')
+          .attr('class', 'tr-map-stop-label')
+          .attr('y', -12)
+          .attr('text-anchor', 'middle');
+        return pin;
+      })
+      .attr('data-origin', (d) => d.id)
+      .select('text')
+      .text((d) => d.label);
+    this.positionStops();
   }
 
   /** Flechas e insignias crecen menos que el mapa al acercar, como los pines. */
@@ -386,14 +450,16 @@ export class D3WorldMapRenderer implements WorldMapRenderer {
     const pinScale = globe ? Math.pow(k, 1 - PIN_ZOOM_EXPONENT) : Math.pow(k, -PIN_ZOOM_EXPONENT);
     const center: [number, number] = [-this.rotation[0], -this.rotation[1]];
     this.stopsLayer.attr('transform', globe ? null : this.transform.toString());
-    this.stopsLayer.selectAll<SVGGElement, MapStop>('g.tr-map-stop').each((d, i, nodes) => {
-      const pin = select(nodes[i]);
-      const point = this.projection([d.lon, d.lat]);
-      const hidden = !point || (globe && geoDistance([d.lon, d.lat], center) > Math.PI / 2);
-      pin.attr('display', hidden ? 'none' : null);
-      if (point && !hidden)
-        pin.attr('transform', `translate(${point[0]},${point[1]}) scale(${pinScale})`);
-    });
+    this.stopsLayer
+      .selectAll<SVGGElement, MapOrigin | MapStop>('g.tr-map-stop, g.tr-map-origin')
+      .each((d, i, nodes) => {
+        const pin = select(nodes[i]);
+        const point = this.projection([d.lon, d.lat]);
+        const hidden = !point || (globe && geoDistance([d.lon, d.lat], center) > Math.PI / 2);
+        pin.attr('display', hidden ? 'none' : null);
+        if (point && !hidden)
+          pin.attr('transform', `translate(${point[0]},${point[1]}) scale(${pinScale})`);
+      });
   }
 
   private onZoom(event: D3ZoomEvent<SVGSVGElement, unknown>): void {

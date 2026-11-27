@@ -46,6 +46,110 @@
       </div>
     }
 
+    <fieldset class="grid gap-3 rounded-lg border p-3 sm:col-span-2 sm:grid-cols-2">
+      <legend class="px-1 text-sm font-medium">Recorrido de esta persona</legend>
+      @let itinerary = form().itinerary;
+      <label class="flex flex-col gap-1 text-sm">
+        <span>Vive en</span>
+        <select
+          id="member-lives-in"
+          class="border-input bg-background h-9 rounded-md border px-2"
+          (change)="setLivesIn($any($event.target).value)"
+        >
+          <option value="" [selected]="!form().livesIn">Sin origen</option>
+          <option [value]="destinationValue" [selected]="form().livesIn === destinationValue">
+            {{ destination() ? destination() + ' (destino)' : 'El destino' }}
+          </option>
+          @for (origin of store.origins(); track origin.id) {
+            <option [value]="origin.id" [selected]="form().livesIn === origin.id">
+              {{ origin.name }}
+            </option>
+          }
+        </select>
+      </label>
+      <label class="flex flex-col gap-1 text-sm">
+        <span>Regresa a</span>
+        <input
+          z-input
+          id="member-return-to"
+          type="text"
+          autocomplete="off"
+          placeholder="Su origen"
+          [value]="itinerary.returnTo"
+          (input)="setReturnTo($any($event.target).value)"
+        />
+      </label>
+      <label class="flex flex-col gap-1 text-sm">
+        <span>Se une en</span>
+        <select
+          id="member-join"
+          class="border-input bg-background h-9 rounded-md border px-2"
+          (change)="setStop('joinStopId', $any($event.target).value)"
+        >
+          <option value="" [selected]="!itinerary.joinStopId">
+            Destino{{ destination() ? ' (' + destination() + ')' : '' }}
+          </option>
+          @for (stop of store.stops(); track stop.id) {
+            <option [value]="stop.id" [selected]="itinerary.joinStopId === stop.id">
+              {{ stop.name }}
+            </option>
+          }
+        </select>
+      </label>
+      <label class="flex flex-col gap-1 text-sm">
+        <span>Deja la ruta en</span>
+        <select
+          id="member-leave"
+          class="border-input bg-background h-9 rounded-md border px-2"
+          (change)="setStop('leaveStopId', $any($event.target).value)"
+        >
+          <option value="" [selected]="!itinerary.leaveStopId">
+            Final de la ruta{{ last() ? ' (' + last() + ')' : '' }}
+          </option>
+          @for (stop of store.stops(); track stop.id) {
+            <option [value]="stop.id" [selected]="itinerary.leaveStopId === stop.id">
+              {{ stop.name }}
+            </option>
+          }
+        </select>
+      </label>
+      <label class="flex flex-col gap-1 text-sm">
+        <span>Llega en</span>
+        <select
+          id="member-arrival"
+          class="border-input bg-background h-9 rounded-md border px-2"
+          (change)="setMode('arrivalMode', $any($event.target).value)"
+        >
+          <option value="" [selected]="!itinerary.arrivalMode">Como su origen</option>
+          @for (mode of modes; track mode.value) {
+            <option [value]="mode.value" [selected]="itinerary.arrivalMode === mode.value">
+              {{ mode.label }}
+            </option>
+          }
+        </select>
+      </label>
+      <label class="flex flex-col gap-1 text-sm">
+        <span>Regresa en</span>
+        <select
+          id="member-departure"
+          class="border-input bg-background h-9 rounded-md border px-2"
+          (change)="setMode('departureMode', $any($event.target).value)"
+        >
+          <option value="" [selected]="!itinerary.departureMode">Como su origen</option>
+          @for (mode of modes; track mode.value) {
+            <option [value]="mode.value" [selected]="itinerary.departureMode === mode.value">
+              {{ mode.label }}
+            </option>
+          }
+        </select>
+      </label>
+      @if (!store.stops().length) {
+        <p class="text-muted-foreground text-xs sm:col-span-2">
+          Añade paradas en «Mapa y rutas» para elegir dónde se une y deja la ruta.
+        </p>
+      }
+    </fieldset>
+
     <div class="flex flex-col gap-1.5">
       <label for="member-role" class="text-sm font-medium">Rol</label>
       <select

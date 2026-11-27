@@ -3,6 +3,7 @@ import type { DomainError } from '@/shared/kernel/domain/domain-error';
 import type { MemberId, TripId } from '@/shared/kernel/domain/ids';
 import type { Result } from '@/shared/kernel/domain/result';
 import { GetTripQuery } from '../../application/get-trip.query';
+import { RouteStopsReader, type RouteStopOption } from '../../application/route-stops-reader';
 import {
   AddMember,
   ConfigureMemberFields,
@@ -31,6 +32,7 @@ export class MembersStore {
   private readonly deactivateMember = inject(DeactivateMember);
   private readonly removeMember = inject(RemoveMember);
   private readonly configureFields = inject(ConfigureMemberFields);
+  private readonly routeStops = inject(RouteStopsReader);
 
   private tripId: TripId | null = null;
   private queue: Promise<unknown> = Promise.resolve();
@@ -41,6 +43,9 @@ export class MembersStore {
   readonly error = signal<string | null>(null);
 
   readonly members = computed(() => this.trip()?.members ?? []);
+  readonly origins = computed(() => this.trip()?.origins ?? []);
+  /** Paradas de la ruta de agenda (C2), para el recorrido de cada persona (C11). */
+  readonly stops = signal<readonly RouteStopOption[]>([]);
   readonly fieldsConfig = computed(() => this.trip()?.fieldsConfig ?? null);
   readonly membersMax = computed(() => this.trip()?.definition.membersMax ?? 0);
   /** Integrantes activos (los de baja no cuentan para el máximo, RN-03). */
@@ -60,6 +65,10 @@ export class MembersStore {
     this.tripId = tripId;
     this.state.set('loading');
     this.error.set(null);
+    void this.routeStops.agendaStops(tripId).then(
+      (stops) => this.tripId === tripId && this.stops.set(stops),
+      () => undefined,
+    );
     try {
       const trip = await this.getTrip.execute(tripId);
       if (this.tripId !== tripId) return;

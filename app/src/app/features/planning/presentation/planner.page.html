@@ -1,6 +1,6 @@
 <section
   aria-labelledby="planner-map-title"
-  class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start"
+  class="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start"
 >
   <h2 id="planner-map-title" class="sr-only">Mapa del viaje</h2>
 
@@ -12,6 +12,7 @@
       [stops]="store.mapStops()"
       [legs]="store.mapLegs()"
       [routeStyle]="store.mapRouteStyle()"
+      [origins]="store.mapOrigins()"
       [describeCountry]="store.describe"
       (countryClicked)="store.paint($event)"
     />

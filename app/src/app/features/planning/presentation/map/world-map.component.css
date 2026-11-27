@@ -66,6 +66,27 @@
   cursor: default;
 }
 
+/* Orígenes (marca: ui/mapa/marcador-origen.svg) y su línea al sitio donde se unen. */
+.tr-world-map .tr-map-origin-line {
+  fill: none;
+  stroke: #f59e0b;
+  stroke-width: 1.6px;
+  stroke-dasharray: 4 4;
+  stroke-opacity: 0.9;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.tr-world-map .tr-map-origin-bg {
+  fill: #0f172a;
+  stroke: #f59e0b;
+  stroke-width: 1.6;
+}
+
+.tr-world-map .tr-map-origin-glyph {
+  fill: #f59e0b;
+}
+
 /* Pines de las paradas (legacy `city-pin-group`, l. 6455; marca: ui/mapa/marcador-parada.svg). */
 .tr-world-map .tr-map-stop {
   cursor: default;

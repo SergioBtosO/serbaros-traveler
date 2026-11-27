@@ -1,0 +1,92 @@
+<section
+  aria-labelledby="origins-title"
+  class="flex flex-col gap-2 rounded-lg border p-2.5"
+  data-testid="origins-card"
+>
+  <div class="flex items-baseline justify-between gap-2">
+    <h3 id="origins-title" class="text-sm font-semibold">Orígenes y destino</h3>
+    @if (store.origins(); as snapshot) {
+      <span class="text-muted-foreground text-xs">
+        {{ snapshot.origins.length }} {{ snapshot.origins.length === 1 ? 'origen' : 'orígenes' }}
+      </span>
+    }
+  </div>
+
+  @if (destination(); as stop) {
+    <div class="flex items-center justify-between gap-2 text-xs">
+      <p>
+        <ng-icon name="lucideStar" class="text-amber-500" aria-hidden="true" />
+        <strong>{{ stop.place.name }}</strong> es el destino: punto de encuentro y primera parada.
+        <span class="text-muted-foreground">Viven allí: {{ destinationSummary() }}.</span>
+      </p>
+      <button
+        z-button
+        type="button"
+        zType="ghost"
+        zSize="icon"
+        class="size-9 shrink-0 md:size-7"
+        aria-label="Quién vive en el destino"
+        (click)="edit('destination')"
+      >
+        <ng-icon name="lucidePencil" aria-hidden="true" />
+      </button>
+    </div>
+  } @else {
+    <p class="text-muted-foreground text-xs">Añade paradas: la primera será el destino.</p>
+  }
+
+  @if (store.origins()?.origins?.length) {
+    <ul class="flex flex-col gap-1" data-testid="origins-list">
+      @for (origin of store.origins()!.origins; track origin.id) {
+        <li class="flex items-center gap-2 rounded-md border px-2 py-1.5 text-xs">
+          <span
+            class="flex size-6 shrink-0 items-center justify-center rounded-full border border-amber-500 text-amber-500"
+            aria-hidden="true"
+          >
+            <ng-icon name="lucideHouse" />
+          </span>
+          <div class="min-w-0 flex-1">
+            <p class="truncate text-sm font-semibold">{{ origin.name }}</p>
+            <p class="text-muted-foreground truncate">{{ summary(origin) }}</p>
+          </div>
+          <button
+            z-button
+            type="button"
+            zType="ghost"
+            zSize="icon"
+            class="size-9 md:size-7"
+            [attr.aria-label]="'Editar origen ' + origin.name"
+            (click)="edit(origin)"
+          >
+            <ng-icon name="lucidePencil" aria-hidden="true" />
+          </button>
+          <button
+            z-button
+            type="button"
+            zType="ghost"
+            zSize="icon"
+            class="size-9 md:size-7"
+            [attr.aria-label]="'Quitar origen ' + origin.name"
+            (click)="askRemove(origin)"
+          >
+            <ng-icon name="lucideTrash2" aria-hidden="true" />
+          </button>
+        </li>
+      }
+    </ul>
+  } @else {
+    <p class="text-muted-foreground text-xs">
+      Elige «Origen» arriba y busca la ciudad donde viven integrantes, o convierte una parada con el
+      botón de la casa.
+    </p>
+  }
+</section>
+
+<tr-origin-dialog [(visible)]="dialogOpen" [(target)]="editing" />
+<tr-confirm-dialog
+  [(visible)]="confirmOpen"
+  [title]="'¿Quitar el origen ' + (toRemove()?.name ?? '') + '?'"
+  description="Las personas que viven allí quedarán sin origen asignado."
+  confirmLabel="Quitar origen"
+  (confirmed)="remove()"
+/>

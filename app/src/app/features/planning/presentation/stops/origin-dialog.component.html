@@ -1,0 +1,116 @@
+<z-dialog
+  [zVisible]="visible()"
+  (zVisibleChange)="visible.set($event)"
+  zWidth="min(36rem, calc(100vw - 2rem))"
+>
+  <z-dialog-header>
+    <z-dialog-title [zTitle]="heading()" />
+    <z-dialog-description
+      zDescription="Lo que elijas aquí es lo que heredan las personas que viven en este sitio."
+    />
+  </z-dialog-header>
+
+  <form id="origin-form" class="flex flex-col gap-4" (submit)="submit($event)">
+    @if (!isDestination()) {
+      @let prefs = preferences();
+      <div class="grid gap-3 sm:grid-cols-2">
+        <label class="flex flex-col gap-1 text-sm">
+          <span class="font-medium">Se unen en</span>
+          <select
+            class="border-input bg-background h-9 rounded-md border px-2"
+            (change)="setStop('joinStopId', $any($event.target).value)"
+          >
+            <option value="" [selected]="!prefs.joinStopId">
+              Destino{{ destinationName() ? ' (' + destinationName() + ')' : '' }}
+            </option>
+            @for (stop of store.agendaStops(); track stop.id) {
+              <option [value]="stop.id" [selected]="prefs.joinStopId === stop.id">
+                {{ stop.place.name }}
+              </option>
+            }
+          </select>
+        </label>
+        <label class="flex flex-col gap-1 text-sm">
+          <span class="font-medium">Dejan la ruta en</span>
+          <select
+            class="border-input bg-background h-9 rounded-md border px-2"
+            (change)="setStop('leaveStopId', $any($event.target).value)"
+          >
+            <option value="" [selected]="!prefs.leaveStopId">
+              Final de la ruta{{ lastName() ? ' (' + lastName() + ')' : '' }}
+            </option>
+            @for (stop of store.agendaStops(); track stop.id) {
+              <option [value]="stop.id" [selected]="prefs.leaveStopId === stop.id">
+                {{ stop.place.name }}
+              </option>
+            }
+          </select>
+        </label>
+        <label class="flex flex-col gap-1 text-sm">
+          <span class="font-medium">Llegan en</span>
+          <select
+            class="border-input bg-background h-9 rounded-md border px-2"
+            (change)="setMode('arrivalMode', $any($event.target).value)"
+          >
+            <option value="" [selected]="!prefs.arrivalMode">Sin indicar (avión)</option>
+            @for (option of transports; track option.mode) {
+              <option [value]="option.mode" [selected]="prefs.arrivalMode === option.mode">
+                {{ option.label }}
+              </option>
+            }
+          </select>
+        </label>
+        <label class="flex flex-col gap-1 text-sm">
+          <span class="font-medium">Regresan en</span>
+          <select
+            class="border-input bg-background h-9 rounded-md border px-2"
+            (change)="setMode('departureMode', $any($event.target).value)"
+          >
+            <option value="" [selected]="!prefs.departureMode">Sin indicar (avión)</option>
+            @for (option of transports; track option.mode) {
+              <option [value]="option.mode" [selected]="prefs.departureMode === option.mode">
+                {{ option.label }}
+              </option>
+            }
+          </select>
+        </label>
+      </div>
+    }
+
+    <fieldset class="flex flex-col gap-2">
+      <legend class="mb-1 text-sm font-medium">Personas que viven allí</legend>
+      @if (store.origins()?.members?.length) {
+        <div class="flex flex-wrap gap-2">
+          @for (member of store.origins()!.members; track member.id) {
+            @let away = elsewhere(member.livesIn);
+            <label
+              class="flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs"
+            >
+              <input
+                type="checkbox"
+                class="accent-primary size-4"
+                [checked]="residents().has(member.id)"
+                (change)="toggle(member.id, $any($event.target).checked)"
+              />
+              {{ member.name }}
+              @if (away) {
+                <span class="text-muted-foreground">· {{ away }}</span>
+              }
+            </label>
+          }
+        </div>
+      } @else {
+        <p class="text-muted-foreground text-xs">Añade integrantes primero.</p>
+      }
+    </fieldset>
+
+    @if (error(); as message) {
+      <p role="alert" class="text-destructive text-sm">{{ message }}</p>
+    }
+  </form>
+
+  <z-dialog-footer>
+    <button z-button zType="outline" type="button" (click)="visible.set(false)">Cancelar</button>
+    <button z-button type="submit" form="origin-form" [disabled]="busy()">Guardar origen</button>
+  </z-dialog-footer>
+</z-dialog>

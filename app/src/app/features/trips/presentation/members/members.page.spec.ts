@@ -14,9 +14,22 @@ import {
   UpdateMember,
 } from '../../application/member.use-cases';
 import { TripEditor } from '../../application/trip-editor';
+import { RouteStopsReader } from '../../application/route-stops-reader';
+import type { StopId } from '@/shared/kernel/domain/ids';
 import { InMemoryTripRepository } from '../../testing/in-memory-trip-repository';
 import { sampleTrip, tripId } from '../../testing/trip-fixtures';
 import { MembersPage } from './members.page';
+
+const STOPS = [
+  { id: '00000000-0000-4000-8000-000000040001' as StopId, name: 'Tokio' },
+  { id: '00000000-0000-4000-8000-000000040002' as StopId, name: 'Kioto' },
+];
+
+class FixedStops extends RouteStopsReader {
+  async agendaStops() {
+    return STOPS;
+  }
+}
 
 class NoReferences extends MemberReferences {
   async hasReferences(): Promise<boolean> {
@@ -44,6 +57,7 @@ async function setup() {
       { provide: DeactivateMember, useValue: new DeactivateMember(editor) },
       { provide: RemoveMember, useValue: new RemoveMember(editor, new NoReferences()) },
       { provide: ConfigureMemberFields, useValue: new ConfigureMemberFields(editor) },
+      { provide: RouteStopsReader, useValue: new FixedStops() },
       { provide: ActivatedRoute, useValue: { ...self, pathFromRoot: [parent, self] } },
     ],
   });
@@ -180,5 +194,28 @@ describe('MembersPage (TV1-029, P11)', () => {
     await settle();
     expect(names()).toEqual([]);
     expect((await saved()).members).toEqual([]);
+  });
+
+  it('guarda el recorrido de la persona: vive en el destino, se une en Kioto y llega en tren', async () => {
+    const { byLabel, settle, button, saved, el } = await setup();
+    byLabel('Editar a Integrante de prueba').click();
+    await settle();
+    const select = (id: string, value: string) => {
+      const s = document.querySelector<HTMLSelectElement>(id)!;
+      s.value = value;
+      s.dispatchEvent(new Event('change'));
+    };
+    expect(document.querySelector('#member-lives-in')?.textContent).toContain('Tokio (destino)');
+    select('#member-lives-in', 'destination');
+    select('#member-join', STOPS[1].id);
+    select('#member-arrival', 'train');
+    button('Guardar integrante').click();
+    await settle();
+    const member = (await saved()).members[0];
+    expect(member.livesIn).toBe('destination');
+    expect(member.itinerary).toMatchObject({ joinStopId: STOPS[1].id, arrivalMode: 'train' });
+    expect(el.querySelector('[data-testid=member-home]')?.textContent).toContain(
+      'Vive en Tokio (destino)',
+    );
   });
 });
