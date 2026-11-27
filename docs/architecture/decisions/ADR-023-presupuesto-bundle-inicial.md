@@ -43,5 +43,9 @@ Diferir `import('dexie')` dentro de `shared/infrastructure/db/` reduciría el ch
 - `ng build`: bundle inicial de **506,60 kB** raw (**127,23 kB** transferidos). Sube 2,2 kB por la ruta del Planificador y los tokens del mapa.
 - D3 y topojson-client van en el chunk diferido `planner-page`: 93,17 kB raw (28,85 kB transferidos). El atlas (105 kB) es un asset y no entra en el JavaScript.
 
+## Medición tras fusionar #27 y #28 (S04, second review, 27-nov-2026)
+- En `main` (`f36e8ed`) Gemini midió **507,21 kB** raw (**127,44 kB** transferidos): el #28 añade 0,6 kB al arranque. La medición de arriba era la de la rama del mapa sola.
+- Con la corrección M1 de la second review (la raíz deja de proveer `RenameTraveler`), el bundle inicial queda en **506,34 kB** raw (**127,15 kB** transferidos). `planner-page`: 93,30 kB raw (28,88 kB transferidos).
+
 ## Requiere aprobación del PO
 **Sí.** Aprobado el 25-nov-2026 (`D-28`).

@@ -64,10 +64,10 @@ Convención: hay un caso de uso por intención. Los comandos devuelven `Promise<
 | bookings | `ApproveBooking`, `ToggleApprovalCheck`, `ReopenApprovalGate`, `SyncRouteToBookings`, `AddBookingItem`, `RegisterExpense` (alta con categoría comida, J18), `UpdateBookingItem`, `ChangeBookingStatus`, `RemoveBookingItem`, `AddChecklistTask`, `ToggleChecklistTask`, `RemoveChecklistTask` | `GetBookingOverviewQuery`, `GetBookingsByStopQuery` |
 | agenda | `AddAgendaEntry`, `UpdateAgendaEntry`, `RemoveAgendaEntry`, `MarkExperienceDone`, `RateExperience`, `ClearExperienceRating` | `GetScheduleQuery` (día, semana, mes), `GetReviewsQuery`, `GetTripProgressQuery` |
 | finance | `RegisterPayment`, `RemovePayment`, `ContributeToFund`, `RemoveContribution`, `CloseFund`, `ReopenFund` | `GetSettlementQuery` (simplificado o uno a uno), `GetExpenseControlQuery`, `GetFundStatusQuery`, `GetGroupBalancesQuery` |
-| profile | `StartAsTraveler`, `RenameTraveler`, `SetTheme`, `SignOut` (T-Q11), `MarkNotificationsSeen`, `RestoreTravelerProfile` (interno, data-portability, m9) | `GetProfileQuery`, `GetProfileStatsQuery` |
+| profile | `StartAsTraveler`, `RenameTraveler` (solo en el inyector del shell, con `LinkedMemberRenamer`, RN-65; la raíz no lo provee), `SetTheme`, `SignOut` (T-Q11), `MarkNotificationsSeen`, `RestoreTravelerProfile` (interno, data-portability, m9) | `GetProfileQuery`, `GetProfileStatsQuery` |
 | notifications | `MarkPendingAsSeen` (delega en `MarkNotificationsSeen`) | `GetNotificationsQuery` (RN-66) |
 | reporting | `ExportTripReport` (doc, html, print), `ExportMapImage`, `DuplicateTripFromDashboard` y `DeleteTripFromDashboard` (acciones de la tarjeta, que delegan en trips por `TripCatalog`) | `GetDashboardSummaryQuery`, `GetFinanceOverviewQuery`, `GetTravelStatsQuery` |
-| data-portability | `ExportBackup` (opciones de PII y adjuntos), `PreviewImport`, `ApplyImport`, `RestoreBackup`, `ExportLegacyData` (volcado completo de las claves legacy, D-30), `DismissLegacyNotice` (D-30), `EraseAllData` (F-Q11, D-26, m11) | `ListLocalBackupsQuery`, `GetLegacyDataStatusQuery` (D-30) |
+| data-portability | `ExportBackup` (opciones de PII y adjuntos), `PreviewImport`, `ApplyImport`, `RestoreBackup`, `ExportLegacyData` (volcado completo de las claves legacy, D-30), `DismissLegacyNotice` (D-30), `EraseLegacyStorage` (borra las claves legacy de viajes y mapas tras exportar y confirmar, D-37), `EraseAllData` (F-Q11, D-26, m11) | `ListLocalBackupsQuery`, `GetLegacyDataStatusQuery` (D-30) |
 
 ## 4. Puertos de salida y adaptadores
 
