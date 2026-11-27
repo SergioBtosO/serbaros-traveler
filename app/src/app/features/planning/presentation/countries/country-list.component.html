@@ -43,7 +43,10 @@
   </div>
 
   @if (visible().length) {
-    <ul class="-mx-1 flex min-h-0 flex-col overflow-y-auto px-1" data-testid="country-list">
+    <ul
+      class="-mx-1 flex max-h-[24rem] min-h-0 flex-col overflow-y-auto px-1 lg:max-h-none"
+      data-testid="country-list"
+    >
       @for (country of visible(); track country.key) {
         @let painted = paintedOf(country.key);
         <li>

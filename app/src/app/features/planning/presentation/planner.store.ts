@@ -1,6 +1,7 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { domainError, type DomainError } from '@/shared/kernel/domain/domain-error';
-import type { TripId } from '@/shared/kernel/domain/ids';
+import type { RouteId, TripId } from '@/shared/kernel/domain/ids';
+import type { TransportMode } from '@/shared/kernel/domain/transport-mode';
 import type { Result } from '@/shared/kernel/domain/result';
 import { normalizeForComparison } from '@/shared/kernel/domain/text';
 import type { GeocoderScope, PlaceCandidate } from '../application/geocoder';
@@ -9,8 +10,17 @@ import {
   AddRouteStop,
   MoveRouteStop,
   RemoveRouteStop,
+  SetLegConnection,
   SetStopNights,
+  SetStopTransport,
 } from '../application/route-stop.use-cases';
+import {
+  CreateRoute,
+  DeleteRoute,
+  RenameRoute,
+  SelectEditingRoute,
+  SetAgendaRoute,
+} from '../application/route.use-cases';
 import { SearchPlacesQuery } from '../application/search-places.query';
 import { ToggleCountry } from '../application/toggle-country.use-case';
 import { GetTripPlanQuery } from '../application/trip-plan.use-cases';
@@ -24,13 +34,16 @@ import {
   type PaintStyle,
 } from '../domain/painted-country';
 import type { Place, Stop } from '../domain/stop';
-import { editingRoute, type TripPlan } from '../domain/trip-plan';
+import { MAX_ROUTES, type Route } from '../domain/route';
+import { routeDistanceKm, routeNights } from '../domain/route-metrics';
+import { canAddRoute, editingRoute, type TripPlan } from '../domain/trip-plan';
 import { CATEGORY_LABELS, countryTooltip, DEFAULT_BRUSH } from './country-categories';
 import { toMapStops } from './map-stops';
 import { locateCountry } from './map/locate-country';
 import type { CountryDescriber, MapCountry } from './map/map-view-model';
 import { WORLD_ATLAS_LOADER, type CountryShape } from './map/world-atlas';
 import { planErrorMessage } from './planning-messages';
+import { TRANSPORT_LABELS } from './transport-modes';
 
 /** País del atlas con su nombre en español, para la lista y el buscador. */
 export interface PlannerCountry extends MapCountry {
@@ -44,6 +57,17 @@ export interface PlaceSearch {
   readonly scope: GeocoderScope;
   readonly status: 'idle' | 'loading' | 'done' | 'error';
   readonly results: readonly PlaceCandidate[];
+}
+
+/** Tarjeta de una ruta en la barra de rutas (legacy `renderRouteVariantsBar`, l. 13470). */
+export interface RouteCard {
+  readonly id: RouteId;
+  readonly name: string;
+  readonly stops: number;
+  readonly nights: number;
+  readonly km: number;
+  readonly editing: boolean;
+  readonly agenda: boolean;
 }
 
 const NO_SEARCH: PlaceSearch = { scope: 'popular', status: 'idle', results: [] };
@@ -63,6 +87,13 @@ export class PlannerStore {
   private readonly removeRouteStop = inject(RemoveRouteStop);
   private readonly moveRouteStop = inject(MoveRouteStop);
   private readonly setStopNights = inject(SetStopNights);
+  private readonly setStopTransport = inject(SetStopTransport);
+  private readonly setLegConnection = inject(SetLegConnection);
+  private readonly createRouteCommand = inject(CreateRoute);
+  private readonly renameRouteCommand = inject(RenameRoute);
+  private readonly selectEditingRoute = inject(SelectEditingRoute);
+  private readonly setAgendaRoute = inject(SetAgendaRoute);
+  private readonly deleteRouteCommand = inject(DeleteRoute);
   private readonly searchPlaces = inject(SearchPlacesQuery);
   private readonly loadAtlas = inject(WORLD_ATLAS_LOADER);
 
@@ -88,6 +119,26 @@ export class PlannerStore {
     return plan ? editingRoute(plan).stops : NO_STOPS;
   });
   readonly mapStops = computed(() => toMapStops(this.stops()));
+  readonly maxRoutes = MAX_ROUTES;
+  /** Rutas del plan (RN-22). Sin plan todavía, el viaje tiene «Ruta 1» vacía, que se crea al editar. */
+  readonly routes = computed<readonly RouteCard[]>(() => {
+    const plan = this.plan();
+    if (!plan) return [];
+    return plan.routes.map((route: Route) => ({
+      id: route.id,
+      name: route.name,
+      stops: route.stops.length,
+      nights: routeNights(route),
+      km: Math.round(routeDistanceKm(route)),
+      editing: route.id === plan.editingRouteId,
+      agenda: route.id === plan.agendaRouteId,
+    }));
+  });
+  readonly editingRouteCard = computed(() => this.routes().find((r) => r.editing) ?? null);
+  readonly canAddRoute = computed(() => {
+    const plan = this.plan();
+    return !plan || canAddRoute(plan);
+  });
   readonly paintedColors = computed<ReadonlyMap<string, string>>(
     () => new Map(Object.entries(this.painted()).map(([key, c]) => [key, c.color])),
   );
@@ -222,6 +273,90 @@ export class PlannerStore {
     return this.run(
       (tripId) => this.setStopNights.execute({ tripId, stopId: stop.id, nights }),
       () => `${stop.place.name}: ${nights} ${nights === 1 ? 'noche' : 'noches'}`,
+    );
+  }
+
+  /** Transporte del tramo que llega a la parada (RN-27): reconecta el tramo (RN-37). */
+  setTransport(stop: Stop, mode: TransportMode): Promise<void> {
+    if (mode === stop.transportFromPrev && stop.connectedFromPrev) return Promise.resolve();
+    return this.run(
+      (tripId) => this.setStopTransport.execute({ tripId, stopId: stop.id, mode }),
+      () => `Tramo a ${stop.place.name}: ${TRANSPORT_LABELS[mode]}`,
+    );
+  }
+
+  /** Corta o reconecta el tramo que llega a la parada (RN-29). */
+  setConnection(stop: Stop, connected: boolean): Promise<void> {
+    return this.run(
+      (tripId) => this.setLegConnection.execute({ tripId, stopId: stop.id, connected }),
+      () =>
+        connected
+          ? `Tramo a ${stop.place.name} reconectado`
+          : `Tramo a ${stop.place.name} cortado: no suma km ni transporte`,
+    );
+  }
+
+  /** Vuelve a añadir la ciudad al final de la ruta (legacy «Repetir», RN-26). */
+  repeatStop(stop: Stop): Promise<void> {
+    const paint = this.brush();
+    return this.run(
+      (tripId) =>
+        this.addRouteStop.execute({ tripId, place: stop.place, paint, autoPaintCountry: null }),
+      (added) => `${stop.place.name} añadida de nuevo (Parada #${added.position})`,
+    );
+  }
+
+  // ------------------------------------------------------------ rutas
+
+  /** Ruta vacía o copia de la ruta en edición (legacy `createTripRoute`). Pasa a editarse. */
+  createRoute(mode: 'empty' | 'copy'): Promise<void> {
+    const source = this.editingRouteCard()?.name ?? 'Ruta 1';
+    return this.run(
+      (tripId) => this.createRouteCommand.execute({ tripId, mode }),
+      () => {
+        const name = this.editingRouteCard()?.name ?? '';
+        return mode === 'copy'
+          ? `Creada «${name}» a partir de «${source}»`
+          : `Creada «${name}»: añade paradas con el buscador`;
+      },
+    );
+  }
+
+  selectRoute(routeId: RouteId): Promise<void> {
+    if (this.editingRouteCard()?.id === routeId) return Promise.resolve();
+    return this.run(
+      (tripId) => this.selectEditingRoute.execute({ tripId, routeId }),
+      () => `Editando «${this.editingRouteCard()?.name ?? ''}»`,
+    );
+  }
+
+  /** Renombra la ruta en edición (RN-23). Un nombre vacío no se guarda y la UI vuelve al anterior. */
+  renameRoute(name: string): Promise<void> {
+    const route = this.editingRouteCard();
+    if (!route || name.trim() === route.name) return Promise.resolve();
+    return this.run(
+      (tripId) => this.renameRouteCommand.execute({ tripId, routeId: route.id, name }),
+      () => `Ruta renombrada: «${this.editingRouteCard()?.name ?? ''}»`,
+    );
+  }
+
+  /** La ruta en edición pasa a ser la de Reservas, Agenda y Balance (RN-24). */
+  useForAgenda(): Promise<void> {
+    const route = this.editingRouteCard();
+    if (!route || route.agenda) return Promise.resolve();
+    return this.run(
+      (tripId) => this.setAgendaRoute.execute({ tripId, routeId: route.id }),
+      () => `«${route.name}» es ahora la ruta de Reservas, Agenda y Balance`,
+    );
+  }
+
+  /** Elimina la ruta en edición (RN-25). La confirmación la pide la pantalla (D-21). */
+  deleteEditingRoute(): Promise<void> {
+    const route = this.editingRouteCard();
+    if (!route) return Promise.resolve();
+    return this.run(
+      (tripId) => this.deleteRouteCommand.execute({ tripId, routeId: route.id }),
+      () => `«${route.name}» eliminada`,
     );
   }
 

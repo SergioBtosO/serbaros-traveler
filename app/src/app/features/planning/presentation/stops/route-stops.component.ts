@@ -3,8 +3,17 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideArrowDown,
   lucideArrowUp,
+  lucideBike,
+  lucideBus,
+  lucideCar,
+  lucideFootprints,
+  lucideLink,
+  lucidePlane,
   lucideRepeat,
+  lucideScissors,
   lucideSearch,
+  lucideShip,
+  lucideTrainFront,
   lucideTrash2,
   lucideX,
 } from '@ng-icons/lucide';
@@ -13,23 +22,36 @@ import { ZardInputComponent } from '@/shared/components/input';
 import type { PlaceCandidate } from '../../application/geocoder';
 import { PLACE_QUERY_MAX } from '../../application/search-places.query';
 import { visitNumber, type Stop } from '../../domain/stop';
+import { haversineKm } from '@/shared/kernel/domain/geo-point';
+import type { TransportMode } from '@/shared/kernel/domain/transport-mode';
 import { timesInRoute } from '../map-stops';
 import { PlannerStore } from '../planner.store';
+import { TRANSPORT_LABELS, TRANSPORT_OPTIONS } from '../transport-modes';
+import { RouteBarComponent } from './route-bar.component';
 
 /**
  * Paradas de la ruta en edición (TV1-027, legacy `#panel-cities`, l. 2636): buscar una ciudad (lista
  * rápida al escribir, el mundo con «Buscar»), añadirla, reordenar, cambiar las noches y quitarla.
- * Varias rutas, transporte por tramo y cortar tramos llegan con TV1-028.
+ * TV1-028: la barra de rutas y, en cada parada, el transporte del tramo, sus km y cortarlo.
  */
 @Component({
   selector: 'tr-route-stops',
-  imports: [NgIcon, ZardButtonComponent, ZardInputComponent],
+  imports: [NgIcon, RouteBarComponent, ZardButtonComponent, ZardInputComponent],
   viewProviders: [
     provideIcons({
       lucideArrowDown,
       lucideArrowUp,
+      lucideBike,
+      lucideBus,
+      lucideCar,
+      lucideFootprints,
+      lucideLink,
+      lucidePlane,
       lucideRepeat,
+      lucideScissors,
       lucideSearch,
+      lucideShip,
+      lucideTrainFront,
       lucideTrash2,
       lucideX,
     }),
@@ -41,6 +63,22 @@ export class RouteStopsComponent {
   protected readonly store = inject(PlannerStore);
   protected readonly query = signal('');
   protected readonly queryMax = PLACE_QUERY_MAX;
+  protected readonly transports = TRANSPORT_OPTIONS;
+  private readonly km = new Intl.NumberFormat('es-ES');
+
+  protected transportLabel(mode: TransportMode): string {
+    return TRANSPORT_LABELS[mode];
+  }
+
+  /** Km del tramo que llega a la parada `index` (legacy `getEstimatedTransportLegInfoEur`). */
+  protected legKm(index: number): string {
+    const stops = this.store.stops();
+    const from = stops[index - 1];
+    const to = stops[index];
+    return from && to
+      ? this.km.format(Math.round(haversineKm(from.place.point, to.place.point)))
+      : '0';
+  }
 
   protected onInput(value: string): void {
     this.query.set(value);
