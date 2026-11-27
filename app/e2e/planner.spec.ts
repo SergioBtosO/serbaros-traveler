@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type CDPSession, type Page } from '@playwright/test';
 
 /**
  * E2E del mapa del Planificador (TV1-025, TV1-026): atlas autoalojado, proyecciones, zoom, giro del
@@ -162,4 +162,150 @@ test('al cambiar de fase el mapa se desmonta, y al volver se monta de nuevo sin 
     await expect(worldMap(page).locator('[data-country]')).toHaveCount(177);
   }
   expect(problems).toEqual([]);
+});
+
+/** Escala actual de la capa de países en las proyecciones planas (`scale(k)` del zoom). */
+async function layerScale(page: Page): Promise<number> {
+  const transform = (await countriesLayer(page).getAttribute('transform')) ?? '';
+  return Number(/scale\(([\d.]+)\)/.exec(transform)?.[1] ?? 1);
+}
+
+/** Pellizco con dos dedos por el centro del mapa (CDP): separa los dedos si `out`, o los junta. */
+async function pinch(page: Page, out: boolean) {
+  const box = await worldMap(page).boundingBox();
+  if (!box) throw new Error('El mapa no tiene tamaño');
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  const [from, to] = out ? [30, 120] : [120, 30];
+  const points = (d: number) => [
+    { x: cx - d, y: cy, id: 1 },
+    { x: cx + d, y: cy, id: 2 },
+  ];
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: points(from) });
+  for (let i = 1; i <= 10; i++)
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: points(from + ((to - from) * i) / 10),
+    });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await cdp.detach();
+}
+
+test('S8 (ADR-004): pellizcar con dos dedos acerca y aleja el mapa', async ({
+  page,
+  baseURL,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'movil', 'El pellizco es táctil: solo en el proyecto móvil');
+  const problems = watch(page, new URL(baseURL ?? '').origin);
+  await startAs(page, 'Viajero Pellizco');
+  await openPlannerOfNewTrip(page, 'Pellizco de prueba');
+  await expect(worldMap(page)).toHaveAttribute('aria-busy', 'false');
+
+  await pinch(page, true);
+  await expect.poll(() => layerScale(page)).toBeGreaterThan(2);
+  const zoomedIn = await layerScale(page);
+  await pinch(page, false);
+  await expect.poll(() => layerScale(page)).toBeLessThan(zoomedIn);
+
+  // En el globo, el pellizco cambia la escala de la proyección: el trazado de España cambia.
+  await page.getByRole('button', { name: 'Globo 3D' }).click();
+  await expect(worldMap(page)).toHaveAttribute('data-projection', 'orthographic');
+  const before = await country(page, '724').getAttribute('d');
+  await pinch(page, true);
+  await expect(country(page, '724')).not.toHaveAttribute('d', before ?? '');
+  expect(problems).toEqual([]);
+});
+
+/** Memoria JS en uso tras forzar la recolección de basura (CDP). */
+async function heapAfterGc(cdp: CDPSession): Promise<number> {
+  for (let i = 0; i < 3; i++) await cdp.send('HeapProfiler.collectGarbage');
+  const { usedSize } = await cdp.send('Runtime.getHeapUsage');
+  return usedSize;
+}
+
+/**
+ * Objetos vivos (también los desconectados del DOM) de una clase del navegador, tras recolectar. El
+ * array de `queryObjects` retiene lo que encuentra mientras su grupo exista: se libera al contar, o
+ * la propia medición mantendría vivo el mapa montado en ese momento.
+ */
+async function liveObjects(cdp: CDPSession, constructorName: string): Promise<number> {
+  for (let i = 0; i < 3; i++) await cdp.send('HeapProfiler.collectGarbage');
+  const objectGroup = 'tr-heap-probe';
+  try {
+    const proto = await cdp.send('Runtime.evaluate', {
+      expression: `${constructorName}.prototype`,
+      objectGroup,
+    });
+    const { objects } = await cdp.send('Runtime.queryObjects', {
+      prototypeObjectId: proto.result.objectId!,
+      objectGroup,
+    });
+    const count = await cdp.send('Runtime.callFunctionOn', {
+      objectId: objects.objectId!,
+      functionDeclaration: 'function () { return this.length; }',
+      returnByValue: true,
+    });
+    return count.result.value as number;
+  } finally {
+    await cdp.send('Runtime.releaseObjectGroup', { objectGroup });
+  }
+}
+
+/** Listeners registrados en `window` y en `document` (ahí deja d3-zoom los suyos durante un gesto). */
+async function globalListeners(cdp: CDPSession): Promise<number> {
+  let total = 0;
+  const objectGroup = 'tr-listener-probe';
+  for (const expression of ['window', 'document']) {
+    const { result } = await cdp.send('Runtime.evaluate', { expression, objectGroup });
+    const { listeners } = await cdp.send('DOMDebugger.getEventListeners', {
+      objectId: result.objectId!,
+    });
+    total += listeners.length;
+  }
+  await cdp.send('Runtime.releaseObjectGroup', { objectGroup });
+  return total;
+}
+
+test('S10 (ADR-004): 20 ciclos de montar y desmontar sin crecer la memoria ni dejar listeners', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'escritorio', 'La medición de memoria basta en un proyecto');
+  test.setTimeout(120_000);
+  await startAs(page, 'Viajero Memoria');
+  await openPlannerOfNewTrip(page, 'Memoria de prueba');
+  const cycle = async () => {
+    await phase(page, 'Reservas').click();
+    await expect(worldMap(page)).toHaveCount(0);
+    await phase(page, 'Planificador').click();
+    await expect(worldMap(page).locator('[data-country]')).toHaveCount(177);
+    // Un gesto en cada ciclo, para que también se monten y desmonten los listeners del zoom.
+    await page.getByRole('button', { name: 'Acercar mapa' }).click();
+    await expect(countriesLayer(page)).toHaveAttribute('transform', /scale\(1\.5\)/);
+  };
+
+  // Calentamiento: chunk diferido, atlas en caché y compilaciones del motor JS. Medido en S04: la
+  // memoria sube ~4,4 % en los primeros ciclos y después se queda plana (sin fuga); con solo 3 ciclos
+  // de calentamiento la referencia quedaba baja y el test rozaba el 5 %.
+  for (let i = 0; i < 10; i++) await cycle();
+  const cdp = await page.context().newCDPSession(page);
+  const heapBefore = await heapAfterGc(cdp);
+  const svgsBefore = await liveObjects(cdp, 'SVGSVGElement');
+  const pathsBefore = await liveObjects(cdp, 'SVGPathElement');
+  const listenersBefore = await globalListeners(cdp);
+
+  for (let i = 0; i < 20; i++) await cycle();
+
+  const heapAfter = await heapAfterGc(cdp);
+  const growth = (heapAfter - heapBefore) / heapBefore;
+  testInfo.annotations.push({
+    type: 'heap',
+    description: `${heapBefore} → ${heapAfter} bytes (${(growth * 100).toFixed(2)} %)`,
+  });
+  expect(growth).toBeLessThanOrEqual(0.05);
+  // Ningún mapa desmontado sigue vivo: mismos SVG y trazados que con un solo mapa montado.
+  expect(await liveObjects(cdp, 'SVGSVGElement')).toBe(svgsBefore);
+  expect(await liveObjects(cdp, 'SVGPathElement')).toBe(pathsBefore);
+  expect(await globalListeners(cdp)).toBe(listenersBefore);
+  await cdp.detach();
 });

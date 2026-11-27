@@ -144,8 +144,8 @@ El PO aprueba el puerto independiente del motor, pero **descarta el spike**:
   | S2 (cero peticiones externas) | Cumplido. E2E `planner.spec.ts` |
   | S4 (CSP sin errores) | Cumplido. E2E contra el build con la CSP de ADR-016 |
   | S7 (tres proyecciones y giro del globo) | Cumplido |
-  | S8 (táctil) | Arrastre con el dedo cubierto en E2E (CDP). El pellizco y el dispositivo físico quedan para la verificación manual |
-  | S10 (desmontaje) | `destroy` probado en el contrato (sin dibujo ni listeners) y 3 ciclos de montar y desmontar en E2E. La medición del heap queda pendiente |
+  | S8 (táctil) | Emulación cumplida en E2E (CDP, proyecto móvil): arrastre con un dedo y pellizco con dos, que acerca y aleja en las planas y cambia la escala del globo. **Pendiente:** la prueba en un dispositivo físico (Android o iPad), manual, al cerrar S04 |
+  | S10 (desmontaje) | Cumplido. `destroy` probado en el contrato. E2E con 20 ciclos de montar y desmontar (con un zoom en cada uno), tras 10 de calentamiento: el heap tras recolectar varía entre −0,17 % y +0,23 % en tres ejecuciones (límite +5 %), no queda vivo ningún SVG ni trazado de los mapas desmontados y los listeners de `window` y `document` no cambian. Sin calentamiento el heap sube ~4,4 % en los primeros ciclos y luego se queda plano: es el arranque del motor JS, no una fuga |
   | S11 (peso) | Chunk `planner-page` de 93,17 kB raw (28,85 kB transferidos). El bundle inicial no cambia por D3 |
   | S13 (dependencias) | Versiones exactas en el lockfile. `docs/analysis/04-dependencias-licencias.md` |
   | S1, S5 y S6 | Llegan con TV1-027 (pintar), TV1-028 (rutas) y el PNG de reporting |
