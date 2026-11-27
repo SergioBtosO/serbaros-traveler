@@ -25,6 +25,7 @@ import {
   UpdateMember,
 } from './application/member.use-cases';
 import { TripEditor } from './application/trip-editor';
+import { RemoveGroup, SaveGroup } from './application/group.use-cases';
 import {
   AddOrigin,
   RemoveOrigin,
@@ -46,6 +47,12 @@ export function provideTripsFeature(): EnvironmentProviders {
     { provide: TripDependents, useClass: PlanningTripDependents },
     { provide: MemberReferences, useClass: NoMemberReferences },
     { provide: RouteStopsReader, useClass: PlanningRouteStopsReader },
+    {
+      provide: SaveGroup,
+      useFactory: (e: TripEditor, ids: IdGenerator) => new SaveGroup(e, ids),
+      deps: [TripEditor, IdGenerator],
+    },
+    { provide: RemoveGroup, useFactory: (e: TripEditor) => new RemoveGroup(e), deps: [TripEditor] },
     {
       provide: AddOrigin,
       useFactory: (e: TripEditor, ids: IdGenerator) => new AddOrigin(e, ids),
