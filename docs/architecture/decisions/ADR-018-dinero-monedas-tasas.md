@@ -18,6 +18,11 @@ Los importes se guardan como `number` en coma flotante con su código de moneda,
 2. Librería decimal (big.js, dinero.js): es válido si la aritmética propia se queda corta; se decide en S06.
 3. API de tasas: dependencia de red; no aplica en V1.
 
+## Notas de implementación (S04, TV1-030, 27-nov-2026)
+- `shared/kernel/domain/exchange-rates.ts`: tabla `legacy-2026-11` (1 EUR = 1,08 USD = 4650 COP) como fracciones exactas con `BigInt`. `convertMoney` redondea half-even una sola vez por importe (R2); no hay conversiones intermedias.
+- `shared/kernel/domain/money-format.ts`: `formatMoney` con 2 decimales en EUR/USD y 0 en COP, igual que los fixtures de S00 («€673,00», «$116,13», «$500.000 COP»).
+- El presupuesto estimado (`planning/domain/budget-estimate.ts`) multiplica cada tarifa en su moneda, convierte cada subtotal a la moneda del presupuesto y solo entonces suma. Las tarifas personalizadas se guardan en la moneda en que se escriben (D-13). Casos PRE-01, PRE-02 y PRE-04 en `infrastructure/rates/budget-fixtures.spec.ts`.
+
 ## Consecuencias
 - (+) Exactitud, trazabilidad y base sólida para V2 (columnas `numeric`).
 - (−) Hay que convertir en la migración (redondeo a 2 decimales, con informe).

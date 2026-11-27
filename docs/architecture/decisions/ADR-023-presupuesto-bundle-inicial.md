@@ -75,5 +75,9 @@ Diferir `import('dexie')` dentro de `shared/infrastructure/db/` reduciría el ch
 - `ng build`: bundle inicial de **509,96 kB** raw (**127,79 kB** transferidos), sin cambios relevantes.
 - `groups-page` va en su propio chunk diferido: **15,17 kB** raw (4,76 kB transferidos). `members-page`: 27,11 kB.
 
+## Medición con el presupuesto (S04, TV1-030 PR 1, 27-nov-2026)
+- `ng build`: bundle inicial de **511,53 kB** raw (**127,87 kB** transferidos), +1,6 kB por la cuarta subpestaña y la ruta diferida.
+- `budget-page` va en su propio chunk diferido: **12,47 kB** raw (4,10 kB transferidos), con las tablas de tarifas del legacy. `planner-page`: 168,50 kB, sin cambios relevantes.
+
 ## Requiere aprobación del PO
 **Sí.** Aprobado el 25-nov-2026 (`D-28`).

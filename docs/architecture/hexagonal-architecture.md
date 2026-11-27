@@ -92,7 +92,7 @@ Convención: hay un caso de uso por intención. Los comandos devuelven `Promise<
 | `ActivityRecorder` (kernel) | Bitácora (RN-10, máx. 50) | `DexieActivityLog` | API |
 | `PlanTripReader` (planning) | Moneda base del viaje para crear su plan la primera vez que se pinta un país (TV1-027) | `TripsPlanTripReader`, ACL sobre `GetTripQuery` de `trips/public-api.ts` | API |
 | `Geocoder` (planning) | Buscar lugares: `popular` al escribir, `world` al pulsar «Buscar» (ADR-015) | `CompositeGeocoder` = lista rápida del legacy (offline, `searchPopularCities`) + `NominatimGeocoder` (S04, TV1-027) | Proxy propio (V2) |
-| `TravelRateCatalog` (planning) | Tarifas por ciudad, país y tramo (RN-33/35) | `StaticRateCatalog` (tablas legacy versionadas) | API |
+| `TravelRateCatalog` (planning) | Tarifas por ciudad, país y tramo (RN-33/35), con `version` | `StaticRateCatalog` (tablas legacy versionadas, `legacy-2026-11`, en `infrastructure/rates`; TV1-030) | API |
 | ~~`CountryCatalog` (planning)~~ | Nombres ES/EN, total de países (RN-32) | **No es un puerto (S04, TV1-027):** los nombres en español son datos de referencia fijos del dominio (`planning/domain/country-names-es.ts`, tabla del legacy) y el total sale del atlas que ya carga `WORLD_ATLAS_LOADER`. Un puerto con un único adaptador estático no aportaba nada | — |
 | `WORLD_ATLAS_LOADER` (planning/presentation/map) | Geometría TopoJSON de los países (`CountryShape`) | Carga de `/atlas/countries-110m.json`, asset autoalojado copiado de `world-atlas` (S04) | — |
 | `WorldMapRenderer` (planning/presentation) | Pintar `MapViewModel` y emitir intenciones | `D3WorldMapRenderer` (D-10 / ADR-004) | Adaptador nativo, WebView o MapLibre para mapas de calle con nuevo ADR |
