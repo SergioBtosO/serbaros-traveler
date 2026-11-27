@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideArrowDown,
@@ -7,6 +7,7 @@ import {
   lucideBus,
   lucideCar,
   lucideFootprints,
+  lucideHouse,
   lucideLink,
   lucidePlane,
   lucideRepeat,
@@ -28,6 +29,8 @@ import { timesInRoute } from '../map-stops';
 import { PlannerStore } from '../planner.store';
 import { TRANSPORT_LABELS, TRANSPORT_OPTIONS } from '../transport-modes';
 import { RouteBarComponent } from './route-bar.component';
+import { OriginsCardComponent } from './origins-card.component';
+import { ConfirmDialogComponent } from '@/shared/ui/confirm-dialog.component';
 import { RouteStyleComponent } from './route-style.component';
 
 /**
@@ -38,6 +41,8 @@ import { RouteStyleComponent } from './route-style.component';
 @Component({
   selector: 'tr-route-stops',
   imports: [
+    ConfirmDialogComponent,
+    OriginsCardComponent,
     NgIcon,
     RouteBarComponent,
     RouteStyleComponent,
@@ -52,6 +57,7 @@ import { RouteStyleComponent } from './route-style.component';
       lucideBus,
       lucideCar,
       lucideFootprints,
+      lucideHouse,
       lucideLink,
       lucidePlane,
       lucideRepeat,
@@ -71,6 +77,31 @@ export class RouteStopsComponent {
   protected readonly query = signal('');
   protected readonly queryMax = PLACE_QUERY_MAX;
   protected readonly transports = TRANSPORT_OPTIONS;
+  protected readonly addModes = [
+    { value: 'stop' as const, label: 'Parada' },
+    { value: 'origin' as const, label: 'Origen' },
+  ];
+  protected readonly convertOpen = signal(false);
+  protected readonly toConvert = signal<Stop | null>(null);
+  /** Texto de la confirmación (legacy `convertStopToOrigin`, l. 13667). */
+  protected readonly convertText = computed(() => {
+    const stop = this.toConvert();
+    const stops = this.store.stops();
+    const next = stop && stops[0]?.id === stop.id ? stops[1] : undefined;
+    return `Se quita de las paradas de esta ruta y pasa a ser una ciudad donde viven integrantes.${
+      next ? ` ${next.place.name} será el nuevo destino.` : ''
+    }`;
+  });
+
+  protected askConvert(stop: Stop): void {
+    this.toConvert.set(stop);
+    this.convertOpen.set(true);
+  }
+
+  protected convert(): void {
+    const stop = this.toConvert();
+    if (stop) void this.store.convertStop(stop);
+  }
   private readonly km = new Intl.NumberFormat('es-ES');
 
   protected transportLabel(mode: TransportMode): string {

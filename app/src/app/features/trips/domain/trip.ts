@@ -380,6 +380,33 @@ export function removeOrigin(trip: Trip, id: OriginId): Result<Trip, DomainError
   });
 }
 
+/**
+ * Quién vive en un origen o en el destino (legacy M08 «Personas que viven allí», l. 14030): los
+ * integrantes de la lista pasan a vivir ahí y los que vivían ahí y ya no están en la lista quedan sin
+ * origen. Un integrante solo vive en un sitio, así que los de la lista dejan su origen anterior.
+ */
+export function setResidents(
+  trip: Trip,
+  residence: OriginId | typeof LIVES_AT_DESTINATION,
+  memberIds: readonly MemberId[],
+): Result<Trip, DomainError> {
+  const exists = checkResidence(trip, residence);
+  if (!exists.ok) return exists;
+  const unknown = memberIds.find((id) => !trip.members.some((m) => m.id === id));
+  if (unknown) return fail('MEMBER_NOT_FOUND', 'El integrante no existe en el viaje');
+  const chosen = new Set<MemberId>(memberIds);
+  return ok({
+    ...trip,
+    members: trip.members.map((m) =>
+      chosen.has(m.id)
+        ? { ...m, livesIn: residence }
+        : m.livesIn === residence
+          ? { ...m, livesIn: null }
+          : m,
+    ),
+  });
+}
+
 // ---------------------------------------------------------------- grupos
 
 export interface SaveGroupInput {

@@ -67,5 +67,9 @@ Diferir `import('dexie')` dentro de `shared/infrastructure/db/` reduciría el ch
 - `ng build`: bundle inicial de **509,51 kB** raw (**127,68 kB** transferidos), +0,9 kB de clases de Tailwind.
 - `members-page` va en su propio chunk diferido: **20,91 kB** raw (**5,97 kB** transferidos). `planner-page` no cambia (152 kB) y ya no se carga al abrir Integrantes.
 
+## Medición con los orígenes (S04, TV1-029, 27-nov-2026)
+- `ng build`: bundle inicial de **509,65 kB** raw (**127,72 kB** transferidos), sin cambios relevantes.
+- `planner-page`: **170,25 kB** raw (**47,68 kB** transferidos), +18 kB por la tarjeta de orígenes, la ventana M08 y las casas del mapa. `members-page`: **26,52 kB** raw (7,05 kB) con el recorrido. Los dos siguen diferidos.
+
 ## Requiere aprobación del PO
 **Sí.** Aprobado el 25-nov-2026 (`D-28`).

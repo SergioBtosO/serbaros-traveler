@@ -25,6 +25,14 @@ import {
   UpdateMember,
 } from './application/member.use-cases';
 import { TripEditor } from './application/trip-editor';
+import {
+  AddOrigin,
+  RemoveOrigin,
+  SetResidents,
+  UpdateOrigin,
+} from './application/origin.use-cases';
+import { RouteStopsReader } from './application/route-stops-reader';
+import { PlanningRouteStopsReader } from './infrastructure/acl/planning-route-stops-reader';
 import { NoMemberReferences } from './infrastructure/references/no-member-references';
 import { PlanningTripDependents } from './infrastructure/acl/planning-trip-dependents';
 import { ProfileCurrentTravelerReader } from './infrastructure/acl/profile-current-traveler-reader';
@@ -37,6 +45,27 @@ export function provideTripsFeature(): EnvironmentProviders {
     { provide: CurrentTravelerReader, useClass: ProfileCurrentTravelerReader },
     { provide: TripDependents, useClass: PlanningTripDependents },
     { provide: MemberReferences, useClass: NoMemberReferences },
+    { provide: RouteStopsReader, useClass: PlanningRouteStopsReader },
+    {
+      provide: AddOrigin,
+      useFactory: (e: TripEditor, ids: IdGenerator) => new AddOrigin(e, ids),
+      deps: [TripEditor, IdGenerator],
+    },
+    {
+      provide: UpdateOrigin,
+      useFactory: (e: TripEditor) => new UpdateOrigin(e),
+      deps: [TripEditor],
+    },
+    {
+      provide: RemoveOrigin,
+      useFactory: (e: TripEditor) => new RemoveOrigin(e),
+      deps: [TripEditor],
+    },
+    {
+      provide: SetResidents,
+      useFactory: (e: TripEditor) => new SetResidents(e),
+      deps: [TripEditor],
+    },
     {
       provide: TripEditor,
       useFactory: (r: TripRepository, c: Clock) => new TripEditor(r, c),

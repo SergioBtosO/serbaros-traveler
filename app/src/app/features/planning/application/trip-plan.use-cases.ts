@@ -104,3 +104,19 @@ export class GetPlanSummariesQuery {
     });
   }
 }
+
+/** Parada de la ruta de agenda para otras features (trips: itinerario de los integrantes, C11). */
+export interface AgendaStop {
+  readonly id: StopId;
+  readonly name: string;
+}
+
+/** Consulta GetAgendaStopsQuery (TV1-029): las paradas de la ruta de agenda, en orden. */
+export class GetAgendaStopsQuery {
+  constructor(private readonly plans: TripPlanRepository) {}
+
+  async execute(tripId: TripId): Promise<readonly AgendaStop[]> {
+    const plan = await this.plans.get(tripId);
+    return plan ? agendaRoute(plan).stops.map((s) => ({ id: s.id, name: s.place.name })) : [];
+  }
+}

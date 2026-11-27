@@ -30,6 +30,7 @@ import {
   DEFAULT_MAP_ROUTE_STYLE,
   type MapCountry,
   type MapLeg,
+  type MapOrigin,
   type MapProjection,
   type MapRouteStyle,
   type MapStop,
@@ -87,6 +88,8 @@ export class WorldMapComponent {
   /** Líneas de ruta (TV1-028): tramos conectados de la ruta en edición y cómo se dibujan. */
   readonly legs = input<readonly MapLeg[]>([]);
   readonly routeStyle = input<MapRouteStyle>(DEFAULT_MAP_ROUTE_STYLE);
+  /** Orígenes del viaje (TV1-029). */
+  readonly origins = input<readonly MapOrigin[]>([]);
   /** Texto del tooltip de cada país (TV1-027). Se vuelve a pedir al repintar, así refleja el cambio. */
   readonly describeCountry = input<CountryDescriber>(ATLAS_NAME);
   readonly countryClicked = output<MapCountry>();
@@ -112,8 +115,10 @@ export class WorldMapComponent {
       return leg ? { ...leg.tooltip, x: hover.x, y: hover.y } : null;
     }
     if (hover.target === 'stop') {
-      const stop = this.stops().find((s) => s.id === hover.key);
-      return stop ? { ...stop.tooltip, x: hover.x, y: hover.y } : null;
+      const pin =
+        this.stops().find((s) => s.id === hover.key) ??
+        this.origins().find((o) => o.id === hover.key);
+      return pin ? { ...pin.tooltip, x: hover.x, y: hover.y } : null;
     }
     const nameEn = this.names().get(hover.key);
     if (nameEn === undefined) return null;
@@ -144,6 +149,7 @@ export class WorldMapComponent {
         stops: this.stops(),
         legs: this.legs(),
         routeStyle: this.routeStyle(),
+        origins: this.origins(),
       };
       if (this.status() === 'ready') this.renderer?.render(model);
     });

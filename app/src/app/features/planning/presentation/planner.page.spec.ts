@@ -24,6 +24,10 @@ import {
 import { SearchPlacesQuery } from '../application/search-places.query';
 import { ToggleCountry } from '../application/toggle-country.use-case';
 import { UpdateRouteStyle } from '../application/update-route-style.use-case';
+import { ConvertStopToOrigin } from '../application/convert-stop-to-origin.use-case';
+import { TripOrigins } from '../application/trip-origins';
+import { TransactionRunner } from '@/shared/kernel/application/transaction-runner';
+import { InMemoryTripOrigins } from '../testing/in-memory-trip-origins';
 import { GetTripPlanQuery } from '../application/trip-plan.use-cases';
 import type { CountryKey } from '../domain/painted-country';
 import { editingRoute, type TripPlan } from '../domain/trip-plan';
@@ -90,7 +94,10 @@ class FakeGeocoder extends Geocoder {
   }
 }
 
-async function setup(plan: TripPlan | null = samplePlan(1)) {
+async function setup(
+  plan: TripPlan | null = samplePlan(1),
+  prepare?: (origins: InMemoryTripOrigins) => unknown,
+) {
   const tripId = plan?.tripId ?? planTripId(9);
   const plans = new InMemoryTripPlanRepository(plan ? [plan] : []);
   const editor = new PlanEditor(
@@ -100,6 +107,9 @@ async function setup(plan: TripPlan | null = samplePlan(1)) {
     new FixedClock(),
   );
   const geocoder = new FakeGeocoder();
+  const origins = new InMemoryTripOrigins([{ name: 'Ana' }, { name: 'Luis' }]);
+  await prepare?.(origins);
+  const tx: TransactionRunner = { run: (work) => work() };
   const models: MapViewModel[] = [];
   let callbacks: WorldMapCallbacks | null = null;
   const renderer: WorldMapRenderer = {
@@ -130,6 +140,8 @@ async function setup(plan: TripPlan | null = samplePlan(1)) {
       { provide: SetAgendaRoute, useValue: new SetAgendaRoute(editor) },
       { provide: DeleteRoute, useValue: new DeleteRoute(editor) },
       { provide: UpdateRouteStyle, useValue: new UpdateRouteStyle(editor) },
+      { provide: TripOrigins, useValue: origins },
+      { provide: ConvertStopToOrigin, useValue: new ConvertStopToOrigin(editor, origins, tx) },
       { provide: SearchPlacesQuery, useValue: new SearchPlacesQuery(geocoder) },
       {
         provide: ActivatedRoute,
@@ -167,6 +179,7 @@ async function setup(plan: TripPlan | null = samplePlan(1)) {
     el,
     plans,
     geocoder,
+    origins,
     models,
     settle,
     button,
@@ -486,5 +499,86 @@ describe('PlannerPage · líneas de ruta (TV1-028)', () => {
     width.dispatchEvent(new Event('change'));
     await settle();
     expect((await saved()).routeStyle.width).toBe(4);
+  });
+});
+
+describe('PlannerPage · orígenes (TV1-029)', () => {
+  it('en modo «Origen», la ciudad buscada se añade como origen y aparece en la tarjeta y el mapa', async () => {
+    const { el, type, button, settle, status, origins, models, stopNames } = await setup();
+    const originMode = Array.from(el.querySelectorAll<HTMLButtonElement>('[role=radio]')).find(
+      (b) => b.textContent?.includes('Origen'),
+    )!;
+    originMode.click();
+    await settle();
+    expect(originMode.getAttribute('aria-checked')).toBe('true');
+    await type('#city-search', 'mad');
+    button('+ Origen').click();
+    await settle();
+    expect(status()).toBe('Madrid añadido como origen. Asigna quién vive allí.');
+    expect(origins.origins.map((o) => o.name)).toEqual(['Madrid']);
+    // No es una parada: la ruta sigue igual.
+    expect(stopNames()).toEqual(['Tokio', 'Kioto', 'Seúl']);
+    expect(el.querySelector('[data-testid=origins-list]')?.textContent).toContain('Madrid');
+    // En el mapa, la casa con su línea hasta el destino (Tokio).
+    expect(models.at(-1)?.origins).toMatchObject([
+      { label: 'Madrid', joinsAt: { lat: 35.68, lon: 139.69 } },
+    ]);
+  });
+
+  it('M08: guarda dónde se unen, en qué llegan y quién vive en el origen', async () => {
+    const { settle, origins, byLabel } = await setup(samplePlan(1), (o) =>
+      o.add('' as never, { name: 'Bogotá', countryName: 'Colombia', point: null }),
+    );
+    byLabel('Editar origen Bogotá').click();
+    await settle();
+    const dialog = document.querySelector('#origin-form')!;
+    const selects = dialog.querySelectorAll<HTMLSelectElement>('select');
+    selects[0].value = selects[0].options[2].value; // Se unen en Kioto
+    selects[0].dispatchEvent(new Event('change'));
+    selects[2].value = 'bus';
+    selects[2].dispatchEvent(new Event('change'));
+    const ana = Array.from(dialog.querySelectorAll('label')).find((l) =>
+      l.textContent?.includes('Ana'),
+    )!;
+    ana.querySelector('input')!.click();
+    // La ventana va en una capa sobre la página, fuera de su elemento.
+    document.querySelector<HTMLButtonElement>('button[form=origin-form]')!.click();
+    await settle();
+
+    const bogota = origins.origins.find((o) => o.name === 'Bogotá')!;
+    expect(bogota.preferences).toMatchObject({ arrivalMode: 'bus' });
+    expect(bogota.preferences.joinStopId).not.toBeNull();
+    expect(origins.members.find((m) => m.name === 'Ana')?.livesIn).toBe(bogota.id);
+  });
+
+  it('«Convertir en origen» pide confirmación, quita la parada y crea el origen', async () => {
+    const { byLabel, settle, stopNames, origins } = await setup();
+    byLabel('Convertir Tokio en origen').click();
+    await settle();
+    expect(document.body.textContent).toContain('Kioto será el nuevo destino');
+    document.querySelector<HTMLButtonElement>('[data-testid=confirm-dialog-ok]')!.click();
+    await settle();
+    expect(stopNames()).toEqual(['Kioto', 'Seúl']);
+    expect(origins.origins.map((o) => o.name)).toEqual(['Tokio']);
+  });
+
+  it('quitar un origen pide confirmación (RN-16)', async () => {
+    const { el, settle, origins, byLabel, button, type } = await setup();
+    const originMode = Array.from(el.querySelectorAll<HTMLButtonElement>('[role=radio]')).find(
+      (b) => b.textContent?.includes('Origen'),
+    )!;
+    originMode.click();
+    await settle();
+    await type('#city-search', 'mad');
+    button('+ Origen').click();
+    await settle();
+    byLabel('Quitar origen Madrid').click();
+    await settle();
+    expect(document.body.textContent).toContain('quedarán sin origen asignado');
+    Array.from(document.querySelectorAll<HTMLButtonElement>('[data-testid=confirm-dialog-ok]'))
+      .find((b) => b.closest('[role=alertdialog]')?.textContent?.includes('Madrid'))!
+      .click();
+    await settle();
+    expect(origins.origins).toEqual([]);
   });
 });

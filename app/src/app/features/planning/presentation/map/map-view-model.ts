@@ -54,6 +54,20 @@ export interface MapLeg {
   readonly tooltip: CountryTooltip;
 }
 
+/**
+ * Origen del viaje en el mapa (legacy `origin-pin`, l. 14105; marca: ui/mapa/marcador-origen.svg):
+ * una casa con su nombre y una línea punteada hasta la parada donde se unen sus integrantes.
+ */
+export interface MapOrigin {
+  readonly id: string;
+  readonly lat: number;
+  readonly lon: number;
+  readonly label: string;
+  /** Parada donde se unen (o el destino); `null` si la ruta aún no tiene paradas. */
+  readonly joinsAt: MapPoint | null;
+  readonly tooltip: CountryTooltip;
+}
+
 /** Cómo se dibujan las líneas (subconjunto de `RouteStyle` que necesita el motor). */
 export interface MapRouteStyle {
   readonly curveStyle: 'arc' | 'geodesic' | 'straight';
@@ -79,6 +93,8 @@ export interface MapViewModel {
   /** Tramos que se dibujan; vacío si «Ver ruta» está apagado. */
   readonly legs: readonly MapLeg[];
   readonly routeStyle: MapRouteStyle;
+  /** Orígenes del viaje (TV1-029). */
+  readonly origins: readonly MapOrigin[];
 }
 
 export const DEFAULT_MAP_ROUTE_STYLE: MapRouteStyle = {

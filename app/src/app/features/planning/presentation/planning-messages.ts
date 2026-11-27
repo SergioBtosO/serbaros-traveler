@@ -19,6 +19,14 @@ export function planErrorMessage(error: DomainError): string {
     case 'GEO_LAT_OUT_OF_RANGE':
     case 'GEO_LON_OUT_OF_RANGE':
       return 'Ese lugar no tiene un nombre o unas coordenadas válidas.';
+    case 'ORIGIN_DUPLICATED':
+      return 'Esa ciudad ya es un origen del viaje.';
+    case 'ORIGIN_NAME_REQUIRED':
+      return 'El origen necesita un nombre.';
+    case 'ORIGIN_NOT_FOUND':
+      return 'Ese origen ya no está en el viaje. Recarga la página para ver los últimos cambios.';
+    case 'MEMBER_NOT_FOUND':
+      return 'Algún integrante ya no está en el viaje. Recarga la página para ver los últimos cambios.';
     default:
       return 'No se pudo completar la acción.';
   }

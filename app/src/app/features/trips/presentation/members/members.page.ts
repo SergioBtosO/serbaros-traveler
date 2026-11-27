@@ -99,6 +99,15 @@ export class MembersPage {
       : 'border-amber-500 text-amber-700 dark:text-amber-300';
   }
 
+  /** Dónde vive (legacy: chip de la casa o «Sin origen»). */
+  protected home(member: Member): string {
+    if (member.livesIn === 'destination') {
+      const destination = this.store.stops()[0]?.name;
+      return destination ? `${destination} (destino)` : 'El destino';
+    }
+    return this.store.origins().find((o) => o.id === member.livesIn)?.name ?? '';
+  }
+
   protected place(member: Member): string {
     return [member.personalData.city, member.personalData.country].filter(Boolean).join(', ');
   }

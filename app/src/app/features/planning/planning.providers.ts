@@ -1,6 +1,9 @@
 import { type EnvironmentProviders, makeEnvironmentProviders } from '@angular/core';
 import { Clock } from '@/shared/kernel/application/clock';
 import { IdGenerator } from '@/shared/kernel/application/id-generator';
+import { TransactionRunner } from '@/shared/kernel/application/transaction-runner';
+import { ConvertStopToOrigin } from './application/convert-stop-to-origin.use-case';
+import { TripOrigins } from './application/trip-origins';
 import { Geocoder } from './application/geocoder';
 import { PlanEditor } from './application/plan-editor';
 import {
@@ -25,12 +28,14 @@ import { PlanTripReader } from './application/plan-trip-reader';
 import { TripPlanRepository } from './application/trip-plan-repository';
 import {
   CopyTripPlan,
+  GetAgendaStopsQuery,
   GetPlanSummariesQuery,
   GetTripPlanQuery,
   ImportTripPlan,
   RemoveTripPlan,
 } from './application/trip-plan.use-cases';
 import { TripsPlanTripReader } from './infrastructure/acl/trips-plan-trip-reader';
+import { TripsTripOrigins } from './infrastructure/acl/trips-trip-origins';
 import { CompositeGeocoder } from './infrastructure/geocoding/composite-geocoder';
 import { DexieTripPlanRepository } from './infrastructure/dexie/dexie-trip-plan-repository';
 
@@ -43,6 +48,13 @@ export function providePlanningFeature(): EnvironmentProviders {
     { provide: TripPlanRepository, useClass: DexieTripPlanRepository },
     { provide: PlanTripReader, useClass: TripsPlanTripReader },
     { provide: Geocoder, useClass: CompositeGeocoder },
+    { provide: TripOrigins, useClass: TripsTripOrigins },
+    {
+      provide: ConvertStopToOrigin,
+      useFactory: (e: PlanEditor, o: TripOrigins, tx: TransactionRunner) =>
+        new ConvertStopToOrigin(e, o, tx),
+      deps: [PlanEditor, TripOrigins, TransactionRunner],
+    },
     {
       provide: PlanEditor,
       useFactory: (r: TripPlanRepository, t: PlanTripReader, ids: IdGenerator, clock: Clock) =>
@@ -129,6 +141,11 @@ export function providePlanningFeature(): EnvironmentProviders {
     {
       provide: GetTripPlanQuery,
       useFactory: (r: TripPlanRepository) => new GetTripPlanQuery(r),
+      deps: [TripPlanRepository],
+    },
+    {
+      provide: GetAgendaStopsQuery,
+      useFactory: (r: TripPlanRepository) => new GetAgendaStopsQuery(r),
       deps: [TripPlanRepository],
     },
     {

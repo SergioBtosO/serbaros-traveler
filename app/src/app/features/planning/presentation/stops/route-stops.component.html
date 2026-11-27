@@ -13,6 +13,29 @@
     </p>
   </div>
 
+  <div class="flex flex-wrap items-center gap-2 text-xs">
+    <span id="add-mode-label" class="text-muted-foreground">Añadir ciudad como</span>
+    <div
+      role="radiogroup"
+      aria-labelledby="add-mode-label"
+      class="bg-muted flex gap-1 rounded-lg p-1"
+    >
+      @for (mode of addModes; track mode.value) {
+        <button
+          type="button"
+          role="radio"
+          class="min-h-8 rounded-md px-3 text-xs font-semibold md:min-h-6"
+          [class.bg-background]="store.addMode() === mode.value"
+          [class.shadow-sm]="store.addMode() === mode.value"
+          [attr.aria-checked]="store.addMode() === mode.value"
+          (click)="store.addMode.set(mode.value)"
+        >
+          {{ mode.label }}
+        </button>
+      }
+    </div>
+  </div>
+
   <form class="flex gap-2" role="search" (submit)="searchWorld($event)">
     <label for="city-search" class="sr-only">Buscar ciudad</label>
     <div class="relative min-w-0 flex-1">
@@ -20,7 +43,9 @@
         z-input
         id="city-search"
         type="search"
-        placeholder="Buscar ciudad"
+        [attr.placeholder]="
+          store.addMode() === 'origin' ? 'Ciudad donde viven integrantes' : 'Buscar ciudad'
+        "
         autocomplete="off"
         class="w-full"
         [attr.maxlength]="queryMax"
@@ -63,6 +88,8 @@
 
   <tr-route-style />
 
+  <tr-origins-card />
+
   @let search = store.search();
   @if (search.status !== 'idle') {
     <div class="rounded-lg border p-1" data-testid="city-results" aria-live="polite">
@@ -100,7 +127,7 @@
                       }
                     </span>
                     <span class="text-xs font-medium">{{
-                      times > 0 ? 'Repetir' : '+ Añadir'
+                      store.addMode() === 'origin' ? '+ Origen' : times > 0 ? 'Repetir' : '+ Añadir'
                     }}</span>
                   </button>
                 </li>
@@ -198,7 +225,7 @@
               }
             </div>
           }
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             <span
               class="flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white"
               [style.background-color]="stop.paint.color"
@@ -234,7 +261,7 @@
               />
               noches
             </label>
-            <div class="flex">
+            <div class="ms-auto flex">
               <button
                 z-button
                 type="button"
@@ -258,6 +285,17 @@
                 (click)="store.moveStop(stop, 1)"
               >
                 <ng-icon name="lucideArrowDown" aria-hidden="true" />
+              </button>
+              <button
+                z-button
+                type="button"
+                zType="ghost"
+                zSize="icon"
+                class="size-9 md:size-7"
+                [attr.aria-label]="'Convertir ' + stop.place.name + ' en origen'"
+                (click)="askConvert(stop)"
+              >
+                <ng-icon name="lucideHouse" aria-hidden="true" />
               </button>
               <button
                 z-button
@@ -290,3 +328,12 @@
     <p class="text-muted-foreground py-6 text-center text-sm">No has añadido ciudades todavía.</p>
   }
 </section>
+
+<tr-confirm-dialog
+  [(visible)]="convertOpen"
+  [title]="'¿Convertir ' + (toConvert()?.place?.name ?? '') + ' en origen?'"
+  [description]="convertText()"
+  confirmLabel="Convertir en origen"
+  [destructive]="false"
+  (confirmed)="convert()"
+/>

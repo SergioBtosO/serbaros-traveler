@@ -69,6 +69,7 @@ describe('D3WorldMapRenderer', () => {
       stops: [],
       legs: [],
       routeStyle: DEFAULT_MAP_ROUTE_STYLE,
+      origins: [],
     });
     renderer.zoomBy(2);
     expect(svg.querySelector('.tr-map-countries')?.hasAttribute('transform')).toBe(false);
@@ -91,6 +92,7 @@ describe('D3WorldMapRenderer', () => {
       stops: [],
       legs: [],
       routeStyle: DEFAULT_MAP_ROUTE_STYLE,
+      origins: [],
     });
     expect(setAttribute).toHaveBeenCalledWith('d', expect.anything());
     renderer.destroy();
@@ -112,6 +114,7 @@ describe('D3WorldMapRenderer', () => {
       stops: [],
       legs: [],
       routeStyle: DEFAULT_MAP_ROUTE_STYLE,
+      origins: [],
     });
     // Giro de partida sin arrastre real: el mismo estado que deja un arrastre del globo.
     (renderer as unknown as { rotation: [number, number] }).rotation = [40, 20];
