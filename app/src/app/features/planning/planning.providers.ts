@@ -3,6 +3,8 @@ import { Clock } from '@/shared/kernel/application/clock';
 import { IdGenerator } from '@/shared/kernel/application/id-generator';
 import { TransactionRunner } from '@/shared/kernel/application/transaction-runner';
 import { ConvertStopToOrigin } from './application/convert-stop-to-origin.use-case';
+import { ResetCustomRates, SetBudgetSettings, SetCustomRate } from './application/budget.use-cases';
+import { TravelRateCatalog } from './application/travel-rate-catalog';
 import { TripOrigins } from './application/trip-origins';
 import { Geocoder } from './application/geocoder';
 import { PlanEditor } from './application/plan-editor';
@@ -37,6 +39,7 @@ import {
 import { TripsPlanTripReader } from './infrastructure/acl/trips-plan-trip-reader';
 import { TripsTripOrigins } from './infrastructure/acl/trips-trip-origins';
 import { CompositeGeocoder } from './infrastructure/geocoding/composite-geocoder';
+import { StaticRateCatalog } from './infrastructure/rates/static-rate-catalog';
 import { DexieTripPlanRepository } from './infrastructure/dexie/dexie-trip-plan-repository';
 
 /**
@@ -49,6 +52,22 @@ export function providePlanningFeature(): EnvironmentProviders {
     { provide: PlanTripReader, useClass: TripsPlanTripReader },
     { provide: Geocoder, useClass: CompositeGeocoder },
     { provide: TripOrigins, useClass: TripsTripOrigins },
+    { provide: TravelRateCatalog, useClass: StaticRateCatalog },
+    {
+      provide: SetBudgetSettings,
+      useFactory: (e: PlanEditor) => new SetBudgetSettings(e),
+      deps: [PlanEditor],
+    },
+    {
+      provide: SetCustomRate,
+      useFactory: (e: PlanEditor) => new SetCustomRate(e),
+      deps: [PlanEditor],
+    },
+    {
+      provide: ResetCustomRates,
+      useFactory: (e: PlanEditor) => new ResetCustomRates(e),
+      deps: [PlanEditor],
+    },
     {
       provide: ConvertStopToOrigin,
       useFactory: (e: PlanEditor, o: TripOrigins, tx: TransactionRunner) =>
