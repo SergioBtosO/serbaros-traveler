@@ -197,3 +197,118 @@ test('D-37: exportar → confirmar borrado → solo borra v4/v3/v2 y el aviso le
   await page.reload();
   await expect(notice(page)).toBeHidden();
 });
+
+test('O2: al cerrar los diálogos de /respaldo el foco vuelve al botón que los abrió', async ({
+  page,
+}) => {
+  await seedLegacy(page);
+  await startAs(page, 'Viajera E2E');
+  await page.goto('/respaldo');
+
+  const alert = page.getByRole('alertdialog');
+
+  // 1. Exportar datos de la versión anterior: cancelar, Escape y confirmar conservan el botón en el DOM.
+  const exportLegacyBtn = page.getByRole('button', {
+    name: 'Exportar datos de la versión anterior',
+  });
+  await exportLegacyBtn.click();
+  await expect(alert).toBeVisible();
+  await alert.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(alert).toHaveCount(0);
+  await expect(exportLegacyBtn).toBeFocused();
+
+  await exportLegacyBtn.click();
+  await expect(alert).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(alert).toHaveCount(0);
+  await expect(exportLegacyBtn).toBeFocused();
+
+  const dumpPromise = page.waitForEvent('download');
+  await exportLegacyBtn.click();
+  await confirmDialog(page);
+  const dumpPath = (await (await dumpPromise).path())!;
+  await expect(alert).toHaveCount(0);
+  await expect(exportLegacyBtn).toBeFocused();
+
+  // 2. Borrar datos de la versión anterior (visible tras exportar): cancelar y Escape.
+  const eraseLegacyBtn = page.getByRole('button', { name: 'Borrar datos de la versión anterior' });
+  await eraseLegacyBtn.click();
+  await expect(alert).toBeVisible();
+  await alert.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(alert).toHaveCount(0);
+  await expect(eraseLegacyBtn).toBeFocused();
+
+  await eraseLegacyBtn.click();
+  await expect(alert).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(alert).toHaveCount(0);
+  await expect(eraseLegacyBtn).toBeFocused();
+
+  // 3. Reemplazar al importar: primero cargamos como copia para que exista al menos un viaje y se ofrezca replace-all.
+  const fileInput = page.getByLabel('Archivo JSON (máximo 50 MB)');
+  await fileInput.setInputFiles(dumpPath);
+  await expect(page.getByTestId('import-preview')).toBeVisible();
+  const importBtn = page.getByRole('button', { name: 'Importar', exact: true });
+  await importBtn.click();
+  await expect(page.getByText(/Importación completada/)).toBeVisible();
+
+  await fileInput.setInputFiles(dumpPath);
+  await expect(page.getByTestId('import-preview')).toBeVisible();
+  await page.getByLabel('Reemplazar todos mis viajes por los del respaldo').check();
+  await importBtn.click();
+  await expect(alert).toBeVisible();
+  await alert.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(alert).toHaveCount(0);
+  await expect(importBtn).toBeFocused();
+
+  await importBtn.click();
+  await expect(alert).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(alert).toHaveCount(0);
+  await expect(importBtn).toBeFocused();
+
+  // Confirmar reemplazar para generar un respaldo «Antes de importar» en la lista.
+  await importBtn.click();
+  await confirmDialog(page);
+  await expect(alert).toHaveCount(0);
+  await expect(page.getByText(/Importación completada/)).toBeVisible();
+
+  // 4. Restaurar respaldo local: cancelar, Escape y confirmar devuelven el foco al botón «Restaurar».
+  const preImportRow = page
+    .getByRole('list', { name: 'Respaldos locales' })
+    .getByRole('listitem')
+    .filter({ hasText: 'Antes de importar' })
+    .first();
+  const restoreBtn = preImportRow.getByRole('button', { name: 'Restaurar' });
+  await restoreBtn.click();
+  await expect(alert).toBeVisible();
+  await alert.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(alert).toHaveCount(0);
+  await expect(restoreBtn).toBeFocused();
+
+  await restoreBtn.click();
+  await expect(alert).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(alert).toHaveCount(0);
+  await expect(restoreBtn).toBeFocused();
+
+  await restoreBtn.click();
+  await confirmDialog(page);
+  await expect(alert).toHaveCount(0);
+  await expect(page.getByText(/Respaldo restaurado:/)).toBeVisible();
+  await expect(restoreBtn).toBeFocused();
+
+  // 5. Borrar todos los datos: cancelar y Escape devuelven el foco al botón que abrió el diálogo.
+  const eraseAllBtn = page.getByRole('button', { name: 'Borrar todos los datos' });
+  await eraseAllBtn.click();
+  await expect(alert).toBeVisible();
+  await alert.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(alert).toHaveCount(0);
+  await expect(eraseAllBtn).toBeFocused();
+
+  await eraseAllBtn.click();
+  await expect(alert).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(alert).toHaveCount(0);
+  await expect(eraseAllBtn).toBeFocused();
+});
