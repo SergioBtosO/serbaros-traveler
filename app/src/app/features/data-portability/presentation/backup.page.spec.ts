@@ -103,7 +103,9 @@ describe('BackupPage (TV1-024, D-26, D-30)', () => {
     expect(document.body.textContent).toContain('Este archivo contiene datos personales');
     expect(h.exporter.files).toHaveLength(0);
 
-    document.querySelector<HTMLButtonElement>('[data-testid=confirm-dialog-ok]')!.click();
+    Array.from(document.querySelectorAll<HTMLButtonElement>('[data-testid=confirm-dialog-ok]'))
+      .find((b) => b.closest('[role=alertdialog]')?.textContent?.includes('datos personales'))!
+      .click();
     await settle(fixture);
     expect(button(el, 'Borrar datos de la versión anterior')).toBeDefined();
   });

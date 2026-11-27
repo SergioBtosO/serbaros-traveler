@@ -28,6 +28,18 @@ function setup(legacy: Partial<Record<LegacyKey, string>>) {
   return { h, fixture, el: fixture.nativeElement as HTMLElement };
 }
 
+/**
+ * Aceptar del diálogo con ese título. Puede haber otro diálogo de confirmación todavía en el DOM
+ * mientras se cierra, así que no vale el primer `confirm-dialog-ok` del documento.
+ */
+function confirmButton(title: string): HTMLButtonElement {
+  const button = Array.from(
+    document.querySelectorAll<HTMLButtonElement>('[data-testid=confirm-dialog-ok]'),
+  ).find((b) => b.closest('[role=alertdialog]')?.textContent?.includes(title));
+  if (!button) throw new Error(`Sin diálogo «${title}»`);
+  return button;
+}
+
 async function settle(fixture: ReturnType<typeof setup>['fixture']) {
   for (let i = 0; i < 10; i++) {
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -72,7 +84,7 @@ describe('LegacyDataNoticeComponent (D-30)', () => {
     expect(findButton('Borrar datos de la versión anterior')).toBeUndefined();
     findButton('Exportar mis datos')!.click();
     await settle(fixture);
-    document.querySelector<HTMLButtonElement>('[data-testid=confirm-dialog-ok]')!.click();
+    confirmButton('Este archivo contiene datos personales').click();
     await settle(fixture);
 
     const eraseBtn = findButton('Borrar datos de la versión anterior');
@@ -82,7 +94,7 @@ describe('LegacyDataNoticeComponent (D-30)', () => {
     expect(document.body.textContent).toContain('¿Borrar los datos de la versión anterior?');
     expect(h.legacyEraser.calls).toBe(0);
 
-    document.querySelector<HTMLButtonElement>('[data-testid=confirm-dialog-ok]')!.click();
+    confirmButton('¿Borrar los datos de la versión anterior?').click();
     await settle(fixture);
     expect(h.legacyEraser.calls).toBe(1);
     expect(el.querySelector('[data-testid=legacy-data-notice]')).toBeNull();
