@@ -47,5 +47,9 @@ Diferir `import('dexie')` dentro de `shared/infrastructure/db/` reduciría el ch
 - En `main` (`f36e8ed`) Gemini midió **507,21 kB** raw (**127,44 kB** transferidos): el #28 añade 0,6 kB al arranque. La medición de arriba era la de la rama del mapa sola.
 - Con la corrección M1 de la second review (la raíz deja de proveer `RenameTraveler`), el bundle inicial queda en **506,34 kB** raw (**127,15 kB** transferidos). `planner-page`: 93,30 kB raw (28,88 kB transferidos).
 
+## Medición con los países del Planificador (S04, TV1-027, 27-nov-2026)
+- `ng build`: bundle inicial de **507,10 kB** raw (**127,25 kB** transferidos). Los 0,8 kB extra son clases nuevas de Tailwind en la hoja de estilos.
+- `planner-page`: **109,17 kB** raw (**33,91 kB** transferidos). Sube 16 kB por la tabla de nombres de país en español, el pincel y la lista de países. Sigue diferido.
+
 ## Requiere aprobación del PO
 **Sí.** Aprobado el 25-nov-2026 (`D-28`).
