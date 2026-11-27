@@ -2,6 +2,7 @@ import type { IdGenerator } from '@/shared/kernel/application/id-generator';
 import type { DomainError } from '@/shared/kernel/domain/domain-error';
 import type { StopId, TripId } from '@/shared/kernel/domain/ids';
 import { ok, type Result } from '@/shared/kernel/domain/result';
+import type { TransportMode } from '@/shared/kernel/domain/transport-mode';
 import type { CountryRef, PaintStyle } from '../domain/painted-country';
 import type { Place } from '../domain/stop';
 import { visitNumber } from '../domain/stop';
@@ -10,14 +11,16 @@ import {
   editingRoute,
   moveStop,
   removeStop,
+  setLegConnection,
   setStopNights,
+  setStopTransport,
   type TripPlan,
 } from '../domain/trip-plan';
 import type { PlanChange, PlanEditor } from './plan-editor';
 
 /**
  * Comandos de paradas de la **ruta en edición** (C2, TV1-027): añadir, quitar, reordenar y cambiar las
- * noches. La ruta de agenda solo cambia si es la misma ruta. Varias rutas y transporte, en TV1-028.
+ * noches (TV1-027); transporte y tramos cortados (TV1-028). La ruta de agenda solo cambia si es la misma.
  */
 
 const unchangedValue = (
@@ -100,6 +103,39 @@ export class MoveRouteStop {
   }): Promise<Result<PlanChange<null>, DomainError>> {
     return this.editor.edit(input.tripId, (plan) =>
       unchangedValue(moveStop(plan, editingRoute(plan).id, input.stopId, input.toIndex)),
+    );
+  }
+}
+
+/**
+ * Comando SetStopTransport (RN-27, RN-37, legacy `setStopTransport`): medio del tramo que llega a la
+ * parada. Reconecta el tramo y borra su tarifa personalizada.
+ */
+export class SetStopTransport {
+  constructor(private readonly editor: PlanEditor) {}
+
+  execute(input: {
+    readonly tripId: TripId;
+    readonly stopId: StopId;
+    readonly mode: TransportMode;
+  }): Promise<Result<PlanChange<null>, DomainError>> {
+    return this.editor.edit(input.tripId, (plan) =>
+      unchangedValue(setStopTransport(plan, editingRoute(plan).id, input.stopId, input.mode)),
+    );
+  }
+}
+
+/** Comando ToggleLegConnection (RN-29, legacy `toggleStopConnection`): corta o reconecta el tramo. */
+export class SetLegConnection {
+  constructor(private readonly editor: PlanEditor) {}
+
+  execute(input: {
+    readonly tripId: TripId;
+    readonly stopId: StopId;
+    readonly connected: boolean;
+  }): Promise<Result<PlanChange<null>, DomainError>> {
+    return this.editor.edit(input.tripId, (plan) =>
+      unchangedValue(setLegConnection(plan, editingRoute(plan).id, input.stopId, input.connected)),
     );
   }
 }
