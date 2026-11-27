@@ -64,4 +64,55 @@ describe('ConfirmDialogComponent (D-21, m8)', () => {
     expect(fixture.componentInstance.visible()).toBe(false);
     fixture.destroy();
   });
+
+  it('M2: devuelve el foco al botón que la pidió cuando la acción deja de tenerlo deshabilitado', async () => {
+    @Component({
+      imports: [ConfirmDialogComponent],
+      template: `
+        <button type="button" data-testid="trigger" [disabled]="busy()" (click)="visible.set(true)">
+          Restaurar
+        </button>
+        <tr-confirm-dialog
+          [(visible)]="visible"
+          title="¿Restaurar?"
+          confirmLabel="Restaurar"
+          (confirmed)="busy.set(true)"
+        />
+      `,
+    })
+    class BusyHostComponent {
+      readonly visible = signal(false);
+      readonly busy = signal(false);
+    }
+
+    TestBed.configureTestingModule({ imports: [BusyHostComponent], providers: [provideZard()] });
+    const fixture = TestBed.createComponent(BusyHostComponent);
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+    const trigger = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '[data-testid="trigger"]',
+    )!;
+    trigger.focus();
+    trigger.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    // Como en el navegador, el foco pasa al botón de confirmar antes de pulsarlo.
+    const ok = document.body.querySelector<HTMLButtonElement>('[data-testid="confirm-dialog-ok"]')!;
+    ok.focus();
+    ok.click();
+    fixture.detectChanges();
+    // El diálogo se cierra a los 100 ms con el botón aún deshabilitado: el foco no puede volver.
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    fixture.detectChanges();
+    expect(trigger.disabled).toBe(true);
+    expect(document.activeElement).not.toBe(trigger);
+
+    // Al terminar la acción, el botón se habilita y recupera el foco.
+    fixture.componentInstance.busy.set(false);
+    fixture.detectChanges();
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(document.activeElement).toBe(trigger);
+    fixture.destroy();
+  });
 });
