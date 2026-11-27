@@ -4,7 +4,6 @@ import { IdGenerator } from '@/shared/kernel/application/id-generator';
 import { GetProfileQuery } from './application/get-profile.query';
 import { GetThemeQuery } from './application/get-theme.query';
 import { MarkNotificationsSeen } from './application/mark-notifications-seen.use-case';
-import { RenameTraveler } from './application/rename-traveler.use-case';
 import { RestoreTravelerProfile } from './application/restore-traveler-profile.use-case';
 import { SignOut } from './application/sign-out.use-case';
 import { StartAsTraveler } from './application/start-as-traveler.use-case';
@@ -58,11 +57,8 @@ export function provideProfileFeature(): EnvironmentProviders {
         new StartAsTraveler(r, ids, clock),
       deps: [TravelerProfileRepository, IdGenerator, Clock],
     },
-    {
-      provide: RenameTraveler,
-      useFactory: (r: TravelerProfileRepository) => new RenameTraveler(r),
-      deps: [TravelerProfileRepository],
-    },
+    // RenameTraveler no se provee en la raíz: solo el shell lo compone, con el renombrador de trips
+    // (provideProfileShellIntegration, RN-65). Así nadie puede renombrar sin propagar (S04, M1).
     {
       provide: SignOut,
       useFactory: (r: TravelerProfileRepository) => new SignOut(r),

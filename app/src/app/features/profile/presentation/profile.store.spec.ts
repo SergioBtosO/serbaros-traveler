@@ -3,6 +3,7 @@ import { Clock } from '@/shared/kernel/application/clock';
 import { IdGenerator } from '@/shared/kernel/application/id-generator';
 import { FixedClock } from '@/shared/kernel/testing/fixed-clock';
 import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-generator';
+import { RenameTraveler } from '../application/rename-traveler.use-case';
 import { TravelerProfileRepository } from '../application/traveler-profile-repository';
 import { provideProfileFeature } from '../profile.providers';
 import { InMemoryTravelerProfileRepository } from '../testing/in-memory-traveler-profile-repository';
@@ -41,7 +42,7 @@ describe('ProfileStore (m4, m8)', () => {
     const store = setup(repo);
     await store.load();
 
-    const renameResult = await store.rename('Nuevo Nombre');
+    const renameResult = await store.rename('Nuevo Nombre', new RenameTraveler(repo));
     expect(renameResult.ok).toBe(false);
     if (!renameResult.ok) expect(renameResult.error.code).toBe('PROFILE_NOT_PERSISTED');
     expect(store.profile()?.name).toBe(SAMPLE_PROFILE.name);
@@ -49,5 +50,10 @@ describe('ProfileStore (m4, m8)', () => {
     const signOutResult = await store.signOut();
     expect(signOutResult.ok).toBe(false);
     expect(store.hasProfile()).toBe(true);
+  });
+
+  it('M1 (S04): la raíz no provee RenameTraveler; solo lo compone el shell con la propagación', () => {
+    setup(new InMemoryTravelerProfileRepository(SAMPLE_PROFILE));
+    expect(() => TestBed.inject(RenameTraveler)).toThrow(/No provider/);
   });
 });
