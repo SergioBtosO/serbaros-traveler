@@ -4,13 +4,15 @@ import type { StopId } from '@/shared/kernel/domain/ids';
 import { moneyFromDecimal, type Money } from '@/shared/kernel/domain/money';
 import { formatMoney } from '@/shared/kernel/domain/money-format';
 import { estimateBudget, type RateLookup } from '../../domain/budget-estimate';
+import { goalProgress, groupTotal, type BudgetGoalTarget } from '../../domain/budget-goal';
 import type { BudgetTier } from '../../domain/plan-settings';
 import type { Stop } from '../../domain/stop';
 import { StaticRateCatalog } from './static-rate-catalog';
 
 /**
  * TV1-030: el presupuesto estimado cuadra con los casos aprobados de S00 (TV1-004,
- * docs/testing/casos-financieros-S00.json): PRE-01, PRE-02 y PRE-04. Los importes esperados se leen
+ * docs/testing/casos-financieros-S00.json): PRE-01, PRE-02, PRE-03, PRE-04 y PER-01 (la parte del
+ * presupuesto; la cifra de personas de PER-01 se prueba en trips, con HeadcountPolicy). Los importes esperados se leen
  * del propio JSON, así que el test no puede desalinearse de los casos.
  */
 
@@ -135,6 +137,67 @@ describe('Presupuesto estimado frente a los casos de S00 (TV1-030)', () => {
       expect(budget.food).toEqual(parse(expected[variant]['food'] as string));
       expect(budget.perPerson).toEqual(parse(expected[variant]['perPerson'] as string));
       expect(formatMoney(budget.perPerson)).toBe(expected[variant]['display']);
+    }
+  });
+
+  it('PRE-03: meta de grupo con las personas de HeadcountPolicy y meta por persona (D-01)', () => {
+    const c = byId('PRE-03');
+    const expected = c.v1Expected as Record<string, Record<string, string | number>>;
+    const display = expected['display'] as Record<string, string>;
+    const route = byId('PRE-01').input['route'] as FixtureStop[];
+    const perPerson = estimateBudget(toStops(route), 'EUR', lookup('mid')).perPerson;
+    expect(perPerson).toEqual(parse(expected['person']['actual'] as string));
+
+    const goal = (key: string): BudgetGoalTarget => {
+      const g = c.input[key] as { scope: 'person' | 'group'; amount: number; currency: Currency };
+      return { scope: g.scope, amount: parse(`${g.amount} ${g.currency}`) };
+    };
+    const headcount = expected['group']['headcount'] as number;
+    // Tres confirmados de cuatro registrados: la meta usa 3, no el máximo (6).
+    const travelers = c.input['travelers'] as { status: string }[];
+    expect(travelers.filter((t) => t.status === 'confirmed')).toHaveLength(headcount);
+
+    const group = goalProgress(goal('goalGroup'), perPerson, headcount);
+    expect(group.actual).toEqual(parse(expected['group']['actual'] as string));
+    expect(group.target).toEqual(parse(expected['group']['target'] as string));
+    expect(group.percent).toBe(expected['group']['pct']);
+    expect(group.remaining).toEqual(parse(expected['group']['available'] as string));
+    expect(`${formatMoney(group.actual)} / ${formatMoney(group.target)} (${group.percent} %)`).toBe(
+      display['groupValues'],
+    );
+    expect(group.level).toBe('within');
+
+    const person = goalProgress(goal('goalPerson'), perPerson, headcount);
+    expect(person.percent).toBe(expected['person']['pct']);
+    expect(person.remaining).toEqual({
+      ...parse(expected['person']['exceeds'] as string),
+      amountMinor: -parse(expected['person']['exceeds'] as string).amountMinor,
+    });
+    expect(
+      `${formatMoney(person.actual)} / ${formatMoney(person.target)} (${person.percent} %)`,
+    ).toBe(display['personValues']);
+    expect(person.level).toBe('over');
+
+    expect(formatMoney(groupTotal(perPerson, headcount))).toBe(display['groupTotalCard']);
+  });
+
+  it('PER-01: el estimado del grupo es el de persona por las personas efectivas', () => {
+    const c = byId('PER-01');
+    const expected = c.v1Expected as Record<string, Record<string, string | number>>;
+    const perPerson = estimateBudget(
+      toStops(c.input['route'] as FixtureStop[]),
+      'EUR',
+      lookup('mid'),
+    ).perPerson;
+    expect(perPerson).toEqual(eur(c.input['perPersonEstimateEur'] as number));
+    for (const scenario of ['a', 'b', 'c'] as const) {
+      const headcount = expected[scenario]['headcount'] as number;
+      expect(expected[scenario]['groupGoal']).toBe(headcount);
+      expect(groupTotal(perPerson, headcount)).toEqual(
+        parse(expected[scenario]['groupEstimate'] as string),
+      );
+      const goal = goalProgress({ scope: 'group', amount: eur(1000) }, perPerson, headcount);
+      expect(goal.actual).toEqual(parse(expected[scenario]['groupGoalActual'] as string));
     }
   });
 

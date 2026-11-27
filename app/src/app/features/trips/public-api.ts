@@ -6,7 +6,7 @@
  * - data-portability: ListTripsQuery, ImportTrip y DeleteTrip, dentro de la transacción del importador.
  * - profile: RenameLinkedMembers (RN-65).
  * - el shell (DR-15): GetTripQuery para el espacio del viaje.
- * - planning: GetTripQuery, AddOrigin, UpdateOrigin, RemoveOrigin y SetResidents (orígenes del
+ * - planning: GetTripQuery y headcountOf (meta y total del grupo, TV1-030), AddOrigin, UpdateOrigin, RemoveOrigin y SetResidents (orígenes del
  *   Planificador, TV1-029).
  */
 export type { Trip } from './domain/trip';
@@ -20,7 +20,7 @@ export {
   UpdateOrigin,
 } from './application/origin.use-cases';
 export type { TripSummary } from './application/list-trip-summaries.query';
-export { effectiveHeadcount } from './domain/headcount-policy';
+export { effectiveHeadcount, headcountOf, type Headcount } from './domain/headcount-policy';
 export { DeleteTrip } from './application/delete-trip.use-case';
 export { COPY_SUFFIX, DuplicateTrip } from './application/duplicate-trip.use-case';
 export { GetTripQuery } from './application/get-trip.query';

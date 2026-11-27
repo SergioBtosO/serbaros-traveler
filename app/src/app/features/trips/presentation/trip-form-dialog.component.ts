@@ -17,11 +17,12 @@ import { Clock } from '@/shared/kernel/application/clock';
 import { isCurrency, type Currency } from '@/shared/kernel/domain/currency';
 import type { DomainError } from '@/shared/kernel/domain/domain-error';
 import type { TripId } from '@/shared/kernel/domain/ids';
+import { formatMoney } from '@/shared/kernel/domain/money-format';
 import { CreateTrip } from '../application/create-trip.use-case';
 import { GetTripQuery } from '../application/get-trip.query';
 import { UpdateTripDefinition } from '../application/update-trip-definition.use-case';
-import type { BudgetGoalScope } from '../domain/trip-definition';
-import type { Trip } from '../domain/trip';
+import type { BudgetGoalScope, TripDefinition } from '../domain/trip-definition';
+import type { GoalConversion, Trip } from '../domain/trip';
 import {
   CURRENCY_LABELS,
   CURRENCY_OPTIONS,
@@ -36,6 +37,23 @@ import { tripErrorMessage } from './trip-messages';
 /** Cierra el outlet del modal y, si se indica, navega a otra página a la vez. */
 const closeModal = (primary?: readonly string[]) =>
   primary ? { outlets: { primary: [...primary], modal: null } } : { outlets: { modal: null } };
+
+/** Texto del aviso de moneda base (D-25), con la conversión de la meta (D-33) si la hubo. */
+function currencyNotice(definition: TripDefinition, conversion: GoalConversion | null): string {
+  const recalculated = `El presupuesto y los importes del viaje se recalculan en ${definition.baseCurrency}.`;
+  const goal = definition.budgetGoal;
+  if (!conversion) {
+    const kept = goal
+      ? ` La meta sigue en ${goal.amount.currency}, la moneda que elegiste para ella.`
+      : '';
+    return `Has cambiado la moneda base. ${recalculated}${kept}`;
+  }
+  return (
+    `Has cambiado la moneda base. La meta pasa de ${formatMoney(conversion.from)} a ` +
+    `${formatMoney(conversion.to)} con la tabla de tasas ${conversion.ratesVersion}. Si vuelves a ` +
+    `cambiar de moneda, el redondeo puede mover algún céntimo. ${recalculated}`
+  );
+}
 
 /**
  * Modal M02 «Define tu viaje» / «Editar tu viaje» (legacy l. 4094-4290 y 8243-8527). Va en el outlet
@@ -80,7 +98,8 @@ export class TripFormDialogComponent implements OnInit {
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly loadError = signal<string | null>(null);
-  protected readonly currencyNotice = signal(false);
+  /** Aviso tras cambiar la moneda base (D-25), con la meta convertida si la hay (D-33). */
+  protected readonly currencyNotice = signal<string | null>(null);
   private readonly editing = signal<Trip | null>(null);
   /** Adónde ir al cerrar: al espacio del viaje recién creado o solo cerrar el modal. */
   private nextPage: readonly string[] | undefined;
@@ -126,11 +145,17 @@ export class TripFormDialogComponent implements OnInit {
     this.patch(target === 'min' ? { membersMin: value } : { membersMax: value });
   }
 
-  /** Como el legacy: al cambiar la moneda base, la del presupuesto la sigue. */
+  /**
+   * Como el legacy, la moneda de la meta sigue a la base mientras se crea el viaje o si aún no tiene
+   * meta. Si ya la tiene, se queda en la moneda guardada y el dominio la convierte al guardar (D-33):
+   * reetiquetar el importe sin convertirlo cambiaría la meta.
+   */
   protected setBaseCurrency(value: string | string[]): void {
-    if (typeof value === 'string' && isCurrency(value)) {
-      this.patch({ baseCurrency: value, budgetCurrency: value });
-    }
+    if (typeof value !== 'string' || !isCurrency(value)) return;
+    const keepsGoal = Boolean(this.editing()?.definition.budgetGoal);
+    this.patch(
+      keepsGoal ? { baseCurrency: value } : { baseCurrency: value, budgetCurrency: value },
+    );
   }
 
   protected setBudgetCurrency(value: string | string[]): void {
@@ -156,8 +181,12 @@ export class TripFormDialogComponent implements OnInit {
         });
         if (!result.ok) return this.fail(result.error);
         this.editing.set(result.value.trip);
-        if (result.value.baseCurrencyChanged) this.currencyNotice.set(true);
-        else this.close();
+        if (result.value.baseCurrencyChanged) {
+          this.form.set(tripFormFrom(result.value.trip.definition));
+          this.currencyNotice.set(
+            currencyNotice(result.value.trip.definition, result.value.goalConversion),
+          );
+        } else this.close();
       } else {
         const result = await this.createTrip.execute(input.value);
         if (!result.ok) return this.fail(result.error);

@@ -13,7 +13,7 @@ export const MEMBERS_LIMIT = 99;
 /** Alcance de la meta de presupuesto (RN-06). */
 export type BudgetGoalScope = 'person' | 'group';
 
-/** Meta de presupuesto opcional (RN-06). Guarda su moneda: no se convierte al cambiar la base (D-25). */
+/** Meta de presupuesto opcional (RN-06), con su moneda. Si está en la moneda base y esta cambia, se convierte (D-33). */
 export interface BudgetGoal {
   readonly scope: BudgetGoalScope;
   readonly amount: Money;

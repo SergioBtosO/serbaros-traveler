@@ -6,8 +6,9 @@ import type { TripMetrics } from '../domain/dashboard-summary';
 
 /**
  * Adaptador ACL de reporting sobre las public-api de trips y planning (DR-07, m10). Sustituye a
- * NoTripsYetMetricsSource (S02). Los importes estimados siguen a 0 hasta el BudgetEstimator de
- * planning (S04) y el Balance de finance (S06).
+ * NoTripsYetMetricsSource (S02). El estimado por persona llega de planning en EUR (ruta de agenda,
+ * TV1-030) y el del grupo lo multiplica por las personas efectivas de trips (D-01), como
+ * `computeTripMetricsEur` del legacy (l. 8646). El gasto real llegará con finance (S06).
  */
 @Injectable()
 export class TripsMetricsSource extends TripMetricsSource {
@@ -21,6 +22,7 @@ export class TripsMetricsSource extends TripMetricsSource {
     );
     return trips.map((trip) => {
       const plan = summaries.get(trip.id);
+      const perPersonEurCents = plan?.perPersonEstimateEur.amountMinor ?? 0;
       return {
         id: trip.id,
         title: trip.title,
@@ -36,8 +38,8 @@ export class TripsMetricsSource extends TripMetricsSource {
         membersMax: trip.membersMax,
         effectivePeople: trip.effectivePeople,
         currency: trip.baseCurrency,
-        perPersonEurCents: 0,
-        groupTotalEurCents: 0,
+        perPersonEurCents,
+        groupTotalEurCents: perPersonEurCents * trip.effectivePeople,
       };
     });
   }

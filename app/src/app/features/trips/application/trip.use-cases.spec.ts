@@ -116,6 +116,36 @@ describe('UpdateTripDefinition', () => {
       definition: { ...DEFINITION, baseCurrency: 'USD' },
     });
     expect(result.ok && result.value.baseCurrencyChanged).toBe(true);
+    expect(result.ok && result.value.goalConversion).toBeNull();
+  });
+
+  it('D-33: convierte la meta en la moneda base anterior, la guarda y devuelve la conversión', async () => {
+    const { original, update, trips } = setup();
+    const goal = {
+      scope: 'group' as const,
+      amount: { amountMinor: 300000, currency: 'EUR' as const },
+    };
+    const withGoal = await update.execute({
+      tripId: original.id,
+      expectedVersion: 1,
+      definition: { ...DEFINITION, budgetGoal: goal },
+    });
+    expect(withGoal.ok).toBe(true);
+    const result = await update.execute({
+      tripId: original.id,
+      expectedVersion: 2,
+      definition: { ...DEFINITION, baseCurrency: 'USD', budgetGoal: goal },
+    });
+    const usd = { amountMinor: 324000, currency: 'USD' };
+    expect(result.ok && result.value.goalConversion).toEqual({
+      from: goal.amount,
+      to: usd,
+      ratesVersion: 'legacy-2026-11',
+    });
+    expect((await trips.get(original.id))?.definition.budgetGoal).toEqual({
+      scope: 'group',
+      amount: usd,
+    });
   });
 
   it('O2: si el viaje cambió en otra pestaña, no lo pisa', async () => {

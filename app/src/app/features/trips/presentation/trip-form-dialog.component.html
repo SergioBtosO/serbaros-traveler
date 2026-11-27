@@ -193,10 +193,9 @@
         {{ message }}
       </p>
     }
-    @if (currencyNotice()) {
+    @if (currencyNotice(); as notice) {
       <p role="status" class="bg-muted rounded-md p-3 text-sm" data-testid="trip-currency-notice">
-        Has cambiado la moneda base. El presupuesto y los importes del viaje se recalculan en
-        {{ form().baseCurrency }}; la meta conserva su moneda.
+        {{ notice }}
       </p>
     }
   }

@@ -3,7 +3,13 @@ import type { Currency } from '@/shared/kernel/domain/currency';
 import type { StopId, TripId } from '@/shared/kernel/domain/ids';
 import type { Money } from '@/shared/kernel/domain/money';
 import { ok, type Result } from '@/shared/kernel/domain/result';
-import { estimateBudget, type BudgetEstimate } from '../domain/budget-estimate';
+import {
+  goalProgress,
+  groupTotal,
+  type BudgetHeadcount,
+  type GoalProgress,
+} from '../domain/budget-goal';
+import { estimateBudget, type BudgetEstimate, type RateLookup } from '../domain/budget-estimate';
 import type { BudgetTier } from '../domain/plan-settings';
 import type { CustomRates } from '../domain/stop';
 import {
@@ -14,26 +20,64 @@ import {
   type TripPlan,
 } from '../domain/trip-plan';
 import type { PlanChange, PlanEditor } from './plan-editor';
+import type { PlanTripReader, TripBudgetContext } from './plan-trip-reader';
 import type { TravelRateCatalog } from './travel-rate-catalog';
 
 /**
  * Presupuesto estimado de la **ruta en edición** del Planificador (TV1-030, P13, legacy
- * `calculateFullBudgetSummary`): por persona, en la moneda del presupuesto del plan.
+ * `calculateFullBudgetSummary`): por persona, en la moneda del presupuesto del plan, y con el viaje,
+ * el total del grupo y la meta.
  */
 export interface PlanBudget {
   readonly tier: BudgetTier;
   readonly ratesVersion: string;
   readonly estimate: BudgetEstimate;
+  /** Total del grupo con las personas efectivas (D-01, PER-01); `null` sin datos del viaje. */
+  readonly group: { readonly headcount: BudgetHeadcount; readonly total: Money } | null;
+  /** Avance frente a la meta del viaje (RN-06, PRE-03); `null` si no hay meta. */
+  readonly goal: GoalProgress | null;
 }
 
-/** Calcula el presupuesto de un plan con el catálogo de tarifas. */
-export function budgetOf(plan: TripPlan, catalog: TravelRateCatalog): PlanBudget {
-  const tier = plan.budget.tier;
-  const estimate = estimateBudget(editingRoute(plan).stops, plan.budget.displayCurrency, {
+/** Tarifas del catálogo para un estilo, como las pide `estimateBudget`. */
+export function rateLookup(catalog: TravelRateCatalog, tier: BudgetTier): RateLookup {
+  return {
     stop: (stop) => catalog.stopRates(stop.place, tier),
     leg: (from, to) => catalog.legRates(from.place, to.place, to.transportFromPrev, tier),
-  });
-  return { tier, ratesVersion: catalog.version, estimate };
+  };
+}
+
+/** Calcula el presupuesto de un plan con el catálogo de tarifas y, si llega, el contexto del viaje. */
+export function budgetOf(
+  plan: TripPlan,
+  catalog: TravelRateCatalog,
+  context: TripBudgetContext | null = null,
+): PlanBudget {
+  const tier = plan.budget.tier;
+  const estimate = estimateBudget(
+    editingRoute(plan).stops,
+    plan.budget.displayCurrency,
+    rateLookup(catalog, tier),
+  );
+  const headcount = context?.headcount ?? null;
+  return {
+    tier,
+    ratesVersion: catalog.version,
+    estimate,
+    group: headcount ? { headcount, total: groupTotal(estimate.perPerson, headcount.count) } : null,
+    goal:
+      context?.goal && headcount
+        ? goalProgress(context.goal, estimate.perPerson, headcount.count)
+        : null,
+  };
+}
+
+/** Consulta GetBudgetContextQuery: personas efectivas y meta del viaje, para el presupuesto. */
+export class GetBudgetContextQuery {
+  constructor(private readonly trips: PlanTripReader) {}
+
+  execute(tripId: TripId): Promise<TripBudgetContext | null> {
+    return this.trips.budgetContext(tripId);
+  }
 }
 
 const withoutValue = (

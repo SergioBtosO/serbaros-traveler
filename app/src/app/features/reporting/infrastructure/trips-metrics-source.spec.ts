@@ -48,7 +48,8 @@ describe('TripsMetricsSource (ACL de reporting sobre trips y planning, m10)', ()
       stops: 3,
       nights: 4,
       distanceKm: 1180,
-    } as unknown as TripPlanSummary;
+      perPersonEstimateEur: { amountMinor: 65000, currency: 'EUR' },
+    } satisfies TripPlanSummary;
     const [metrics] = await source([summary(T1, 2, 1, 'USD')], [planSummary]).list();
     expect(metrics).toMatchObject({
       id: T1,
@@ -62,13 +63,35 @@ describe('TripsMetricsSource (ACL de reporting sobre trips y planning, m10)', ()
       membersMax: 8,
       effectivePeople: 1,
       currency: 'USD',
-      perPersonEurCents: 0,
+      // TV1-030: 650 € por persona × 1 persona efectiva (D-01).
+      perPersonEurCents: 65000,
+      groupTotalEurCents: 65000,
     });
+  });
+
+  it('el estimado del grupo usa las personas efectivas, no los registrados (D-01, PER-01)', async () => {
+    const planSummary: TripPlanSummary = {
+      tripId: T1,
+      countryKeys: [],
+      stops: 1,
+      nights: 2,
+      distanceKm: 0,
+      perPersonEstimateEur: { amountMinor: 10000, currency: 'EUR' },
+    };
+    const [metrics] = await source([summary(T1, 3, 3)], [planSummary]).list();
+    expect(metrics).toMatchObject({ perPersonEurCents: 10000, groupTotalEurCents: 30000 });
   });
 
   it('un viaje sin plan todavía sale con ceros', async () => {
     const [metrics] = await source([summary(T2, 0, 2)], []).list();
-    expect(metrics).toMatchObject({ countryIds: [], stops: 0, nights: 0, distanceKm: 0 });
+    expect(metrics).toMatchObject({
+      countryIds: [],
+      stops: 0,
+      nights: 0,
+      distanceKm: 0,
+      perPersonEurCents: 0,
+      groupTotalEurCents: 0,
+    });
     expect(metrics?.effectivePeople).toBe(2);
   });
 });

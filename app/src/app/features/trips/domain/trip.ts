@@ -1,9 +1,11 @@
 import { domainError, type DomainError } from '@/shared/kernel/domain/domain-error';
 import { isValidMetadata, type EntityMetadata } from '@/shared/kernel/domain/entity-metadata';
 import { isCurrency } from '@/shared/kernel/domain/currency';
+import { convertMoney, LEGACY_2026_11 } from '@/shared/kernel/domain/exchange-rates';
 import { FILE_MIME_TYPES } from '@/shared/kernel/domain/file-ref';
 import { geoPoint, type GeoPoint } from '@/shared/kernel/domain/geo-point';
 import { isUuid } from '@/shared/kernel/domain/id';
+import type { Money } from '@/shared/kernel/domain/money';
 import type {
   GroupId,
   LegacyId,
@@ -96,19 +98,53 @@ export function createTrip(input: CreateTripInput): Result<Trip, DomainError> {
   });
 }
 
+/** D-33: la meta convertida a la nueva moneda base, con la versión de la tabla de tasas aplicada. */
+export interface GoalConversion {
+  readonly from: Money;
+  readonly to: Money;
+  readonly ratesVersion: string;
+}
+
+export interface UpdatedDefinition {
+  readonly trip: Trip;
+  readonly baseCurrencyChanged: boolean;
+  readonly goalConversion: GoalConversion | null;
+}
+
 /**
  * Edita la definición. La moneda base se puede cambiar siempre (D-25, RN-05): el resultado indica si
- * cambió para que el caso de uso avise y recalcule las vistas dependientes. La meta conserva su moneda.
+ * cambió para que el caso de uso avise y recalcule las vistas dependientes. Con D-33, una meta que
+ * estaba en la moneda base anterior se convierte a la nueva con la tabla `legacy-2026-11` (ADR-018),
+ * con un único redondeo half-even; una meta en otra moneda, elegida a propósito, la conserva.
  */
 export function updateTripDefinition(
   trip: Trip,
   input: TripDefinitionInput,
-): Result<{ trip: Trip; baseCurrencyChanged: boolean }, DomainError> {
+): Result<UpdatedDefinition, DomainError> {
   const definition = createTripDefinition(input);
   if (!definition.ok) return definition;
+  const previousBase = trip.definition.baseCurrency;
+  const baseCurrencyChanged = definition.value.baseCurrency !== previousBase;
+  const goal = definition.value.budgetGoal;
+  if (!baseCurrencyChanged || !goal || goal.amount.currency !== previousBase) {
+    return ok({
+      trip: { ...trip, definition: definition.value },
+      baseCurrencyChanged,
+      goalConversion: null,
+    });
+  }
+  const converted = convertMoney(goal.amount, definition.value.baseCurrency, LEGACY_2026_11);
   return ok({
-    trip: { ...trip, definition: definition.value },
-    baseCurrencyChanged: definition.value.baseCurrency !== trip.definition.baseCurrency,
+    trip: {
+      ...trip,
+      // Una meta que se redondea a 0 equivale a no tener meta, como en createTripDefinition.
+      definition: {
+        ...definition.value,
+        budgetGoal: converted.amountMinor === 0 ? null : { ...goal, amount: converted },
+      },
+    },
+    baseCurrencyChanged,
+    goalConversion: { from: goal.amount, to: converted, ratesVersion: LEGACY_2026_11.version },
   });
 }
 

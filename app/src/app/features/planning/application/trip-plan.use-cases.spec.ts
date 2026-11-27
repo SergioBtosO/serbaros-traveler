@@ -2,6 +2,8 @@ import { InMemoryTripPlanRepository } from '../testing/in-memory-trip-plan-repos
 import { planTripId, samplePlan } from '../testing/trip-plan-fixtures';
 import type { Instant } from '@/shared/kernel/domain/time';
 import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-generator';
+import { FixedRateCatalog } from '../testing/fixed-rate-catalog';
+import { budgetOf } from './budget.use-cases';
 import {
   CopyTripPlan,
   GetPlanSummariesQuery,
@@ -14,7 +16,8 @@ import {
 describe('GetPlanSummariesQuery', () => {
   it('resume la ruta de agenda: países pintados, paradas, noches y km', async () => {
     const plans = new InMemoryTripPlanRepository([samplePlan(1)]);
-    const [summary] = await new GetPlanSummariesQuery(plans).execute([
+    const catalog = new FixedRateCatalog();
+    const [summary] = await new GetPlanSummariesQuery(plans, catalog).execute([
       planTripId(1),
       planTripId(9),
     ]);
@@ -23,6 +26,11 @@ describe('GetPlanSummariesQuery', () => {
     // Tokio → Kioto (~370 km) → Seúl (~820 km), redondeado.
     expect(summary!.distanceKm).toBeGreaterThan(1000);
     expect(summary!.distanceKm).toBeLessThan(1400);
+    // Estimado por persona en EUR de la ruta de agenda (aquí también es la de edición).
+    expect(summary!.perPersonEstimateEur).toEqual({ amountMinor: 65000, currency: 'EUR' });
+    expect(summary!.perPersonEstimateEur).toEqual(
+      budgetOf(samplePlan(1), catalog).estimate.perPerson,
+    );
   });
 });
 

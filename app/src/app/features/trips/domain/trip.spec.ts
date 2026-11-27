@@ -335,15 +335,68 @@ describe('TripDefinition (RN-01, RN-02, RN-03, RN-06, D-25)', () => {
   });
 
   it('D-25: la moneda base se puede cambiar y se avisa del cambio', () => {
-    const trip = emptyTrip({ budgetGoal: { scope: 'person', amount: eur(2500) } });
+    const trip = emptyTrip();
     const changed = unwrap(
       updateTripDefinition(trip, { ...toDefinitionInput(trip.definition), baseCurrency: 'COP' }),
     );
     expect(changed.baseCurrencyChanged).toBe(true);
     expect(changed.trip.definition.baseCurrency).toBe('COP');
-    expect(changed.trip.definition.budgetGoal?.amount.currency).toBe('EUR');
+    expect(changed.goalConversion).toBeNull();
     const same = unwrap(updateTripDefinition(trip, toDefinitionInput(trip.definition)));
     expect(same.baseCurrencyChanged).toBe(false);
+  });
+
+  it('D-33: la meta en la moneda base anterior se convierte con legacy-2026-11 (half-even)', () => {
+    const trip = emptyTrip({ budgetGoal: { scope: 'person', amount: eur(2500) } });
+    const toCop = unwrap(
+      updateTripDefinition(trip, { ...toDefinitionInput(trip.definition), baseCurrency: 'COP' }),
+    );
+    const cop = unwrap(moneyFromDecimal(2500 * 4650, 'COP'));
+    expect(toCop.trip.definition.budgetGoal).toEqual({ scope: 'person', amount: cop });
+    expect(toCop.goalConversion).toEqual({
+      from: eur(2500),
+      to: cop,
+      ratesVersion: 'legacy-2026-11',
+    });
+
+    // PRE-03: 3000 € de meta de grupo son 3240 $.
+    const group = emptyTrip({ budgetGoal: { scope: 'group', amount: eur(3000) } });
+    const toUsd = unwrap(
+      updateTripDefinition(group, { ...toDefinitionInput(group.definition), baseCurrency: 'USD' }),
+    );
+    expect(toUsd.trip.definition.budgetGoal?.amount).toEqual(unwrap(moneyFromDecimal(3240, 'USD')));
+
+    // Ida y vuelta: 10,06 $ → 9,31 € (9,3148) → 10,05 $ (10,0548). El redondeo puede mover algún
+    // céntimo, y la UI lo avisa.
+    const usd = (amount: number) => unwrap(moneyFromDecimal(amount, 'USD'));
+    const small = emptyTrip({
+      baseCurrency: 'USD',
+      budgetGoal: { scope: 'person', amount: usd(10.06) },
+    });
+    const there = unwrap(
+      updateTripDefinition(small, { ...toDefinitionInput(small.definition), baseCurrency: 'EUR' }),
+    );
+    expect(there.trip.definition.budgetGoal?.amount).toEqual(eur(9.31));
+    const back = unwrap(
+      updateTripDefinition(there.trip, {
+        ...toDefinitionInput(there.trip.definition),
+        baseCurrency: 'USD',
+      }),
+    );
+    expect(back.trip.definition.budgetGoal?.amount).toEqual(usd(10.05));
+  });
+
+  it('D-33: una meta en otra moneda, elegida a propósito, se conserva', () => {
+    const trip = emptyTrip({
+      budgetGoal: { scope: 'group', amount: unwrap(moneyFromDecimal(3240, 'USD')) },
+    });
+    const changed = unwrap(
+      updateTripDefinition(trip, { ...toDefinitionInput(trip.definition), baseCurrency: 'COP' }),
+    );
+    expect(changed.goalConversion).toBeNull();
+    expect(changed.trip.definition.budgetGoal?.amount).toEqual(
+      unwrap(moneyFromDecimal(3240, 'USD')),
+    );
   });
 });
 
