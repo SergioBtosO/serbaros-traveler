@@ -1,33 +1,26 @@
 import type { Currency } from '@/shared/kernel/domain/currency';
-import type { TripId } from '@/shared/kernel/domain/ids';
 import { FixedClock } from '@/shared/kernel/testing/fixed-clock';
 import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-generator';
 import { parseCountryKey, type CountryRef, type PaintStyle } from '../domain/painted-country';
 import { InMemoryTripPlanRepository } from '../testing/in-memory-trip-plan-repository';
+import { StubPlanTripReader } from '../testing/stub-plan-trip-reader';
 import { planTripId, samplePlan } from '../testing/trip-plan-fixtures';
+import { PlanEditor } from './plan-editor';
 import { ToggleCountry } from './toggle-country.use-case';
-import { PlanTripReader } from './plan-trip-reader';
-
-class StubTripReader extends PlanTripReader {
-  constructor(private readonly currencies: ReadonlyMap<string, Currency> = new Map()) {
-    super();
-  }
-  async baseCurrency(tripId: TripId): Promise<Currency | null> {
-    return this.currencies.get(tripId) ?? null;
-  }
-}
 
 const SPAIN: CountryRef = { key: parseCountryKey('724')!, nameEs: 'España', nameEn: 'Spain' };
 const VISITED: PaintStyle = { color: '#10b981', category: 'visited' };
 const FAVORITE: PaintStyle = { color: '#f43f5e', category: 'favorite' };
 
-function setup(options: { plans?: InMemoryTripPlanRepository; trips?: StubTripReader } = {}) {
+function setup(options: { plans?: InMemoryTripPlanRepository; trips?: StubPlanTripReader } = {}) {
   const plans = options.plans ?? new InMemoryTripPlanRepository([samplePlan(1)]);
   const useCase = new ToggleCountry(
-    plans,
-    options.trips ?? new StubTripReader(),
-    new SequentialIdGenerator(),
-    new FixedClock(),
+    new PlanEditor(
+      plans,
+      options.trips ?? new StubPlanTripReader(),
+      new SequentialIdGenerator(),
+      new FixedClock(),
+    ),
   );
   return { plans, useCase };
 }
@@ -38,7 +31,7 @@ describe('ToggleCountry (RN-31, TV1-027)', () => {
     const tripId = planTripId(1);
 
     const painted = await useCase.execute({ tripId, country: SPAIN, brush: VISITED });
-    expect(painted.ok && painted.value.outcome).toBe('painted');
+    expect(painted.ok && painted.value.value).toBe('painted');
     expect((await plans.get(tripId))?.paintedCountries[SPAIN.key]).toEqual({
       ...VISITED,
       nameEs: 'España',
@@ -46,11 +39,11 @@ describe('ToggleCountry (RN-31, TV1-027)', () => {
     });
 
     const recolored = await useCase.execute({ tripId, country: SPAIN, brush: FAVORITE });
-    expect(recolored.ok && recolored.value.outcome).toBe('recolored');
+    expect(recolored.ok && recolored.value.value).toBe('recolored');
     expect((await plans.get(tripId))?.paintedCountries[SPAIN.key]?.category).toBe('favorite');
 
     const unpainted = await useCase.execute({ tripId, country: SPAIN, brush: FAVORITE });
-    expect(unpainted.ok && unpainted.value.outcome).toBe('unpainted');
+    expect(unpainted.ok && unpainted.value.value).toBe('unpainted');
     const saved = await plans.get(tripId);
     expect(saved?.paintedCountries[SPAIN.key]).toBeUndefined();
     // Tres escrituras sobre la versión 1 del fixture.
@@ -61,7 +54,7 @@ describe('ToggleCountry (RN-31, TV1-027)', () => {
     const tripId = planTripId(7);
     const { plans, useCase } = setup({
       plans: new InMemoryTripPlanRepository(),
-      trips: new StubTripReader(new Map([[tripId, 'COP' as Currency]])),
+      trips: new StubPlanTripReader(new Map([[tripId, 'COP' as Currency]])),
     });
 
     const result = await useCase.execute({ tripId, country: SPAIN, brush: VISITED });
