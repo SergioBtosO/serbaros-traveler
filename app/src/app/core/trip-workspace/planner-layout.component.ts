@@ -3,14 +3,15 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
 /**
  * Subpestañas del Planificador (TV1-029, legacy `#workspace-mode-bar`, l. 2386): «Mapa y rutas»
- * (planning), «Integrantes» y «Grupos» (trips). Cada una tiene su URL y solo la primera carga el mapa.
+ * (planning), «Integrantes» y «Grupos» (trips) y «Presupuesto» (planning, TV1-030). Cada una tiene su URL y solo la primera carga el mapa.
  */
 @Component({
   selector: 'tr-planner-layout',
   imports: [RouterLink, RouterLinkActive, RouterOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <nav aria-label="Secciones del Planificador" class="mb-4 border-b">
+    <!-- contain:inline-size: con cuatro pestañas, la barra se desplaza en el móvil sin ensanchar la página. -->
+    <nav aria-label="Secciones del Planificador" class="mb-4 border-b [contain:inline-size]">
       <ul class="flex gap-1 overflow-x-auto">
         @for (tab of tabs; track tab.path) {
           <li>
@@ -35,5 +36,6 @@ export default class PlannerLayoutComponent {
     { path: './', label: 'Mapa y rutas' },
     { path: 'integrantes', label: 'Integrantes' },
     { path: 'grupos', label: 'Grupos' },
+    { path: 'presupuesto', label: 'Presupuesto' },
   ];
 }
