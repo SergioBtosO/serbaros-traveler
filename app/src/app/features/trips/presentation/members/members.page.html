@@ -1,0 +1,191 @@
+<section aria-labelledby="members-title" class="flex flex-col gap-4">
+  <div class="flex flex-wrap items-start justify-between gap-3">
+    <div>
+      <h2 id="members-title" class="font-display flex items-baseline gap-2 text-lg font-bold">
+        Integrantes del viaje
+        <span class="text-muted-foreground text-sm font-normal" data-testid="members-counter">
+          {{ store.activeCount() }} / {{ store.membersMax() }}
+        </span>
+      </h2>
+      <p class="text-muted-foreground text-sm" data-testid="members-summary">
+        {{ store.summary() }}
+      </p>
+    </div>
+    <div class="flex gap-2">
+      <button z-button type="button" zType="outline" (click)="fieldsOpen.set(true)">
+        <ng-icon name="lucideSlidersHorizontal" aria-hidden="true" /> Campos
+      </button>
+      <button z-button type="button" (click)="add()">
+        <ng-icon name="lucidePlus" aria-hidden="true" /> Añadir
+      </button>
+    </div>
+  </div>
+
+  <p class="text-muted-foreground rounded-lg border border-dashed p-2 text-xs">{{ notice }}</p>
+
+  <p role="status" class="text-muted-foreground min-h-5 text-sm" data-testid="members-status">
+    {{ store.announcement() }}
+  </p>
+  @if (store.error(); as error) {
+    <p role="alert" class="text-destructive text-sm">{{ error }}</p>
+  }
+
+  @switch (store.state()) {
+    @case ('loading') {
+      <p class="text-muted-foreground text-sm">Cargando integrantes…</p>
+    }
+    @case ('missing') {
+      <p role="alert" class="text-sm">Este viaje ya no existe en el dispositivo.</p>
+    }
+    @case ('error') {
+      <p role="alert" class="text-sm">No se pudieron leer los integrantes de este viaje.</p>
+    }
+    @default {
+      @if (store.members().length) {
+        <ul class="grid gap-3 md:grid-cols-2" data-testid="members-list">
+          @for (member of store.members(); track member.id) {
+            @let inactive = member.status === 'inactive';
+            <li
+              class="bg-card flex flex-col gap-2 rounded-xl border p-3"
+              [class.opacity-70]="inactive"
+              [attr.data-member-id]="member.id"
+            >
+              <div class="flex items-center gap-3">
+                <span
+                  class="flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-extrabold text-slate-950"
+                  aria-hidden="true"
+                  [style.background-color]="member.color"
+                  >{{ initials(member.name) }}</span
+                >
+                <div class="min-w-0 flex-1">
+                  <h3 class="truncate text-sm font-bold">{{ member.name }}</h3>
+                  <p class="text-muted-foreground text-xs">{{ roles[member.role] }}</p>
+                </div>
+                @if (inactive) {
+                  <span class="rounded-full border px-2 py-0.5 text-[11px] font-bold">
+                    {{ statuses.inactive }}
+                  </span>
+                } @else {
+                  <button
+                    type="button"
+                    class="rounded-full border px-2 py-0.5 text-[11px] font-bold"
+                    [class]="statusClass(member.status)"
+                    [attr.aria-label]="
+                      member.name +
+                      ': ' +
+                      statuses[member.status] +
+                      '. Cambiar a ' +
+                      (member.status === 'confirmed' ? statuses.pending : statuses.confirmed)
+                    "
+                    (click)="store.toggleStatus(member)"
+                  >
+                    {{ statuses[member.status] }}
+                  </button>
+                }
+              </div>
+
+              @if (place(member) || member.personalData.document || member.personalData.birthDate) {
+                <dl
+                  class="text-muted-foreground flex flex-wrap gap-x-3 gap-y-1 border-t pt-2 text-xs"
+                >
+                  @if (member.personalData.document; as document) {
+                    <div>
+                      <dt class="sr-only">Documento</dt>
+                      <dd>{{ document }}</dd>
+                    </div>
+                  }
+                  @if (member.personalData.birthDate; as birthDate) {
+                    <div>
+                      <dt class="sr-only">Fecha de nacimiento</dt>
+                      <dd>{{ birthDate | date: 'd MMM yyyy' }}</dd>
+                    </div>
+                  }
+                  @if (place(member); as place) {
+                    <div>
+                      <dt class="sr-only">Lugar</dt>
+                      <dd>{{ place }}</dd>
+                    </div>
+                  }
+                  @if (member.personalData.phone; as phone) {
+                    <div>
+                      <dt class="sr-only">Teléfono</dt>
+                      <dd>{{ phone }}</dd>
+                    </div>
+                  }
+                  @if (member.personalData.email; as email) {
+                    <div>
+                      <dt class="sr-only">Correo</dt>
+                      <dd>{{ email }}</dd>
+                    </div>
+                  }
+                </dl>
+              }
+
+              <div class="flex flex-wrap justify-end gap-1">
+                <button
+                  z-button
+                  type="button"
+                  zType="ghost"
+                  zSize="sm"
+                  [attr.aria-label]="'Editar a ' + member.name"
+                  (click)="edit(member)"
+                >
+                  <ng-icon name="lucidePencil" aria-hidden="true" /> Editar
+                </button>
+                @if (inactive) {
+                  <button
+                    z-button
+                    type="button"
+                    zType="ghost"
+                    zSize="sm"
+                    [attr.aria-label]="'Reactivar a ' + member.name"
+                    (click)="store.reactivate(member)"
+                  >
+                    <ng-icon name="lucideRotateCcw" aria-hidden="true" /> Reactivar
+                  </button>
+                } @else {
+                  <button
+                    z-button
+                    type="button"
+                    zType="ghost"
+                    zSize="sm"
+                    [attr.aria-label]="'Dar de baja a ' + member.name"
+                    title="Conserva su historial, sus grupos y su saldo"
+                    (click)="store.deactivate(member)"
+                  >
+                    <ng-icon name="lucideUserMinus" aria-hidden="true" /> Dar de baja
+                  </button>
+                }
+                <button
+                  z-button
+                  type="button"
+                  zType="ghost"
+                  zSize="sm"
+                  class="text-destructive"
+                  [attr.aria-label]="'Eliminar a ' + member.name"
+                  (click)="askDelete(member)"
+                >
+                  <ng-icon name="lucideTrash2" aria-hidden="true" /> Eliminar
+                </button>
+              </div>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="text-muted-foreground rounded-xl border border-dashed p-8 text-center text-sm">
+          No hay integrantes registrados todavía. Pulsa «Añadir» para registrar a cada viajero.
+        </p>
+      }
+    }
+  }
+</section>
+
+<tr-member-form-dialog [(visible)]="formOpen" [(member)]="editing" />
+<tr-member-fields-dialog [(visible)]="fieldsOpen" />
+<tr-confirm-dialog
+  [(visible)]="deleteOpen"
+  [title]="'¿Eliminar a ' + (toDelete()?.name ?? '') + '?'"
+  description="Se borra del viaje y de sus grupos. Si solo quieres que deje de contar, dalo de baja: conserva su historial."
+  confirmLabel="Eliminar integrante"
+  (confirmed)="confirmDelete()"
+/>

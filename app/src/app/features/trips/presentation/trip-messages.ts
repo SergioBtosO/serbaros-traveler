@@ -26,6 +26,16 @@ export function tripErrorMessage(error: DomainError): string {
       return 'Este navegador no deja leer los datos del dispositivo (por ejemplo, en modo privado). Prueba en una ventana normal.';
     case 'TRIP_NOT_PERSISTED':
       return 'No se pudo guardar en este dispositivo. Revisa el espacio disponible o el modo privado del navegador.';
+    case 'MEMBER_NAME_REQUIRED':
+      return 'Escribe el nombre del integrante.';
+    case 'MEMBER_FIELD_REQUIRED':
+      return 'Faltan datos que este viaje pide como obligatorios.';
+    case 'MEMBER_NOT_FOUND':
+      return 'Ese integrante ya no está en el viaje. Recarga la página para ver los últimos cambios.';
+    case 'MEMBER_INACTIVE':
+      return 'El integrante está de baja: reactívalo antes de cambiar su estado.';
+    case 'MEMBER_HAS_REFERENCES':
+      return 'Tiene reservas, pagos o aportes: no se puede borrar. Puedes darlo de baja y conservar su historial.';
     default:
       return 'No se pudo completar la acción.';
   }
