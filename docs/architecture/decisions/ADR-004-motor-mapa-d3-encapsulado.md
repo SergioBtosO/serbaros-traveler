@@ -123,3 +123,32 @@ El PO aprueba el puerto independiente del motor, pero **descarta el spike**:
 - Los criterios S1–S13 se conservan como referencia para ese ADR futuro. En V1 aplican al adaptador D3 los que no dependen de MapLibre: S1–S8, S10 y S13.
 - Se documenta como **excepción justificada a ADR-002**: el mapa no es un componente Zard.
 
+## Implementación (S04, TV1-025 y TV1-026, 27-nov-2026)
+
+- **Puerto y adaptador** en `features/planning/presentation/map/`:
+  - `WorldMapRenderer` con `mount`, `render(MapViewModel)`, `resize`, `zoomBy`, `resetView` y `destroy`;
+  - intenciones `countryClicked` y `viewportChanged`;
+  - `D3WorldMapRenderer` como adaptador, con `d3-geo`, `d3-selection`, `d3-zoom`, `d3-transition` y `topojson-client`;
+  - `WorldMapComponent` es dueño del `<svg>`, de los controles y del ciclo de vida.
+  - `MapViewModel` lleva de momento la proyección y los países pintados. Las paradas, los orígenes y los tramos se añaden en TV1-027 y TV1-028.
+- **Contrato:** `features/planning/testing/world-map-renderer.contract.ts`, con un atlas sintético. Lo pasa el adaptador D3.
+- **Atlas:** angular.json copia `world-atlas/countries-110m.json` a `/atlas/` y se pide con `fetch` al mismo origen. Sin CDN.
+- **Diferencias con el legacy:**
+  - el globo gira con el desplazamiento del zoom, no con `movementX`, que no existe en los eventos táctiles. Así también gira con el dedo;
+  - los bordes no engordan al acercar (`vector-effect: non-scaling-stroke`);
+  - Natural Earth no se desplaza hacia arriba en móvil, porque el panel inferior del legacy no existe aquí.
+- **Criterios aplicables (D-10):**
+
+  | Criterio | Estado |
+  |---|---|
+  | S2 (cero peticiones externas) | Cumplido. E2E `planner.spec.ts` |
+  | S4 (CSP sin errores) | Cumplido. E2E contra el build con la CSP de ADR-016 |
+  | S7 (tres proyecciones y giro del globo) | Cumplido |
+  | S8 (táctil) | Arrastre con el dedo cubierto en E2E (CDP). El pellizco y el dispositivo físico quedan para la verificación manual |
+  | S10 (desmontaje) | `destroy` probado en el contrato (sin dibujo ni listeners) y 3 ciclos de montar y desmontar en E2E. La medición del heap queda pendiente |
+  | S11 (peso) | Chunk `planner-page` de 93,17 kB raw (28,85 kB transferidos). El bundle inicial no cambia por D3 |
+  | S13 (dependencias) | Versiones exactas en el lockfile. `docs/analysis/04-dependencias-licencias.md` |
+  | S1, S5 y S6 | Llegan con TV1-027 (pintar), TV1-028 (rutas) y el PNG de reporting |
+  | S3 (offline) | Llega con el service worker (S07) |
+- **DR-11 (S04):** la regla no veía `d3-geo`, porque `exclude: 'dist/'` en `.dependency-cruiser.cjs` no estaba anclado y también excluía `node_modules/d3-geo/dist/d3-geo.mjs`. Ahora el exclude está anclado (`^dist/`) y la autoprueba tiene fixtures de DR-11.
+

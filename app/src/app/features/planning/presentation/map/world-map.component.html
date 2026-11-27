@@ -1,0 +1,100 @@
+<div #frame class="bg-card relative size-full overflow-hidden rounded-xl border">
+  <svg
+    #svg
+    class="tr-map-svg block size-full cursor-grab touch-none select-none active:cursor-grabbing"
+    role="img"
+    aria-label="Mapa del mundo"
+    data-testid="world-map"
+    [attr.data-projection]="projection()"
+    [attr.aria-busy]="status() === 'loading'"
+  ></svg>
+
+  @switch (status()) {
+    @case ('loading') {
+      <p
+        role="status"
+        class="text-muted-foreground absolute inset-0 flex items-center justify-center text-sm"
+      >
+        Cargando mapa…
+      </p>
+    }
+    @case ('error') {
+      <div
+        role="alert"
+        class="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 text-center"
+      >
+        <p class="text-sm">No se pudo cargar el mapa del mundo.</p>
+        <button z-button zType="outline" zSize="sm" type="button" (click)="retry()">
+          <ng-icon name="lucideRefreshCw" aria-hidden="true" /> Reintentar
+        </button>
+      </div>
+    }
+  }
+
+  <div
+    role="group"
+    aria-label="Proyección del mapa"
+    class="bg-background/90 absolute end-2 top-2 flex gap-1 rounded-lg border p-1 shadow-sm backdrop-blur md:end-3 md:top-3"
+  >
+    @for (option of projections; track option) {
+      <button
+        z-button
+        type="button"
+        zSize="sm"
+        class="min-h-9 md:min-h-7"
+        [zType]="projection() === option ? 'secondary' : 'ghost'"
+        [attr.aria-pressed]="projection() === option"
+        [zDisabled]="status() !== 'ready'"
+        (click)="selectProjection(option)"
+      >
+        {{ projectionLabels[option] }}
+      </button>
+    }
+  </div>
+
+  <div
+    role="group"
+    aria-label="Zoom del mapa"
+    class="bg-background/90 absolute end-2 bottom-2 flex flex-col gap-1 rounded-xl border p-1 shadow-sm backdrop-blur md:end-3 md:bottom-3"
+  >
+    <button
+      z-button
+      type="button"
+      zType="ghost"
+      zSize="icon"
+      class="size-11 md:size-9"
+      aria-label="Acercar mapa"
+      title="Acercar"
+      [zDisabled]="!canZoomIn()"
+      (click)="zoomIn()"
+    >
+      <ng-icon name="lucidePlus" aria-hidden="true" />
+    </button>
+    <button
+      z-button
+      type="button"
+      zType="ghost"
+      zSize="icon"
+      class="size-11 md:size-9"
+      aria-label="Alejar mapa"
+      title="Alejar"
+      [zDisabled]="!canZoomOut()"
+      (click)="zoomOut()"
+    >
+      <ng-icon name="lucideMinus" aria-hidden="true" />
+    </button>
+    <button
+      z-button
+      type="button"
+      zType="ghost"
+      zSize="icon"
+      class="size-11 md:size-9"
+      aria-label="Restablecer vista del mapa"
+      title="Restablecer vista"
+      [zDisabled]="status() !== 'ready'"
+      (click)="resetView()"
+    >
+      <ng-icon name="lucideExpand" aria-hidden="true" />
+    </button>
+  </div>
+</div>

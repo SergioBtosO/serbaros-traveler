@@ -39,5 +39,9 @@ Diferir `import('dexie')` dentro de `shared/infrastructure/db/` reduciría el ch
 - `ng build`: bundle inicial de **504,43 kB** raw (**126,87 kB** transferidos), dentro de 650/850 kB.
 - `/respaldo` va diferida: `data-portability-routes` 49,54 kB y `backup-page` 15,12 kB. El aviso de datos de la versión anterior va en su propio chunk de `@defer`.
 
+## Medición con el mapa (S04, TV1-025, 27-nov-2026)
+- `ng build`: bundle inicial de **506,60 kB** raw (**127,23 kB** transferidos). Sube 2,2 kB por la ruta del Planificador y los tokens del mapa.
+- D3 y topojson-client van en el chunk diferido `planner-page`: 93,17 kB raw (28,85 kB transferidos). El atlas (105 kB) es un asset y no entra en el JavaScript.
+
 ## Requiere aprobación del PO
 **Sí.** Aprobado el 25-nov-2026 (`D-28`).

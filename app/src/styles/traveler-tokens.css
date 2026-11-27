@@ -46,6 +46,14 @@
   --sidebar-accent-foreground: var(--tr-ink);
   --sidebar-border: #ddd8cc;
   --sidebar-ring: var(--tr-acc);
+
+  /* Mapa del mundo (legacy getMapThemeColors, l. 6609). */
+  --tr-map-ocean: #e0f2fe;
+  --tr-map-ocean-stroke: #bae6fd;
+  --tr-map-graticule: #bae6fd;
+  --tr-map-land: #efece6;
+  --tr-map-land-stroke: #d6d1c7;
+  --tr-map-selected-stroke: #ffffff;
 }
 
 :root[data-theme='obsidian'],
@@ -82,6 +90,14 @@
   --sidebar-accent-foreground: var(--tr-ink);
   --sidebar-border: #27272a;
   --sidebar-ring: var(--tr-acc);
+
+  /* Mapa del mundo (legacy getMapThemeColors, l. 6609). */
+  --tr-map-ocean: #09090b;
+  --tr-map-ocean-stroke: #1c1c22;
+  --tr-map-graticule: #1c1c22;
+  --tr-map-land: #18181d;
+  --tr-map-land-stroke: #27272f;
+  --tr-map-selected-stroke: #09090b;
 }
 
 @layer base {

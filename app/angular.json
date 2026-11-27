@@ -26,6 +26,11 @@
                 "input": "public"
               },
               {
+                "glob": "countries-110m.json",
+                "input": "node_modules/world-atlas",
+                "output": "/atlas"
+              },
+              {
                 "glob": "theme-boot.js",
                 "input": "src/app/features/profile/infrastructure/theme",
                 "output": "/"

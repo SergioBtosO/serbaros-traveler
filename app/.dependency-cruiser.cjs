@@ -266,7 +266,9 @@ module.exports = {
   ],
   options: {
     doNotFollow: { path: 'node_modules' },
-    exclude: { path: ['\\.angular/', 'dist/'] },
+    // Anclado a la raíz de app/: sin `^`, `dist/` también excluía los paquetes cuyo punto de entrada
+    // está en su `dist/` (d3-geo 3.1.2 → dist/d3-geo.mjs) y DR-11 no veía esas importaciones (S04).
+    exclude: { path: ['^\\.angular/', '^dist/'] },
     tsPreCompilationDeps: true,
     tsConfig: { fileName: 'tsconfig.json' },
     enhancedResolveOptions: {

@@ -1,0 +1,31 @@
+import { InjectionToken } from '@angular/core';
+import type { CountryShape } from './world-atlas';
+import type { MapViewModel, MapViewport } from './map-view-model';
+
+/** Intenciones que el mapa emite hacia la pantalla (ADR-004). */
+export interface WorldMapCallbacks {
+  countryClicked(key: string): void;
+  viewportChanged(viewport: MapViewport): void;
+}
+
+/**
+ * Puerto del motor del mapa (ADR-004, D-10). Angular es dueño del `<svg>` y de su ciclo de vida; el
+ * motor solo dibuja dentro. Todas las llamadas tras `destroy()` se ignoran. Los adaptadores pasan la
+ * batería `describeWorldMapRendererContract` (`features/planning/testing`).
+ */
+export interface WorldMapRenderer {
+  mount(svg: SVGSVGElement, countries: readonly CountryShape[], callbacks: WorldMapCallbacks): void;
+  /** Aplica el modelo. Cambiar de proyección restablece el zoom, como en el legacy (l. 11713). */
+  render(model: MapViewModel): void;
+  resize(width: number, height: number): void;
+  zoomBy(factor: number): void;
+  /** Vuelve a zoom 1 y, en el globo, a la rotación `[0, 0]` (legacy `zoom-reset`, l. 11696). */
+  resetView(): void;
+  /** Quita el dibujo, los listeners y las transiciones en curso. */
+  destroy(): void;
+}
+
+export type WorldMapRendererFactory = () => WorldMapRenderer;
+
+/** Fábrica del motor. La provee `WorldMapComponent`; los tests la sustituyen por un doble. */
+export const WORLD_MAP_RENDERER = new InjectionToken<WorldMapRendererFactory>('WORLD_MAP_RENDERER');

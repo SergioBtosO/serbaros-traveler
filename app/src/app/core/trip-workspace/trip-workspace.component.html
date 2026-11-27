@@ -6,12 +6,13 @@
     >
       <ng-icon name="lucideArrowLeft" aria-hidden="true" /> Volver a Mis viajes
     </a>
-    <nav aria-label="Fases del viaje" class="ms-auto">
-      <ul class="bg-muted flex gap-1 rounded-lg p-1">
+    <!-- En móvil, las cuatro fases ocupan el ancho en columnas, con el icono sobre el texto (S04). -->
+    <nav aria-label="Fases del viaje" class="w-full sm:ms-auto sm:w-auto">
+      <ul class="bg-muted grid grid-cols-4 gap-1 rounded-lg p-1 sm:flex">
         @for (phase of phases; track phase.path) {
           <li>
             <a
-              class="flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm"
+              class="flex flex-col items-center gap-0.5 rounded-md px-1 py-1.5 text-xs sm:flex-row sm:gap-1.5 sm:px-2.5 sm:text-sm"
               [routerLink]="['/viajes', tripId(), phase.path]"
               routerLinkActive="bg-background font-semibold shadow-sm"
               #rla="routerLinkActive"
