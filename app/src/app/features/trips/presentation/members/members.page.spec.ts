@@ -218,4 +218,26 @@ describe('MembersPage (TV1-029, P11)', () => {
       'Vive en Tokio (destino)',
     );
   });
+
+  it('muestra el recorrido de cada persona y avisa si deja la ruta antes de unirse (RN-18)', async () => {
+    const { byLabel, settle, button, el } = await setup();
+    const route = () => el.querySelector('[data-testid=member-route]')?.textContent ?? '';
+    expect(route()).toContain('Tokio → Kioto');
+    expect(route()).toContain('Ruta completa');
+
+    byLabel('Editar a Integrante de prueba').click();
+    await settle();
+    const select = (id: string, value: string) => {
+      const s = document.querySelector<HTMLSelectElement>(id)!;
+      s.value = value;
+      s.dispatchEvent(new Event('change'));
+    };
+    select('#member-join', STOPS[1].id);
+    select('#member-leave', STOPS[0].id);
+    button('Guardar integrante').click();
+    await settle();
+    expect(route()).toContain('Kioto');
+    expect(route()).toContain('1 de 2 paradas');
+    expect(route()).toContain('La parada donde deja la ruta no está después de Kioto');
+  });
 });

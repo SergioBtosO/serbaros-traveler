@@ -71,5 +71,9 @@ Diferir `import('dexie')` dentro de `shared/infrastructure/db/` reduciría el ch
 - `ng build`: bundle inicial de **509,65 kB** raw (**127,72 kB** transferidos), sin cambios relevantes.
 - `planner-page`: **170,25 kB** raw (**47,68 kB** transferidos), +18 kB por la tarjeta de orígenes, la ventana M08 y las casas del mapa. `members-page`: **26,52 kB** raw (7,05 kB) con el recorrido. Los dos siguen diferidos.
 
+## Medición con Grupos (S04, TV1-029, 27-nov-2026)
+- `ng build`: bundle inicial de **509,96 kB** raw (**127,79 kB** transferidos), sin cambios relevantes.
+- `groups-page` va en su propio chunk diferido: **15,17 kB** raw (4,76 kB transferidos). `members-page`: 27,11 kB.
+
 ## Requiere aprobación del PO
 **Sí.** Aprobado el 25-nov-2026 (`D-28`).

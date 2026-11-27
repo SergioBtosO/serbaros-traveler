@@ -1,0 +1,84 @@
+<z-dialog
+  [zVisible]="visible()"
+  (zVisibleChange)="visible.set($event)"
+  zWidth="min(32rem, calc(100vw - 2rem))"
+>
+  <z-dialog-header>
+    <z-dialog-title [zTitle]="heading()" />
+    <z-dialog-description
+      zDescription="Parejas, familias, habitaciones o amigos. Un grupo puede tener varios tipos si son las mismas personas."
+    />
+  </z-dialog-header>
+
+  <form id="group-form" class="flex flex-col gap-4" (submit)="submit($event)">
+    <div class="flex flex-col gap-1.5">
+      <label for="group-name" class="text-sm font-medium">Nombre</label>
+      <input
+        z-input
+        id="group-name"
+        type="text"
+        autocomplete="off"
+        placeholder="Ej. Habitación 1"
+        [value]="name()"
+        (input)="name.set($any($event.target).value)"
+      />
+    </div>
+
+    <fieldset class="flex flex-col gap-2">
+      <legend class="mb-1 text-sm font-medium">Tipo</legend>
+      <div class="flex flex-wrap gap-2">
+        @for (type of types; track type.value) {
+          <label
+            class="flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs"
+          >
+            <input
+              type="checkbox"
+              class="accent-primary size-4"
+              [checked]="selectedTypes().has(type.value)"
+              (change)="toggleType(type.value, $any($event.target).checked)"
+            />
+            {{ type.label }}
+          </label>
+        }
+      </div>
+      <p class="text-muted-foreground text-xs">Sin tipo, queda como «Grupo».</p>
+    </fieldset>
+
+    <fieldset class="flex flex-col gap-2">
+      <legend class="mb-1 text-sm font-medium">Personas</legend>
+      @if (store.members().length) {
+        <div class="flex flex-wrap gap-2">
+          @for (member of store.members(); track member.id) {
+            <label
+              class="flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs"
+            >
+              <input
+                type="checkbox"
+                class="accent-primary size-4"
+                [checked]="selectedMembers().has(member.id)"
+                (change)="toggleMember(member.id, $any($event.target).checked)"
+              />
+              <span
+                class="size-2 rounded-full"
+                aria-hidden="true"
+                [style.background-color]="member.color"
+              ></span>
+              {{ member.name }}
+            </label>
+          }
+        </div>
+      } @else {
+        <p class="text-muted-foreground text-xs">Añade integrantes primero.</p>
+      }
+    </fieldset>
+
+    @if (error(); as message) {
+      <p role="alert" class="text-destructive text-sm">{{ message }}</p>
+    }
+  </form>
+
+  <z-dialog-footer>
+    <button z-button zType="outline" type="button" (click)="visible.set(false)">Cancelar</button>
+    <button z-button type="submit" form="group-form" [disabled]="busy()">Guardar grupo</button>
+  </z-dialog-footer>
+</z-dialog>

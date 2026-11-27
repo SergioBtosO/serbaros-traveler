@@ -17,11 +17,19 @@ export const NEW_TRIP_REDIRECT_ROUTES: Routes = [
   { path: 'viajes/nuevo', pathMatch: 'full', redirectTo: '/viajes(modal:nuevo-viaje)' },
 ];
 
-/** «Integrantes» del Planificador (`viajes/:tripId/planificador/integrantes`, TV1-029, P11). */
+/**
+ * «Integrantes» y «Grupos» del Planificador (`viajes/:tripId/planificador/integrantes` y `/grupos`,
+ * TV1-029, P11 y P12).
+ */
 export const TRIP_PLANNER_ROUTES: Routes = [
   {
     path: 'integrantes',
     title: 'Integrantes · Traveler',
     loadComponent: () => import('./presentation/members/members.page').then((m) => m.MembersPage),
+  },
+  {
+    path: 'grupos',
+    title: 'Grupos · Traveler',
+    loadComponent: () => import('./presentation/groups/groups.page').then((m) => m.GroupsPage),
   },
 ];

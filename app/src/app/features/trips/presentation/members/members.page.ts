@@ -11,7 +11,6 @@ import {
   lucideTrash2,
   lucideUserMinus,
 } from '@ng-icons/lucide';
-import { map } from 'rxjs';
 import { ZardButtonComponent } from '@/shared/components/button';
 import type { TripId } from '@/shared/kernel/domain/ids';
 import { ConfirmDialogComponent } from '@/shared/ui/confirm-dialog.component';
@@ -20,15 +19,8 @@ import { initials, PERSONAL_DATA_NOTICE, ROLE_LABELS, STATUS_LABELS } from './me
 import { MemberFieldsDialogComponent } from './member-fields-dialog.component';
 import { MemberFormDialogComponent } from './member-form-dialog.component';
 import { MembersStore } from './members.store';
-
-/** Busca `:tripId` en la ruta o en sus antecesoras (la página cuelga de `viajes/:tripId/planificador`). */
-function tripIdFrom(route: ActivatedRoute) {
-  return route.paramMap.pipe(
-    map(
-      () => route.pathFromRoot.map((r) => r.snapshot.paramMap.get('tripId')).find(Boolean) ?? null,
-    ),
-  );
-}
+import { tripIdFrom } from '../trip-route-param';
+import { describeSpan, travelerSpan } from '../../domain/traveler-span';
 
 /**
  * Integrantes del viaje (TV1-029, P11, legacy `#panel-members`, l. 2572): alta, edición, confirmado o
@@ -97,6 +89,16 @@ export class MembersPage {
     return status === 'confirmed'
       ? 'border-emerald-500 text-emerald-700 dark:text-emerald-300'
       : 'border-amber-500 text-amber-700 dark:text-amber-300';
+  }
+
+  /**
+   * Resumen del recorrido (legacy `renderMemberRouteLine`, l. 13862): «Madrid → 1 parada → Roma»,
+   * «Ruta completa» o «2 de 4 paradas» y los avisos si una parada ya no está en la ruta (RN-18).
+   */
+  protected routeOf(member: Member): { route: string; tag: string; warnings: readonly string[] } {
+    const stops = this.store.stops();
+    const span = travelerSpan(member, this.store.origins(), stops);
+    return { ...describeSpan(span, stops), warnings: span.warnings };
   }
 
   /** Dónde vive (legacy: chip de la casa o «Sin origen»). */

@@ -121,6 +121,18 @@
                 </dl>
               }
 
+              @let route = routeOf(member);
+              @if (route.route && !inactive) {
+                <div class="flex flex-col gap-1 border-t pt-2 text-xs" data-testid="member-route">
+                  <p>
+                    <span class="sr-only">Recorrido: </span>{{ route.route }}
+                    <span class="text-muted-foreground"> · {{ route.tag }}</span>
+                  </p>
+                  @for (warning of route.warnings; track warning) {
+                    <p class="text-amber-700 dark:text-amber-300">{{ warning }}</p>
+                  }
+                </div>
+              }
               <p class="text-xs" data-testid="member-home">
                 @if (home(member); as home) {
                   <span class="rounded-full border px-2 py-0.5">Vive en {{ home }}</span>
