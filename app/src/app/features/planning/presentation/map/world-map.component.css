@@ -35,6 +35,42 @@
   filter: brightness(1.15);
 }
 
+/* Pines de las paradas (legacy `city-pin-group`, l. 6455; marca: ui/mapa/marcador-parada.svg). */
+.tr-world-map .tr-map-stop {
+  cursor: default;
+}
+
+.tr-world-map .tr-map-stop-halo {
+  fill-opacity: 0.3;
+}
+
+.tr-world-map .tr-map-stop-ring {
+  display: none;
+  fill: none;
+  stroke: var(--tr-map-label-fill);
+  stroke-width: 1;
+  stroke-dasharray: 2 1.5;
+}
+
+.tr-world-map .tr-map-stop.is-repeated .tr-map-stop-ring {
+  display: inline;
+}
+
+.tr-world-map .tr-map-stop-core {
+  stroke: var(--tr-map-label-stroke);
+  stroke-width: 1.2;
+}
+
+.tr-world-map .tr-map-stop-label {
+  fill: var(--tr-map-label-fill);
+  stroke: var(--tr-map-label-stroke);
+  stroke-width: 2.5px;
+  paint-order: stroke;
+  font-size: 10px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
 /* Tooltip encima del puntero (legacy `#map-tooltip`); el punto gris es «sin seleccionar». */
 .tr-world-map .tr-map-tooltip {
   transform: translate(-50%, calc(-100% - 12px));

@@ -29,6 +29,7 @@ import {
   type CountryTooltip,
   type MapCountry,
   type MapProjection,
+  type MapStop,
   type MapViewport,
 } from './map-view-model';
 import { WORLD_ATLAS_LOADER } from './world-atlas';
@@ -78,6 +79,8 @@ const ZOOM_EPSILON = 1e-3;
 export class WorldMapComponent {
   /** Clave del país → color (países pintados del plan). */
   readonly paintedCountries = input<ReadonlyMap<string, string>>(new Map());
+  /** Pines de las paradas de la ruta en edición (TV1-027). */
+  readonly stops = input<readonly MapStop[]>([]);
   /** Texto del tooltip de cada país (TV1-027). Se vuelve a pedir al repintar, así refleja el cambio. */
   readonly describeCountry = input<CountryDescriber>(ATLAS_NAME);
   readonly countryClicked = output<MapCountry>();
@@ -90,13 +93,18 @@ export class WorldMapComponent {
   protected readonly canZoomIn = computed(
     () => this.status() === 'ready' && this.viewport().zoom < MAP_ZOOM_MAX - ZOOM_EPSILON,
   );
-  private readonly hover = signal<CountryHover | null>(null);
+  private readonly hover = signal<(CountryHover & { target: 'country' | 'stop' }) | null>(null);
   private readonly names = signal<ReadonlyMap<string, string>>(new Map());
   /** Tooltip del país bajo el puntero y su posición (legacy `#map-tooltip`, l. 2977). */
   protected readonly tooltip = computed<(CountryTooltip & { x: number; y: number }) | null>(() => {
     const hover = this.hover();
-    const nameEn = hover ? this.names().get(hover.key) : undefined;
-    if (!hover || nameEn === undefined) return null;
+    if (!hover) return null;
+    if (hover.target === 'stop') {
+      const stop = this.stops().find((s) => s.id === hover.key);
+      return stop ? { ...stop.tooltip, x: hover.x, y: hover.y } : null;
+    }
+    const nameEn = this.names().get(hover.key);
+    if (nameEn === undefined) return null;
     this.paintedCountries(); // depende de los países pintados: el tooltip cambia al pintar
     return { ...this.describeCountry()({ key: hover.key, nameEn }), x: hover.x, y: hover.y };
   });
@@ -118,7 +126,11 @@ export class WorldMapComponent {
   constructor() {
     afterNextRender(() => void this.load());
     effect(() => {
-      const model = { projection: this.projection(), paintedCountries: this.paintedCountries() };
+      const model = {
+        projection: this.projection(),
+        paintedCountries: this.paintedCountries(),
+        stops: this.stops(),
+      };
       if (this.status() === 'ready') this.renderer?.render(model);
     });
     inject(DestroyRef).onDestroy(() => this.teardown());
@@ -157,7 +169,8 @@ export class WorldMapComponent {
           const nameEn = names.get(key);
           if (nameEn !== undefined) this.countryClicked.emit({ key, nameEn });
         },
-        countryHovered: (hover) => this.hover.set(hover),
+        countryHovered: (hover) => this.hover.set(hover && { ...hover, target: 'country' }),
+        stopHovered: (hover) => this.hover.set(hover && { ...hover, target: 'stop' }),
         viewportChanged: (viewport) => this.viewport.set(viewport),
       });
       this.renderer = renderer;
