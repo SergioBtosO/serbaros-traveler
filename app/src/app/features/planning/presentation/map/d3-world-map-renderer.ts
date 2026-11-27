@@ -163,16 +163,25 @@ export class D3WorldMapRenderer implements WorldMapRenderer {
     else this.svg.call(this.zoom.scaleBy, factor);
   }
 
+  /**
+   * Vuelve a zoom 1 y endereza el globo. Con animación, el giro vuelve a [0, 0] al mismo ritmo que el
+   * zoom: la interpolación se registra antes que la del zoom, así cada fotograma ya lleva su giro.
+   */
   resetView(): void {
     if (!this.svg || !this.zoom || this.destroyed) return;
-    this.rotation = [0, 0];
-    this.refresh();
-    if (this.animationMs > 0)
-      this.svg
-        .transition()
-        .duration(this.animationMs * (5 / 3))
-        .call(this.zoom.transform, zoomIdentity);
-    else this.svg.call(this.zoom.transform, zoomIdentity);
+    if (this.animationMs <= 0) {
+      this.rotation = [0, 0];
+      this.svg.call(this.zoom.transform, zoomIdentity);
+      return;
+    }
+    const [lambda, phi] = this.rotation;
+    this.svg
+      .transition()
+      .duration(this.animationMs * (5 / 3))
+      .tween('rotation', () => (t: number) => {
+        this.rotation = [lambda * (1 - t), phi * (1 - t)];
+      })
+      .call(this.zoom.transform, zoomIdentity);
   }
 
   destroy(): void {
@@ -212,7 +221,8 @@ export class D3WorldMapRenderer implements WorldMapRenderer {
       ];
     }
     this.transform = next;
-    this.refresh();
+    // En las planas basta con la transformación de las capas: los trazados no cambian (S04, m1).
+    this.refresh(this.projectionName === 'orthographic');
   }
 
   /** Proyección, escala base y centro según el tamaño (legacy `setupProjection`, l. 6133). */
@@ -234,14 +244,16 @@ export class D3WorldMapRenderer implements WorldMapRenderer {
     projection.scale(this.baseScale);
     this.projection = projection;
     this.path = geoPath(projection);
-    this.refresh();
+    this.refresh(true);
   }
 
   /**
    * Aplica la transformación del zoom. En las proyecciones planas se traslada y escala el dibujo; en
    * el globo se cambian la escala y la rotación de la proyección y se recalculan los trazados.
+   * `redrawPaths` recalcula los `d`: hace falta al cambiar de proyección o de tamaño y en cada paso
+   * del globo, pero no al hacer zoom o desplazar las planas (177 países por fotograma, S04 m1).
    */
-  private refresh(): void {
+  private refresh(redrawPaths: boolean): void {
     if (!this.svg) return;
     if (this.projectionName === 'orthographic') {
       this.projection.scale(this.baseScale * this.transform.k).rotate(this.rotation);
@@ -250,6 +262,7 @@ export class D3WorldMapRenderer implements WorldMapRenderer {
       const transform = this.transform.toString();
       for (const layer of this.layers) layer.attr('transform', transform);
     }
+    if (!redrawPaths) return;
     for (const layer of this.layers)
       layer
         .selectAll<SVGPathElement, GeoPermissibleObjects>('path')

@@ -55,4 +55,46 @@ describe('D3WorldMapRenderer', () => {
     expect(svg.querySelector('.tr-map-countries')?.hasAttribute('transform')).toBe(false);
     renderer.destroy();
   });
+
+  it('m1 (S04): el zoom de las proyecciones planas no recalcula los trazados', () => {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    const renderer = new D3WorldMapRenderer({ animationMs: 0 });
+    renderer.mount(svg, countries(), noCallbacks);
+    renderer.resize(800, 450);
+    const path = svg.querySelector('[data-country]')!;
+    const setAttribute = vi.spyOn(path, 'setAttribute');
+    renderer.zoomBy(2);
+    renderer.resetView();
+    expect(setAttribute).not.toHaveBeenCalledWith('d', expect.anything());
+    renderer.render({ projection: 'mercator', paintedCountries: new Map() });
+    expect(setAttribute).toHaveBeenCalledWith('d', expect.anything());
+    renderer.destroy();
+  });
+
+  it('m2 (S04): con animación, restablecer endereza el globo poco a poco y no de golpe', async () => {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    document.body.append(svg);
+    const viewports: (readonly [number, number])[] = [];
+    const renderer = new D3WorldMapRenderer({ animationMs: 30 });
+    renderer.mount(svg, countries(), {
+      ...noCallbacks,
+      viewportChanged: (v) => viewports.push(v.rotation),
+    });
+    renderer.resize(800, 450);
+    renderer.render({ projection: 'orthographic', paintedCountries: new Map() });
+    // Giro de partida sin arrastre real: el mismo estado que deja un arrastre del globo.
+    (renderer as unknown as { rotation: [number, number] }).rotation = [40, 20];
+    const country = svg.querySelector('[data-country]')!;
+    renderer.zoomBy(1); // aplica el giro al dibujo
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const rotated = country.getAttribute('d');
+
+    renderer.resetView();
+    expect(country.getAttribute('d')).toBe(rotated);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(viewports.at(-1)).toEqual([0, 0]);
+    expect(country.getAttribute('d')).not.toBe(rotated);
+    renderer.destroy();
+    svg.remove();
+  });
 });
