@@ -20,6 +20,7 @@ import {
 } from './application/route.use-cases';
 import { SearchPlacesQuery } from './application/search-places.query';
 import { ToggleCountry } from './application/toggle-country.use-case';
+import { UpdateRouteStyle } from './application/update-route-style.use-case';
 import { PlanTripReader } from './application/plan-trip-reader';
 import { TripPlanRepository } from './application/trip-plan-repository';
 import {
@@ -97,6 +98,11 @@ export function providePlanningFeature(): EnvironmentProviders {
     {
       provide: SetAgendaRoute,
       useFactory: (e: PlanEditor) => new SetAgendaRoute(e),
+      deps: [PlanEditor],
+    },
+    {
+      provide: UpdateRouteStyle,
+      useFactory: (e: PlanEditor) => new UpdateRouteStyle(e),
       deps: [PlanEditor],
     },
     { provide: DeleteRoute, useFactory: (e: PlanEditor) => new DeleteRoute(e), deps: [PlanEditor] },
