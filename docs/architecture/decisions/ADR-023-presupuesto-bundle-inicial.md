@@ -51,5 +51,9 @@ Diferir `import('dexie')` dentro de `shared/infrastructure/db/` reduciría el ch
 - `ng build`: bundle inicial de **507,10 kB** raw (**127,25 kB** transferidos). Los 0,8 kB extra son clases nuevas de Tailwind en la hoja de estilos.
 - `planner-page`: **109,17 kB** raw (**33,91 kB** transferidos). Sube 16 kB por la tabla de nombres de país en español, el pincel y la lista de países. Sigue diferido.
 
+## Medición con las paradas del Planificador (S04, TV1-027, 27-nov-2026)
+- `ng build`: bundle inicial de **507,70 kB** raw (**127,33 kB** transferidos), +0,6 kB de clases de Tailwind.
+- `planner-page`: **126,99 kB** raw (**38,23 kB** transferidos). Sube 18 kB por las 91 ciudades de la lista rápida, el geocodificador y el panel de paradas. Sigue diferido.
+
 ## Requiere aprobación del PO
 **Sí.** Aprobado el 25-nov-2026 (`D-28`).

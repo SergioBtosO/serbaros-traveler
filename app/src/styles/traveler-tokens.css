@@ -54,6 +54,8 @@
   --tr-map-land: #efece6;
   --tr-map-land-stroke: #d6d1c7;
   --tr-map-selected-stroke: #ffffff;
+  --tr-map-label-fill: #0f172a;
+  --tr-map-label-stroke: #ffffff;
 }
 
 :root[data-theme='obsidian'],
@@ -98,6 +100,8 @@
   --tr-map-land: #18181d;
   --tr-map-land-stroke: #27272f;
   --tr-map-selected-stroke: #09090b;
+  --tr-map-label-fill: #fafafa;
+  --tr-map-label-stroke: #09090b;
 }
 
 @layer base {

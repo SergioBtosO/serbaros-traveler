@@ -17,6 +17,13 @@ El legacy llama a `nominatim.openstreetmap.org/search` con `fetch` directo: sin 
 - El dominio nunca llama a `Geocoder`. Lo hace el caso de uso `SearchPlacesQuery`.
 - Las condiciones de uso de Nominatim se verifican contra la política oficial vigente en S00 (TV1-006).
 
+## Implementación (S04, TV1-027)
+- `Geocoder.search(query, scope)` con `scope` `popular` (al escribir, sin red) o `world` (al pulsar «Buscar» o Enter). `SearchPlacesQuery` limpia y recorta la consulta a 120 caracteres y traduce el fallo a `GEOCODER_UNAVAILABLE`. El país del atlas lo resuelve la presentación del mapa (`locateCountry`): por nombre y, si no coincide, por geometría (`geoContains`, legacy `findCountryForCity`).
+- `NominatimGeocoder`: cola de una petición por segundo por pestaña, `AbortController` con tiempo máximo de 10 s, comprobación de `ok` y de que la respuesta es una lista, `accept-language=es`, `limit=6`, `credentials: 'omit'` y caché en memoria de las últimas 50 consultas normalizadas.
+- El buscador muestra la atribución «© colaboradores de OpenStreetMap» con los resultados del mundo y avisa de que la búsqueda se envía a OpenStreetMap. Los nombres se pintan con interpolación de Angular, nunca con `innerHTML`.
+- Los E2E interceptan `nominatim.openstreetmap.org` con `page.route`: no dependen de la red ni mandan tráfico a OSMF.
+- **Pendiente:** la caché en IndexedDB con TTL (necesita una tabla nueva y su migración de esquema), la atribución sobre el mapa cuando haya capas de OSM y el interruptor para desactivar Nominatim sin release (`/config/features.json`, S07).
+
 ## Alternativas
 1. Proxy propio: queda para V2 como adaptador nuevo.
 2. Proveedor comercial: coste y claves en el cliente.

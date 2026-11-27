@@ -1,0 +1,211 @@
+<section aria-labelledby="route-stops-title" class="flex min-h-0 flex-col gap-3">
+  <div class="flex items-baseline justify-between gap-2">
+    <h3 id="route-stops-title" class="text-sm font-semibold">Paradas</h3>
+    <p class="text-muted-foreground text-xs" data-testid="stops-count">
+      {{ store.stops().length }} {{ store.stops().length === 1 ? 'parada' : 'paradas' }}
+    </p>
+  </div>
+
+  <form class="flex gap-2" role="search" (submit)="searchWorld($event)">
+    <label for="city-search" class="sr-only">Buscar ciudad</label>
+    <div class="relative min-w-0 flex-1">
+      <input
+        z-input
+        id="city-search"
+        type="search"
+        placeholder="Buscar ciudad"
+        autocomplete="off"
+        class="w-full"
+        [attr.maxlength]="queryMax"
+        [value]="query()"
+        (input)="onInput($any($event.target).value)"
+      />
+    </div>
+    @if (query()) {
+      <button
+        z-button
+        type="button"
+        zType="ghost"
+        zSize="icon"
+        class="size-9 md:size-8"
+        aria-label="Borrar búsqueda"
+        (click)="clear()"
+      >
+        <ng-icon name="lucideX" aria-hidden="true" />
+      </button>
+    }
+    <button z-button type="submit" zType="outline" class="min-h-9 md:min-h-8">
+      <ng-icon name="lucideSearch" aria-hidden="true" /> Buscar
+    </button>
+  </form>
+
+  <p class="text-muted-foreground text-[11px]">
+    Al escribir se sugieren ciudades de una lista del dispositivo. «Buscar» envía el texto a
+    OpenStreetMap (Nominatim) para buscar en todo el mundo.
+  </p>
+
+  <label class="text-muted-foreground flex items-center gap-2 text-xs">
+    <input
+      type="checkbox"
+      class="accent-primary size-4"
+      [checked]="store.autoPaint()"
+      (change)="store.autoPaint.set($any($event.target).checked)"
+    />
+    Pintar el país al añadir
+  </label>
+
+  @let search = store.search();
+  @if (search.status !== 'idle') {
+    <div class="rounded-lg border p-1" data-testid="city-results" aria-live="polite">
+      @switch (search.status) {
+        @case ('loading') {
+          <p class="text-muted-foreground p-2 text-center text-xs">Buscando «{{ query() }}»…</p>
+        }
+        @case ('error') {
+          <p class="text-destructive p-2 text-center text-xs">
+            No se pudo conectar con el buscador. Prueba con las ciudades sugeridas.
+          </p>
+        }
+        @default {
+          @if (search.results.length) {
+            <ul class="flex flex-col">
+              @for (place of search.results; track $index) {
+                @let times = inRoute(place);
+                <li>
+                  <button
+                    type="button"
+                    class="hover:bg-muted focus-visible:ring-ring/50 flex min-h-10 w-full items-center gap-2 rounded-md px-2 text-start text-sm outline-none focus-visible:ring-3 md:min-h-8"
+                    (click)="add(place)"
+                  >
+                    <span class="min-w-0 flex-1 truncate">
+                      <span class="font-medium">{{ place.name }}</span>
+                      @if (place.countryNameEs) {
+                        <span class="text-muted-foreground text-xs">
+                          ({{ place.countryNameEs }})</span
+                        >
+                      }
+                      @if (times > 0) {
+                        <span class="text-xs text-sky-600 dark:text-sky-400">
+                          • En ruta ({{ times }})</span
+                        >
+                      }
+                    </span>
+                    <span class="text-xs font-medium">{{
+                      times > 0 ? 'Repetir' : '+ Añadir'
+                    }}</span>
+                  </button>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="text-muted-foreground p-2 text-center text-xs">
+              @if (search.scope === 'world') {
+                No se encontraron resultados en OpenStreetMap.
+              } @else {
+                No está en la lista rápida. Pulsa «Buscar» para buscar en todo el mundo.
+              }
+            </p>
+          }
+          @if (search.scope === 'world') {
+            <p class="text-muted-foreground px-2 pt-1 text-[11px]">
+              Datos de
+              <a
+                href="https://www.openstreetmap.org/copyright"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="underline"
+                >© colaboradores de OpenStreetMap</a
+              >
+            </p>
+          }
+        }
+      }
+    </div>
+  }
+
+  @if (store.stops().length) {
+    <ol class="-mx-1 flex min-h-0 flex-col gap-1 overflow-y-auto px-1" data-testid="stop-list">
+      @for (stop of store.stops(); track stop.id; let i = $index, first = $first, last = $last) {
+        <li
+          class="flex items-center gap-2 rounded-md border px-2 py-1.5"
+          [attr.data-stop-id]="stop.id"
+        >
+          <span
+            class="flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white"
+            [style.background-color]="stop.paint.color"
+            aria-hidden="true"
+            >{{ i + 1 }}</span
+          >
+          <div class="min-w-0 flex-1">
+            <p class="truncate text-sm font-medium">
+              <span class="sr-only">Parada {{ i + 1 }}: </span>{{ stop.place.name }}
+              @if (visit(i) > 1) {
+                <span class="text-muted-foreground text-xs">
+                  <ng-icon name="lucideRepeat" aria-hidden="true" /> {{ visit(i) }}.ª vez</span
+                >
+              }
+            </p>
+            <p class="text-muted-foreground truncate text-xs">
+              {{ first ? 'Destino' : stop.place.countryNameEs }}
+              @if (first && stop.place.countryNameEs) {
+                · {{ stop.place.countryNameEs }}
+              }
+            </p>
+          </div>
+          <label class="text-muted-foreground flex items-center gap-1 text-xs">
+            <input
+              type="number"
+              min="0"
+              step="1"
+              inputmode="numeric"
+              class="border-input bg-background w-12 rounded-md border px-1 py-0.5 text-end text-sm"
+              [attr.aria-label]="'Noches en ' + stop.place.name"
+              [value]="stop.nights"
+              (change)="setNights(stop, $any($event.target).value)"
+            />
+            noches
+          </label>
+          <div class="flex">
+            <button
+              z-button
+              type="button"
+              zType="ghost"
+              zSize="icon"
+              class="size-9 md:size-7"
+              [attr.aria-label]="'Subir ' + stop.place.name"
+              [zDisabled]="first"
+              (click)="store.moveStop(stop, -1)"
+            >
+              <ng-icon name="lucideArrowUp" aria-hidden="true" />
+            </button>
+            <button
+              z-button
+              type="button"
+              zType="ghost"
+              zSize="icon"
+              class="size-9 md:size-7"
+              [attr.aria-label]="'Bajar ' + stop.place.name"
+              [zDisabled]="last"
+              (click)="store.moveStop(stop, 1)"
+            >
+              <ng-icon name="lucideArrowDown" aria-hidden="true" />
+            </button>
+            <button
+              z-button
+              type="button"
+              zType="ghost"
+              zSize="icon"
+              class="size-9 md:size-7"
+              [attr.aria-label]="'Quitar ' + stop.place.name"
+              (click)="store.removeStop(stop)"
+            >
+              <ng-icon name="lucideTrash2" aria-hidden="true" />
+            </button>
+          </div>
+        </li>
+      }
+    </ol>
+  } @else {
+    <p class="text-muted-foreground py-6 text-center text-sm">No has añadido ciudades todavía.</p>
+  }
+</section>

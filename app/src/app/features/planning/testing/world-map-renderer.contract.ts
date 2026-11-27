@@ -1,5 +1,10 @@
 import type { CountryShape } from '../presentation/map/world-atlas';
-import type { CountryHover, MapViewModel, MapViewport } from '../presentation/map/map-view-model';
+import type {
+  CountryHover,
+  MapStop,
+  MapViewModel,
+  MapViewport,
+} from '../presentation/map/map-view-model';
 import type { WorldMapCallbacks, WorldMapRenderer } from '../presentation/map/world-map-renderer';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -9,13 +14,36 @@ interface Harness {
   readonly svg: SVGSVGElement;
   readonly clicked: string[];
   readonly hovers: (CountryHover | null)[];
+  readonly stopHovers: (CountryHover | null)[];
   readonly viewports: MapViewport[];
   countryPath(key: string): SVGPathElement;
 }
 
+const tooltip = { title: 'Lugar', detail: 'Parada #1', color: '#10b981' };
+const PIN_A: MapStop = {
+  id: '0.000_0.000',
+  lat: 0,
+  lon: 0,
+  color: '#10b981',
+  label: 'Origen',
+  repeated: false,
+  tooltip,
+};
+const PIN_B: MapStop = {
+  ...PIN_A,
+  id: '10.000_10.000',
+  lat: 10,
+  lon: 10,
+  label: 'B (2,3)',
+  repeated: true,
+};
+/** Antípoda de PIN_A: en el globo sin girar queda detrás. */
+const PIN_FAR: MapStop = { ...PIN_A, id: '0.000_180.000', lon: 180, label: 'Lejos' };
+
 const model = (patch: Partial<MapViewModel> = {}): MapViewModel => ({
   projection: 'naturalEarth',
   paintedCountries: new Map(),
+  stops: [],
   ...patch,
 });
 
@@ -36,10 +64,12 @@ export function worldMapRendererContract(
       document.body.append(svg);
       const clicked: string[] = [];
       const hovers: (CountryHover | null)[] = [];
+      const stopHovers: (CountryHover | null)[] = [];
       const viewports: MapViewport[] = [];
       const callbacks: WorldMapCallbacks = {
         countryClicked: (key) => clicked.push(key),
         countryHovered: (hover) => hovers.push(hover),
+        stopHovered: (hover) => stopHovers.push(hover),
         viewportChanged: (viewport) => viewports.push(viewport),
       };
       const renderer = create();
@@ -51,6 +81,7 @@ export function worldMapRendererContract(
         svg,
         clicked,
         hovers,
+        stopHovers,
         viewports,
         countryPath: (key) => {
           const path = svg.querySelector<SVGPathElement>(`[data-country="${key}"]`);
@@ -106,6 +137,37 @@ export function worldMapRendererContract(
       expect(typeof harness.hovers.at(-1)?.x).toBe('number');
       pointer('pointerleave', 'mouse');
       expect(harness.hovers.at(-1)).toBeNull();
+    });
+
+    it('dibuja un pin por parada, con anillo si se repite, y los quita al vaciar la ruta', () => {
+      const pins = () => harness.svg.querySelectorAll('[data-stop]');
+      harness.renderer.render(model({ stops: [PIN_A, PIN_B] }));
+      expect(pins()).toHaveLength(2);
+      expect(harness.svg.querySelector(`[data-stop="${PIN_B.id}"]`)?.classList).toContain(
+        'is-repeated',
+      );
+      expect(harness.svg.querySelector(`[data-stop="${PIN_A.id}"]`)?.textContent).toContain(
+        PIN_A.label,
+      );
+      harness.renderer.render(model({ stops: [] }));
+      expect(pins()).toHaveLength(0);
+    });
+
+    it('con ratón emite el pin bajo el puntero y `null` al salir', () => {
+      harness.renderer.render(model({ stops: [PIN_A] }));
+      const pin = harness.svg.querySelector(`[data-stop="${PIN_A.id}"]`)!;
+      pin.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 5, clientY: 5 }));
+      expect(harness.stopHovers.at(-1)?.key).toBe(PIN_A.id);
+      pin.dispatchEvent(new MouseEvent('pointerleave', { bubbles: true }));
+      expect(harness.stopHovers.at(-1)).toBeNull();
+    });
+
+    it('en el globo oculta los pines del otro lado', () => {
+      harness.renderer.render(model({ projection: 'orthographic', stops: [PIN_A, PIN_FAR] }));
+      const display = (id: string) =>
+        harness.svg.querySelector(`[data-stop="${id}"]`)?.getAttribute('display');
+      expect(display(PIN_A.id)).toBeNull();
+      expect(display(PIN_FAR.id)).toBe('none');
     });
 
     it('acerca y aleja dentro de los límites de 1 a 18', () => {

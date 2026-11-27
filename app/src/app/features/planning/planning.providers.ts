@@ -1,6 +1,15 @@
 import { type EnvironmentProviders, makeEnvironmentProviders } from '@angular/core';
 import { Clock } from '@/shared/kernel/application/clock';
 import { IdGenerator } from '@/shared/kernel/application/id-generator';
+import { Geocoder } from './application/geocoder';
+import { PlanEditor } from './application/plan-editor';
+import {
+  AddRouteStop,
+  MoveRouteStop,
+  RemoveRouteStop,
+  SetStopNights,
+} from './application/route-stop.use-cases';
+import { SearchPlacesQuery } from './application/search-places.query';
 import { ToggleCountry } from './application/toggle-country.use-case';
 import { PlanTripReader } from './application/plan-trip-reader';
 import { TripPlanRepository } from './application/trip-plan-repository';
@@ -12,6 +21,7 @@ import {
   RemoveTripPlan,
 } from './application/trip-plan.use-cases';
 import { TripsPlanTripReader } from './infrastructure/acl/trips-plan-trip-reader';
+import { CompositeGeocoder } from './infrastructure/geocoding/composite-geocoder';
 import { DexieTripPlanRepository } from './infrastructure/dexie/dexie-trip-plan-repository';
 
 /**
@@ -22,11 +32,42 @@ export function providePlanningFeature(): EnvironmentProviders {
   return makeEnvironmentProviders([
     { provide: TripPlanRepository, useClass: DexieTripPlanRepository },
     { provide: PlanTripReader, useClass: TripsPlanTripReader },
+    { provide: Geocoder, useClass: CompositeGeocoder },
+    {
+      provide: PlanEditor,
+      useFactory: (r: TripPlanRepository, t: PlanTripReader, ids: IdGenerator, clock: Clock) =>
+        new PlanEditor(r, t, ids, clock),
+      deps: [TripPlanRepository, PlanTripReader, IdGenerator, Clock],
+    },
     {
       provide: ToggleCountry,
-      useFactory: (r: TripPlanRepository, t: PlanTripReader, ids: IdGenerator, clock: Clock) =>
-        new ToggleCountry(r, t, ids, clock),
-      deps: [TripPlanRepository, PlanTripReader, IdGenerator, Clock],
+      useFactory: (e: PlanEditor) => new ToggleCountry(e),
+      deps: [PlanEditor],
+    },
+    {
+      provide: AddRouteStop,
+      useFactory: (e: PlanEditor, ids: IdGenerator) => new AddRouteStop(e, ids),
+      deps: [PlanEditor, IdGenerator],
+    },
+    {
+      provide: RemoveRouteStop,
+      useFactory: (e: PlanEditor) => new RemoveRouteStop(e),
+      deps: [PlanEditor],
+    },
+    {
+      provide: MoveRouteStop,
+      useFactory: (e: PlanEditor) => new MoveRouteStop(e),
+      deps: [PlanEditor],
+    },
+    {
+      provide: SetStopNights,
+      useFactory: (e: PlanEditor) => new SetStopNights(e),
+      deps: [PlanEditor],
+    },
+    {
+      provide: SearchPlacesQuery,
+      useFactory: (g: Geocoder) => new SearchPlacesQuery(g),
+      deps: [Geocoder],
     },
     {
       provide: RemoveTripPlan,

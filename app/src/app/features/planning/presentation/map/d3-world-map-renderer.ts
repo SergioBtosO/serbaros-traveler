@@ -1,4 +1,5 @@
 import {
+  geoDistance,
   geoGraticule10,
   geoMercator,
   geoNaturalEarth1,
@@ -21,6 +22,7 @@ import {
   MAP_ZOOM_MAX,
   MAP_ZOOM_MIN,
   type MapProjection,
+  type MapStop,
   type MapViewModel,
 } from './map-view-model';
 import type { CountryShape } from './world-atlas';
@@ -33,11 +35,14 @@ export interface D3WorldMapRendererOptions {
 
 type Svg = Selection<SVGSVGElement, unknown, null, undefined>;
 type Layer = Selection<SVGGElement, unknown, null, undefined>;
+type StopPin = Selection<SVGGElement, MapStop, SVGGElement, unknown>;
 
 /** El globo no pasa de ±75° de latitud al girarlo (legacy l. 6109). */
 const GLOBE_LATITUDE_LIMIT = 75;
 /** Grados de giro del globo por píxel arrastrado, relativo a la escala (legacy `60 / scale`, l. 6105). */
 const GLOBE_DRAG_DEGREES = 60;
+/** Los pines crecen menos que el mapa al acercar (legacy `pinScale = 1 / k^0.65`, l. 6194). */
+const PIN_ZOOM_EXPONENT = 0.65;
 /** Margen en píxeles para que un toque con un leve movimiento cuente como clic en un país. */
 const CLICK_DISTANCE = 4;
 
@@ -66,6 +71,8 @@ export class D3WorldMapRenderer implements WorldMapRenderer {
   private svg: Svg | null = null;
   private layers: readonly Layer[] = [];
   private countries: Layer | null = null;
+  private stopsLayer: Layer | null = null;
+  private stops: readonly MapStop[] = [];
   private zoom: ZoomBehavior<SVGSVGElement, unknown> | null = null;
   private callbacks: WorldMapCallbacks | null = null;
   private destroyed = false;
@@ -100,6 +107,7 @@ export class D3WorldMapRenderer implements WorldMapRenderer {
     const countryLayer = layer('countries');
     this.layers = [sphere, graticule, countryLayer];
     this.countries = countryLayer;
+    this.stopsLayer = layer('stops');
 
     sphere.append('path').datum({ type: 'Sphere' } as GeoPermissibleObjects);
     graticule.append('path').datum(geoGraticule10());
@@ -144,6 +152,10 @@ export class D3WorldMapRenderer implements WorldMapRenderer {
     if (model.paintedCountries !== this.painted) {
       this.painted = model.paintedCountries;
       this.applyFills();
+    }
+    if (model.stops !== this.stops) {
+      this.stops = model.stops;
+      this.drawStops();
     }
   }
 
@@ -194,7 +206,9 @@ export class D3WorldMapRenderer implements WorldMapRenderer {
       svg.interrupt();
       svg.on('.zoom', null);
       this.countries?.selectAll('path').on('click pointerenter pointermove pointerleave', null);
+      this.stopsLayer?.selectAll('g').on('pointerenter pointermove pointerleave', null);
       for (const layer of this.layers) layer.remove();
+      this.stopsLayer?.remove();
       // d3-zoom guarda la transformación en el propio nodo.
       delete (svg.node() as { __zoom?: unknown } | null)?.__zoom;
     }
@@ -202,17 +216,68 @@ export class D3WorldMapRenderer implements WorldMapRenderer {
     this.zoom = null;
     this.layers = [];
     this.countries = null;
+    this.stopsLayer = null;
     this.callbacks = null;
   }
 
   /** Tooltip con ratón o lápiz (legacy `handleMouseEnter`/`handleMouseMove`, l. 7002). */
-  private hover(event: PointerEvent, key: string): void {
+  private hover(event: PointerEvent, key: string, target: 'country' | 'stop' = 'country'): void {
     if (!this.svg || event.pointerType === 'touch') return;
     const box = (this.svg.node() as SVGSVGElement).getBoundingClientRect();
-    this.callbacks?.countryHovered({
-      key,
-      x: event.clientX - box.left,
-      y: event.clientY - box.top,
+    const hover = { key, x: event.clientX - box.left, y: event.clientY - box.top };
+    if (target === 'stop') this.callbacks?.stopHovered(hover);
+    else this.callbacks?.countryHovered(hover);
+  }
+
+  /** Pines de las paradas (legacy `renderCitiesAndRoutes`, parte 2, l. 6427–6560). */
+  private drawStops(): void {
+    if (!this.stopsLayer) return;
+    this.stopsLayer
+      .selectAll<SVGGElement, MapStop>('g.tr-map-stop')
+      .data(this.stops, (d) => d.id)
+      .join((enter) => {
+        const pin = enter
+          .append('g')
+          .attr('class', 'tr-map-stop')
+          .on('pointerenter pointermove', (event: PointerEvent, d) =>
+            this.hover(event, d.id, 'stop'),
+          )
+          .on('pointerleave', () => this.callbacks?.stopHovered(null));
+        pin.append('circle').attr('class', 'tr-map-stop-halo').attr('r', 8);
+        pin.append('circle').attr('class', 'tr-map-stop-ring').attr('r', 6.2);
+        pin.append('circle').attr('class', 'tr-map-stop-core').attr('r', 4.5);
+        pin.append('text').attr('class', 'tr-map-stop-label').attr('x', 9).attr('y', 3.5);
+        return pin;
+      })
+      .attr('data-stop', (d) => d.id)
+      .classed('is-repeated', (d) => d.repeated)
+      .call((pin: StopPin) => {
+        pin.select('.tr-map-stop-halo').style('fill', (d) => d.color);
+        pin.select('.tr-map-stop-core').style('fill', (d) => d.color);
+        pin.select('.tr-map-stop-label').text((d) => d.label);
+      });
+    this.positionStops();
+  }
+
+  /**
+   * Coloca los pines. En las planas la capa ya lleva el zoom, así que cada pin se encoge para crecer
+   * menos que el mapa; en el globo se ocultan los que quedan detrás (legacy `isPointVisibleOnGlobe`,
+   * l. 6171).
+   */
+  private positionStops(): void {
+    if (!this.stopsLayer) return;
+    const globe = this.projectionName === 'orthographic';
+    const k = this.transform.k;
+    const pinScale = globe ? Math.pow(k, 1 - PIN_ZOOM_EXPONENT) : Math.pow(k, -PIN_ZOOM_EXPONENT);
+    const center: [number, number] = [-this.rotation[0], -this.rotation[1]];
+    this.stopsLayer.attr('transform', globe ? null : this.transform.toString());
+    this.stopsLayer.selectAll<SVGGElement, MapStop>('g.tr-map-stop').each((d, i, nodes) => {
+      const pin = select(nodes[i]);
+      const point = this.projection([d.lon, d.lat]);
+      const hidden = !point || (globe && geoDistance([d.lon, d.lat], center) > Math.PI / 2);
+      pin.attr('display', hidden ? 'none' : null);
+      if (point && !hidden)
+        pin.attr('transform', `translate(${point[0]},${point[1]}) scale(${pinScale})`);
     });
   }
 
@@ -275,6 +340,7 @@ export class D3WorldMapRenderer implements WorldMapRenderer {
       const transform = this.transform.toString();
       for (const layer of this.layers) layer.attr('transform', transform);
     }
+    this.positionStops();
     if (!redrawPaths) return;
     for (const layer of this.layers)
       layer

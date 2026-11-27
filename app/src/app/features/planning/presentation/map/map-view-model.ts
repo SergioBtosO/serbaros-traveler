@@ -15,14 +15,31 @@ export const MAP_ZOOM_MAX = 18;
 export const MAP_ZOOM_STEP = 1.5;
 
 /**
+ * Pin de un lugar de la ruta (legacy `city-pin-group`, l. 6455). Las paradas en la misma ciudad
+ * comparten pin: `repeated` dibuja el anillo de «visitada varias veces» (RN-26).
+ */
+export interface MapStop {
+  /** Clave estable del pin (el lugar redondeado), para que D3 reutilice el nodo. */
+  readonly id: string;
+  readonly lat: number;
+  readonly lon: number;
+  readonly color: string;
+  /** Texto junto al pin: el nombre y, si se repite, sus números de parada. */
+  readonly label: string;
+  readonly repeated: boolean;
+  readonly tooltip: CountryTooltip;
+}
+
+/**
  * Lo que el mapa tiene que pintar (ADR-004). Es inmutable y no conoce el motor.
- * TV1-025/026: proyección y países pintados. Las paradas, los orígenes y los tramos se añaden con
- * TV1-027 y TV1-028.
+ * TV1-025/026: proyección y países pintados. TV1-027: pines de las paradas. Los orígenes y los tramos
+ * se añaden con TV1-028.
  */
 export interface MapViewModel {
   readonly projection: MapProjection;
   /** Clave del país (`CountryKey`) → color hexadecimal ya validado por el dominio. */
   readonly paintedCountries: ReadonlyMap<string, string>;
+  readonly stops: readonly MapStop[];
 }
 
 /** Vista actual del mapa, para los controles (deshabilitar acercar o alejar en los límites). */
@@ -38,7 +55,10 @@ export interface MapCountry {
   readonly nameEn: string;
 }
 
-/** Puntero sobre un país, en píxeles relativos a la esquina del mapa (para colocar el tooltip). */
+/**
+ * Puntero sobre un país o un pin (`key` = clave del país o `id` del pin), en píxeles relativos a la
+ * esquina del mapa (para colocar el tooltip).
+ */
 export interface CountryHover {
   readonly key: string;
   readonly x: number;
