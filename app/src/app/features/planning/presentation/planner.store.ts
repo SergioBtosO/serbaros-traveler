@@ -324,6 +324,17 @@ export class PlannerStore {
     );
   }
 
+  /**
+   * «Limpiar todo el mapa» (M01) con el mapa ya vacío, sin países ni paradas en la ruta en edición:
+   * no hay nada que confirmar ni que guardar, solo se avisa (legacy, l. 11721).
+   */
+  readonly mapIsClean = computed(() => this.paintedCount() === 0 && this.stops().length === 0);
+
+  /** Aviso de «Limpiar todo el mapa» cuando no hay nada que limpiar. No escribe plan ni bitácora. */
+  announceMapClean(): void {
+    this.announcement.set('El mapa ya está limpio');
+  }
+
   /** «Limpiar todo el mapa» (M01): países y paradas de la ruta en edición. La confirma la pantalla. */
   clearMap(): Promise<void> {
     return this.run(

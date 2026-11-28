@@ -615,5 +615,10 @@ test('cierre de S04: icono del medio en la insignia, centrar al tocar un pin (P1
   await expect(worldMap(page).locator('.tr-map-country.is-painted')).toHaveCount(0);
   await page.reload();
   await expect(worldMap(page).locator('[data-stop]')).toHaveCount(0);
+
+  // M01: con el mapa ya vacío no hay nada que confirmar; solo avisa (legacy, l. 11721).
+  await page.getByTestId('clear-map').click();
+  await expect(status).toHaveText('El mapa ya está limpio');
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
   expect(problems).toEqual([]);
 });

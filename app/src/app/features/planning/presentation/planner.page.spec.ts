@@ -242,6 +242,16 @@ describe('PlannerPage · países (TV1-027)', () => {
     );
   });
 
+  it('M01: con el mapa ya vacío no abre la confirmación, avisa y no guarda nada', async () => {
+    const { el, settle, status, plans } = await setup(null);
+    el.querySelector<HTMLButtonElement>('[data-testid=clear-map]')!.click();
+    await settle();
+    expect(document.body.textContent).not.toContain('¿Limpiar todo el mapa?');
+    expect(document.querySelector('[data-testid=confirm-dialog-ok]')).toBeNull();
+    expect(status()).toBe('El mapa ya está limpio');
+    expect(await plans.get(planTripId(9))).toBeNull();
+  });
+
   it('pintar desde la lista o el mapa usa el pincel elegido, guarda y avisa', async () => {
     const { el, button, settle, status, showCountries, mapCallbacks, saved } = await setup(null);
     await showCountries();

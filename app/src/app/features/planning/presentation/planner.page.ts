@@ -56,6 +56,12 @@ export class PlannerPage {
     { initialValue: null },
   );
 
+  /** «Limpiar todo el mapa»: con el mapa vacío solo avisa; si no, pide confirmación (M01, D-21). */
+  protected askClearMap(): void {
+    if (this.store.mapIsClean()) this.store.announceMapClean();
+    else this.confirmClear.set(true);
+  }
+
   constructor() {
     effect(() => {
       const id = this.tripId();
