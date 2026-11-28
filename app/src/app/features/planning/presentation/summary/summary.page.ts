@@ -10,10 +10,17 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { ZardButtonComponent } from '@/shared/components/button';
+import { ConfirmDialogComponent } from '@/shared/ui/confirm-dialog.component';
+import type { ActivityCategory } from '@/shared/kernel/domain/activity';
 import type { TripTimeStatus } from '@/shared/kernel/domain/date-range';
 import type { TripId } from '@/shared/kernel/domain/ids';
 import { formatMoney } from '@/shared/kernel/domain/money-format';
 import type { LocalDate } from '@/shared/kernel/domain/time';
+import type { TripActivityLine } from '../../application/plan-trip-reader';
+import {
+  ClearSummaryActivity,
+  GetSummaryActivityQuery,
+} from '../../application/summary-activity.use-cases';
 import {
   GetTripReadinessQuery,
   type TripSummaryView,
@@ -106,6 +113,25 @@ export function definitionCards(view: TripSummaryView) {
   ];
 }
 
+/** Etiqueta de cada categoría de la bitácora (legacy `HISTORY_META`, l. 7670). */
+export const CATEGORY_LABELS: Readonly<Record<ActivityCategory, string>> = {
+  route: 'Rutas',
+  budget: 'Presupuesto',
+  member: 'Integrantes',
+  trip: 'Definición',
+  booking: 'Reservas',
+  agenda: 'Agenda',
+  balance: 'Balance',
+};
+
+/** «28/11 · 10:05», como `formatHistoryTimestamp` del legacy (l. 7695), en la hora local. */
+export function activityTime(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${two(d.getDate())}/${two(d.getMonth() + 1)} · ${two(d.getHours())}:${two(d.getMinutes())}`;
+}
+
 /** `:tripId` de la ruta o de sus antecesoras (`viajes/:tripId/planificador/resumen`). */
 function tripIdFrom(route: ActivatedRoute) {
   return route.paramMap.pipe(
@@ -122,12 +148,19 @@ function tripIdFrom(route: ActivatedRoute) {
  */
 @Component({
   selector: 'tr-summary-page',
-  imports: [RouterLink, ZardButtonComponent],
+  imports: [ConfirmDialogComponent, RouterLink, ZardButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './summary.page.html',
 })
 export class SummaryPage {
   private readonly query = inject(GetTripReadinessQuery);
+  private readonly getActivity = inject(GetSummaryActivityQuery);
+  private readonly clearActivity = inject(ClearSummaryActivity);
+  protected readonly activity = signal<readonly TripActivityLine[]>([]);
+  protected readonly confirmClear = signal(false);
+  protected readonly status = signal('');
+  protected readonly categoryLabels = CATEGORY_LABELS;
+  protected readonly activityTime = activityTime;
   protected readonly view = signal<TripSummaryView | null>(null);
   protected readonly loading = signal(true);
   protected readonly failed = signal(false);
@@ -159,14 +192,31 @@ export class SummaryPage {
   private async load(tripId: string): Promise<void> {
     this.requested = tripId;
     try {
-      const view = await this.query.execute(tripId as TripId);
+      const [view, activity] = await Promise.all([
+        this.query.execute(tripId as TripId),
+        this.getActivity.execute(tripId as TripId),
+      ]);
       if (this.requested !== tripId) return;
       this.view.set(view);
+      this.activity.set(activity);
       this.failed.set(false);
     } catch {
       if (this.requested === tripId) this.failed.set(true);
     } finally {
       if (this.requested === tripId) this.loading.set(false);
+    }
+  }
+
+  /** «Borrar historial», tras confirmar (D-21). */
+  protected async clearHistory(): Promise<void> {
+    const id = this.tripId();
+    if (!id) return;
+    try {
+      await this.clearActivity.execute(id as TripId);
+      this.activity.set([]);
+      this.status.set('Historial borrado');
+    } catch {
+      this.status.set('No se pudo borrar el historial');
     }
   }
 }

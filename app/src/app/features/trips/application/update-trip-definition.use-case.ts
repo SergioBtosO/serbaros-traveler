@@ -1,3 +1,4 @@
+import { ActivityLog, NoActivityLog } from '@/shared/kernel/application/activity-log';
 import type { Clock } from '@/shared/kernel/application/clock';
 import type { DomainError } from '@/shared/kernel/domain/domain-error';
 import { touch } from '@/shared/kernel/domain/entity-metadata';
@@ -5,7 +6,9 @@ import type { TripId } from '@/shared/kernel/domain/ids';
 import { err, ok, type Result } from '@/shared/kernel/domain/result';
 import { updateTripDefinition, type GoalConversion, type Trip } from '../domain/trip';
 import type { TripDefinitionInput } from '../domain/trip-definition';
+import { TRIP_ACTIVITY } from './activity-notes';
 import { writeError } from './save-guard';
+import { recordSafely } from './trip-editor';
 import { TRIP_ERRORS } from './trip-errors';
 import type { TripRepository } from './trip-repository';
 
@@ -29,6 +32,7 @@ export class UpdateTripDefinition {
   constructor(
     private readonly trips: TripRepository,
     private readonly clock: Clock,
+    private readonly activity: ActivityLog = new NoActivityLog(),
   ) {}
 
   async execute(
@@ -51,6 +55,7 @@ export class UpdateTripDefinition {
     } catch (cause) {
       return err(writeError(cause));
     }
+    await recordSafely(this.activity, trip.id, TRIP_ACTIVITY.definitionUpdated(trip));
     return ok({
       trip,
       baseCurrencyChanged: updated.value.baseCurrencyChanged,

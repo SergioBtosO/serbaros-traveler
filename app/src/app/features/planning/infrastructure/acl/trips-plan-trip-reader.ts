@@ -1,6 +1,8 @@
 import { Injectable, inject } from '@angular/core';
 import {
+  ClearTripActivity,
   confirmedMembers,
+  GetTripActivityQuery,
   GetTripQuery,
   headcountOf,
   registeredMembers,
@@ -9,6 +11,7 @@ import type { Currency } from '@/shared/kernel/domain/currency';
 import type { TripId } from '@/shared/kernel/domain/ids';
 import {
   PlanTripReader,
+  type TripActivityLine,
   type TripBudgetContext,
   type TripOverview,
 } from '../../application/plan-trip-reader';
@@ -20,6 +23,8 @@ import {
 @Injectable()
 export class TripsPlanTripReader extends PlanTripReader {
   private readonly getTrip = inject(GetTripQuery);
+  private readonly getActivity = inject(GetTripActivityQuery);
+  private readonly clearTripActivity = inject(ClearTripActivity);
 
   async baseCurrency(tripId: TripId): Promise<Currency | null> {
     return (await this.getTrip.execute(tripId))?.definition.baseCurrency ?? null;
@@ -48,5 +53,13 @@ export class TripsPlanTripReader extends PlanTripReader {
       confirmed: confirmedMembers(trip.members).length,
       registered: registeredMembers(trip.members).length,
     };
+  }
+
+  activity(tripId: TripId): Promise<readonly TripActivityLine[]> {
+    return this.getActivity.execute(tripId);
+  }
+
+  clearActivity(tripId: TripId): Promise<void> {
+    return this.clearTripActivity.execute(tripId);
   }
 }

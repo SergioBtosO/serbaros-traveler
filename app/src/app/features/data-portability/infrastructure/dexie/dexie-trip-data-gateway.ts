@@ -3,7 +3,9 @@ import { GetTripPlanQuery, ImportTripPlan } from '@/features/planning/public-api
 import { RestoreTravelerProfile } from '@/features/profile/public-api';
 import { DeleteTrip, ImportTrip, ListTripsQuery } from '@/features/trips/public-api';
 import { DataPortabilityDbTables } from '@/shared/infrastructure/db/data-portability-tables';
+import { ActivityLog } from '@/shared/kernel/application/activity-log';
 import { Clock } from '@/shared/kernel/application/clock';
+import { ACTIVITY_LIMIT } from '@/shared/kernel/domain/activity';
 import { TransactionRunner } from '@/shared/kernel/application/transaction-runner';
 import {
   TripDataGateway,
@@ -52,6 +54,7 @@ export class DexieTripDataGateway extends TripDataGateway {
   private readonly tx = inject(TransactionRunner);
   private readonly tables = inject(DataPortabilityDbTables);
   private readonly clock = inject(Clock);
+  private readonly activity = inject(ActivityLog);
   private readonly listTrips = inject(ListTripsQuery);
   private readonly importTrip = inject(ImportTrip);
   private readonly deleteTrip = inject(DeleteTrip);
@@ -73,9 +76,27 @@ export class DexieTripDataGateway extends TripDataGateway {
     for (const trip of trips) {
       const plan = await this.getPlan.execute(trip.id);
       const record = await this.tables.legacyPayloads.get(trip.id);
-      out.push(fromDomain(trip, plan, record ? fromPayloadRecord(record) : null));
+      const portable = fromDomain(trip, plan, record ? fromPayloadRecord(record) : null);
+      out.push(await this.withRecordedActivity(portable));
     }
     return out;
+  }
+
+  /**
+   * Suma al historial del respaldo las entradas de la bitácora escritas en V1 (RN-10), junto a las
+   * importadas, de la más reciente a la más antigua y como máximo 50. Al importar, todo el historial
+   * queda en el payload pendiente y se sigue viendo en el Resumen.
+   */
+  private async withRecordedActivity(trip: PortableTrip): Promise<PortableTrip> {
+    const own = await this.activity.recorded(trip.id);
+    if (own.length === 0) return trip;
+    const history = [
+      ...own.map((e) => ({ id: e.id, ts: e.at, category: e.category, message: e.text })),
+      ...trip.history,
+    ]
+      .sort((a, b) => (a.ts < b.ts ? 1 : a.ts > b.ts ? -1 : 0))
+      .slice(0, ACTIVITY_LIMIT);
+    return { ...trip, history };
   }
 
   async conform(trips: readonly PortableTrip[]): Promise<ConformedTrips> {

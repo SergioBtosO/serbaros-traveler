@@ -2,6 +2,7 @@ import type { Currency } from '@/shared/kernel/domain/currency';
 import type { TripId } from '@/shared/kernel/domain/ids';
 import {
   PlanTripReader,
+  type TripActivityLine,
   type TripBudgetContext,
   type TripOverview,
 } from '../application/plan-trip-reader';
@@ -29,5 +30,16 @@ export class StubPlanTripReader extends PlanTripReader {
 
   async overview(tripId: TripId): Promise<TripOverview | null> {
     return this.overviews.get(tripId) ?? null;
+  }
+
+  /** Bitácora en memoria de cada viaje; `clearActivity` la vacía. */
+  readonly lines = new Map<string, TripActivityLine[]>();
+
+  async activity(tripId: TripId): Promise<readonly TripActivityLine[]> {
+    return this.lines.get(tripId) ?? [];
+  }
+
+  async clearActivity(tripId: TripId): Promise<void> {
+    this.lines.delete(tripId);
   }
 }

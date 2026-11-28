@@ -1,15 +1,7 @@
 import { TRANSPORT_MODES, type TransportMode } from '@/shared/kernel/domain/transport-mode';
+import { TRANSPORT_LABELS } from '../domain/transport-labels';
 
-/** Nombre de cada medio (legacy `TRANSPORT_MODES`, l. 5454). */
-export const TRANSPORT_LABELS: Readonly<Record<TransportMode, string>> = {
-  plane: 'Avión',
-  train: 'Tren',
-  bus: 'Bus',
-  car: 'Auto',
-  moto: 'Moto',
-  walk: 'Caminando',
-  ship: 'Barco',
-};
+export { TRANSPORT_LABELS };
 
 /** Color de cada medio (legacy, l. 5454): las líneas «según transporte» y los iconos de tramo. */
 export const TRANSPORT_COLORS: Readonly<Record<TransportMode, string>> = {

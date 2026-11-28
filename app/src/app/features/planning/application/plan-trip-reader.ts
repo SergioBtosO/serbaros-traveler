@@ -1,6 +1,8 @@
+import type { ActivityCategory } from '@/shared/kernel/domain/activity';
 import type { Currency } from '@/shared/kernel/domain/currency';
 import type { DateRange } from '@/shared/kernel/domain/date-range';
 import type { TripId } from '@/shared/kernel/domain/ids';
+import type { Instant } from '@/shared/kernel/domain/time';
 import type { BudgetGoalTarget, BudgetHeadcount } from '../domain/budget-goal';
 
 /** Lo que el presupuesto necesita del viaje: personas efectivas (D-01) y meta (RN-06). */
@@ -21,6 +23,14 @@ export interface TripOverview {
   readonly registered: number;
 }
 
+/** Entrada de la bitácora del viaje para el Resumen (RN-10), ya con los nombres resueltos. */
+export interface TripActivityLine {
+  readonly id: string;
+  readonly at: Instant;
+  readonly category: ActivityCategory;
+  readonly text: string;
+}
+
 /**
  * Puerto de salida: lo que planning necesita del viaje (Trip Management) para crear su plan y para
  * su presupuesto. Lo implementa un ACL sobre `trips/public-api.ts` (DR-07). Devuelve `null` si el
@@ -30,4 +40,8 @@ export abstract class PlanTripReader {
   abstract baseCurrency(tripId: TripId): Promise<Currency | null>;
   abstract budgetContext(tripId: TripId): Promise<TripBudgetContext | null>;
   abstract overview(tripId: TripId): Promise<TripOverview | null>;
+  /** Bitácora del viaje (RN-10), de lo más reciente a lo más antiguo. */
+  abstract activity(tripId: TripId): Promise<readonly TripActivityLine[]>;
+  /** «Borrar historial» (D-21: la UI lo confirma antes). */
+  abstract clearActivity(tripId: TripId): Promise<void>;
 }

@@ -28,11 +28,13 @@ function runnerFor(db: TravelerDb) {
 }
 
 describe('TravelerDb · esquema', () => {
-  it('v3 declara profile, trips, tripPlans, backups, migrations, legacyPayloads y meta', async () => {
-    const db = new TravelerDb('schema-v3', options(new IDBFactory()));
+  it('v4 declara profile, trips, tripPlans, backups, migrations, legacyPayloads, meta y activity', async () => {
+    const db = new TravelerDb('schema-v4', options(new IDBFactory()));
     await db.open();
-    expect(db.verno).toBe(3);
+    expect(db.verno).toBe(4);
+    expect(db.activity.schema.indexes.map((i) => i.name).sort()).toEqual(['[tripId+at]', 'tripId']);
     expect(db.tables.map((t) => t.name).sort()).toEqual([
+      'activity',
       'backups',
       'legacyPayloads',
       'meta',
@@ -68,7 +70,7 @@ describe('TravelerDb · esquema', () => {
     db.close();
   });
 
-  it('actualizar de v2 a v3 conserva las filas de todas las tablas (M2)', async () => {
+  it('actualizar de v2 a v4 conserva las filas de todas las tablas (M2)', async () => {
     const factory = new IDBFactory();
     const v2 = new Dexie('upgrade-v2-v3', options(factory));
     v2.version(1).stores({ profile: 'key' });
@@ -94,11 +96,12 @@ describe('TravelerDb · esquema', () => {
 
     const db = new TravelerDb('upgrade-v2-v3', options(factory));
     await db.open();
-    expect(db.verno).toBe(3);
+    expect(db.verno).toBe(4);
     for (const [table, values] of Object.entries(rows)) {
       expect(await db.table(table).toArray()).toEqual(values);
     }
     expect(await db.table('meta').count()).toBe(0);
+    expect(await db.table('activity').count()).toBe(0);
     db.close();
   });
 
@@ -171,8 +174,9 @@ describe('TravelerDb · varias pestañas (O4)', () => {
     status.subscribe((e) => events.push(e));
 
     const newer = new Dexie('tabs-outdated', options(factory));
+    // Una versión posterior a la actual (v4).
     newer
-      .version(4)
+      .version(5)
       .stores({ profile: 'key', trips: 'id, updatedAt, legacyId', tripPlans: 'tripId' });
     await newer.open(); // no queda bloqueada: la pestaña vieja cerró
 
@@ -206,7 +210,7 @@ describe('TravelerDb · varias pestañas (O4)', () => {
 
     old.close();
     await opening;
-    expect(db.verno).toBe(3);
+    expect(db.verno).toBe(4);
     db.close();
   });
 });

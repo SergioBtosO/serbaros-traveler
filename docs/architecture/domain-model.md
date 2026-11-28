@@ -166,7 +166,7 @@ Código en `features/trips/domain`, `features/planning/domain` y `shared/kernel/
 | `AgendaRouteChanged {tripId, routeId}` | TripPlan | BookingGate (`invalidateRoute`), caché de Agenda | RN-24/25; evita el ciclo Planning↔Booking |
 | *(Sin evento de baja en V1)* | — | — | Con **D-16** (`baja` lógica dentro de `Trip`), las referencias históricas se conservan y no hay reacciones cruzadas que ejecutar en V1; no se emite `MemberRemoved` |
 
-No hay otros eventos. La bitácora no es un evento de dominio: la escribe cada caso de uso a través de `ActivityRecorder`, guardando IDs y no nombres.
+No hay otros eventos. La bitácora no es un evento de dominio: la escribe cada caso de uso a través de `ActivityRecorder` (en código, `ActivityLog`, cierre de S04), guardando IDs y no nombres.
 
 ## 6. Reglas legacy: conservar, corregir o decidir
 

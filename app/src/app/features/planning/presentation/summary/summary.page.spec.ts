@@ -1,9 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
-import type { LocalDate } from '@/shared/kernel/domain/time';
+import type { Instant, LocalDate } from '@/shared/kernel/domain/time';
 import { FixedClock } from '@/shared/kernel/testing/fixed-clock';
 import type { TripOverview } from '../../application/plan-trip-reader';
+import {
+  ClearSummaryActivity,
+  GetSummaryActivityQuery,
+} from '../../application/summary-activity.use-cases';
 import { GetTripReadinessQuery } from '../../application/trip-readiness.query';
 import { FixedRateCatalog } from '../../testing/fixed-rate-catalog';
 import { InMemoryTripPlanRepository } from '../../testing/in-memory-trip-plan-repository';
@@ -23,6 +27,25 @@ const OVERVIEW: TripOverview = {
 
 async function setup(overview: TripOverview | null = OVERVIEW) {
   const tripId = planTripId(1);
+  const reader = new StubPlanTripReader(
+    new Map(),
+    new Map(),
+    overview ? new Map([[tripId, overview]]) : new Map(),
+  );
+  reader.lines.set(tripId, [
+    {
+      id: 'a2',
+      at: '2026-11-25T09:30:00.000Z' as Instant,
+      category: 'member',
+      text: 'Ana marcada como Confirmado',
+    },
+    {
+      id: 'a1',
+      at: '2026-11-24T08:05:00.000Z' as Instant,
+      category: 'route',
+      text: 'Se añadió parada #1: Tokio (0 noches)',
+    },
+  ]);
   TestBed.configureTestingModule({
     imports: [SummaryPage],
     providers: [
@@ -31,15 +54,13 @@ async function setup(overview: TripOverview | null = OVERVIEW) {
         provide: GetTripReadinessQuery,
         useValue: new GetTripReadinessQuery(
           new InMemoryTripPlanRepository([samplePlan(1)]),
-          new StubPlanTripReader(
-            new Map(),
-            new Map(),
-            overview ? new Map([[tripId, overview]]) : new Map(),
-          ),
+          reader,
           new FixedRateCatalog(),
           new FixedClock('2026-11-25T10:00:00.000Z'),
         ),
       },
+      { provide: GetSummaryActivityQuery, useValue: new GetSummaryActivityQuery(reader) },
+      { provide: ClearSummaryActivity, useValue: new ClearSummaryActivity(reader) },
       {
         provide: ActivatedRoute,
         useValue: {
@@ -58,7 +79,14 @@ async function setup(overview: TripOverview | null = OVERVIEW) {
   const el = fixture.nativeElement as HTMLElement;
   const text = (testId: string) =>
     el.querySelector(`[data-testid="${testId}"]`)?.textContent?.replace(/\s+/g, ' ').trim();
-  return { el, text };
+  const settle = async () => {
+    for (let i = 0; i < 4; i++) {
+      fixture.detectChanges();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await fixture.whenStable();
+    }
+  };
+  return { el, text, settle, reader, tripId };
 }
 
 describe('SummaryPage (P08)', () => {
@@ -76,6 +104,27 @@ describe('SummaryPage (P08)', () => {
     expect(text('summary-definition')).toContain('09/12/2026 – 16/12/2026');
     expect(text('summary-definition')).toContain('2–8 pers.');
     expect(text('summary-definition')).toContain('€3000,00 / grupo');
+  });
+
+  it('bitácora (RN-10): de lo más reciente a lo más antiguo, con su categoría, y «Borrar historial» confirma (D-21)', async () => {
+    const { el, text, settle, reader, tripId } = await setup();
+    const items = [...el.querySelectorAll('[data-testid="summary-history"] li')].map((li) =>
+      li.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    expect(items[0]).toContain('Ana marcada como Confirmado');
+    expect(items[0]).toContain('Integrantes ·');
+    expect(items[1]).toContain('Rutas ·');
+    const clear = [...el.querySelectorAll('button')].find(
+      (b) => b.textContent?.trim() === 'Borrar historial',
+    )!;
+    clear.click();
+    await settle();
+    expect(document.body.textContent).toContain('¿Borrar el historial de cambios?');
+    document.querySelector<HTMLButtonElement>('[data-testid=confirm-dialog-ok]')!.click();
+    await settle();
+    expect(reader.lines.has(tripId)).toBe(false);
+    expect(text('summary-history-empty')).toContain('Aún no hay ajustes registrados');
+    expect(text('summary-status')).toBe('Historial borrado');
   });
 
   it('sin viaje, lo dice', async () => {

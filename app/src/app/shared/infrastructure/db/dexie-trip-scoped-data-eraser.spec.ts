@@ -36,6 +36,22 @@ describe('DexieTripScopedDataEraser', () => {
     expect((await db.legacyPayloads.toArray()).map((r) => r.tripId)).toEqual(['t2']);
   });
 
+  it('borra también la bitácora del viaje y su marca de «Borrar historial» (RN-10)', async () => {
+    const { db, eraser } = setup('eraser-activity');
+    const row = (id: string, tripId: string) => ({
+      id,
+      tripId,
+      at: '2026-11-28T10:00:00.000Z',
+      category: 'route',
+      text: 'Ruta',
+    });
+    await db.activity.bulkPut([row('a1', 't1'), row('a2', 't2')]);
+    await db.meta.put({ key: 'activity-cleared:t1', value: 'x', updatedAt: 'x' });
+    await eraser.eraseTrip('t1');
+    expect((await db.activity.toArray()).map((r) => r.id)).toEqual(['a2']);
+    expect(await db.meta.get('activity-cleared:t1')).toBeUndefined();
+  });
+
   it('dentro de una transacción que falla no borra nada', async () => {
     const { db, eraser, tx } = setup('eraser-rollback');
     await db.legacyPayloads.put(payload('t1'));

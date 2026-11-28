@@ -52,12 +52,25 @@ test('P08: Resumen con cuenta regresiva, preparación 0/3 y definición', async 
   await expect(page.getByTestId('summary-readiness')).toHaveText('3 / 3 listos');
   await expect(page.locator('li[data-ready="true"]')).toHaveCount(3);
   await expect(page.getByText(/Ruta 1: 2 paradas · 4 noches/)).toBeVisible();
+  // Bitácora (RN-10): cada cambio guardado, de lo más reciente a lo más antiguo.
+  const history = page.getByTestId('summary-history');
+  await expect(history.locator('li').first()).toContainText('Se añadió parada #2: Valencia');
+  await expect(history).toContainText('Se añadió parada #1: Madrid');
+  await expect(history).toContainText('Rutas');
+
   await page.getByRole('button', { name: 'Ver presupuesto' }).click();
   await expect(page).toHaveURL(/\/planificador\/presupuesto$/);
 
   // En el móvil, el Resumen cabe en el ancho.
   await sections.getByRole('link', { name: 'Resumen' }).click();
   await expect(page.getByTestId('summary-readiness')).toBeVisible();
+
+  // «Borrar historial» pide confirmación (D-21) y deja la lista vacía, también al recargar.
+  await page.getByRole('button', { name: 'Borrar historial' }).click();
+  await page.getByTestId('confirm-dialog-ok').click();
+  await expect(page.getByTestId('summary-history-empty')).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId('summary-history-empty')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
     page.viewportSize()?.width ?? 0,
   );

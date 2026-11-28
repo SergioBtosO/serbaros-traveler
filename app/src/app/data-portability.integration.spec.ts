@@ -12,6 +12,7 @@ import { provideProfileFeature } from '@/features/profile/profile.providers';
 import { provideTripsFeature } from '@/features/trips/trips.providers';
 import { TravelerDb } from '@/shared/infrastructure/db/traveler-db';
 import { provideSharedInfrastructure } from '@/shared/infrastructure/shared-infrastructure.providers';
+import { ActivityLog } from '@/shared/kernel/application/activity-log';
 import { Clock } from '@/shared/kernel/application/clock';
 import { FixedClock } from '@/shared/kernel/testing/fixed-clock';
 import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-generator';
@@ -35,7 +36,11 @@ function setup() {
     ],
     TestBed.inject(EnvironmentInjector),
   );
-  return { db, gateway: injector.get(DexieTripDataGateway) };
+  return {
+    db,
+    gateway: injector.get(DexieTripDataGateway),
+    activity: injector.get(ActivityLog),
+  };
 }
 
 async function tripsOf(fixture: unknown): Promise<readonly PortableTrip[]> {
@@ -61,6 +66,35 @@ describe('DexieTripDataGateway (integración con trips, planning y profile)', ()
     expect((await gateway.list()).map((t) => t.legacyId).sort()).toEqual(
       FIXTURES.exportUnificado.trips.map((t) => t.id).sort(),
     );
+  });
+
+  it('RN-10: el respaldo exporta la bitácora de V1 con la importada, y al restaurar se sigue viendo', async () => {
+    const { gateway, activity } = setup();
+    const { trips } = await gateway.conform(await tripsOf(FIXTURES.exportUnificado));
+    await gateway.apply({ put: trips, delete: [] });
+    const tripId = trips[0]!.id;
+    const importedBefore = (await activity.list(tripId)).length;
+    await activity.record(tripId, {
+      category: 'route',
+      text: 'Ruta elegida para la agenda: Ruta 1',
+    });
+
+    const exported = (await gateway.exportAll()).find((t) => t.id === tripId)!;
+    expect(exported.history).toContainEqual(
+      expect.objectContaining({
+        category: 'route',
+        message: 'Ruta elegida para la agenda: Ruta 1',
+      }),
+    );
+    expect(exported.history).toHaveLength(Math.min(50, importedBefore + 1));
+
+    // Restaurar = reemplazar todo: la entrada de V1 vuelve como historial importado.
+    await gateway.apply({ put: [exported], delete: [], replaceAll: true });
+    const restored = await activity.list(tripId);
+    expect(restored).toContainEqual(
+      expect.objectContaining({ text: 'Ruta elegida para la agenda: Ruta 1', imported: true }),
+    );
+    expect(await activity.recorded(tripId)).toEqual([]);
   });
 
   it('reemplazar = borrar + importar en la misma transacción, también el payload', async () => {

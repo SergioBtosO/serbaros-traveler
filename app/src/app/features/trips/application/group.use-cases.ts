@@ -4,6 +4,7 @@ import type { GroupId, MemberId, TripId } from '@/shared/kernel/domain/ids';
 import { ok, type Result } from '@/shared/kernel/domain/result';
 import type { GroupType } from '../domain/group';
 import { removeGroup, saveGroup, type Trip } from '../domain/trip';
+import { TRIP_ACTIVITY } from './activity-notes';
 import type { TripEditor } from './trip-editor';
 
 /**
@@ -26,17 +27,21 @@ export class SaveGroup {
   }): Promise<Result<{ trip: Trip; merged: boolean }, DomainError>> {
     const id = input.groupId ?? (this.ids.next() as GroupId);
     let merged = false;
-    const result = await this.editor.edit(input.tripId, (trip) => {
-      const saved = saveGroup(trip, {
-        id,
-        name: input.name,
-        types: input.types,
-        memberIds: input.memberIds,
-      });
-      if (!saved.ok) return saved;
-      merged = saved.value.merged;
-      return ok(saved.value.trip);
-    });
+    const result = await this.editor.edit(
+      input.tripId,
+      (trip) => {
+        const saved = saveGroup(trip, {
+          id,
+          name: input.name,
+          types: input.types,
+          memberIds: input.memberIds,
+        });
+        if (!saved.ok) return saved;
+        merged = saved.value.merged;
+        return ok(saved.value.trip);
+      },
+      (_, after) => TRIP_ACTIVITY.groupSaved(after, id, input.groupId === null),
+    );
     return result.ok ? ok({ trip: result.value, merged }) : result;
   }
 }
@@ -49,6 +54,10 @@ export class RemoveGroup {
     readonly tripId: TripId;
     readonly groupId: GroupId;
   }): Promise<Result<Trip, DomainError>> {
-    return this.editor.edit(input.tripId, (trip) => removeGroup(trip, input.groupId));
+    return this.editor.edit(
+      input.tripId,
+      (trip) => removeGroup(trip, input.groupId),
+      () => TRIP_ACTIVITY.groupRemoved(),
+    );
   }
 }

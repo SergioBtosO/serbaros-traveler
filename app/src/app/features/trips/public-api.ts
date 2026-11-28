@@ -7,7 +7,7 @@
  * - profile: RenameLinkedMembers (RN-65).
  * - el shell (DR-15): GetTripQuery para el espacio del viaje.
  * - planning: GetTripQuery, headcountOf (meta y total del grupo, TV1-030), confirmedMembers y
- *   registeredMembers (Resumen, P08), AddOrigin, UpdateOrigin, RemoveOrigin y SetResidents (orígenes del
+ *   registeredMembers (Resumen, P08), GetTripActivityQuery y ClearTripActivity (bitácora, RN-10), AddOrigin, UpdateOrigin, RemoveOrigin y SetResidents (orígenes del
  *   Planificador, TV1-029).
  */
 export type { Trip } from './domain/trip';
@@ -31,6 +31,11 @@ export {
 export { DeleteTrip } from './application/delete-trip.use-case';
 export { COPY_SUFFIX, DuplicateTrip } from './application/duplicate-trip.use-case';
 export { GetTripQuery } from './application/get-trip.query';
+export {
+  ClearTripActivity,
+  GetTripActivityQuery,
+  type TripActivityItem,
+} from './application/trip-activity.use-cases';
 export { ImportTrip, InvalidTripError } from './application/import-trip.use-case';
 export { ListTripSummariesQuery } from './application/list-trip-summaries.query';
 export { ListTripsQuery } from './application/list-trips.query';

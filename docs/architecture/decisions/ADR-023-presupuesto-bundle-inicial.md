@@ -80,5 +80,9 @@ Diferir `import('dexie')` dentro de `shared/infrastructure/db/` reduciría el ch
 - `budget-page` va en su propio chunk diferido: **12,47 kB** raw (4,10 kB transferidos), con las tablas de tarifas del legacy. `planner-page`: 168,50 kB, sin cambios relevantes.
 - TV1-030 PR 2 (meta y total del grupo, D-33 y estimados del dashboard): inicial **512,13 kB** raw (**127,92 kB** transferidos), +0,6 kB; `budget-page` **15,30 kB** (5,02 kB); `planner-page` 168,49 kB.
 
+## Medición al cerrar S04 (28-nov-2026)
+- `ng build` con M01, P14, el Resumen (P08) y la bitácora (RN-10): inicial **515,66 kB** raw (**128,77 kB** transferidos), +3,5 kB sobre el PR 2 de TV1-030, por la pestaña y la ruta del Resumen, `ActivityLog` y los textos de la bitácora.
+- `summary-page` va en su propio chunk diferido: **9,57 kB** (3,58 kB). `planner-page` sube a **171,64 kB** (48,00 kB) por los iconos de lucide del transporte en las insignias (P14).
+
 ## Requiere aprobación del PO
 **Sí.** Aprobado el 25-nov-2026 (`D-28`).

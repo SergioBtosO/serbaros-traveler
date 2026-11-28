@@ -1,4 +1,5 @@
 import Dexie, { type DexieOptions, type Table } from 'dexie';
+import { ActivityDbTables, type ActivityRecord } from './activity-tables';
 import type { LocalStoreEvent } from '@/shared/kernel/application/local-store-status';
 import {
   DataPortabilityDbTables,
@@ -12,6 +13,7 @@ import { ProfileDbTables, type ProfileRecord } from './profile-tables';
 import { TripsDbTables, type TripRecord } from './trips-tables';
 
 export type {
+  ActivityRecord,
   BackupRecord,
   LegacyPayloadRecord,
   MetaRecord,
@@ -33,6 +35,7 @@ export const TRAVELER_DB_NAME = 'serbaros-traveler';
  * - v2 (S03, TV1-021): `trips` y `tripPlans` (trips/planning), `backups`, `migrations` y `legacyPayloads`
  *   (data-portability, TV1-022/024). Solo añade tablas: no transforma datos de v1.
  * - v3 (S03, D-30): `meta` (estado local clave → valor: aviso de datos legacy cerrado). Solo añade tabla.
+ * - v4 (S04, cierre, RN-10): `activity` (bitácora del viaje). Solo añade tabla.
  *
  * Entre pestañas (O4): si otra pestaña abre una versión más nueva, esta cierra su conexión para no
  * bloquear la actualización y avisa con `outdated`. Si es esta la que actualiza y otra con la versión
@@ -40,7 +43,12 @@ export const TRAVELER_DB_NAME = 'serbaros-traveler';
  */
 export class TravelerDb
   extends Dexie
-  implements ProfileDbTables, TripsDbTables, PlanningDbTables, DataPortabilityDbTables
+  implements
+    ProfileDbTables,
+    TripsDbTables,
+    PlanningDbTables,
+    DataPortabilityDbTables,
+    ActivityDbTables
 {
   // `declare`: Dexie crea las tablas en el constructor; un campo inicializado las pisaría.
   declare readonly profile: Table<ProfileRecord, 'current'>;
@@ -50,6 +58,7 @@ export class TravelerDb
   declare readonly migrations: Table<MigrationRecord, string>;
   declare readonly legacyPayloads: Table<LegacyPayloadRecord, string>;
   declare readonly meta: Table<MetaRecord, string>;
+  declare readonly activity: Table<ActivityRecord, string>;
 
   private readonly lifecycleListeners = new Set<(event: LocalStoreEvent) => void>();
 
@@ -65,6 +74,7 @@ export class TravelerDb
       legacyPayloads: 'tripId',
     });
     this.version(3).stores({ meta: 'key' });
+    this.version(4).stores({ activity: 'id, tripId, [tripId+at]' });
 
     this.on('versionchange', () => {
       // Sin `disableAutoOpen: false`: una consulta posterior no debe reabrir con el esquema viejo.

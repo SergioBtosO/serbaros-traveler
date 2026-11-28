@@ -3,6 +3,7 @@ import type { TripId } from '@/shared/kernel/domain/ids';
 import { ok, type Result } from '@/shared/kernel/domain/result';
 import type { CountryRef, PaintStyle, ToggleCountryOutcome } from '../domain/painted-country';
 import { clearMap, toggleCountry, type ClearedMap } from '../domain/trip-plan';
+import { ACTIVITY } from './activity-notes';
 import type { PlanChange, PlanEditor } from './plan-editor';
 
 export interface ToggleCountryInput {
@@ -38,9 +39,13 @@ export class ClearMap {
   execute(input: {
     readonly tripId: TripId;
   }): Promise<Result<PlanChange<ClearedMap>, DomainError>> {
-    return this.editor.edit(input.tripId, (plan) => {
-      const result = clearMap(plan);
-      return ok({ plan: result.plan, value: result.cleared });
-    });
+    return this.editor.edit(
+      input.tripId,
+      (plan) => {
+        const result = clearMap(plan);
+        return ok({ plan: result.plan, value: result.cleared });
+      },
+      () => ACTIVITY.mapCleared(),
+    );
   }
 }

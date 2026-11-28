@@ -1,4 +1,5 @@
 import { type EnvironmentProviders, makeEnvironmentProviders } from '@angular/core';
+import { ActivityLog } from '@/shared/kernel/application/activity-log';
 import { Clock } from '@/shared/kernel/application/clock';
 import { IdGenerator } from '@/shared/kernel/application/id-generator';
 import { TransactionRunner } from '@/shared/kernel/application/transaction-runner';
@@ -34,6 +35,10 @@ import { UpdateRouteStyle } from './application/update-route-style.use-case';
 import { PlanTripReader } from './application/plan-trip-reader';
 import { TripPlanRepository } from './application/trip-plan-repository';
 import { GetTripReadinessQuery } from './application/trip-readiness.query';
+import {
+  ClearSummaryActivity,
+  GetSummaryActivityQuery,
+} from './application/summary-activity.use-cases';
 import {
   CopyTripPlan,
   GetAgendaStopsQuery,
@@ -75,6 +80,16 @@ export function providePlanningFeature(): EnvironmentProviders {
       deps: [PlanEditor],
     },
     {
+      provide: GetSummaryActivityQuery,
+      useFactory: (t: PlanTripReader) => new GetSummaryActivityQuery(t),
+      deps: [PlanTripReader],
+    },
+    {
+      provide: ClearSummaryActivity,
+      useFactory: (t: PlanTripReader) => new ClearSummaryActivity(t),
+      deps: [PlanTripReader],
+    },
+    {
       provide: GetTripReadinessQuery,
       useFactory: (r: TripPlanRepository, t: PlanTripReader, c: TravelRateCatalog, clock: Clock) =>
         new GetTripReadinessQuery(r, t, c, clock),
@@ -93,9 +108,14 @@ export function providePlanningFeature(): EnvironmentProviders {
     },
     {
       provide: PlanEditor,
-      useFactory: (r: TripPlanRepository, t: PlanTripReader, ids: IdGenerator, clock: Clock) =>
-        new PlanEditor(r, t, ids, clock),
-      deps: [TripPlanRepository, PlanTripReader, IdGenerator, Clock],
+      useFactory: (
+        r: TripPlanRepository,
+        t: PlanTripReader,
+        ids: IdGenerator,
+        clock: Clock,
+        log: ActivityLog,
+      ) => new PlanEditor(r, t, ids, clock, log),
+      deps: [TripPlanRepository, PlanTripReader, IdGenerator, Clock, ActivityLog],
     },
     {
       provide: ToggleCountry,

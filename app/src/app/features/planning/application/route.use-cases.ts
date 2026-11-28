@@ -14,6 +14,7 @@ import {
   type AgendaRouteChanged,
   type TripPlan,
 } from '../domain/trip-plan';
+import { ACTIVITY } from './activity-notes';
 import type { PlanChange, PlanEditor } from './plan-editor';
 
 /**
@@ -49,18 +50,22 @@ export class CreateRoute {
   }): Promise<Result<PlanChange<RouteId>, DomainError>> {
     const id = this.ids.next() as RouteId;
     const createdAt = this.clock.now();
-    return this.editor.edit(input.tripId, (plan) => {
-      if (input.mode === 'empty') {
-        const created = createRoute(plan, { id, createdAt });
-        return created.ok ? ok({ plan: created.value, value: id }) : created;
-      }
-      const copied = duplicateRoute(plan, editingRoute(plan).id, {
-        id,
-        createdAt,
-        newStopId: () => this.ids.next() as StopId,
-      });
-      return copied.ok ? ok({ plan: copied.value.plan, value: id }) : copied;
-    });
+    return this.editor.edit(
+      input.tripId,
+      (plan) => {
+        if (input.mode === 'empty') {
+          const created = createRoute(plan, { id, createdAt });
+          return created.ok ? ok({ plan: created.value, value: id }) : created;
+        }
+        const copied = duplicateRoute(plan, editingRoute(plan).id, {
+          id,
+          createdAt,
+          newStopId: () => this.ids.next() as StopId,
+        });
+        return copied.ok ? ok({ plan: copied.value.plan, value: id }) : copied;
+      },
+      (_, change) => ACTIVITY.routeCreated(change.plan, input.mode),
+    );
   }
 }
 
@@ -73,8 +78,10 @@ export class RenameRoute {
     readonly routeId: RouteId;
     readonly name: string;
   }): Promise<Result<PlanChange<null>, DomainError>> {
-    return this.editor.edit(input.tripId, (plan) =>
-      withoutValue(renameRoute(plan, input.routeId, input.name)),
+    return this.editor.edit(
+      input.tripId,
+      (plan) => withoutValue(renameRoute(plan, input.routeId, input.name)),
+      (before, change) => ACTIVITY.routeRenamed(before, change.plan, input.routeId),
     );
   }
 }
@@ -101,7 +108,11 @@ export class SetAgendaRoute {
     readonly tripId: TripId;
     readonly routeId: RouteId;
   }): Promise<Result<PlanChange<AgendaRouteChanged | null>, DomainError>> {
-    return this.editor.edit(input.tripId, (plan) => withEvent(setAgendaRoute(plan, input.routeId)));
+    return this.editor.edit(
+      input.tripId,
+      (plan) => withEvent(setAgendaRoute(plan, input.routeId)),
+      (_, change) => ACTIVITY.agendaRouteChosen(change.plan, input.routeId),
+    );
   }
 }
 
@@ -116,6 +127,10 @@ export class DeleteRoute {
     readonly tripId: TripId;
     readonly routeId: RouteId;
   }): Promise<Result<PlanChange<AgendaRouteChanged | null>, DomainError>> {
-    return this.editor.edit(input.tripId, (plan) => withEvent(deleteRoute(plan, input.routeId)));
+    return this.editor.edit(
+      input.tripId,
+      (plan) => withEvent(deleteRoute(plan, input.routeId)),
+      (before) => ACTIVITY.routeDeleted(before, input.routeId),
+    );
   }
 }
