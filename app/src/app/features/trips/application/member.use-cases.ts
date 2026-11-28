@@ -13,6 +13,7 @@ import {
   type MemberInput,
   type Trip,
 } from '../domain/trip';
+import { TRIP_ACTIVITY } from './activity-notes';
 import type { MemberReferences } from './member-references';
 import type { TripEditor } from './trip-editor';
 
@@ -38,8 +39,10 @@ export class AddMember {
     readonly member: MemberInput;
   }): Promise<Result<MemberCommandResult, DomainError>> {
     const memberId = this.ids.next() as MemberId;
-    const result = await this.editor.edit(input.tripId, (trip) =>
-      addMember(trip, { ...input.member, id: memberId }),
+    const result = await this.editor.edit(
+      input.tripId,
+      (trip) => addMember(trip, { ...input.member, id: memberId }),
+      () => TRIP_ACTIVITY.memberAdded(memberId),
     );
     return result.ok ? ok({ trip: result.value, memberId }) : result;
   }
@@ -54,8 +57,10 @@ export class UpdateMember {
     readonly memberId: MemberId;
     readonly member: MemberInput;
   }): Promise<Result<Trip, DomainError>> {
-    return this.editor.edit(input.tripId, (trip) =>
-      updateMember(trip, input.memberId, input.member),
+    return this.editor.edit(
+      input.tripId,
+      (trip) => updateMember(trip, input.memberId, input.member),
+      () => TRIP_ACTIVITY.memberUpdated(input.memberId),
     );
   }
 }
@@ -72,8 +77,10 @@ export class SetMemberStatus {
     readonly memberId: MemberId;
     readonly status: AttendanceStatus;
   }): Promise<Result<Trip, DomainError>> {
-    return this.editor.edit(input.tripId, (trip) =>
-      setMemberStatus(trip, input.memberId, input.status),
+    return this.editor.edit(
+      input.tripId,
+      (trip) => setMemberStatus(trip, input.memberId, input.status),
+      () => TRIP_ACTIVITY.memberStatus(input.memberId, input.status),
     );
   }
 }
@@ -86,7 +93,11 @@ export class DeactivateMember {
     readonly tripId: TripId;
     readonly memberId: MemberId;
   }): Promise<Result<Trip, DomainError>> {
-    return this.editor.edit(input.tripId, (trip) => deactivateMember(trip, input.memberId));
+    return this.editor.edit(
+      input.tripId,
+      (trip) => deactivateMember(trip, input.memberId),
+      () => TRIP_ACTIVITY.memberDeactivated(input.memberId),
+    );
   }
 }
 
@@ -104,10 +115,13 @@ export class RemoveMember {
     readonly tripId: TripId;
     readonly memberId: MemberId;
   }): Promise<Result<Trip, DomainError>> {
-    return this.editor.edit(input.tripId, async (trip) =>
-      removeMember(trip, input.memberId, {
-        hasExternalReferences: await this.references.hasReferences(input.tripId, input.memberId),
-      }),
+    return this.editor.edit(
+      input.tripId,
+      async (trip) =>
+        removeMember(trip, input.memberId, {
+          hasExternalReferences: await this.references.hasReferences(input.tripId, input.memberId),
+        }),
+      () => TRIP_ACTIVITY.memberRemoved(),
     );
   }
 }
@@ -120,6 +134,10 @@ export class ConfigureMemberFields {
     readonly tripId: TripId;
     readonly config: MemberFieldsConfig;
   }): Promise<Result<Trip, DomainError>> {
-    return this.editor.edit(input.tripId, (trip) => ok(configureMemberFields(trip, input.config)));
+    return this.editor.edit(
+      input.tripId,
+      (trip) => ok(configureMemberFields(trip, input.config)),
+      () => TRIP_ACTIVITY.fieldsConfigured(),
+    );
   }
 }

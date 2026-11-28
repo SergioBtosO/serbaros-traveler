@@ -19,6 +19,7 @@ import {
   setStopCustomRates,
   type TripPlan,
 } from '../domain/trip-plan';
+import { ACTIVITY } from './activity-notes';
 import type { PlanChange, PlanEditor } from './plan-editor';
 import type { PlanTripReader, TripBudgetContext } from './plan-trip-reader';
 import type { TravelRateCatalog } from './travel-rate-catalog';
@@ -115,16 +116,20 @@ export class SetCustomRate {
     readonly kind: keyof CustomRates;
     readonly rate: Money | null;
   }): Promise<Result<PlanChange<null>, DomainError>> {
-    return this.editor.edit(input.tripId, (plan) => {
-      const route = editingRoute(plan);
-      const stop = route.stops.find((s) => s.id === input.stopId);
-      const current: CustomRates = stop?.customRates ?? {};
-      const next: Record<string, Money | undefined> = {
-        ...current,
-        [input.kind]: input.rate ?? undefined,
-      };
-      return withoutValue(setStopCustomRates(plan, route.id, input.stopId, next as CustomRates));
-    });
+    return this.editor.edit(
+      input.tripId,
+      (plan) => {
+        const route = editingRoute(plan);
+        const stop = route.stops.find((s) => s.id === input.stopId);
+        const current: CustomRates = stop?.customRates ?? {};
+        const next: Record<string, Money | undefined> = {
+          ...current,
+          [input.kind]: input.rate ?? undefined,
+        };
+        return withoutValue(setStopCustomRates(plan, route.id, input.stopId, next as CustomRates));
+      },
+      (_, change) => ACTIVITY.customRate(change.plan, input.stopId, input.kind, input.rate),
+    );
   }
 }
 
@@ -133,8 +138,10 @@ export class ResetCustomRates {
   constructor(private readonly editor: PlanEditor) {}
 
   execute(input: { readonly tripId: TripId }): Promise<Result<PlanChange<null>, DomainError>> {
-    return this.editor.edit(input.tripId, (plan) =>
-      withoutValue(resetCustomRates(plan, editingRoute(plan).id)),
+    return this.editor.edit(
+      input.tripId,
+      (plan) => withoutValue(resetCustomRates(plan, editingRoute(plan).id)),
+      () => ACTIVITY.ratesReset(),
     );
   }
 }

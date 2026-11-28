@@ -3,6 +3,7 @@ import type { DomainError } from '@/shared/kernel/domain/domain-error';
 import type { StopId, TripId } from '@/shared/kernel/domain/ids';
 import { err, ok, type Result } from '@/shared/kernel/domain/result';
 import { editingRoute, removeStop, type TripPlan } from '../domain/trip-plan';
+import { ACTIVITY } from './activity-notes';
 import type { PlanEditor } from './plan-editor';
 import type { TripOrigins, TripOriginsSnapshot } from './trip-origins';
 
@@ -32,13 +33,17 @@ export class ConvertStopToOrigin {
     try {
       return ok(
         await this.tx.run(async () => {
-          const changed = await this.editor.edit(input.tripId, (plan) => {
-            const route = editingRoute(plan);
-            const removed = removeStop(plan, route.id, input.stopId);
-            // `removeStop` ya falla con STOP_NOT_FOUND si la parada no está en la ruta.
-            const stop = route.stops.find((s) => s.id === input.stopId)!;
-            return removed.ok ? ok({ plan: removed.value, value: stop }) : removed;
-          });
+          const changed = await this.editor.edit(
+            input.tripId,
+            (plan) => {
+              const route = editingRoute(plan);
+              const removed = removeStop(plan, route.id, input.stopId);
+              // `removeStop` ya falla con STOP_NOT_FOUND si la parada no está en la ruta.
+              const stop = route.stops.find((s) => s.id === input.stopId)!;
+              return removed.ok ? ok({ plan: removed.value, value: stop }) : removed;
+            },
+            (before) => ACTIVITY.stopConverted(before, input.stopId),
+          );
           if (!changed.ok) throw new ConvertError(changed.error);
           const { place } = changed.value.value;
           const added = await this.origins.add(input.tripId, {

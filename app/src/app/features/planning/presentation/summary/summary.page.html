@@ -1,3 +1,5 @@
+<p role="status" class="sr-only" data-testid="summary-status">{{ status() }}</p>
+
 @if (loading()) {
   <p class="text-muted-foreground text-sm">Cargando el resumen…</p>
 } @else if (failed()) {
@@ -94,8 +96,54 @@
           }
         </dl>
       </section>
+
+      <section
+        aria-labelledby="summary-history-title"
+        class="space-y-3 rounded-xl border p-4 lg:col-span-12"
+      >
+        <div class="flex items-center justify-between gap-2">
+          <h3 id="summary-history-title" class="text-sm font-semibold">Historial de cambios</h3>
+          <button
+            z-button
+            type="button"
+            zType="ghost"
+            zSize="sm"
+            [zDisabled]="activity().length === 0"
+            (click)="confirmClear.set(true)"
+          >
+            Borrar historial
+          </button>
+        </div>
+        @if (activity().length === 0) {
+          <p class="text-muted-foreground text-xs" data-testid="summary-history-empty">
+            Aún no hay ajustes registrados. Cada cambio en rutas, presupuesto, integrantes o
+            definición aparecerá aquí.
+          </p>
+        } @else {
+          <ol class="max-h-96 divide-y overflow-y-auto" data-testid="summary-history">
+            @for (item of activity(); track item.id) {
+              <li class="py-2 text-xs">
+                <p>{{ item.text }}</p>
+                <p class="text-muted-foreground mt-0.5">
+                  <span class="font-semibold">{{ categoryLabels[item.category] }}</span> ·
+                  <time [attr.datetime]="item.at">{{ activityTime(item.at) }}</time>
+                </p>
+              </li>
+            }
+          </ol>
+        }
+        <p class="text-muted-foreground text-xs">Se guardan los 50 cambios más recientes.</p>
+      </section>
     </div>
   </div>
 } @else {
   <p class="text-muted-foreground text-sm">Este viaje ya no existe en el dispositivo.</p>
 }
+
+<tr-confirm-dialog
+  [(visible)]="confirmClear"
+  title="¿Borrar el historial de cambios?"
+  description="Se quitará la lista de cambios de este viaje. Los datos del viaje no cambian."
+  confirmLabel="Borrar historial"
+  (confirmed)="clearHistory()"
+/>

@@ -1,6 +1,8 @@
+import { ActivityLog, NoActivityLog } from '@/shared/kernel/application/activity-log';
 import { ConcurrencyConflictError } from '@/shared/kernel/application/concurrency-conflict';
 import type { Clock } from '@/shared/kernel/application/clock';
 import type { IdGenerator } from '@/shared/kernel/application/id-generator';
+import type { ActivityNote } from '@/shared/kernel/domain/activity';
 import type { DomainError } from '@/shared/kernel/domain/domain-error';
 import { newMetadata, touch } from '@/shared/kernel/domain/entity-metadata';
 import type { RouteId, TripId } from '@/shared/kernel/domain/ids';
@@ -17,6 +19,9 @@ export interface PlanChange<T> {
   readonly value: T;
 }
 
+/** Qué anota en la bitácora un comando que se ha guardado (RN-10); `null` si no anota nada. */
+export type DescribeChange<T> = (before: TripPlan, change: PlanChange<T>) => ActivityNote | null;
+
 /**
  * Servicio de aplicación de los comandos del Planificador (S04): lee el plan, aplica un comando del
  * dominio, registra la escritura (`touch`) y guarda con control optimista (O2). Un viaje recién creado
@@ -29,11 +34,17 @@ export class PlanEditor {
     private readonly trips: PlanTripReader,
     private readonly ids: IdGenerator,
     private readonly clock: Clock,
+    private readonly activity: ActivityLog = new NoActivityLog(),
   ) {}
 
+  /**
+   * `describe` anota el cambio en la bitácora (RN-10) tras guardarlo. La bitácora no manda: si no se
+   * puede escribir, el cambio sigue guardado.
+   */
   async edit<T>(
     tripId: TripId,
     change: (plan: TripPlan) => Result<PlanChange<T>, DomainError>,
+    describe?: DescribeChange<T>,
   ): Promise<Result<PlanChange<T>, DomainError>> {
     const current = await this.load(tripId);
     if (!current.ok) return current;
@@ -51,7 +62,16 @@ export class PlanEditor {
           : PLAN_ERRORS.notPersisted(cause),
       );
     }
-    return ok({ plan, value: changed.value.value });
+    const result: PlanChange<T> = { plan, value: changed.value.value };
+    const note = describe?.(current.value.plan, result) ?? null;
+    if (note) {
+      try {
+        await this.activity.record(tripId, note);
+      } catch {
+        // Bitácora no disponible: el cambio ya está guardado.
+      }
+    }
+    return ok(result);
   }
 
   /** El plan guardado, o uno nuevo si el viaje existe y aún no tiene. */

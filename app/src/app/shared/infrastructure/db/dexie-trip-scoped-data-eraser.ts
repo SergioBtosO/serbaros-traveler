@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { TripScopedDataEraser } from '@/shared/kernel/application/trip-scoped-data-eraser';
+import { activityClearedKey } from './dexie-activity-log';
 import { TravelerDb } from './traveler-db';
 
 /**
@@ -13,5 +14,8 @@ export class DexieTripScopedDataEraser extends TripScopedDataEraser {
 
   async eraseTrip(tripId: string): Promise<void> {
     await this.db.legacyPayloads.delete(tripId);
+    // Bitácora del viaje (RN-10) y su marca de «Borrar historial».
+    await this.db.activity.where('tripId').equals(tripId).delete();
+    await this.db.meta.delete(activityClearedKey(tripId));
   }
 }

@@ -16,6 +16,7 @@ import {
   setStopTransport,
   type TripPlan,
 } from '../domain/trip-plan';
+import { ACTIVITY } from './activity-notes';
 import type { PlanChange, PlanEditor } from './plan-editor';
 
 /**
@@ -55,26 +56,30 @@ export class AddRouteStop {
 
   execute(input: AddRouteStopInput): Promise<Result<PlanChange<AddedStop>, DomainError>> {
     const stopId = this.ids.next() as StopId;
-    return this.editor.edit(input.tripId, (plan) => {
-      const route = editingRoute(plan);
-      const added = addStop(
-        plan,
-        route.id,
-        { id: stopId, place: input.place, paint: input.paint },
-        { autoPaintCountry: input.autoPaintCountry },
-      );
-      if (!added.ok) return added;
-      const stops = editingRoute(added.value.plan).stops;
-      return ok({
-        plan: added.value.plan,
-        value: {
-          stopId,
-          position: stops.length,
-          visit: visitNumber(stops, stops.length - 1),
-          paintedCountry: added.value.paintedCountry,
-        },
-      });
-    });
+    return this.editor.edit(
+      input.tripId,
+      (plan) => {
+        const route = editingRoute(plan);
+        const added = addStop(
+          plan,
+          route.id,
+          { id: stopId, place: input.place, paint: input.paint },
+          { autoPaintCountry: input.autoPaintCountry },
+        );
+        if (!added.ok) return added;
+        const stops = editingRoute(added.value.plan).stops;
+        return ok({
+          plan: added.value.plan,
+          value: {
+            stopId,
+            position: stops.length,
+            visit: visitNumber(stops, stops.length - 1),
+            paintedCountry: added.value.paintedCountry,
+          },
+        });
+      },
+      (_, change) => ACTIVITY.stopAdded(change.plan, stopId),
+    );
   }
 }
 
@@ -86,8 +91,10 @@ export class RemoveRouteStop {
     readonly tripId: TripId;
     readonly stopId: StopId;
   }): Promise<Result<PlanChange<null>, DomainError>> {
-    return this.editor.edit(input.tripId, (plan) =>
-      unchangedValue(removeStop(plan, editingRoute(plan).id, input.stopId)),
+    return this.editor.edit(
+      input.tripId,
+      (plan) => unchangedValue(removeStop(plan, editingRoute(plan).id, input.stopId)),
+      (before) => ACTIVITY.stopRemoved(before, input.stopId),
     );
   }
 }
@@ -119,8 +126,11 @@ export class SetStopTransport {
     readonly stopId: StopId;
     readonly mode: TransportMode;
   }): Promise<Result<PlanChange<null>, DomainError>> {
-    return this.editor.edit(input.tripId, (plan) =>
-      unchangedValue(setStopTransport(plan, editingRoute(plan).id, input.stopId, input.mode)),
+    return this.editor.edit(
+      input.tripId,
+      (plan) =>
+        unchangedValue(setStopTransport(plan, editingRoute(plan).id, input.stopId, input.mode)),
+      (_, change) => ACTIVITY.transportChanged(change.plan, input.stopId, input.mode),
     );
   }
 }
@@ -149,8 +159,11 @@ export class SetStopNights {
     readonly stopId: StopId;
     readonly nights: number;
   }): Promise<Result<PlanChange<null>, DomainError>> {
-    return this.editor.edit(input.tripId, (plan) =>
-      unchangedValue(setStopNights(plan, editingRoute(plan).id, input.stopId, input.nights)),
+    return this.editor.edit(
+      input.tripId,
+      (plan) =>
+        unchangedValue(setStopNights(plan, editingRoute(plan).id, input.stopId, input.nights)),
+      (_, change) => ACTIVITY.nightsChanged(change.plan, input.stopId, input.nights),
     );
   }
 }

@@ -2,6 +2,7 @@ import { type EnvironmentProviders, makeEnvironmentProviders } from '@angular/co
 import { Clock } from '@/shared/kernel/application/clock';
 import { IdGenerator } from '@/shared/kernel/application/id-generator';
 import { TransactionRunner } from '@/shared/kernel/application/transaction-runner';
+import { ActivityLog } from '@/shared/kernel/application/activity-log';
 import { TripScopedDataEraser } from '@/shared/kernel/application/trip-scoped-data-eraser';
 import { CreateTrip } from './application/create-trip.use-case';
 import { CurrentTravelerReader } from './application/current-traveler-reader';
@@ -15,6 +16,7 @@ import { RenameLinkedMembers } from './application/rename-linked-members.use-cas
 import { TripDependents } from './application/trip-dependents';
 import { TripRepository } from './application/trip-repository';
 import { UpdateTripDefinition } from './application/update-trip-definition.use-case';
+import { ClearTripActivity, GetTripActivityQuery } from './application/trip-activity.use-cases';
 import { MemberReferences } from './application/member-references';
 import {
   AddMember,
@@ -75,8 +77,8 @@ export function provideTripsFeature(): EnvironmentProviders {
     },
     {
       provide: TripEditor,
-      useFactory: (r: TripRepository, c: Clock) => new TripEditor(r, c),
-      deps: [TripRepository, Clock],
+      useFactory: (r: TripRepository, c: Clock, log: ActivityLog) => new TripEditor(r, c, log),
+      deps: [TripRepository, Clock, ActivityLog],
     },
     {
       provide: AddMember,
@@ -115,9 +117,20 @@ export function provideTripsFeature(): EnvironmentProviders {
       deps: [TripRepository, CurrentTravelerReader, IdGenerator, Clock],
     },
     {
+      provide: GetTripActivityQuery,
+      useFactory: (r: TripRepository, log: ActivityLog) => new GetTripActivityQuery(r, log),
+      deps: [TripRepository, ActivityLog],
+    },
+    {
+      provide: ClearTripActivity,
+      useFactory: (log: ActivityLog) => new ClearTripActivity(log),
+      deps: [ActivityLog],
+    },
+    {
       provide: UpdateTripDefinition,
-      useFactory: (r: TripRepository, c: Clock) => new UpdateTripDefinition(r, c),
-      deps: [TripRepository, Clock],
+      useFactory: (r: TripRepository, c: Clock, log: ActivityLog) =>
+        new UpdateTripDefinition(r, c, log),
+      deps: [TripRepository, Clock, ActivityLog],
     },
     {
       provide: DeleteTrip,
