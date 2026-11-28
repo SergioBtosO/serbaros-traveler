@@ -5,7 +5,7 @@ import type { BookingItemId, MemberId, StopId, TripId } from '@/shared/kernel/do
 import { newMetadata } from '@/shared/kernel/domain/entity-metadata';
 import { referencesMember, type BookingItem } from '../domain/booking-item';
 import { invalidateRoute } from '../domain/booking-gate';
-import type { BookingRoutePlan } from '../domain/route-to-booking-sync';
+import { batchInstant, type BookingRoutePlan } from '../domain/route-to-booking-sync';
 import { ok } from '@/shared/kernel/domain/result';
 import { GetBookingSummariesQuery, type BookingSummary } from './booking-summaries.query';
 import type {
@@ -179,7 +179,7 @@ export class WorkspaceCopyTripBookings extends CopyTripBookings {
       for (const [old, next] of stops) out = out.split(old).join(next);
       return out as BookingItem['sourceKey'];
     };
-    for (const item of state.items) {
+    for (const [index, item] of state.items.entries()) {
       const id = this.ids.next() as BookingItemId;
       map.set(item.id, id);
       const { legacyId, ...rest } = item;
@@ -199,7 +199,7 @@ export class WorkspaceCopyTripBookings extends CopyTripBookings {
                 : {}),
             }
           : null,
-        meta: newMetadata(at),
+        meta: newMetadata(batchInstant(at, index)),
       });
     }
     return map;

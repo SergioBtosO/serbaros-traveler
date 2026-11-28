@@ -13,6 +13,7 @@ import { cleanText } from '@/shared/kernel/domain/text';
 import { parseLocalDate, type Instant } from '@/shared/kernel/domain/time';
 import type { BookingGate, ChecklistTask } from '../domain/booking-gate';
 import type { BookingItem, BookingPayer } from '../domain/booking-item';
+import { batchInstant } from '../domain/route-to-booking-sync';
 import {
   BOOKING_CATEGORIES,
   BOOKING_STATUSES,
@@ -137,7 +138,8 @@ export function importLegacyBookings(
       routeStopRef: stop && isUuid(stop) ? (stop as StopId) : null,
       manuallyEdited: false,
       ...(legacyId ? { legacyId } : {}),
-      meta: newMetadata(at),
+      // Conserva el orden del legacy al leer (los ids derivados no lo siguen).
+      meta: newMetadata(batchInstant(at, index)),
     };
   });
 

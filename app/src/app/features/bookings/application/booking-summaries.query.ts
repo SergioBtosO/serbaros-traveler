@@ -17,7 +17,7 @@ export interface BookingSummary {
 
 /**
  * Consulta GetBookingSummariesQuery: un resumen por viaje pedido, en el mismo orden. Contrato fijado en
- * el arranque de S05; hasta la fase 2 (TV1-031/032) lo implementa `NullGetBookingSummariesQuery`.
+ * el arranque de S05; lo implementa `WorkspaceBookingSummariesQuery` (`bookings.queries.ts`).
  */
 export abstract class GetBookingSummariesQuery {
   abstract execute(tripIds: readonly TripId[]): Promise<readonly BookingSummary[]>;

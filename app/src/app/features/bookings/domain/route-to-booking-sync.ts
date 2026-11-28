@@ -79,6 +79,13 @@ const times = (perPerson: Money, count: number): Money => ({
   currency: perPerson.currency,
 });
 
+/**
+ * Instante de alta de la partida número `index` del lote: `at` + `index` ms, para que el orden de alta
+ * (el de la ruta) se conserve al leer, aunque los ids sean aleatorios.
+ */
+export const batchInstant = (at: Instant, index: number): Instant =>
+  index ? (new Date(Date.parse(at) + index).toISOString() as Instant) : at;
+
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const peopleText = (p: ChosenPeople) =>
   p.ids.length ? plural(p.ids.length, 'persona', 'personas') : 'todo el grupo';
@@ -178,7 +185,7 @@ export function syncRouteToBookings(input: SyncInput): SyncResult {
       source: c.source,
       routeStopRef: c.source.stopRef,
       manuallyEdited: false,
-      meta: newMetadata(input.at),
+      meta: newMetadata(batchInstant(input.at, added.length)),
     });
   }
   return { added, recalculated };

@@ -45,7 +45,7 @@ export class InMemoryBookingItemRepository extends BookingItemRepository {
   async listByTrip(tripId: TripId): Promise<readonly BookingItem[]> {
     return [...this.store.values()]
       .filter((i) => i.tripId === tripId)
-      .sort((a, b) => a.meta.createdAt.localeCompare(b.meta.createdAt))
+      .sort((a, b) => a.meta.createdAt.localeCompare(b.meta.createdAt) || a.id.localeCompare(b.id))
       .map((i) => structuredClone(i));
   }
 

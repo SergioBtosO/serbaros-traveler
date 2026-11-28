@@ -4,7 +4,7 @@ import type { Instant } from '@/shared/kernel/domain/time';
 /**
  * Cascadas por viaje (hexagonal §5): trips las llama a través de `TripDependents`, dentro de la
  * transacción de DuplicateTrip o DeleteTrip, sin IO externo. Contratos fijados en el arranque de S05;
- * hasta la fase 2 los implementan adaptadores nulos (no hay nada que copiar ni borrar).
+ * los implementan `WorkspaceCopyTripBookings` y `RepositoryRemoveTripBookings` (`bookings.queries.ts`).
  */
 
 /**

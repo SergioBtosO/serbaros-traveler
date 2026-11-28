@@ -3,37 +3,168 @@ import {
   makeEnvironmentProviders,
   provideEnvironmentInitializer,
 } from '@angular/core';
+import { GetTripPresenceQuery, GetTripQuery } from '@/features/trips/public-api';
+import { ActivityLog } from '@/shared/kernel/application/activity-log';
+import { Clock } from '@/shared/kernel/application/clock';
+import { IdGenerator } from '@/shared/kernel/application/id-generator';
+import { TransactionRunner } from '@/shared/kernel/application/transaction-runner';
+import {
+  ApproveBookingGate,
+  CycleBookingStatus,
+  DeleteBookingItem,
+  ReopenBookingGate,
+  SaveBookingItem,
+  SetGateCheck,
+  SyncRouteBookings,
+  UpdateChecklist,
+} from './application/booking.use-cases';
+import {
+  BookingGateRepository,
+  BookingItemRepository,
+  BookingRouteReader,
+  BookingTripReader,
+} from './application/booking-ports';
 import { GetBookingSummariesQuery } from './application/booking-summaries.query';
+import {
+  GetBookingsOverviewQuery,
+  RepositoryRemoveTripBookings,
+  WorkspaceBookingSummariesQuery,
+  WorkspaceCopyTripBookings,
+  WorkspaceHasMemberBookingsQuery,
+  WorkspaceInvalidateRouteApproval,
+  WorkspaceScheduleBookingItemsQuery,
+} from './application/bookings.queries';
+import { BookingsWorkspace } from './application/bookings-workspace';
 import { InvalidateRouteApproval } from './application/invalidate-route-approval.use-case';
 import { LegacyBookingPayloadReader } from './application/legacy-booking-payload-reader';
 import { HasMemberBookingsQuery } from './application/member-booking-references.query';
 import { ListScheduleBookingItemsQuery } from './application/schedule-booking-items.query';
 import { CopyTripBookings, RemoveTripBookings } from './application/trip-bookings.use-cases';
 import { PendingPayloadBookingReader } from './infrastructure/acl/pending-payload-booking-reader';
-import { subscribeBookingsToAgendaRouteChanged } from './infrastructure/events/agenda-route-changed.subscriber';
+import { PlanningBookingRouteReader } from './infrastructure/acl/planning-booking-route-reader';
+import { TripsBookingTripReader } from './infrastructure/acl/trips-booking-trip-reader';
 import {
-  NullCopyTripBookings,
-  NullGetBookingSummariesQuery,
-  NullHasMemberBookingsQuery,
-  NullInvalidateRouteApproval,
-  NullListScheduleBookingItemsQuery,
-  NullRemoveTripBookings,
-} from './infrastructure/null/null-bookings-contracts';
+  DexieBookingGateRepository,
+  DexieBookingItemRepository,
+} from './infrastructure/dexie/dexie-booking-repositories';
+import { subscribeBookingsToAgendaRouteChanged } from './infrastructure/events/agenda-route-changed.subscriber';
+
+type W = BookingsWorkspace;
 
 /**
- * Composición DI de bookings (arranque de S05). Va en el inyector diferido del shell (ADR-023). La
- * fase 2 añade `BookingGateRepository`, `BookingItemRepository` (Dexie) y los casos de uso, y cambia
- * los adaptadores nulos por las implementaciones reales sin tocar los tokens.
+ * Composición DI de bookings (TV1-031/032). Va en el inyector diferido del shell (ADR-023). Los
+ * contratos del arranque de S05 (`GetBookingSummariesQuery`, `ListScheduleBookingItemsQuery`,
+ * `HasMemberBookingsQuery`, cascadas e `InvalidateRouteApproval`) ya tienen implementación real.
+ * `GetTripPresenceQuery` de trips se compone aquí sobre su `GetTripQuery` público.
  */
 export function provideBookingsFeature(): EnvironmentProviders {
   return makeEnvironmentProviders([
+    { provide: BookingGateRepository, useClass: DexieBookingGateRepository },
+    { provide: BookingItemRepository, useClass: DexieBookingItemRepository },
     { provide: LegacyBookingPayloadReader, useClass: PendingPayloadBookingReader },
-    { provide: GetBookingSummariesQuery, useClass: NullGetBookingSummariesQuery },
-    { provide: ListScheduleBookingItemsQuery, useClass: NullListScheduleBookingItemsQuery },
-    { provide: HasMemberBookingsQuery, useClass: NullHasMemberBookingsQuery },
-    { provide: CopyTripBookings, useClass: NullCopyTripBookings },
-    { provide: RemoveTripBookings, useClass: NullRemoveTripBookings },
-    { provide: InvalidateRouteApproval, useClass: NullInvalidateRouteApproval },
+    { provide: BookingRouteReader, useClass: PlanningBookingRouteReader },
+    { provide: BookingTripReader, useClass: TripsBookingTripReader },
+    {
+      provide: GetTripPresenceQuery,
+      useFactory: (q: GetTripQuery) => new GetTripPresenceQuery(q),
+      deps: [GetTripQuery],
+    },
+    {
+      provide: BookingsWorkspace,
+      useFactory: (
+        g: BookingGateRepository,
+        i: BookingItemRepository,
+        l: LegacyBookingPayloadReader,
+        tx: TransactionRunner,
+        clock: Clock,
+        log: ActivityLog,
+      ) => new BookingsWorkspace(g, i, l, tx, clock, log),
+      deps: [
+        BookingGateRepository,
+        BookingItemRepository,
+        LegacyBookingPayloadReader,
+        TransactionRunner,
+        Clock,
+        ActivityLog,
+      ],
+    },
+    {
+      provide: GetBookingsOverviewQuery,
+      useFactory: (w: W, r: BookingRouteReader, t: BookingTripReader) =>
+        new GetBookingsOverviewQuery(w, r, t),
+      deps: [BookingsWorkspace, BookingRouteReader, BookingTripReader],
+    },
+    { provide: SetGateCheck, useFactory: (w: W) => new SetGateCheck(w), deps: [BookingsWorkspace] },
+    {
+      provide: ReopenBookingGate,
+      useFactory: (w: W) => new ReopenBookingGate(w),
+      deps: [BookingsWorkspace],
+    },
+    {
+      provide: ApproveBookingGate,
+      useFactory: (w: W, r: BookingRouteReader, t: BookingTripReader, ids: IdGenerator, c: Clock) =>
+        new ApproveBookingGate(w, r, t, ids, c),
+      deps: [BookingsWorkspace, BookingRouteReader, BookingTripReader, IdGenerator, Clock],
+    },
+    {
+      provide: SyncRouteBookings,
+      useFactory: (w: W, r: BookingRouteReader, t: BookingTripReader, ids: IdGenerator, c: Clock) =>
+        new SyncRouteBookings(w, r, t, ids, c),
+      deps: [BookingsWorkspace, BookingRouteReader, BookingTripReader, IdGenerator, Clock],
+    },
+    {
+      provide: UpdateChecklist,
+      useFactory: (w: W, ids: IdGenerator) => new UpdateChecklist(w, ids),
+      deps: [BookingsWorkspace, IdGenerator],
+    },
+    {
+      provide: SaveBookingItem,
+      useFactory: (w: W, t: BookingTripReader, ids: IdGenerator, c: Clock) =>
+        new SaveBookingItem(w, t, ids, c),
+      deps: [BookingsWorkspace, BookingTripReader, IdGenerator, Clock],
+    },
+    {
+      provide: CycleBookingStatus,
+      useFactory: (w: W) => new CycleBookingStatus(w),
+      deps: [BookingsWorkspace],
+    },
+    {
+      provide: DeleteBookingItem,
+      useFactory: (w: W) => new DeleteBookingItem(w),
+      deps: [BookingsWorkspace],
+    },
+    {
+      provide: GetBookingSummariesQuery,
+      useFactory: (w: W) => new WorkspaceBookingSummariesQuery(w),
+      deps: [BookingsWorkspace],
+    },
+    {
+      provide: ListScheduleBookingItemsQuery,
+      useFactory: (w: W) => new WorkspaceScheduleBookingItemsQuery(w),
+      deps: [BookingsWorkspace],
+    },
+    {
+      provide: HasMemberBookingsQuery,
+      useFactory: (w: W) => new WorkspaceHasMemberBookingsQuery(w),
+      deps: [BookingsWorkspace],
+    },
+    {
+      provide: CopyTripBookings,
+      useFactory: (w: W, g: BookingGateRepository, i: BookingItemRepository, ids: IdGenerator) =>
+        new WorkspaceCopyTripBookings(w, g, i, ids),
+      deps: [BookingsWorkspace, BookingGateRepository, BookingItemRepository, IdGenerator],
+    },
+    {
+      provide: RemoveTripBookings,
+      useFactory: (g: BookingGateRepository, i: BookingItemRepository) =>
+        new RepositoryRemoveTripBookings(g, i),
+      deps: [BookingGateRepository, BookingItemRepository],
+    },
+    {
+      provide: InvalidateRouteApproval,
+      useFactory: (w: W) => new WorkspaceInvalidateRouteApproval(w),
+      deps: [BookingsWorkspace],
+    },
     provideEnvironmentInitializer(subscribeBookingsToAgendaRouteChanged),
   ]);
 }
