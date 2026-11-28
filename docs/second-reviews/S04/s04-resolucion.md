@@ -29,12 +29,16 @@ Antes de resolver, el coordinador comprobó cada hallazgo en el código:
 | **m1** | **ACEPTADO, aplicado** | `serve-dist.mjs` envía `Referrer-Policy: strict-origin-when-cross-origin`, como ADR-015. La cabecera del hosting se fija en S07 | `tools/serve-dist.mjs` |
 | **m2** | **ACEPTADO para S07** | Con la caché en IndexedDB con TTL y `/config/features.json`: no cachear vacíos ni errores indefinidamente, refrescar el orden de uso y mostrar la atribución también en error | S07 |
 | **m3** | **ACEPTADO, aplicado** (salvo ADR-023, que ya estaba) | Matriz: M03, M07, M08, P10, P11, RN-13–19, RN-22–23 y RN-25–33 a «Hecho»; RN-24 y D1c-6 a «Parcial», con lo que falta. `hexagonal-architecture.md`: se quitan los nombres que no existen (`GetRoutePlanQuery`, `EstimateBudgetQuery`, `GetPresenceQuery`, `MembersReader`), se marcan como pendientes `ClearMap`, `LoadSampleRoute` y `GetTripReadinessQuery`, se añade `GetAgendaStopsQuery` y `PlanTripReader` en §4, y §8.3 describe la caché real | Documentación |
-| **m4 · 4a** | **PENDIENTE de decisión del PO** | Ver §3 | — |
+| **m4 · 4a** | **DECIDIDO (D-40)** | Se unifica en S06 con los importes reales | S06 |
 | **m4 · 4b** | **ACEPTADO, aplicado** | Si la meta convertida queda en 0, M02 avisa de que se ha quitado. Test de dominio del caso | `trip-form-dialog.component.ts`, `trip.spec.ts` |
 | **m4 · 4c** | **ACEPTADO, aplicado** | PRE-02 lee las tarifas escritas de `input.userTyped` del JSON | `budget-fixtures.spec.ts` |
 | **m4 · 4d** | **RECHAZADO** (por diseño) | Ofrecer las paradas de la ruta de agenda en M08 es C11. Dibujar sobre la ruta en edición es lo que se ve en el Planificador, y el respaldo al destino está documentado | Sin cambio |
 
-## 3. Decisiones del PO pendientes para cerrar S04
+## 3. Decisiones del PO para cerrar S04
+
+> **Decididas el 28-nov-2026** como D-38 a D-41 (`docs/agent-work/S04-decisiones-po.md`): P08, M01 y P14 se hacen antes de cerrar S04; el dashboard se mantiene con la ruta de agenda y Presupuesto lo avisa; el formato de importes se unifica en S06; el pellizco físico pasa a S07, junto con la caché de Nominatim.
+
+Las preguntas eran:
 
 1. **P08 (Resumen del Planificador), M01 («Limpiar todo el mapa») y dos puntos de P14** (centrar al tocar un pin e icono del transporte en la insignia): ¿entran antes de cerrar S04 o se pasan a S05? El dominio de M01 existe (`clearPaintedCountries`), pero no tiene comando ni UI.
 2. **Ruta del dashboard frente a Presupuesto:** el dashboard estima con la ruta de agenda y en EUR. Presupuesto lo hace con la ruta en edición y en su moneda. ¿Se mantiene, y se indica en la UI?
