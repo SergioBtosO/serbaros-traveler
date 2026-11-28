@@ -27,6 +27,8 @@ export interface WorldMapRenderer {
   zoomBy(factor: number): void;
   /** Vuelve a zoom 1 y, en el globo, a la rotación `[0, 0]` (legacy `zoom-reset`, l. 11696). */
   resetView(): void;
+  /** Centra el mapa en un punto: lo gira en el globo y acerca en las planas (P14, `focusCity`). */
+  focusOn(point: { readonly lat: number; readonly lon: number }): void;
   /** Quita el dibujo, los listeners y las transiciones en curso. */
   destroy(): void;
 }

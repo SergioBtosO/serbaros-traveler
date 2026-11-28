@@ -4,9 +4,11 @@ import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-gen
 import { parseCountryKey, type CountryRef, type PaintStyle } from '../domain/painted-country';
 import { InMemoryTripPlanRepository } from '../testing/in-memory-trip-plan-repository';
 import { StubPlanTripReader } from '../testing/stub-plan-trip-reader';
-import { planTripId, samplePlan } from '../testing/trip-plan-fixtures';
+import { planTripId, routeId, samplePlan, stopId } from '../testing/trip-plan-fixtures';
+import { duplicateRoute, editingRoute, selectEditingRoute } from '../domain/trip-plan';
+import type { Instant } from '@/shared/kernel/domain/time';
 import { PlanEditor } from './plan-editor';
-import { ToggleCountry } from './toggle-country.use-case';
+import { ClearMap, ToggleCountry } from './toggle-country.use-case';
 
 const SPAIN: CountryRef = { key: parseCountryKey('724')!, nameEs: 'España', nameEn: 'Spain' };
 const VISITED: PaintStyle = { color: '#10b981', category: 'visited' };
@@ -106,5 +108,41 @@ describe('ToggleCountry (RN-31, TV1-027)', () => {
     const { useCase } = setup({ plans });
     const result = await useCase.execute({ tripId: planTripId(1), country: SPAIN, brush: VISITED });
     expect(!result.ok && result.error.code).toBe('PLAN_UNAVAILABLE');
+  });
+});
+
+describe('ClearMap (M01)', () => {
+  it('desmarca todos los países y vacía solo la ruta en edición', async () => {
+    const tripId = planTripId(1);
+    // Una segunda ruta, copia de la primera; se edita la primera.
+    const base = samplePlan(1);
+    let n = 900;
+    const withCopy = duplicateRoute(base, base.routes[0]!.id, {
+      id: routeId(99),
+      createdAt: '2026-11-28T10:00:00.000Z' as Instant,
+      newStopId: () => stopId(n++),
+    });
+    if (!withCopy.ok) throw new Error(withCopy.error.message);
+    const first = selectEditingRoute(withCopy.value.plan, base.routes[0]!.id);
+    if (!first.ok) throw new Error(first.error.message);
+    const plans = new InMemoryTripPlanRepository([first.value]);
+    const useCase = new ClearMap(
+      new PlanEditor(
+        plans,
+        new StubPlanTripReader(),
+        new SequentialIdGenerator(),
+        new FixedClock(),
+      ),
+    );
+
+    const result = await useCase.execute({ tripId });
+    expect(result.ok && result.value.value).toEqual({
+      countries: Object.keys(base.paintedCountries).length,
+      stops: 3,
+    });
+    const saved = (await plans.get(tripId))!;
+    expect(saved.paintedCountries).toEqual({});
+    expect(editingRoute(saved).stops).toEqual([]);
+    expect(saved.routes.find((r) => r.id !== editingRoute(saved).id)?.stops).toHaveLength(3);
   });
 });

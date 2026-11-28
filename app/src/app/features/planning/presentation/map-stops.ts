@@ -32,9 +32,10 @@ export function toMapStops(stops: readonly Stop[]): readonly MapStop[] {
       repeated,
       tooltip: {
         title: place.countryNameEs ? `${place.name} (${place.countryNameEs})` : place.name,
+        // Como el legacy (l. 6468): el tooltip invita a centrar el mapa (P14).
         detail: repeated
-          ? `Visitada ${numbers.length} veces (Paradas ${visits})`
-          : `Parada ${visits} • ${CATEGORY_LABELS[paint.category]}`,
+          ? `Visitada ${numbers.length} veces (Paradas ${visits}) • Clic para centrar`
+          : `Parada ${visits} • ${CATEGORY_LABELS[paint.category]} • Clic para centrar`,
         color: paint.color,
       },
     };
@@ -90,6 +91,7 @@ export function toMapLegs(stops: readonly Stop[], style: RouteStyle): readonly M
         to: b,
         color,
         occurrence,
+        transport: mode,
         transportColor: TRANSPORT_COLORS[mode],
         tooltip: {
           title: `${from.place.name} → ${to.place.name}`,

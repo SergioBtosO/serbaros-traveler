@@ -29,7 +29,7 @@ import {
   SetAgendaRoute,
 } from './application/route.use-cases';
 import { SearchPlacesQuery } from './application/search-places.query';
-import { ToggleCountry } from './application/toggle-country.use-case';
+import { ClearMap, ToggleCountry } from './application/toggle-country.use-case';
 import { UpdateRouteStyle } from './application/update-route-style.use-case';
 import { PlanTripReader } from './application/plan-trip-reader';
 import { TripPlanRepository } from './application/trip-plan-repository';
@@ -93,6 +93,11 @@ export function providePlanningFeature(): EnvironmentProviders {
     {
       provide: ToggleCountry,
       useFactory: (e: PlanEditor) => new ToggleCountry(e),
+      deps: [PlanEditor],
+    },
+    {
+      provide: ClearMap,
+      useFactory: (e: PlanEditor) => new ClearMap(e),
       deps: [PlanEditor],
     },
     {

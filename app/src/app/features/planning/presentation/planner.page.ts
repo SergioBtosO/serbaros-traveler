@@ -3,6 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { map } from 'rxjs';
 import { ZardButtonComponent } from '@/shared/components/button';
+import { ConfirmDialogComponent } from '@/shared/ui/confirm-dialog.component';
 import type { TripId } from '@/shared/kernel/domain/ids';
 import { BrushPaletteComponent } from './countries/brush-palette.component';
 import { CountryListComponent } from './countries/country-list.component';
@@ -21,6 +22,7 @@ type PlannerPanel = 'stops' | 'countries';
   selector: 'tr-planner-page',
   imports: [
     BrushPaletteComponent,
+    ConfirmDialogComponent,
     CountryListComponent,
     RouteStopsComponent,
     WorldMapComponent,
@@ -37,6 +39,8 @@ export class PlannerPage {
     { id: 'countries', label: 'Países' },
   ];
   protected readonly panel = signal<PlannerPanel>('stops');
+  /** Confirmación de «Limpiar todo el mapa» (M01, D-21). */
+  protected readonly confirmClear = signal(false);
   /** `:tripId` es de la ruta padre (`viajes/:tripId`). */
   private readonly tripId = toSignal(
     (inject(ActivatedRoute).parent ?? inject(ActivatedRoute)).paramMap.pipe(

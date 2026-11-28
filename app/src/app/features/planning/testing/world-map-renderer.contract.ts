@@ -47,6 +47,7 @@ const LEG_AB: MapLeg = {
   to: { lat: 10, lon: 10 },
   color: '#38bdf8',
   occurrence: 1,
+  transport: 'train',
   transportColor: '#14b8a6',
   tooltip: { title: 'Origen → B', detail: 'Transporte: Tren', color: '#14b8a6' },
 };
@@ -299,6 +300,38 @@ export function worldMapRendererContract(
       harness.renderer.zoomBy(4);
       harness.renderer.resetView();
       expect(lastViewport()).toEqual({ zoom: 1, rotation: [0, 0] });
+    });
+
+    it('P14: tocar un pin centra el mapa; en las planas acerca a ×5,5', () => {
+      harness.renderer.render(model({ stops: [PIN_B] }));
+      harness.svg
+        .querySelector(`[data-stop="${PIN_B.id}"]`)!
+        .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      expect(lastViewport()?.zoom).toBeCloseTo(5.5);
+      // El clic en un pin no pinta el país de debajo.
+      expect(harness.clicked).toEqual([]);
+    });
+
+    it('P14: en el globo, centrar gira hasta poner el punto delante', () => {
+      harness.renderer.render(model({ projection: 'orthographic', stops: [PIN_A, PIN_FAR] }));
+      harness.renderer.focusOn({ lat: PIN_FAR.lat, lon: PIN_FAR.lon });
+      expect(lastViewport()?.rotation[0]).toBeCloseTo(-180);
+      const display = (id: string) =>
+        harness.svg.querySelector(`[data-stop="${id}"]`)?.getAttribute('display');
+      expect(display(PIN_FAR.id)).toBeNull();
+      expect(display(PIN_A.id)).toBe('none');
+    });
+
+    it('P14: la insignia lleva el icono del medio y lo cambia con él', () => {
+      harness.renderer.render(model({ legs: [LEG_AB] }));
+      const badge = () => harness.svg.querySelector(`[data-leg-badge="${LEG_AB.id}"]`)!;
+      expect(badge().getAttribute('data-transport')).toBe('train');
+      const icon = () => badge().querySelector('.tr-map-route-badge-icon')!;
+      expect(icon().children.length).toBeGreaterThan(0);
+      const train = icon().innerHTML;
+      harness.renderer.render(model({ legs: [{ ...LEG_AB, transport: 'ship' }] }));
+      expect(badge().getAttribute('data-transport')).toBe('ship');
+      expect(icon().innerHTML).not.toBe(train);
     });
 
     it('el tamaño nuevo recoloca el mapa', () => {

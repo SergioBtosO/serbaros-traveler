@@ -37,9 +37,9 @@ describe('toMapLegs (TV1-028)', () => {
 describe('toMapStops (TV1-027)', () => {
   it('un pin por parada, con su número y su categoría', () => {
     expect(toMapStops(stops()).map((s) => s.tooltip.detail)).toEqual([
-      'Parada #1 • Visitado',
-      'Parada #2 • Visitado',
-      'Parada #3 • Visitado',
+      'Parada #1 • Visitado • Clic para centrar',
+      'Parada #2 • Visitado • Clic para centrar',
+      'Parada #3 • Visitado • Clic para centrar',
     ]);
   });
 });

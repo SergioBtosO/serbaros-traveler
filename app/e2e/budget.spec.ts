@@ -134,6 +134,8 @@ test('TV1-030: total del grupo, meta de grupo, conversión de la meta (D-33) y d
   await expect(page.getByTestId('budget-group')).toContainText('Total grupo (1 confirmado)');
   await expect(page.getByTestId('budget-group-total')).toHaveText('€290,00');
   await expect(page.getByTestId('budget-goal-empty')).toContainText('Sin meta de presupuesto');
+  // Decisión del PO al cerrar S04: Presupuesto avisa de que Inicio usa la ruta de agenda.
+  await expect(page.getByTestId('budget-dashboard-note')).toContainText('ruta de agenda');
 
   // Meta de grupo de 3000 € desde «Editar viaje»; al cerrar el modal se ve en el presupuesto.
   const modal = page.getByRole('dialog').filter({ hasText: 'Editar tu viaje' });

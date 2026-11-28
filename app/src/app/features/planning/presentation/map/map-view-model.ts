@@ -1,3 +1,5 @@
+import type { TransportMode } from '@/shared/kernel/domain/transport-mode';
+
 /** Proyecciones del mapa (legacy `data-proj`, l. 2943–2950): Natural Earth (por defecto), Mercator y globo. */
 export const MAP_PROJECTIONS = ['naturalEarth', 'mercator', 'orthographic'] as const;
 export type MapProjection = (typeof MAP_PROJECTIONS)[number];
@@ -49,7 +51,8 @@ export interface MapLeg {
   readonly color: string;
   /** Cuántas veces se ha recorrido ya este par de ciudades: separa los arcos de ida y vuelta. */
   readonly occurrence: number;
-  /** Color del medio de transporte, para la insignia del centro del tramo. */
+  /** Medio y color del transporte, para la insignia del centro del tramo y su icono (P14). */
+  readonly transport: TransportMode;
   readonly transportColor: string;
   readonly tooltip: CountryTooltip;
 }

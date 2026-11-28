@@ -30,6 +30,8 @@ import {
   type MapViewModel,
 } from './map-view-model';
 import { dashArray, legGeometry, type LegGeometry } from './route-geometry';
+import { TRANSPORT_GLYPHS } from './transport-glyphs';
+import type { TransportMode } from '@/shared/kernel/domain/transport-mode';
 import type { CountryShape } from './world-atlas';
 import type { WorldMapCallbacks, WorldMapRenderer } from './world-map-renderer';
 
@@ -55,6 +57,10 @@ const GLOBE_DRAG_DEGREES = 60;
 const PIN_ZOOM_EXPONENT = 0.65;
 /** Margen en píxeles para que un toque con un leve movimiento cuente como clic en un país. */
 const CLICK_DISTANCE = 4;
+/** Zoom al centrar una parada en las proyecciones planas (legacy `focusCity`, l. 6806). */
+const FOCUS_ZOOM = 5.5;
+/** Lado del icono del transporte dentro de la insignia, en px del dibujo (lucide es de 24). */
+const BADGE_ICON_SIZE = 8;
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
@@ -223,6 +229,47 @@ export class D3WorldMapRenderer implements WorldMapRenderer {
       .call(this.zoom.transform, zoomIdentity);
   }
 
+  /**
+   * Centra el mapa en un punto (legacy `focusCity`, l. 6788): en el globo lo gira hasta ponerlo
+   * delante; en las planas acerca a ×5,5 con el punto en el centro.
+   */
+  focusOn(point: { readonly lat: number; readonly lon: number }): void {
+    if (!this.svg || !this.zoom || this.destroyed) return;
+    const duration = this.animationMs * (5 / 2);
+    if (this.projectionName === 'orthographic') {
+      const target: [number, number] = [
+        -point.lon,
+        clamp(-point.lat, -GLOBE_LATITUDE_LIMIT, GLOBE_LATITUDE_LIMIT),
+      ];
+      if (this.animationMs <= 0) {
+        this.rotation = target;
+        this.refresh(true);
+        this.emitViewport();
+        return;
+      }
+      const from = this.rotation;
+      // El giro más corto en longitud.
+      const delta = ((((target[0] - from[0]) % 360) + 540) % 360) - 180;
+      this.svg
+        .transition()
+        .duration(duration)
+        .tween('rotation', () => (t: number) => {
+          this.rotation = [from[0] + delta * t, from[1] + (target[1] - from[1]) * t];
+          this.refresh(true);
+        })
+        .on('end', () => this.emitViewport());
+      return;
+    }
+    const projected = this.projection([point.lon, point.lat]);
+    if (!projected) return;
+    const k = clamp(FOCUS_ZOOM, MAP_ZOOM_MIN, MAP_ZOOM_MAX);
+    const transform = zoomIdentity
+      .translate(this.width / 2 - k * projected[0], this.height / 2 - k * projected[1])
+      .scale(k);
+    if (this.animationMs <= 0) this.svg.call(this.zoom.transform, transform);
+    else this.svg.transition().duration(duration).call(this.zoom.transform, transform);
+  }
+
   destroy(): void {
     if (this.destroyed) return;
     this.destroyed = true;
@@ -311,23 +358,34 @@ export class D3WorldMapRenderer implements WorldMapRenderer {
       .style('fill', (d) => d.leg.color)
       .style('fill-opacity', Math.min(1, style.opacity + 0.1));
     layer
-      .selectAll<SVGCircleElement, DrawnLeg>('circle.tr-map-route-badge')
+      .selectAll<SVGGElement, DrawnLeg>('g.tr-map-route-badge')
       .data(
         drawn.filter((d) => placed(d, 'mid')),
         (d) => d.leg.id,
       )
-      .join((enter) =>
-        enter
-          .append('circle')
+      .join((enter) => {
+        const badge = enter
+          .append('g')
           .attr('class', 'tr-map-route-badge')
-          .attr('r', 5)
           .on('pointerenter pointermove', (event: PointerEvent, d) =>
             this.hover(event, d.leg.id, 'leg'),
           )
-          .on('pointerleave', () => this.callbacks?.legHovered(null)),
-      )
+          .on('pointerleave', () => this.callbacks?.legHovered(null));
+        badge.append('circle').attr('class', 'tr-map-route-badge-bg').attr('r', 7);
+        const scale = BADGE_ICON_SIZE / 24;
+        badge
+          .append('g')
+          .attr('class', 'tr-map-route-badge-icon')
+          .attr('transform', `scale(${scale}) translate(-12,-12)`);
+        return badge;
+      })
       .attr('data-leg-badge', (d) => d.leg.id)
-      .style('stroke', (d) => d.leg.transportColor);
+      .attr('data-transport', (d) => d.leg.transport)
+      .call((badge) => {
+        badge.select('.tr-map-route-badge-bg').style('stroke', (d) => d.leg.transportColor);
+        badge.select('.tr-map-route-badge-icon').style('stroke', (d) => d.leg.transportColor);
+      })
+      .each((d, i, nodes) => this.drawBadgeIcon(nodes[i]!, d.leg.transport));
     // Líneas punteadas de los orígenes al sitio donde se unen (legacy `origin-arc`).
     layer
       .selectAll<SVGPathElement, MapOrigin>('path.tr-map-origin-line')
@@ -401,11 +459,25 @@ export class D3WorldMapRenderer implements WorldMapRenderer {
           `translate(${d.geometry.arrow.x},${d.geometry.arrow.y}) rotate(${d.geometry.arrow.angle}) scale(${scale})`,
       );
     layer
-      .selectAll<SVGCircleElement, DrawnLeg>('circle.tr-map-route-badge')
+      .selectAll<SVGGElement, DrawnLeg>('g.tr-map-route-badge')
       .attr(
         'transform',
         (d) => `translate(${d.geometry.mid[0]},${d.geometry.mid[1]}) scale(${scale})`,
       );
+  }
+
+  /**
+   * Icono del medio dentro de la insignia (P14). Solo se rehace si cambia el medio; los elementos se
+   * crean con D3 a partir de la geometría del icono, sin `innerHTML` (DR-12).
+   */
+  private drawBadgeIcon(badge: SVGGElement, mode: TransportMode): void {
+    const icon = select(badge).select<SVGGElement>('.tr-map-route-badge-icon');
+    if (icon.attr('data-mode') === mode) return;
+    icon.attr('data-mode', mode).selectAll('*').remove();
+    for (const glyph of TRANSPORT_GLYPHS[mode]) {
+      const shape = icon.append(glyph.tag);
+      for (const [name, value] of Object.entries(glyph.attrs)) shape.attr(name, value);
+    }
   }
 
   /** Pines de las paradas (legacy `renderCitiesAndRoutes`, parte 2, l. 6427–6560). */
@@ -421,7 +493,12 @@ export class D3WorldMapRenderer implements WorldMapRenderer {
           .on('pointerenter pointermove', (event: PointerEvent, d) =>
             this.hover(event, d.id, 'stop'),
           )
-          .on('pointerleave', () => this.callbacks?.stopHovered(null));
+          .on('pointerleave', () => this.callbacks?.stopHovered(null))
+          // P14: tocar un pin centra el mapa en él (legacy `focusCity`, l. 6477).
+          .on('click', (event: MouseEvent, d) => {
+            event.stopPropagation();
+            this.focusOn({ lat: d.lat, lon: d.lon });
+          });
         pin.append('circle').attr('class', 'tr-map-stop-halo').attr('r', 8);
         pin.append('circle').attr('class', 'tr-map-stop-ring').attr('r', 6.2);
         pin.append('circle').attr('class', 'tr-map-stop-core').attr('r', 4.5);

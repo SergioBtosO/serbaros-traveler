@@ -61,9 +61,21 @@
 }
 
 .tr-world-map .tr-map-route-badge {
+  cursor: default;
+}
+
+.tr-world-map .tr-map-route-badge-bg {
   fill: var(--tr-map-label-stroke);
   stroke-width: 2;
-  cursor: default;
+}
+
+/* Icono del medio (P14): trazo de lucide, sin relleno. */
+.tr-world-map .tr-map-route-badge-icon {
+  fill: none;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
 }
 
 /* Orígenes (marca: ui/mapa/marcador-origen.svg) y su línea al sitio donde se unen. */
