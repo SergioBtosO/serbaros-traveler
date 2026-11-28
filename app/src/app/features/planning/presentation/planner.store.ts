@@ -572,11 +572,16 @@ export class PlannerStore {
   }
 
   private loadCountries(): Promise<void> {
-    this.atlas ??= this.fetchCountries();
+    // Se anula fuera de `fetchCountries`: si el cargador fallara de forma síncrona, el `catch`
+    // correría antes de asignar `atlas` y quedaría guardada la promesa fallida, sin reintento.
+    this.atlas ??= this.fetchCountries().then((loaded) => {
+      if (!loaded) this.atlas = null;
+    });
     return this.atlas;
   }
 
-  private async fetchCountries(): Promise<void> {
+  /** `false` si el atlas no se pudo leer. */
+  private async fetchCountries(): Promise<boolean> {
     try {
       const shapes = await this.loadAtlas();
       this.shapes = shapes;
@@ -588,9 +593,10 @@ export class PlannerStore {
           })
           .sort((a, b) => a.nameEs.localeCompare(b.nameEs, 'es')),
       );
+      return true;
     } catch {
       // El mapa ya avisa y ofrece reintentar; la lista se queda vacía y el próximo `open()` reintenta.
-      this.atlas = null;
+      return false;
     }
   }
 }
