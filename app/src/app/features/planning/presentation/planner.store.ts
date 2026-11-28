@@ -114,6 +114,12 @@ export class PlannerStore {
   private queue: Promise<unknown> = Promise.resolve();
   private searchRun = 0;
   private shapes: readonly CountryShape[] = [];
+  /**
+   * Carga del atlas en curso o hecha. Es una bandera interna y no la señal `countries`: si `open()`
+   * leyera la señal, el `effect` que lo llama se suscribiría a ella y volvería a abrir el plan al
+   * llegar el atlas, borrando la búsqueda y el aviso en pantalla (M1, segunda revisión de S04).
+   */
+  private atlas: Promise<void> | null = null;
 
   private readonly plan = signal<TripPlan | null>(null);
   readonly countries = signal<readonly PlannerCountry[]>([]);
@@ -554,8 +560,12 @@ export class PlannerStore {
     return next;
   }
 
-  private async loadCountries(): Promise<void> {
-    if (this.countries().length) return;
+  private loadCountries(): Promise<void> {
+    this.atlas ??= this.fetchCountries();
+    return this.atlas;
+  }
+
+  private async fetchCountries(): Promise<void> {
     try {
       const shapes = await this.loadAtlas();
       this.shapes = shapes;
@@ -568,7 +578,8 @@ export class PlannerStore {
           .sort((a, b) => a.nameEs.localeCompare(b.nameEs, 'es')),
       );
     } catch {
-      // El mapa ya avisa y ofrece reintentar; la lista se queda vacía.
+      // El mapa ya avisa y ofrece reintentar; la lista se queda vacía y el próximo `open()` reintenta.
+      this.atlas = null;
     }
   }
 }

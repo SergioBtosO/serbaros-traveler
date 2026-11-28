@@ -43,6 +43,7 @@ import {
 } from './map/world-map-renderer';
 import { WorldMapComponent } from './map/world-map.component';
 import { PlannerPage } from './planner.page';
+import { PlannerStore } from './planner.store';
 
 /** País cuadrado alrededor de un punto, para que `locateCountry` lo encuentre por geometría. */
 const shape = (key: string, nameEn: string, lon = 0, lat = 0): CountryShape => ({
@@ -97,6 +98,7 @@ class FakeGeocoder extends Geocoder {
 async function setup(
   plan: TripPlan | null = samplePlan(1),
   prepare?: (origins: InMemoryTripOrigins) => unknown,
+  loadAtlas: () => Promise<readonly CountryShape[]> = () => Promise.resolve(SHAPES),
 ) {
   const tripId = plan?.tripId ?? planTripId(9);
   const plans = new InMemoryTripPlanRepository(plan ? [plan] : []);
@@ -149,7 +151,7 @@ async function setup(
         provide: ActivatedRoute,
         useValue: { parent: { paramMap: new BehaviorSubject(convertToParamMap({ tripId })) } },
       },
-      { provide: WORLD_ATLAS_LOADER, useValue: () => Promise.resolve(SHAPES) },
+      { provide: WORLD_ATLAS_LOADER, useValue: loadAtlas },
     ],
   });
   TestBed.overrideComponent(WorldMapComponent, {
@@ -281,6 +283,29 @@ describe('PlannerPage · países (TV1-027)', () => {
     expect(keys()).toEqual(['392']);
     await type('#country-search', 'SPAIN');
     expect(keys()).toEqual(['724']);
+  });
+});
+
+describe('PlannerPage · apertura del plan (M1, segunda revisión de S04)', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('abre el plan una sola vez aunque el atlas llegue después, sin borrar la búsqueda ni el aviso', async () => {
+    const open = vi.spyOn(PlannerStore.prototype, 'open');
+    let deliver!: (shapes: readonly CountryShape[]) => void;
+    const atlas = new Promise<readonly CountryShape[]>((resolve) => (deliver = resolve));
+    const { el, type, settle, status, showCountries } = await setup(null, undefined, () => atlas);
+    await type('#city-search', 'mad');
+    const results = () => el.querySelector('[data-testid=city-results]')?.textContent ?? '';
+    expect(results()).toContain('Madrid');
+
+    deliver(SHAPES);
+    await settle();
+
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(results()).toContain('Madrid');
+    expect(status()).toBe('');
+    await showCountries();
+    expect(el.querySelectorAll('[data-country-key]')).toHaveLength(3);
   });
 });
 

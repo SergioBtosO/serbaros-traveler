@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  effect,
+  inject,
+  untracked,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter, map } from 'rxjs';
@@ -97,7 +104,8 @@ export class BudgetPage {
   constructor() {
     effect(() => {
       const id = this.tripId();
-      if (id) void this.store.open(id as TripId);
+      // `untracked`: el effect solo depende del viaje, no de las señales que lea `open()` (M1).
+      if (id) untracked(() => void this.store.open(id as TripId));
     });
     // Al cerrar «Editar viaje» (outlet `modal`), la meta o las personas pueden haber cambiado.
     const subscription = inject(Router)

@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { map } from 'rxjs';
@@ -52,7 +59,8 @@ export class PlannerPage {
   constructor() {
     effect(() => {
       const id = this.tripId();
-      if (id) void this.store.open(id as TripId);
+      // `untracked`: el effect solo depende del viaje, no de las señales que lea `open()` (M1).
+      if (id) untracked(() => void this.store.open(id as TripId));
     });
   }
 }
