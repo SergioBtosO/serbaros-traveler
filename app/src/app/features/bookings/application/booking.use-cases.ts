@@ -1,0 +1,309 @@
+import type { Clock } from '@/shared/kernel/application/clock';
+import type { IdGenerator } from '@/shared/kernel/application/id-generator';
+import type { ActivityNote } from '@/shared/kernel/domain/activity';
+import type { DomainError } from '@/shared/kernel/domain/domain-error';
+import { formatMoney } from '@/shared/kernel/domain/money-format';
+import type { BookingItemId, TripId } from '@/shared/kernel/domain/ids';
+import { err, ok, type Result } from '@/shared/kernel/domain/result';
+import {
+  addChecklistTask,
+  approveGate,
+  removeChecklistTask,
+  reopenGate,
+  setGateCheck,
+  toggleChecklistTask,
+  type GateCheck,
+} from '../domain/booking-gate';
+import {
+  createBookingItem,
+  cycleBookingStatus,
+  updateBookingItem,
+  type BookingItem,
+  type BookingItemInput,
+} from '../domain/booking-item';
+import { syncRouteToBookings, type BookingRoutePlan } from '../domain/route-to-booking-sync';
+import { BOOKING_ERRORS } from './booking-errors';
+import type { BookingRouteReader, BookingTripContext, BookingTripReader } from './booking-ports';
+import type { BookingsWorkspace } from './bookings-workspace';
+
+const STATUS_TEXT = { pending: 'Pendiente', reserved: 'Reservado', paid: 'Pagado' } as const;
+const note = (text: string): ActivityNote => ({ category: 'booking', text });
+
+/** Comando SetGateCheck: marca o desmarca un requisito de la puerta (legacy l. 11300). */
+export class SetGateCheck {
+  constructor(private readonly workspace: BookingsWorkspace) {}
+
+  execute(input: { tripId: TripId; check: GateCheck; value: boolean }) {
+    return this.workspace.edit(input.tripId, ({ gate }) =>
+      ok({ gate: setGateCheck(gate, input.check, input.value), value: null }),
+    );
+  }
+}
+
+interface RouteContext {
+  readonly plan: BookingRoutePlan;
+  readonly trip: BookingTripContext;
+}
+
+/** Lee la ruta de agenda y la gente del viaje (fuera de la transacción). */
+async function routeContext(
+  routes: BookingRouteReader,
+  trips: BookingTripReader,
+  tripId: TripId,
+): Promise<Result<RouteContext, DomainError>> {
+  const plan = await routes.read(tripId);
+  if (!plan) return err(BOOKING_ERRORS.noRoute());
+  const trip = await trips.read(tripId, plan.stops);
+  if (!trip) return err(BOOKING_ERRORS.tripNotFound());
+  return ok({ plan, trip });
+}
+
+/**
+ * Comando ApproveBookingGate (RN-38/39, **D-42**): aprueba sin exigir 3/3 (la presentación confirma
+ * antes indicando qué falta) y, si aún no hay partidas, las genera desde la ruta de agenda (primera
+ * aprobación). Devuelve cuántas se añadieron.
+ */
+export class ApproveBookingGate {
+  constructor(
+    private readonly workspace: BookingsWorkspace,
+    private readonly routes: BookingRouteReader,
+    private readonly trips: BookingTripReader,
+    private readonly ids: IdGenerator,
+    private readonly clock: Clock,
+  ) {}
+
+  async execute(input: { tripId: TripId }): Promise<Result<number, DomainError>> {
+    const context = await routeContext(this.routes, this.trips, input.tripId);
+    const result = await this.workspace.edit(
+      input.tripId,
+      ({ gate, items }) => {
+        const added =
+          context.ok && items.length === 0
+            ? syncRouteToBookings({
+                tripId: input.tripId,
+                plan: context.value.plan,
+                people: context.value.trip,
+                existing: items,
+                addMissing: true,
+                newId: () => this.ids.next() as BookingItemId,
+                at: this.clock.now(),
+              }).added
+            : [];
+        return ok({ gate: approveGate(gate), save: added, value: added.length });
+      },
+      () => note('Viaje aprobado e iniciada la fase de reservas'),
+    );
+    return result.ok ? ok(result.value.value) : result;
+  }
+}
+
+/** Comando ReopenBookingGate («Ver estado de aprobación», RN-46): no borra nada. */
+export class ReopenBookingGate {
+  constructor(private readonly workspace: BookingsWorkspace) {}
+
+  execute(input: { tripId: TripId }) {
+    return this.workspace.edit(input.tripId, ({ gate }) =>
+      ok({ gate: reopenGate(gate), value: null }),
+    );
+  }
+}
+
+export type ChecklistCommand =
+  | { readonly kind: 'add'; readonly text: string }
+  | { readonly kind: 'toggle'; readonly taskId: string }
+  | { readonly kind: 'remove'; readonly taskId: string };
+
+/** Comando UpdateChecklist: añadir, marcar o quitar una tarea del checklist del viaje. */
+export class UpdateChecklist {
+  constructor(
+    private readonly workspace: BookingsWorkspace,
+    private readonly ids: IdGenerator,
+  ) {}
+
+  execute(input: { tripId: TripId; command: ChecklistCommand }) {
+    const { command } = input;
+    return this.workspace.edit(input.tripId, ({ gate }) => {
+      if (command.kind === 'toggle')
+        return ok({ gate: toggleChecklistTask(gate, command.taskId), value: null });
+      if (command.kind === 'remove')
+        return ok({ gate: removeChecklistTask(gate, command.taskId), value: null });
+      const added = addChecklistTask(gate, `chk_${this.ids.next()}`, command.text);
+      return added.ok ? ok({ gate: added.value, value: null }) : added;
+    });
+  }
+}
+
+/** Resultado de una sincronización: partidas añadidas y recalculadas (D-45). */
+export interface SyncSummary {
+  readonly added: number;
+  readonly recalculated: number;
+}
+
+/**
+ * Comando SyncRouteBookings («Sincronizar ruta», RN-40, D-45): añade las claves que faltan y recalcula
+ * las generadas pendientes sin edición manual. Con `addMissing: false` solo recalcula: lo usa Reservas
+ * al abrirse con la puerta aprobada, para reflejar un integrante que se confirmó después.
+ */
+export class SyncRouteBookings {
+  constructor(
+    private readonly workspace: BookingsWorkspace,
+    private readonly routes: BookingRouteReader,
+    private readonly trips: BookingTripReader,
+    private readonly ids: IdGenerator,
+    private readonly clock: Clock,
+  ) {}
+
+  async execute(input: {
+    tripId: TripId;
+    addMissing: boolean;
+  }): Promise<Result<SyncSummary, DomainError>> {
+    const context = await routeContext(this.routes, this.trips, input.tripId);
+    if (!context.ok) return context;
+    const current = await this.workspace.read(input.tripId);
+    const preview = this.plan(input, current.items, context.value);
+    if (!preview.added.length && !preview.recalculated.length)
+      return ok({ added: 0, recalculated: 0 });
+    const result = await this.workspace.edit(
+      input.tripId,
+      ({ items }) => {
+        const { added, recalculated } = this.plan(input, items, context.value);
+        return ok({
+          save: [...recalculated, ...added],
+          value: { added: added.length, recalculated: recalculated.length },
+        });
+      },
+      (_, change) =>
+        change.value.added
+          ? note(`${change.value.added} reservas sincronizadas desde la ruta`)
+          : null,
+    );
+    return result.ok ? ok(result.value.value) : result;
+  }
+
+  private plan(
+    input: { tripId: TripId; addMissing: boolean },
+    existing: readonly BookingItem[],
+    context: RouteContext,
+  ) {
+    return syncRouteToBookings({
+      tripId: input.tripId,
+      plan: context.plan,
+      people: context.trip,
+      existing,
+      addMissing: input.addMissing,
+      newId: () => this.ids.next() as BookingItemId,
+      at: this.clock.now(),
+    });
+  }
+}
+
+/**
+ * D-16: un integrante de baja no entra en asignaciones **nuevas**. Se permite conservarlo si ya
+ * estaba (historial), pero no ponerlo de pagador ni añadirlo a un reparto.
+ */
+function checkAssignments(
+  input: BookingItemInput,
+  before: BookingItem | null,
+  inactive: ReadonlySet<string>,
+): DomainError | null {
+  const payer = input.payer.kind === 'member' ? input.payer.memberId : null;
+  const beforePayer = before?.payer.kind === 'member' ? before.payer.memberId : null;
+  if (payer && inactive.has(payer) && payer !== beforePayer) return BOOKING_ERRORS.payerInactive();
+  const already = new Set(before?.participants.ids ?? []);
+  if (input.participants.ids.some((id) => inactive.has(id) && !already.has(id))) {
+    return BOOKING_ERRORS.participantInactive();
+  }
+  return null;
+}
+
+/**
+ * Comando SaveBookingItem: alta (RN-43, nace con el estado del formulario, «reservado» por defecto) o
+ * edición (D-45 marca `manuallyEdited` si cambia coste o reparto de una generada). URL con `SafeUrl`.
+ */
+export class SaveBookingItem {
+  constructor(
+    private readonly workspace: BookingsWorkspace,
+    private readonly trips: BookingTripReader,
+    private readonly ids: IdGenerator,
+    private readonly clock: Clock,
+  ) {}
+
+  async execute(input: {
+    tripId: TripId;
+    itemId: BookingItemId | null;
+    item: BookingItemInput;
+  }): Promise<Result<BookingItem, DomainError>> {
+    const trip = await this.trips.read(input.tripId, []);
+    if (!trip) return err(BOOKING_ERRORS.tripNotFound());
+    const inactive = new Set(trip.members.filter((m) => m.status === 'inactive').map((m) => m.id));
+    const result = await this.workspace.edit(
+      input.tripId,
+      ({ items }) => {
+        const before = input.itemId ? items.find((i) => i.id === input.itemId) : null;
+        if (input.itemId && !before) return err(BOOKING_ERRORS.itemNotFound());
+        const invalid = checkAssignments(input.item, before ?? null, inactive);
+        if (invalid) return err(invalid);
+        const saved = before
+          ? updateBookingItem(before, input.item)
+          : createBookingItem(
+              this.ids.next() as BookingItemId,
+              input.tripId,
+              input.item,
+              this.clock.now(),
+            );
+        return saved.ok ? ok({ save: [saved.value], value: saved.value }) : saved;
+      },
+      (_, change) =>
+        note(
+          input.itemId
+            ? `Reserva/gasto actualizado: ${change.value.title}`
+            : `Nueva reserva/gasto: ${change.value.title} (${formatMoney(change.value.cost)})`,
+        ),
+    );
+    return result.ok ? ok(result.value.value) : result;
+  }
+}
+
+/** Comando CycleBookingStatus: pendiente → reservado → pagado → pendiente (legacy l. 9889). */
+export class CycleBookingStatus {
+  constructor(private readonly workspace: BookingsWorkspace) {}
+
+  async execute(input: {
+    tripId: TripId;
+    itemId: BookingItemId;
+  }): Promise<Result<BookingItem, DomainError>> {
+    const result = await this.workspace.edit(
+      input.tripId,
+      ({ items }) => {
+        const item = items.find((i) => i.id === input.itemId);
+        if (!item) return err(BOOKING_ERRORS.itemNotFound());
+        const next = cycleBookingStatus(item);
+        return ok({ save: [next], value: next });
+      },
+      (_, change) =>
+        note(`Estado de "${change.value.title}" cambiado a ${STATUS_TEXT[change.value.status]}`),
+    );
+    return result.ok ? ok(result.value.value) : result;
+  }
+}
+
+/** Comando DeleteBookingItem. La confirmación la pide siempre la presentación (D-21, RN-63). */
+export class DeleteBookingItem {
+  constructor(private readonly workspace: BookingsWorkspace) {}
+
+  async execute(input: {
+    tripId: TripId;
+    itemId: BookingItemId;
+  }): Promise<Result<string, DomainError>> {
+    const result = await this.workspace.edit(
+      input.tripId,
+      ({ items }) => {
+        const item = items.find((i) => i.id === input.itemId);
+        if (!item) return err(BOOKING_ERRORS.itemNotFound());
+        return ok({ remove: [item.id], value: item.title });
+      },
+      (_, change) => note(`Reserva eliminada: ${change.value}`),
+    );
+    return result.ok ? ok(result.value.value) : result;
+  }
+}
