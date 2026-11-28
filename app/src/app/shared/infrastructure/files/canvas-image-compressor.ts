@@ -36,7 +36,7 @@ const RECOMPRESSIBLE = ['image/jpeg', 'image/png', 'image/webp'] as const;
  * - Salida: JPEG dentro del perfil (portada 1280×800 a 0,8; foto 960 px a 0,72, RN-50).
  * - Si el JPEG original ya cabe en el perfil y pesa menos que el recomprimido, se devuelve el original:
  *   recomprimir nunca hace crecer un archivo.
- * - Si el navegador no puede decodificarla (el códec ya prueba `createImageBitmap` y luego `<img>`),
+ * - Si el navegador no puede decodificarla (`createImageBitmap`, o `<img>` donde no exista),
  *   lanza `IMAGE_DECODE_FAILED`, que es recuperable: no se guarda nada y se puede elegir otra imagen.
  */
 @Injectable()

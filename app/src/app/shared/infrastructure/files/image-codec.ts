@@ -26,26 +26,31 @@ export abstract class ImageCodec {
 }
 
 /**
- * Códec real: `createImageBitmap` (respeta la orientación EXIF) y `OffscreenCanvas`; si no existen o
- * fallan, `<img>` y `<canvas>` del documento, como el legacy. El fondo blanco evita que la
- * transparencia de un PNG salga negra en el JPEG.
+ * Códec real: `createImageBitmap` (respeta la orientación EXIF) y `OffscreenCanvas`; si no existen,
+ * `<img>` y `<canvas>` del documento, como el legacy. El fondo blanco evita que la transparencia de un
+ * PNG salga negra en el JPEG.
+ *
+ * Si `createImageBitmap` existe y dice que la imagen no se puede decodificar, se falla sin probar con
+ * `<img>`: el mismo motor tampoco podría, y Chrome, al fallar un `<img>` con URL `blob:`, hace una
+ * petición que la CSP bloquea (`connect-src`, ADR-016), visto en la E2E de TV1-034.
  */
 export class BrowserImageCodec extends ImageCodec {
   async decode(image: Blob): Promise<DecodedImage> {
-    if (typeof createImageBitmap === 'function') {
-      try {
-        const bitmap = await createImageBitmap(image, { imageOrientation: 'from-image' });
-        return {
-          width: bitmap.width,
-          height: bitmap.height,
-          source: bitmap,
-          close: () => bitmap.close(),
-        };
-      } catch {
-        // Algunos navegadores no decodifican ciertos formatos aquí y sí con <img>: se prueba abajo.
-      }
+    if (typeof createImageBitmap !== 'function') return decodeWithImageElement(image);
+    let bitmap: ImageBitmap;
+    try {
+      bitmap = await createImageBitmap(image, { imageOrientation: 'from-image' });
+    } catch (cause) {
+      // Safari < 16 y WebView antiguos no admiten las opciones (TypeError): se prueba sin ellas.
+      if (!(cause instanceof TypeError)) throw cause;
+      bitmap = await createImageBitmap(image);
     }
-    return decodeWithImageElement(image);
+    return {
+      width: bitmap.width,
+      height: bitmap.height,
+      source: bitmap,
+      close: () => bitmap.close(),
+    };
   }
 
   async encodeJpeg(

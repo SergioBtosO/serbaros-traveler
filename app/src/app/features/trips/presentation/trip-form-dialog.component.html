@@ -209,9 +209,10 @@
           <label for="trip-cover-file" class="text-muted-foreground text-xs">
             {{ coverUrl() ? 'Cambiar la imagen' : 'Elegir una imagen' }}
           </label>
+          <!-- Sin z-input: Zard escribe value en el host y un input file solo admite vaciarlo. -->
           <input
-            z-input
             id="trip-cover-file"
+            class="file:bg-muted file:text-foreground text-sm file:mr-3 file:rounded-md file:border-0 file:px-3 file:py-1.5"
             type="file"
             accept="image/jpeg,image/png,image/webp"
             aria-describedby="trip-cover-hint"
