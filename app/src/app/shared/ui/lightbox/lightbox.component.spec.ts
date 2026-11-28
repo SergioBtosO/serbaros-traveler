@@ -58,13 +58,17 @@ describe('LightboxComponent (TV1-034, ADR-016)', () => {
 
   it('navega con los botones y con ← → Inicio Fin, de forma circular, y anuncia la posición', async () => {
     const { fixture, host, image, byTestId, press, settle } = await render();
-    expect(byTestId('counter')?.getAttribute('aria-live')).toBe('polite');
+    expect(byTestId('announcement')?.getAttribute('aria-live')).toBe('polite');
+    expect(
+      document.body.querySelector('[data-testid="lightbox"]')?.getAttribute('aria-roledescription'),
+    ).toBe('carrusel');
     expect(byTestId('counter')?.textContent?.trim()).toBe('1 de 3');
 
     byTestId('next')!.click();
     await settle();
     expect(image()?.alt).toBe('Mercado de Nishiki');
     expect(byTestId('counter')?.textContent?.trim()).toBe('2 de 3');
+    expect(byTestId('announcement')?.textContent?.trim()).toBe('2 de 3: Mercado de Nishiki');
 
     await press('ArrowRight');
     expect(host.index()).toBe(2);
@@ -104,6 +108,10 @@ describe('LightboxComponent (TV1-034, ADR-016)', () => {
     await settle();
     expect(byTestId('next')).toBeNull();
     expect(byTestId('counter')).toBeNull();
+    expect(byTestId('announcement')?.textContent?.trim()).toBe('');
+    expect(
+      document.body.querySelector('[data-testid="lightbox"]')?.hasAttribute('aria-roledescription'),
+    ).toBe(false);
     fixture.destroy();
   });
 
@@ -178,6 +186,10 @@ describe('ObjectUrls', () => {
 
     TestBed.resetTestingModule();
     expect(revoked).toEqual([a, b]);
+    // Una lectura que termina tras destruirse el dueño no deja la URL viva.
+    const late = urls.create(new Blob(['tarde']));
+    expect(revoked).toEqual([a, b, late]);
+    expect(urls.size).toBe(0);
     vi.restoreAllMocks();
   });
 });

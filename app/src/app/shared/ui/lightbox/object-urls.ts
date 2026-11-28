@@ -9,14 +9,23 @@ import { DestroyRef, Injectable, inject } from '@angular/core';
 @Injectable()
 export class ObjectUrls {
   private readonly urls = new Set<string>();
+  private destroyed = false;
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.revokeAll());
+    inject(DestroyRef).onDestroy(() => {
+      this.destroyed = true;
+      this.revokeAll();
+    });
   }
 
+  /**
+   * Si el dueño ya se destruyó (una lectura que termina tras cerrar el diálogo), la URL se revoca en
+   * el acto: no queda viva ninguna que nadie vaya a revocar (QA de TV1-034).
+   */
   create(blob: Blob): string {
     const url = URL.createObjectURL(blob);
-    this.urls.add(url);
+    if (this.destroyed) URL.revokeObjectURL(url);
+    else this.urls.add(url);
     return url;
   }
 

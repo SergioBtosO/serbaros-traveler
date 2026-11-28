@@ -5,8 +5,10 @@ import {
   computed,
   inject,
   input,
+  type ElementRef,
   type OnInit,
   signal,
+  viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { ZardButtonComponent } from '@/shared/components/button';
@@ -150,10 +152,16 @@ export class TripFormDialogComponent implements OnInit {
   protected readonly coverBusy = signal(false);
   protected readonly coverError = signal<string | null>(null);
   protected readonly coverViewerOpen = signal(false);
+  /** `alt` con el título, para que el lector de pantalla diga de qué viaje es (QA). */
+  protected readonly coverAlt = computed(() => {
+    const title = this.form().title.trim();
+    return title ? `Portada del viaje ${title}` : 'Portada del viaje';
+  });
   protected readonly coverImages = computed<readonly LightboxImage[]>(() => {
     const url = this.coverUrl();
-    return url ? [{ url, alt: 'Portada del viaje' }] : [];
+    return url ? [{ url, alt: this.coverAlt() }] : [];
   });
+  private readonly coverFile = viewChild<ElementRef<HTMLInputElement>>('coverFile');
   private coverDraft: CoverDraft = { kind: 'keep' };
   /** Adónde ir al cerrar: al espacio del viaje recién creado o solo cerrar el modal. */
   private nextPage: readonly string[] | undefined;
@@ -219,10 +227,15 @@ export class TripFormDialogComponent implements OnInit {
       this.patch({ budgetCurrency: value as Currency });
   }
 
+  /** Con `aria-disabled` el input sigue activo: no se abre el selector mientras se trabaja. */
+  protected guardCoverPicker(event: Event): void {
+    if (this.coverBusy() || this.busy()) event.preventDefault();
+  }
+
   protected async onCoverSelected(event: Event): Promise<void> {
     const input = event.target instanceof HTMLInputElement ? event.target : null;
     const file = input?.files?.[0];
-    if (!input || !file) return;
+    if (!input || !file || this.coverBusy()) return;
     this.coverError.set(null);
     this.coverBusy.set(true);
     try {
@@ -244,6 +257,8 @@ export class TripFormDialogComponent implements OnInit {
     this.coverDraft = { kind: 'remove' };
     this.coverError.set(null);
     this.showCover(null);
+    // El botón desaparece al pulsarlo: el foco pasa al selector de archivo y no se pierde (QA).
+    this.coverFile()?.nativeElement.focus();
   }
 
   protected async submit(event: Event): Promise<void> {
@@ -264,7 +279,11 @@ export class TripFormDialogComponent implements OnInit {
         });
         if (!result.ok) return this.fail(result.error);
         this.editing.set(result.value.trip);
-        if (!(await this.saveCover(result.value.trip))) return;
+        const coverSaved = await this.saveCover(
+          result.value.trip,
+          'Los cambios se han guardado, pero no la portada. ',
+        );
+        if (!coverSaved) return;
         if (result.value.baseCurrencyChanged) {
           this.form.set(tripFormFrom(result.value.trip.definition));
           this.currencyNotice.set(

@@ -3,7 +3,8 @@ import { expect, test, type Page } from '@playwright/test';
 /**
  * E2E de adjuntos (TV1-034): portada del viaje con `IndexedDbFileStorage`, `CanvasImageCompressor`
  * (canvas real del navegador, que jsdom no tiene) y el lightbox. Corre con la CSP de ADR-016, así que
- * también comprueba que `img-src blob:` basta. Las imágenes se generan en el navegador: sin fotos reales.
+ * también comprueba que `img-src blob:` basta. Los archivos se crean en la propia página (sin fotos
+ * reales ni `Buffer`, que el typecheck de e2e no tiene) y se ponen en el input con `DataTransfer`.
  */
 
 /** Errores de consola y violaciones de CSP. */
@@ -31,24 +32,51 @@ async function startAs(page: Page, name: string) {
 const modal = (page: Page) =>
   page.getByRole('dialog').filter({ hasText: 'Cuéntanos lo esencial para comenzar' });
 
-/** PNG real de `width`×`height` dibujado en un canvas de la página (degradado, para que pese). */
-async function syntheticPng(page: Page, width: number, height: number): Promise<Buffer> {
-  const base64 = await page.evaluate(
-    ([w, h]) => {
+type Sample =
+  /** PNG real de `width`×`height`: mitad izquierda transparente y degradado a la derecha. */
+  | { readonly kind: 'png'; readonly width: number; readonly height: number }
+  /** Texto con nombre `.jpg` y MIME `image/jpeg`. */
+  | { readonly kind: 'text' }
+  /** Cabecera PNG válida (100×100) y el resto basura. */
+  | { readonly kind: 'broken' };
+
+/** Elige un archivo en el campo de portada del modal abierto. Devuelve su tamaño en bytes. */
+async function chooseCover(page: Page, sample: Sample): Promise<number> {
+  await expect(page.locator('#trip-cover-file')).toBeAttached();
+  return page.evaluate(async (s) => {
+    let file: File;
+    if (s.kind === 'png') {
       const canvas = document.createElement('canvas');
-      canvas.width = w;
-      canvas.height = h;
+      canvas.width = s.width;
+      canvas.height = s.height;
       const context = canvas.getContext('2d')!;
-      const gradient = context.createLinearGradient(0, 0, w, h);
+      const gradient = context.createLinearGradient(0, 0, s.width, s.height);
       gradient.addColorStop(0, '#0ea5e9');
       gradient.addColorStop(1, '#f97316');
       context.fillStyle = gradient;
-      context.fillRect(0, 0, w, h);
-      return canvas.toDataURL('image/png').split(',')[1]!;
-    },
-    [width, height] as const,
-  );
-  return Buffer.from(base64, 'base64');
+      context.fillRect(s.width / 2, 0, s.width / 2, s.height);
+      const blob = await new Promise<Blob>((resolve) =>
+        canvas.toBlob((b) => resolve(b!), 'image/png'),
+      );
+      file = new File([blob], 'portada.png', { type: 'image/png' });
+    } else if (s.kind === 'text') {
+      file = new File(['esto no es una imagen'], 'falsa.jpg', { type: 'image/jpeg' });
+    } else {
+      const bytes = new Uint8Array(208).fill(7);
+      // Firma e IHDR de 100×100 válidos (pasa el tope de píxeles); los datos, basura.
+      bytes.set([
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52,
+      ]);
+      bytes.set([0, 0, 0, 100, 0, 0, 0, 100], 16);
+      file = new File([bytes], 'rota.png', { type: 'image/png' });
+    }
+    const input = document.querySelector<HTMLInputElement>('#trip-cover-file')!;
+    const transfer = new DataTransfer();
+    transfer.items.add(file);
+    input.files = transfer.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    return file.size;
+  }, sample);
 }
 
 /** Registros de la tabla `files` (sin el binario), leídos directamente de IndexedDB. */
@@ -84,8 +112,6 @@ async function openNewTrip(page: Page, title: string) {
   await modal(page).getByLabel('Título del viaje').fill(title);
 }
 
-const coverInput = (page: Page) => modal(page).getByLabel(/Elegir una imagen|Cambiar la imagen/);
-
 async function editTrip(page: Page, title: string) {
   await page.goto('/viajes');
   await page.getByRole('button', { name: `Editar viaje ${title}` }).click();
@@ -97,11 +123,10 @@ test('portada: se reduce a 1280×800, se guarda como Blob, se ve como blob: y se
 }) => {
   const problems = await watch(page);
   await startAs(page, 'Viajera E2E');
-  const png = await syntheticPng(page, 3000, 2000);
 
   await openNewTrip(page, 'Islandia');
-  await coverInput(page).setInputFiles({ name: 'portada.png', mimeType: 'image/png', buffer: png });
-  const preview = modal(page).getByRole('img', { name: 'Portada del viaje' });
+  const originalBytes = await chooseCover(page, { kind: 'png', width: 3000, height: 2000 });
+  const preview = modal(page).getByRole('img', { name: 'Portada del viaje Islandia' });
   await expect(preview).toBeVisible();
   await expect(preview).toHaveAttribute('src', /^blob:http:\/\/127\.0\.0\.1:\d+\//);
   await modal(page).getByRole('button', { name: 'Iniciar viaje' }).click();
@@ -111,35 +136,49 @@ test('portada: se reduce a 1280×800, se guarda como Blob, se ve como blob: y se
   const files = await storedFiles(page);
   expect(files).toHaveLength(1);
   expect(files[0]).toMatchObject({ mimeType: 'image/jpeg', isBlob: true });
-  expect(files[0]!.sizeBytes).toBeLessThan(png.length);
+  expect(files[0]!.sizeBytes).toBeLessThan(originalBytes);
 
-  // Tras recargar sigue ahí, con el tamaño del formato legacy (3000×2000 → 1200×800).
+  // Tras recargar sigue ahí, con el tamaño del formato legacy (3000×2000 → 1200×800) y la parte
+  // transparente del PNG en blanco, no en negro.
   await page.reload();
   await editTrip(page, 'Islandia');
-  const saved = modal(page).getByRole('img', { name: 'Portada del viaje' });
+  const saved = modal(page).getByRole('img', { name: 'Portada del viaje Islandia' });
   await expect(saved).toBeVisible();
-  const size = await saved.evaluate((img: HTMLImageElement) => [
-    img.naturalWidth,
-    img.naturalHeight,
-  ]);
-  expect(size).toEqual([1200, 800]);
+  const pixels = await saved.evaluate(async (img: HTMLImageElement) => {
+    await img.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    const context = canvas.getContext('2d')!;
+    context.drawImage(img, 0, 0);
+    return {
+      size: [img.naturalWidth, img.naturalHeight],
+      corner: [...context.getImageData(10, 10, 1, 1).data],
+    };
+  });
+  expect(pixels.size).toEqual([1200, 800]);
+  for (const channel of pixels.corner.slice(0, 3)) expect(channel).toBeGreaterThan(245);
 
   // Lightbox: se abre con el teclado, tiene alt, Esc lo cierra y el foco vuelve a la miniatura.
   const open = modal(page).getByTestId('trip-cover-preview');
   await open.focus();
   await page.keyboard.press('Enter');
-  const viewer = page.getByRole('dialog', { name: 'Portada del viaje' });
+  const viewer = page.getByRole('dialog', { name: 'Portada del viaje Islandia' });
   await expect(viewer).toBeVisible();
-  await expect(viewer.getByTestId('lightbox-image')).toHaveAttribute('alt', 'Portada del viaje');
+  await expect(viewer.getByTestId('lightbox-image')).toHaveAttribute(
+    'alt',
+    'Portada del viaje Islandia',
+  );
   await expect(viewer.getByTestId('lightbox-image')).toHaveAttribute('src', /^blob:/);
   await page.keyboard.press('Escape');
   await expect(viewer).toHaveCount(0);
   await expect(modal(page)).toBeVisible();
   await expect(open).toBeFocused();
 
-  // Quitar la portada borra el binario.
+  // Quitar la portada: el foco pasa al selector de archivo y al guardar se borra el binario.
   await modal(page).getByTestId('trip-cover-remove').click();
-  await expect(modal(page).getByRole('img', { name: 'Portada del viaje' })).toHaveCount(0);
+  await expect(modal(page).getByRole('img', { name: /Portada del viaje/ })).toHaveCount(0);
+  await expect(page.locator('#trip-cover-file')).toBeFocused();
   await modal(page).getByRole('button', { name: 'Guardar cambios' }).click();
   await expect(modal(page)).toHaveCount(0);
   expect(await storedFiles(page)).toEqual([]);
@@ -153,27 +192,22 @@ test('portada: rechaza lo que no es imagen o no se puede leer, sin guardar nada'
   const problems = await watch(page);
   await startAs(page, 'Viajera E2E');
   await openNewTrip(page, 'Noruega');
+  const input = page.locator('#trip-cover-file');
 
-  // Un texto con extensión .jpg: los magic bytes lo delatan.
-  await coverInput(page).setInputFiles({
-    name: 'falsa.jpg',
-    mimeType: 'image/jpeg',
-    buffer: Buffer.from('esto no es una imagen'),
-  });
+  // Un texto con extensión .jpg: los magic bytes lo delatan. El error queda asociado al campo.
+  await chooseCover(page, { kind: 'text' });
   await expect(modal(page).getByTestId('trip-cover-error')).toHaveText(
     'La portada tiene que ser una imagen JPEG, PNG o WebP.',
   );
+  await expect(input).toHaveAttribute('aria-invalid', 'true');
+  await expect(input).toHaveAttribute('aria-describedby', 'trip-cover-hint trip-cover-error');
 
-  // Cabecera PNG válida y el resto basura: el navegador no la decodifica.
-  const broken = Buffer.concat([
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    Buffer.alloc(200, 7),
-  ]);
-  await coverInput(page).setInputFiles({ name: 'rota.png', mimeType: 'image/png', buffer: broken });
+  // Cabecera PNG válida y el resto basura: el navegador no la decodifica (y sin aviso de CSP).
+  await chooseCover(page, { kind: 'broken' });
   await expect(modal(page).getByTestId('trip-cover-error')).toHaveText(
     'No se pudo leer la imagen. Prueba con otra foto.',
   );
-  await expect(modal(page).getByRole('img', { name: 'Portada del viaje' })).toHaveCount(0);
+  await expect(modal(page).getByRole('img', { name: /Portada del viaje/ })).toHaveCount(0);
 
   // El viaje se crea igual, sin portada.
   await modal(page).getByRole('button', { name: 'Iniciar viaje' }).click();
@@ -182,7 +216,7 @@ test('portada: rechaza lo que no es imagen o no se puede leer, sin guardar nada'
   expect(problems).toEqual([]);
 });
 
-test('portada: sin cuota avisa (D1c-1), no borra nada y el viaje queda creado para reintentar', async ({
+test('portada: sin cuota avisa (D1c-1), no borra nada y el viaje queda creado una sola vez', async ({
   page,
 }) => {
   const problems = await watch(page);
@@ -193,10 +227,9 @@ test('portada: sin cuota avisa (D1c-1), no borra nada y el viaje queda creado pa
     });
   });
   await startAs(page, 'Viajera E2E');
-  const png = await syntheticPng(page, 800, 500);
   await openNewTrip(page, 'Finlandia');
-  await coverInput(page).setInputFiles({ name: 'portada.png', mimeType: 'image/png', buffer: png });
-  await expect(modal(page).getByRole('img', { name: 'Portada del viaje' })).toBeVisible();
+  await chooseCover(page, { kind: 'png', width: 800, height: 500 });
+  await expect(modal(page).getByRole('img', { name: /Portada del viaje/ })).toBeVisible();
   await modal(page).getByRole('button', { name: 'Iniciar viaje' }).click();
 
   const error = modal(page).getByTestId('trip-cover-error');
