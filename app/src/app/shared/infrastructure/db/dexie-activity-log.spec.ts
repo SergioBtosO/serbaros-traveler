@@ -85,7 +85,10 @@ describe('DexieActivityLog (RN-10)', () => {
     ]);
     await db.legacyPayloads.put(record);
     await log.record('t1', { category: 'route', text: 'V1' });
+    expect(await log.clearedAt('t1')).toBeNull();
     await log.clear('t1');
+    expect(await log.clearedAt('t1')).toBe('2026-11-28T10:00:00.000Z');
+    expect(await log.clearedAt('t2')).toBeNull();
     expect(await log.list('t1')).toEqual([]);
     expect(await db.legacyPayloads.get('t1')).toEqual(record);
     clock.set('2026-11-28T12:00:00.000Z');

@@ -26,6 +26,16 @@ export interface ConformedTrips {
 }
 
 /**
+ * Qué historial exporta `exportAll` (RN-10, M3):
+ * - `complete` (por defecto): todo lo guardado, también el historial importado que «Borrar historial»
+ *   oculta. Lo usan el respaldo de seguridad previo a importar y la verificación: así nunca se pierde
+ *   historial legacy sin respaldo (AGENTS.md).
+ * - `visible`: lo que se ve en el Resumen. Lo usa «Exportar respaldo», para que restaurarlo no
+ *   devuelva lo borrado.
+ */
+export type ExportedActivity = 'complete' | 'visible';
+
+/**
  * Puerto de salida hacia los viajes de V1 (ACL; hexagonal §4 lo llama `TripSnapshotStore`).
  * Traduce el modelo portable ↔ agregados `Trip`/`TripPlan` y lo demás que cuelga del viaje.
  * Es el único sitio que conoce el dominio de `trips` (vía su `public-api.ts`, DR-07).
@@ -35,7 +45,9 @@ export interface ConformedTrips {
 export abstract class TripDataGateway {
   abstract list(): Promise<readonly ExistingTripSummary[]>;
   /** Snapshot completo de todos los viajes (con PII y adjuntos), para respaldos y exportación. */
-  abstract exportAll(): Promise<readonly PortableTrip[]>;
+  abstract exportAll(options?: {
+    readonly activity?: ExportedActivity;
+  }): Promise<readonly PortableTrip[]>;
   /**
    * Ajusta los viajes a las invariantes de V1 **sin escribir nada** (portable → Trip/TripPlan →
    * portable): importes a céntimos (ADR-018), paradas por nombre → `StopId` (C11), colores, enumerados…
