@@ -6,6 +6,7 @@ import { FixedClock } from '@/shared/kernel/testing/fixed-clock';
 import { RecordingEventPublisher } from '@/shared/kernel/testing/recording-event-publisher';
 import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-generator';
 import { Geocoder, type GeocoderScope, type PlaceCandidate } from '../application/geocoder';
+import { AgendaRouteWork, HasAgendaRouteWorkQuery } from '../application/agenda-route-work';
 import { PlanEditor } from '../application/plan-editor';
 import {
   AddRouteStop,
@@ -96,6 +97,14 @@ class FakeGeocoder extends Geocoder {
   }
 }
 
+/** D-43: ¿hay trabajo en la ruta de agenda? Lo decide cada test. */
+class FakeAgendaRouteWork extends AgendaRouteWork {
+  work = false;
+  async hasWork(): Promise<boolean> {
+    return this.work;
+  }
+}
+
 async function setup(
   plan: TripPlan | null = samplePlan(1),
   prepare?: (origins: InMemoryTripOrigins) => unknown,
@@ -114,6 +123,7 @@ async function setup(
   await prepare?.(origins);
   const tx: TransactionRunner = { run: (work) => work() };
   const events = new RecordingEventPublisher();
+  const agendaWork = new FakeAgendaRouteWork();
   const models: MapViewModel[] = [];
   let callbacks: WorldMapCallbacks | null = null;
   const renderer: WorldMapRenderer = {
@@ -145,6 +155,7 @@ async function setup(
       { provide: SelectEditingRoute, useValue: new SelectEditingRoute(editor) },
       { provide: SetAgendaRoute, useValue: new SetAgendaRoute(editor, tx, events) },
       { provide: DeleteRoute, useValue: new DeleteRoute(editor, tx, events) },
+      { provide: HasAgendaRouteWorkQuery, useValue: new HasAgendaRouteWorkQuery(agendaWork) },
       { provide: UpdateRouteStyle, useValue: new UpdateRouteStyle(editor) },
       { provide: TripOrigins, useValue: origins },
       { provide: ConvertStopToOrigin, useValue: new ConvertStopToOrigin(editor, origins, tx) },
@@ -184,6 +195,7 @@ async function setup(
   return {
     el,
     plans,
+    agendaWork,
     geocoder,
     origins,
     models,
@@ -507,6 +519,42 @@ describe('PlannerPage · rutas y tramos (TV1-028)', () => {
     expect(plan.routes.map((r) => r.name)).toEqual(['Ruta 1']);
     expect(plan.agendaRouteId).toBe(plan.routes[0].id);
     expect(tabs(el)).toEqual([{ name: 'Ruta 1', selected: true, agenda: true }]);
+  });
+
+  it('D-43: con trabajo en la ruta de agenda, cambiarla pide confirmación', async () => {
+    const { el, button, settle, saved, agendaWork } = await setup();
+    button('Ruta vacía').click();
+    await settle();
+    agendaWork.work = true;
+    button('Usar para la agenda').click();
+    await settle();
+    expect(document.body.textContent).toContain('tendrás que volver a aprobarla en Reservas');
+    expect(tabs(el).find((t) => t.agenda)?.name).toBe('Ruta 1');
+    document
+      .querySelectorAll<HTMLButtonElement>('[data-testid=confirm-dialog-ok]')
+      .forEach(
+        (b) => b.closest('[role=alertdialog]') && b.textContent?.includes('Cambiar') && b.click(),
+      );
+    await settle();
+    const plan = await saved();
+    expect(plan.agendaRouteId).toBe(plan.routes[1].id);
+  });
+
+  it('D-43: sin trabajo cambia directamente; al borrar la de agenda con trabajo, el texto avisa', async () => {
+    const { button, settle, saved, agendaWork } = await setup();
+    button('Ruta vacía').click();
+    await settle();
+    button('Usar para la agenda').click();
+    await settle();
+    expect((await saved()).agendaRouteId).toBe((await saved()).routes[1].id);
+    agendaWork.work = true;
+    button('Eliminar ruta').click();
+    await settle();
+    expect(document.body.textContent).toContain('Tendrás que volver a aprobarla en Reservas');
+    Array.from(document.querySelectorAll<HTMLButtonElement>('[role=alertdialog] button'))
+      .find((b) => b.textContent?.includes('Cancelar'))
+      ?.click();
+    await settle();
   });
 
   it('cambia el transporte de un tramo y lo corta o reconecta, con sus km (RN-27, RN-29)', async () => {
