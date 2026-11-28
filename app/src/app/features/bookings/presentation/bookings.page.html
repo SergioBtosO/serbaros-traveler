@@ -1,0 +1,140 @@
+<div class="mx-auto flex max-w-5xl flex-col gap-4 p-4 md:p-6">
+  <section aria-labelledby="bookings-title" class="flex flex-col gap-3">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h2 id="bookings-title" class="font-display text-lg font-bold">Reservas</h2>
+        @if (store.state() === 'ready') {
+          <p class="text-muted-foreground text-sm" data-testid="bookings-subtitle">
+            {{ store.stops().length }} paradas • {{ store.nights() }} noches •
+            {{ store.confirmedCount() }} confirmados ({{ store.members().length }} reg.)
+          </p>
+        }
+      </div>
+      @if (store.state() === 'ready') {
+        @if (store.approved()) {
+          <div class="flex flex-wrap items-center gap-2">
+            <span
+              class="rounded-full border border-emerald-500 px-2 py-0.5 text-xs font-bold text-emerald-700 dark:text-emerald-300"
+              data-testid="bookings-pill"
+              >Reservas en curso · {{ store.stats().progressPct }}% reservado</span
+            >
+            <button
+              z-button
+              type="button"
+              zType="outline"
+              zSize="sm"
+              [zDisabled]="store.busy()"
+              (click)="store.sync()"
+            >
+              <ng-icon name="lucideRefreshCw" aria-hidden="true" /> Sincronizar ruta
+            </button>
+            <button z-button type="button" zSize="sm" (click)="add()">
+              <ng-icon name="lucidePlus" aria-hidden="true" /> Nueva reserva
+            </button>
+          </div>
+        } @else {
+          <span
+            class="text-muted-foreground rounded-full border px-2 py-0.5 text-xs font-bold"
+            data-testid="bookings-pill"
+            >Pendiente de aprobación</span
+          >
+        }
+      }
+    </div>
+
+    <p role="status" class="text-muted-foreground min-h-5 text-sm" data-testid="bookings-status">
+      {{ store.announcement() }}
+    </p>
+    @if (store.error(); as error) {
+      <p role="alert" class="text-destructive text-sm">{{ error }}</p>
+    }
+  </section>
+
+  @switch (store.state()) {
+    @case ('loading') {
+      <p class="text-muted-foreground text-sm">Cargando reservas…</p>
+    }
+    @case ('missing') {
+      <p role="alert" class="text-sm">Este viaje ya no existe en el dispositivo.</p>
+    }
+    @case ('error') {
+      <p role="alert" class="text-sm">No se pudieron leer las reservas de este viaje.</p>
+    }
+    @default {
+      @if (!store.approved()) {
+        <tr-gate-panel [tripId]="tripId() ?? ''" />
+      } @else {
+        <div
+          role="tablist"
+          aria-label="Secciones de Reservas"
+          class="flex gap-1 overflow-x-auto border-b"
+        >
+          @for (t of tabs; track t.id; let i = $index) {
+            <button
+              type="button"
+              role="tab"
+              class="focus-visible:ring-ring/50 shrink-0 border-b-2 px-3 py-2 text-sm font-medium outline-none focus-visible:ring-3"
+              [class.border-primary]="tab() === t.id"
+              [class.border-transparent]="tab() !== t.id"
+              [attr.aria-selected]="tab() === t.id"
+              [attr.aria-controls]="'bookings-panel'"
+              [attr.tabindex]="tab() === t.id ? 0 : -1"
+              [attr.data-tab]="t.id"
+              (click)="selectTab(t.id)"
+              (keydown)="onTabKey($event, i)"
+            >
+              {{ t.label }}
+              @if (t.area) {
+                <span class="text-muted-foreground text-xs">({{ tabCount(t.area) }})</span>
+              }
+            </button>
+          }
+        </div>
+
+        <div id="bookings-panel" role="tabpanel" class="flex flex-col gap-4">
+          @switch (tab()) {
+            @case ('overview') {
+              <tr-booking-summary (openArea)="selectTab($event)" />
+            }
+            @case ('itinerary') {
+              <tr-booking-destinations
+                (add)="add($event)"
+                (edit)="edit($event)"
+                (remove)="askDelete($event)"
+              />
+            }
+            @default {
+              @let area = $any(tab());
+              <tr-booking-item-list
+                [area]="area"
+                (add)="add({ category: area })"
+                (edit)="edit($event)"
+                (remove)="askDelete($event)"
+              />
+            }
+          }
+        </div>
+
+        <div class="flex justify-end">
+          <button z-button type="button" zType="ghost" zSize="sm" (click)="store.reopen()">
+            <ng-icon name="lucideClipboardCheck" aria-hidden="true" /> Ver estado de aprobación
+          </button>
+        </div>
+      }
+    }
+  }
+</div>
+
+<tr-booking-item-dialog
+  [(visible)]="formOpen"
+  [item]="editing()"
+  [draft]="draft()"
+  (saved)="saved($event)"
+/>
+<tr-confirm-dialog
+  [(visible)]="deleteOpen"
+  [title]="'¿Eliminar «' + (toDelete()?.title ?? '') + '»?'"
+  description="Se borra la reserva del viaje y deja de contar en el resumen y el balance. No se puede deshacer."
+  confirmLabel="Eliminar reserva"
+  (confirmed)="confirmDelete()"
+/>

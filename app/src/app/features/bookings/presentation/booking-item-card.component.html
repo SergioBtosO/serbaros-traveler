@@ -1,0 +1,80 @@
+@let it = item();
+<article
+  class="bg-card flex flex-col gap-2 rounded-xl border p-3"
+  data-testid="booking-item"
+  [attr.data-item-id]="it.id"
+>
+  <div class="flex items-start justify-between gap-2">
+    <h4 class="min-w-0 text-sm font-bold break-words">{{ it.title }}</h4>
+    <button
+      type="button"
+      class="shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-bold"
+      [class]="statusClasses[it.status]"
+      title="Cambiar estado"
+      data-testid="booking-status"
+      [attr.aria-label]="it.title + ': ' + statuses[it.status] + '. Cambiar a ' + nextStatus()"
+      [disabled]="store.busy()"
+      (click)="store.cycle(it)"
+    >
+      {{ statuses[it.status] }}
+    </button>
+  </div>
+  @if (it.location || dates() || it.code) {
+    <p class="text-muted-foreground flex flex-wrap gap-x-3 text-xs">
+      @if (it.location) {
+        <span>{{ it.location }}</span>
+      }
+      @if (dates()) {
+        <span>{{ dates() }}</span>
+      }
+      @if (it.code) {
+        <span><span class="sr-only">Localizador: </span>#{{ it.code }}</span>
+      }
+    </p>
+  }
+  <p class="flex flex-wrap items-baseline justify-between gap-2 text-sm">
+    <span class="font-semibold" data-testid="booking-cost">{{ cost() }}</span>
+    <span class="text-muted-foreground text-xs" data-testid="booking-payer"
+      >{{ store.payerName(it) }} ({{ people() }}p)</span
+    >
+  </p>
+  @if (it.notes) {
+    <p class="text-muted-foreground text-xs whitespace-pre-line">{{ it.notes }}</p>
+  }
+  <div class="flex flex-wrap justify-end gap-1">
+    @if (it.url) {
+      <a
+        z-button
+        zType="ghost"
+        zSize="sm"
+        [href]="it.url"
+        target="_blank"
+        rel="noopener noreferrer"
+        [attr.aria-label]="'Abrir el enlace de ' + it.title"
+      >
+        <ng-icon name="lucideExternalLink" aria-hidden="true" /> Enlace
+      </a>
+    }
+    <button
+      z-button
+      type="button"
+      zType="ghost"
+      zSize="sm"
+      [attr.aria-label]="'Editar ' + it.title"
+      (click)="edit.emit(it)"
+    >
+      <ng-icon name="lucidePencil" aria-hidden="true" /> Editar
+    </button>
+    <button
+      z-button
+      type="button"
+      zType="ghost"
+      zSize="sm"
+      class="text-destructive"
+      [attr.aria-label]="'Eliminar ' + it.title"
+      (click)="remove.emit(it)"
+    >
+      <ng-icon name="lucideTrash2" aria-hidden="true" /> Eliminar
+    </button>
+  </div>
+</article>

@@ -1,0 +1,242 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  model,
+  output,
+  signal,
+  untracked,
+} from '@angular/core';
+import { ZardButtonComponent } from '@/shared/components/button';
+import { ZardDialogImports } from '@/shared/components/dialog/dialog.imports';
+import { ZardInputComponent } from '@/shared/components/input';
+import { CURRENCIES, type Currency } from '@/shared/kernel/domain/currency';
+import type { MemberId, StopId } from '@/shared/kernel/domain/ids';
+import { moneyFromDecimal, toDecimal } from '@/shared/kernel/domain/money';
+import { parseLocalDate } from '@/shared/kernel/domain/time';
+import {
+  MANUAL_DEFAULT_STATUS,
+  type BookingItem,
+  type BookingItemInput,
+  type BookingPayer,
+} from '../domain/booking-item';
+import {
+  BOOKING_CATEGORIES,
+  BOOKING_STATUSES,
+  type BookingCategory,
+  type BookingSourceKey,
+  type BookingStatus,
+} from '../domain/booking-vocabulary';
+import { CATEGORY_LABELS, FORM_HEADINGS, STATUS_LABELS } from './booking-labels';
+import { BookingsStore } from './bookings.store';
+
+/** Alta pre-rellenada (pestaña, «Por destino»). */
+export interface BookingDraft {
+  readonly category: BookingCategory;
+  readonly title?: string;
+  readonly location?: string;
+  readonly sourceKey?: BookingSourceKey;
+  readonly routeStopRef?: StopId;
+}
+
+interface FormValue {
+  category: BookingCategory;
+  status: BookingStatus;
+  title: string;
+  location: string;
+  code: string;
+  startDate: string;
+  endDate: string;
+  cost: string;
+  currency: Currency;
+  payer: string;
+  participants: readonly MemberId[];
+  url: string;
+  notes: string;
+}
+
+const FUND = '__fund__';
+
+/**
+ * Alta y edición de una partida (legacy M `#booking-form`, l. 4452-4580 y 11187-11297). Las altas
+ * nacen «reservado» (RN-43). El enlace se valida como `SafeUrl` (ADR-016) y el resto de reglas, en el
+ * dominio. El reparto queda automático si coincide con el que resolvería la ruta; si no, manual.
+ */
+@Component({
+  selector: 'tr-booking-item-dialog',
+  imports: [...ZardDialogImports, ZardButtonComponent, ZardInputComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './booking-item-dialog.component.html',
+})
+export class BookingItemDialogComponent {
+  protected readonly store = inject(BookingsStore);
+  readonly visible = model(false);
+  readonly item = input<BookingItem | null>(null);
+  readonly draft = input<BookingDraft>({ category: 'lodging' });
+  readonly saved = output<BookingCategory>();
+
+  protected readonly categories = BOOKING_CATEGORIES.map((value) => ({
+    value,
+    label: CATEGORY_LABELS[value],
+  }));
+  protected readonly statuses = BOOKING_STATUSES.map((value) => ({
+    value,
+    label: value === 'paid' ? 'Pagado / Confirmado' : STATUS_LABELS[value],
+  }));
+  protected readonly currencies = CURRENCIES;
+  protected readonly fund = FUND;
+  protected readonly form = signal<FormValue>(this.blank());
+  protected readonly error = signal<string | null>(null);
+  protected readonly busy = signal(false);
+
+  protected readonly heading = computed(() => {
+    const title = FORM_HEADINGS[this.form().category];
+    return this.item() ? `Editar · ${title}` : title;
+  });
+  /** Integrantes elegibles: los activos y, al editar, los que ya estaban (historial, D-16). */
+  protected readonly people = computed(() => {
+    const current = new Set<string>(this.item() ? this.store.participantsOf(this.item()!) : []);
+    return this.store.members().filter((m) => m.status !== 'inactive' || current.has(m.id));
+  });
+  protected readonly payers = computed(() => {
+    const item = this.item();
+    const current = item?.payer.kind === 'member' ? item.payer.memberId : null;
+    return this.store.members().filter((m) => m.status !== 'inactive' || m.id === current);
+  });
+
+  constructor() {
+    effect(() => {
+      if (!this.visible()) return;
+      const item = this.item();
+      const draft = this.draft();
+      untracked(() => {
+        this.error.set(null);
+        this.form.set(item ? this.fromItem(item) : this.blank(draft));
+      });
+    });
+  }
+
+  protected patch(value: Partial<FormValue>): void {
+    this.form.update((f) => ({ ...f, ...value }));
+  }
+
+  protected toggleParticipant(id: MemberId, checked: boolean): void {
+    const ids = this.form().participants.filter((p) => p !== id);
+    this.patch({ participants: checked ? [...ids, id] : ids });
+  }
+
+  protected selectAll(): void {
+    this.patch({
+      participants: this.people()
+        .filter((m) => m.status !== 'inactive')
+        .map((m) => m.id),
+    });
+  }
+
+  protected async submit(event: Event): Promise<void> {
+    event.preventDefault();
+    const input = this.toInput();
+    if (typeof input === 'string') {
+      this.error.set(input);
+      return;
+    }
+    this.busy.set(true);
+    const error = await this.store.save(this.item()?.id ?? null, input);
+    this.busy.set(false);
+    if (error) {
+      this.error.set(error);
+      return;
+    }
+    this.visible.set(false);
+    this.saved.emit(input.category);
+  }
+
+  private blank(draft: BookingDraft = { category: 'lodging' }): FormValue {
+    const first = this.store.assignable()[0];
+    return {
+      category: draft.category,
+      status: MANUAL_DEFAULT_STATUS,
+      title: draft.title ?? '',
+      location: draft.location ?? '',
+      code: '',
+      startDate: '',
+      endDate: '',
+      cost: '',
+      currency: this.store.currency() ?? 'EUR',
+      payer: first?.id ?? '',
+      participants: this.store.assignable().map((m) => m.id) ?? [],
+      url: '',
+      notes: '',
+    };
+  }
+
+  private fromItem(item: BookingItem): FormValue {
+    return {
+      category: item.category,
+      status: item.status,
+      title: item.title,
+      location: item.location,
+      code: item.code,
+      startDate: item.startDate ?? '',
+      endDate: item.endDate ?? '',
+      cost: String(toDecimal(item.cost)),
+      currency: item.cost.currency,
+      payer:
+        item.payer.kind === 'member' ? item.payer.memberId : item.payer.kind === 'fund' ? FUND : '',
+      participants: [...this.store.participantsOf(item)] as MemberId[],
+      url: item.url ?? '',
+      notes: item.notes,
+    };
+  }
+
+  /** Del formulario al comando; un texto si algo no se puede interpretar. */
+  private toInput(): BookingItemInput | string {
+    const f = this.form();
+    const amount = f.cost.trim() === '' ? 0 : Number(f.cost.replace(',', '.'));
+    const cost = moneyFromDecimal(amount, f.currency);
+    if (!cost.ok || Number.isNaN(amount))
+      return 'Escribe el coste como un número (por ejemplo, 120,50).';
+    const startDate = f.startDate ? parseLocalDate(f.startDate) : null;
+    const endDate = f.endDate ? parseLocalDate(f.endDate) : null;
+    if ((f.startDate && !startDate) || (f.endDate && !endDate)) return 'Revisa las fechas.';
+    const payer: BookingPayer =
+      f.payer === FUND
+        ? { kind: 'fund' }
+        : f.payer
+          ? { kind: 'member', memberId: f.payer as MemberId }
+          : { kind: 'none' };
+    const draft = this.item() ? null : this.draft();
+    const base = this.item() ?? {
+      sourceKey: draft?.sourceKey ?? null,
+      routeStopRef: draft?.routeStopRef ?? null,
+      participants: { mode: 'auto' as const, ids: [] },
+    };
+    const auto = this.store.participantsOf({
+      ...(base as BookingItem),
+      participants: { mode: 'auto', ids: [] },
+    });
+    const same =
+      auto.length === f.participants.length &&
+      auto.every((id) => f.participants.includes(id as MemberId));
+    return {
+      category: f.category,
+      status: f.status,
+      title: f.title,
+      cost: cost.value,
+      payer,
+      participants: { mode: same ? 'auto' : 'manual', ids: [...f.participants] },
+      startDate,
+      endDate,
+      location: f.location,
+      code: f.code,
+      url: f.url,
+      notes: f.notes,
+      ...(draft
+        ? { sourceKey: draft.sourceKey ?? null, routeStopRef: draft.routeStopRef ?? null }
+        : {}),
+    };
+  }
+}

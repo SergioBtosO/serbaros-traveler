@@ -1,0 +1,64 @@
+<section
+  aria-labelledby="gate-title"
+  class="bg-card flex flex-col gap-4 rounded-xl border p-4"
+  data-testid="booking-gate"
+>
+  <div>
+    <h3 id="gate-title" class="font-display text-base font-bold">Aprobación antes de reservar</h3>
+    <p class="text-muted-foreground text-sm">
+      Confirma que la ruta, el presupuesto y los integrantes están aprobados para pasar a la fase de
+      organización y reservas reales.
+    </p>
+  </div>
+
+  <ul class="grid gap-3 md:grid-cols-3">
+    @for (check of checks; track check) {
+      @let done = store.gate()?.[check] ?? false;
+      <li
+        class="flex flex-col gap-2 rounded-lg border p-3"
+        [class.border-emerald-500]="done"
+        [attr.data-check]="check"
+      >
+        <button
+          type="button"
+          class="focus-visible:ring-ring/50 flex items-center gap-2 rounded-md text-start text-sm font-semibold outline-none focus-visible:ring-3"
+          [attr.aria-pressed]="done"
+          [disabled]="store.busy()"
+          (click)="store.toggleCheck(check)"
+        >
+          <ng-icon
+            [name]="done ? 'lucideCircleCheck' : 'lucideCircle'"
+            aria-hidden="true"
+            [class.text-emerald-600]="done"
+          />
+          {{ copy[check].label }}
+        </button>
+        <span class="w-fit rounded-full border px-2 py-0.5 text-[11px] font-bold">
+          {{ badge(check) }}
+        </span>
+        <p class="text-muted-foreground text-xs">{{ description(check) }}</p>
+        <a class="text-primary text-xs font-medium underline" [routerLink]="link(check)">
+          {{ copy[check].review }}
+        </a>
+      </li>
+    }
+  </ul>
+
+  <div class="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
+    <p class="text-muted-foreground text-xs">
+      Marca los 3 requisitos o pulsa aprobar para comenzar a organizar las reservas.
+    </p>
+    <button z-button type="button" [zDisabled]="store.busy()" (click)="approve()">
+      <ng-icon name="lucideRocket" aria-hidden="true" /> Aprobar y empezar a reservar
+    </button>
+  </div>
+</section>
+
+<tr-confirm-dialog
+  [(visible)]="confirmOpen"
+  title="¿Aprobar sin todos los requisitos?"
+  [description]="missingText()"
+  confirmLabel="Aprobar igualmente"
+  [destructive]="false"
+  (confirmed)="store.approve()"
+/>
