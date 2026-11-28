@@ -150,7 +150,7 @@ Notas de los ADR reservados (no se redactan ahora):
 | Partida única reserva/gasto; ¿cuentan como gasto las reservas pendientes? | F-Q4, F-Q5 | domain-model §4.3–4.5 | S00 (fixtures TV1-004) y S06 |
 | Personas efectivas unificadas (`HeadcountPolicy`) | F-Q2, F-Q3 | domain-model §4.1 | S00 (fixtures) y S04 |
 | Borrar un integrante con referencias: **decidido** (D-16: dar de baja conservando historial/saldo) | — | domain-model §4.1, S00-decisiones-po | — |
-| Aprobación: ¿exige 3/3? ¿Cambiar la ruta revoca `approved`? | F-Q1 | domain-model §4.3 | S05 |
+| Aprobación: ¿exige 3/3? ¿Cambiar la ruta revoca `approved`?: **decidido** (`D-42`: no exige 3/3, confirma qué falta; `D-43`: cambiar la ruta solo invalida `routeApproved`, con confirmación si hay trabajo) | F-Q1 | domain-model §4.3, S05-decisiones-po | — |
 | Confirmación en acciones destructivas: **decidido** (D-21: confirmar siempre) | F-Q9 | ADR-013 | S02 |
 | Política de importación y formatos legacy soportados | F-Q10, T-Q1, T-Q2 | ADR-014 | **S03** (y diseño en S00) |
 | Claves v3/v2 tras migrar; alcance de "Borrar todo"; migración del perfil: **decidido** (`D-24` UUID + reasignar `viajeroId`; `D-26` borra solo IndexedDB por ahora) | F-Q11, T-Q3 | ADR-005, ADR-007, S03-decisiones-po | S03 |
@@ -161,7 +161,7 @@ Notas de los ADR reservados (no se redactan ahora):
 | Tasas fijas frente a fuente externa; moneda por transacción | F-Q14, T-Q7 | ADR-018 | S04/S06 |
 | Moneda bloqueada en estado "borrador": **decidido** (`D-25`: cambio permitido con recálculo y aviso) | F-Q8 | domain-model §4.1, S03-decisiones-po | S03 |
 | Informes: contenido, ruta usada, Word real | F-Q13, T-Q8 | ADR-016, hexagonal §8.5 | S06 |
-| Fin del calendario: fecha de regreso o suma de noches | F-Q15 | domain-model §4.4 | S05 |
+| Fin del calendario: fecha de regreso o suma de noches: **decidido** (`D-44`: suma de noches, con aviso si pasa del regreso) | F-Q15 | domain-model §4.4, S05-decisiones-po | — |
 | Motor del mapa: **decidido** (D-10): D3 sin spike en V1; sin mapa base de teselas | T-Q8, T-Q9, T-Q10 | ADR-004 | — |
 | PWA offline en V1 | T-Q9 | ADR-008 | S07 (decisión en S00) |
 | Nominatim directo desde el cliente | T-Q10 | ADR-015 | S04 |

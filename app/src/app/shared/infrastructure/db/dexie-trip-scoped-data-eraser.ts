@@ -17,5 +17,7 @@ export class DexieTripScopedDataEraser extends TripScopedDataEraser {
     // Bitácora del viaje (RN-10) y su marca de «Borrar historial».
     await this.db.activity.where('tripId').equals(tripId).delete();
     await this.db.meta.delete(activityClearedKey(tripId));
+    // Adjuntos del viaje (ADR-017): portada, fotos y recibos se borran con él.
+    await this.db.files.where('tripId').equals(tripId).delete();
   }
 }

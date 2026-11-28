@@ -7,6 +7,8 @@ import { countTrip } from '@/features/data-portability/domain/portable-trip';
 import { DexieTripDataGateway } from '@/features/data-portability/infrastructure/dexie/dexie-trip-data-gateway';
 import { JsonLegacyFormatReader } from '@/features/data-portability/infrastructure/legacy-format/json-legacy-format-reader';
 import { FIXTURES, NOW } from '@/features/data-portability/testing/legacy-fixtures';
+import { provideAgendaFeature } from '@/features/agenda/agenda.providers';
+import { provideBookingsFeature } from '@/features/bookings/bookings.providers';
 import { providePlanningFeature } from '@/features/planning/planning.providers';
 import { provideProfileFeature } from '@/features/profile/profile.providers';
 import { provideTripsFeature } from '@/features/trips/trips.providers';
@@ -33,6 +35,8 @@ function setup() {
       provideProfileFeature(),
       provideTripsFeature(),
       providePlanningFeature(),
+      provideBookingsFeature(),
+      provideAgendaFeature(),
       DexieTripDataGateway,
     ],
     TestBed.inject(EnvironmentInjector),

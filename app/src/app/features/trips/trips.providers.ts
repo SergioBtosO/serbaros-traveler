@@ -36,8 +36,8 @@ import {
 } from './application/origin.use-cases';
 import { RouteStopsReader } from './application/route-stops-reader';
 import { PlanningRouteStopsReader } from './infrastructure/acl/planning-route-stops-reader';
-import { NoMemberReferences } from './infrastructure/references/no-member-references';
-import { PlanningTripDependents } from './infrastructure/acl/planning-trip-dependents';
+import { BookingsMemberReferences } from './infrastructure/acl/bookings-member-references';
+import { FeatureTripDependents } from './infrastructure/acl/feature-trip-dependents';
 import { ProfileCurrentTravelerReader } from './infrastructure/acl/profile-current-traveler-reader';
 import { DexieTripRepository } from './infrastructure/dexie/dexie-trip-repository';
 
@@ -46,8 +46,8 @@ export function provideTripsFeature(): EnvironmentProviders {
   return makeEnvironmentProviders([
     { provide: TripRepository, useClass: DexieTripRepository },
     { provide: CurrentTravelerReader, useClass: ProfileCurrentTravelerReader },
-    { provide: TripDependents, useClass: PlanningTripDependents },
-    { provide: MemberReferences, useClass: NoMemberReferences },
+    { provide: TripDependents, useClass: FeatureTripDependents },
+    { provide: MemberReferences, useClass: BookingsMemberReferences },
     { provide: RouteStopsReader, useClass: PlanningRouteStopsReader },
     {
       provide: SaveGroup,

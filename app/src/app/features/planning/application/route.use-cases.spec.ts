@@ -1,5 +1,7 @@
 import type { RouteId } from '@/shared/kernel/domain/ids';
 import { FixedClock } from '@/shared/kernel/testing/fixed-clock';
+import { ImmediateTransactionRunner } from '@/shared/kernel/testing/immediate-transaction-runner';
+import { RecordingEventPublisher } from '@/shared/kernel/testing/recording-event-publisher';
 import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-generator';
 import { agendaRoute, editingRoute } from '../domain/trip-plan';
 import { InMemoryTripPlanRepository } from '../testing/in-memory-trip-plan-repository';
@@ -19,20 +21,60 @@ function setup() {
   const plans = new InMemoryTripPlanRepository([samplePlan(1)]);
   const ids = new SequentialIdGenerator();
   const editor = new PlanEditor(plans, new StubPlanTripReader(), ids, new FixedClock());
+  const tx = new ImmediateTransactionRunner();
+  const events = new RecordingEventPublisher();
   return {
     plans,
+    tx,
+    events,
     tripId: planTripId(1),
     first: routeId(10),
     create: new CreateRoute(editor, ids, new FixedClock()),
     rename: new RenameRoute(editor),
     select: new SelectEditingRoute(editor),
-    agenda: new SetAgendaRoute(editor),
-    remove: new DeleteRoute(editor),
+    agenda: new SetAgendaRoute(editor, tx, events),
+    remove: new DeleteRoute(editor, tx, events),
     transport: new SetStopTransport(editor),
     connection: new SetLegConnection(editor),
     saved: async () => (await plans.get(planTripId(1)))!,
   };
 }
+
+describe('AgendaRouteChanged (ADR-020, D-43)', () => {
+  it('SetAgendaRoute publica el evento en la transacción solo si la ruta de agenda cambia', async () => {
+    const { create, agenda, tripId, first, events, tx } = setup();
+    const created = await create.execute({ tripId, mode: 'empty' });
+    const second = created.ok ? created.value.value : (null as never);
+
+    await agenda.execute({ tripId, routeId: first });
+    expect(events.published).toEqual([]);
+
+    await agenda.execute({ tripId, routeId: second });
+    expect(events.published).toEqual([{ type: 'AgendaRouteChanged', tripId, routeId: second }]);
+    expect(tx.runs).toBe(2);
+  });
+
+  it('si un suscriptor falla, el comando devuelve error (la transacción se deshace)', async () => {
+    const { create, agenda, tripId, events } = setup();
+    const created = await create.execute({ tripId, mode: 'empty' });
+    const second = created.ok ? created.value.value : (null as never);
+    events.subscribe('AgendaRouteChanged', async () => {
+      throw new Error('fallo del suscriptor');
+    });
+    const result = await agenda.execute({ tripId, routeId: second });
+    expect(result.ok).toBe(false);
+  });
+
+  it('DeleteRoute publica el evento si borra la ruta de agenda', async () => {
+    const { create, agenda, remove, tripId, first, events } = setup();
+    const created = await create.execute({ tripId, mode: 'empty' });
+    const second = created.ok ? created.value.value : (null as never);
+    await agenda.execute({ tripId, routeId: second });
+    events.published.length = 0;
+    await remove.execute({ tripId, routeId: second });
+    expect(events.published).toEqual([{ type: 'AgendaRouteChanged', tripId, routeId: first }]);
+  });
+});
 
 describe('Rutas alternativas (TV1-028)', () => {
   it('crea una ruta vacía o una copia de la ruta en edición, que pasa a editarse; como mucho 3', async () => {

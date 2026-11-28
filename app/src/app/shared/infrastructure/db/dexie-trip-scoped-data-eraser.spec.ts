@@ -52,6 +52,21 @@ describe('DexieTripScopedDataEraser', () => {
     expect(await db.meta.get('activity-cleared:t1')).toBeUndefined();
   });
 
+  it('borra los adjuntos del viaje (ADR-017) y no los de otros', async () => {
+    const { db, eraser } = setup('eraser-files');
+    const file = (id: string, tripId: string) => ({
+      id,
+      tripId,
+      mimeType: 'image/jpeg',
+      sizeBytes: 3,
+      blob: new Blob(['abc'], { type: 'image/jpeg' }),
+      createdAt: '2026-11-28T10:00:00.000Z',
+    });
+    await db.files.bulkPut([file('f1', 't1'), file('f2', 't2')]);
+    await eraser.eraseTrip('t1');
+    expect((await db.files.toArray()).map((r) => r.id)).toEqual(['f2']);
+  });
+
   it('dentro de una transacción que falla no borra nada', async () => {
     const { db, eraser, tx } = setup('eraser-rollback');
     await db.legacyPayloads.put(payload('t1'));

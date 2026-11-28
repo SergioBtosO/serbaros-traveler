@@ -3,7 +3,7 @@ import type { Instant } from '@/shared/kernel/domain/time';
 
 /**
  * Puerto ACL de trips hacia lo que cuelga de un viaje en otras features (hexagonal §5, cascadas por
- * viaje). S03: el plan de planning. S05–S06 añaden reservas, agenda y finanzas en el mismo adaptador.
+ * viaje). Adaptador: `FeatureTripDependents` (plan, reservas y agenda desde S05; finanzas en S06).
  * Se llama siempre dentro de la transacción del caso de uso (TransactionRunner), sin IO externo.
  */
 export abstract class TripDependents {

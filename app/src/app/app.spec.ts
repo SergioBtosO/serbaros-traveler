@@ -1,4 +1,6 @@
 import { TestBed } from '@angular/core/testing';
+import { DomainEventPublisher } from '@/shared/kernel/application/domain-event-publisher';
+import { RecordingEventPublisher } from '@/shared/kernel/testing/recording-event-publisher';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { TripPlanRepository } from '@/features/planning/application/trip-plan-repository';
@@ -63,6 +65,7 @@ async function boot(
       { provide: Clock, useClass: FixedClock },
       { provide: IdGenerator, useClass: SequentialIdGenerator },
       { provide: LocalStoreStatus, useClass: ManualLocalStoreStatus },
+      { provide: DomainEventPublisher, useClass: RecordingEventPublisher },
     ],
   });
   const harness = await RouterTestingHarness.create();

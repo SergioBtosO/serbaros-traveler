@@ -3,6 +3,7 @@ import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import type { Currency } from '@/shared/kernel/domain/currency';
 import { FixedClock } from '@/shared/kernel/testing/fixed-clock';
+import { RecordingEventPublisher } from '@/shared/kernel/testing/recording-event-publisher';
 import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-generator';
 import { Geocoder, type GeocoderScope, type PlaceCandidate } from '../application/geocoder';
 import { PlanEditor } from '../application/plan-editor';
@@ -112,6 +113,7 @@ async function setup(
   const origins = new InMemoryTripOrigins([{ name: 'Ana' }, { name: 'Luis' }]);
   await prepare?.(origins);
   const tx: TransactionRunner = { run: (work) => work() };
+  const events = new RecordingEventPublisher();
   const models: MapViewModel[] = [];
   let callbacks: WorldMapCallbacks | null = null;
   const renderer: WorldMapRenderer = {
@@ -141,8 +143,8 @@ async function setup(
       },
       { provide: RenameRoute, useValue: new RenameRoute(editor) },
       { provide: SelectEditingRoute, useValue: new SelectEditingRoute(editor) },
-      { provide: SetAgendaRoute, useValue: new SetAgendaRoute(editor) },
-      { provide: DeleteRoute, useValue: new DeleteRoute(editor) },
+      { provide: SetAgendaRoute, useValue: new SetAgendaRoute(editor, tx, events) },
+      { provide: DeleteRoute, useValue: new DeleteRoute(editor, tx, events) },
       { provide: UpdateRouteStyle, useValue: new UpdateRouteStyle(editor) },
       { provide: TripOrigins, useValue: origins },
       { provide: ConvertStopToOrigin, useValue: new ConvertStopToOrigin(editor, origins, tx) },

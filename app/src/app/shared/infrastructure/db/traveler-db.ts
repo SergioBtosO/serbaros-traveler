@@ -1,5 +1,11 @@
 import Dexie, { type DexieOptions, type Table } from 'dexie';
 import { ActivityDbTables, type ActivityRecord } from './activity-tables';
+import { AgendaDbTables, type AgendaEntryRecord, type ExperienceRecord } from './agenda-tables';
+import {
+  BookingsDbTables,
+  type BookingGateRecord,
+  type BookingItemRecord,
+} from './bookings-tables';
 import type { LocalStoreEvent } from '@/shared/kernel/application/local-store-status';
 import {
   DataPortabilityDbTables,
@@ -8,13 +14,19 @@ import {
   type MetaRecord,
   type MigrationRecord,
 } from './data-portability-tables';
+import { FilesDbTables, type FileRecord } from './files-tables';
 import { PlanningDbTables, type TripPlanRecord } from './planning-tables';
 import { ProfileDbTables, type ProfileRecord } from './profile-tables';
 import { TripsDbTables, type TripRecord } from './trips-tables';
 
 export type {
   ActivityRecord,
+  AgendaEntryRecord,
   BackupRecord,
+  BookingGateRecord,
+  BookingItemRecord,
+  ExperienceRecord,
+  FileRecord,
   LegacyPayloadRecord,
   MetaRecord,
   MigrationRecord,
@@ -36,6 +48,9 @@ export const TRAVELER_DB_NAME = 'serbaros-traveler';
  *   (data-portability, TV1-022/024). Solo añade tablas: no transforma datos de v1.
  * - v3 (S03, D-30): `meta` (estado local clave → valor: aviso de datos legacy cerrado). Solo añade tabla.
  * - v4 (S04, cierre, RN-10): `activity` (bitácora del viaje). Solo añade tabla.
+ * - v5 (S05, arranque): `bookingGates` y `bookingItems` (bookings, TV1-031/032), `agendaEntries` y
+ *   `experiences` (agenda, TV1-033) y `files` (adjuntos, ADR-017, TV1-034). Solo añade tablas: el
+ *   payload legacy de reservas y agenda sigue en `legacyPayloads` hasta que cada feature lo consuma (B1).
  *
  * Entre pestañas (O4): si otra pestaña abre una versión más nueva, esta cierra su conexión para no
  * bloquear la actualización y avisa con `outdated`. Si es esta la que actualiza y otra con la versión
@@ -48,7 +63,10 @@ export class TravelerDb
     TripsDbTables,
     PlanningDbTables,
     DataPortabilityDbTables,
-    ActivityDbTables
+    ActivityDbTables,
+    BookingsDbTables,
+    AgendaDbTables,
+    FilesDbTables
 {
   // `declare`: Dexie crea las tablas en el constructor; un campo inicializado las pisaría.
   declare readonly profile: Table<ProfileRecord, 'current'>;
@@ -59,6 +77,11 @@ export class TravelerDb
   declare readonly legacyPayloads: Table<LegacyPayloadRecord, string>;
   declare readonly meta: Table<MetaRecord, string>;
   declare readonly activity: Table<ActivityRecord, string>;
+  declare readonly bookingGates: Table<BookingGateRecord, string>;
+  declare readonly bookingItems: Table<BookingItemRecord, string>;
+  declare readonly agendaEntries: Table<AgendaEntryRecord, string>;
+  declare readonly experiences: Table<ExperienceRecord, [string, string]>;
+  declare readonly files: Table<FileRecord, string>;
 
   private readonly lifecycleListeners = new Set<(event: LocalStoreEvent) => void>();
 
@@ -75,6 +98,13 @@ export class TravelerDb
     });
     this.version(3).stores({ meta: 'key' });
     this.version(4).stores({ activity: 'id, tripId, [tripId+at]' });
+    this.version(5).stores({
+      bookingGates: 'tripId',
+      bookingItems: 'id, tripId, [tripId+sourceKey]',
+      agendaEntries: 'id, tripId, [tripId+date]',
+      experiences: '[tripId+itemKey], tripId',
+      files: 'id, tripId',
+    });
 
     this.on('versionchange', () => {
       // Sin `disableAutoOpen: false`: una consulta posterior no debe reabrir con el esquema viejo.

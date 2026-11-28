@@ -1,4 +1,5 @@
 import { domainError, type DomainError } from '@/shared/kernel/domain/domain-error';
+import type { DomainEvent } from '@/shared/kernel/domain/domain-event';
 import { isValidMetadata, type EntityMetadata } from '@/shared/kernel/domain/entity-metadata';
 import { isCurrency } from '@/shared/kernel/domain/currency';
 import { geoPoint } from '@/shared/kernel/domain/geo-point';
@@ -61,9 +62,13 @@ export interface TripPlan {
   readonly meta: EntityMetadata;
 }
 
-/** Evento de dominio (RN-24, RN-25): lo consume BookingGate (`invalidateRoute`) y la caché de Agenda. */
-export interface AgendaRouteChanged {
-  readonly type: 'AgendaRouteChanged';
+/**
+ * Evento de dominio (RN-24, RN-25): lo consume BookingGate (`invalidateRoute`, D-43) y la caché de
+ * Agenda. Lo publican `SetAgendaRoute` y `DeleteRoute` dentro de su transacción (ADR-020).
+ */
+export const AGENDA_ROUTE_CHANGED = 'AgendaRouteChanged';
+export interface AgendaRouteChanged extends DomainEvent {
+  readonly type: typeof AGENDA_ROUTE_CHANGED;
   readonly tripId: TripId;
   readonly routeId: RouteId;
 }
@@ -74,7 +79,7 @@ const fail = (code: string, message: string): Result<never, DomainError> =>
   err(domainError(code, message));
 
 const agendaChanged = (plan: TripPlan): AgendaRouteChanged => ({
-  type: 'AgendaRouteChanged',
+  type: AGENDA_ROUTE_CHANGED,
   tripId: plan.tripId,
   routeId: plan.agendaRouteId,
 });
