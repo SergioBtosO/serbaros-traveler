@@ -1,0 +1,107 @@
+<section
+  aria-labelledby="agenda-month-title"
+  class="flex flex-col gap-3"
+  data-testid="agenda-month"
+>
+  <div class="flex items-center justify-between gap-2">
+    <button
+      z-button
+      type="button"
+      zType="ghost"
+      zSize="icon"
+      aria-label="Mes anterior"
+      (click)="shift(-1)"
+    >
+      <ng-icon name="lucideChevronLeft" aria-hidden="true" />
+    </button>
+    <h3
+      id="agenda-month-title"
+      class="font-display text-base font-bold"
+      aria-live="polite"
+      data-testid="agenda-month-title"
+    >
+      {{ title() }}
+    </h3>
+    <button
+      z-button
+      type="button"
+      zType="ghost"
+      zSize="icon"
+      aria-label="Mes siguiente"
+      (click)="shift(1)"
+    >
+      <ng-icon name="lucideChevronRight" aria-hidden="true" />
+    </button>
+  </div>
+
+  <table
+    role="grid"
+    aria-labelledby="agenda-month-title"
+    class="w-full table-fixed border-separate border-spacing-1"
+  >
+    <thead>
+      <tr>
+        @for (wd of weekdays; track wd[0]) {
+          <th scope="col" class="text-muted-foreground text-xs font-semibold">
+            <abbr [title]="wd[1]" class="no-underline">{{ wd[0] }}</abbr>
+          </th>
+        }
+      </tr>
+    </thead>
+    <tbody>
+      @for (week of weeks(); track $index) {
+        <tr>
+          @for (date of week; track $index) {
+            @if (date) {
+              @let day = store.dayMap().get(date);
+              <td [attr.aria-selected]="date === store.selectedDate()">
+                <button
+                  type="button"
+                  class="flex min-h-16 w-full flex-col items-stretch gap-0.5 rounded-lg border p-1 text-left md:min-h-20"
+                  [class.bg-card]="!!day"
+                  [class.border-primary]="date === store.selectedDate()"
+                  [class.ring-2]="date === store.selectedDate()"
+                  [class.opacity-60]="!day"
+                  [attr.data-date]="date"
+                  [attr.aria-current]="date === store.today() ? 'date' : null"
+                  [attr.aria-label]="label(date)"
+                  [tabindex]="date === focusDate() ? 0 : -1"
+                  data-testid="agenda-month-day"
+                  (click)="store.select(date, true)"
+                  (keydown)="onKeydown($event, date)"
+                >
+                  <span
+                    class="flex items-center justify-between text-xs font-bold"
+                    aria-hidden="true"
+                  >
+                    {{ dayOfMonth(date) }}
+                    @if (day?.dayNumber) {
+                      <span class="text-primary text-[10px]">D{{ day?.dayNumber }}</span>
+                    }
+                  </span>
+                  @if (day?.stop; as stop) {
+                    <span
+                      class="truncate rounded px-1 text-[10px] font-bold text-white"
+                      aria-hidden="true"
+                      data-testid="agenda-month-stripe"
+                      [style.background-color]="stopColor(stop.index)"
+                    >
+                      {{ stop.name }}
+                    </span>
+                  }
+                  @if (day?.items?.length) {
+                    <span class="text-muted-foreground truncate text-[10px]" aria-hidden="true">
+                      {{ day?.items?.length }} ítems
+                    </span>
+                  }
+                </button>
+              </td>
+            } @else {
+              <td aria-hidden="true"></td>
+            }
+          }
+        </tr>
+      }
+    </tbody>
+  </table>
+</section>

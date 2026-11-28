@@ -1,0 +1,178 @@
+@let day = store.selectedDay();
+<section aria-labelledby="agenda-day-title" class="flex flex-col gap-4" data-testid="agenda-day">
+  @if (store.days().length) {
+    <nav aria-label="Días del viaje" class="flex items-center gap-2">
+      <button
+        z-button
+        type="button"
+        zType="ghost"
+        zSize="icon"
+        aria-label="Día anterior"
+        (click)="store.shiftDay(-1)"
+      >
+        <ng-icon name="lucideChevronLeft" aria-hidden="true" />
+      </button>
+      <ul class="flex flex-1 gap-1.5 overflow-x-auto pb-1" data-testid="agenda-day-strip">
+        @for (d of store.days(); track d.date) {
+          <li>
+            <button
+              type="button"
+              class="flex min-w-14 flex-col items-center rounded-xl border px-2 py-1.5 text-xs"
+              [class.bg-primary]="d.date === day.date"
+              [class.text-primary-foreground]="d.date === day.date"
+              [attr.aria-current]="d.date === day.date ? 'date' : null"
+              [attr.aria-label]="longDate(d.date) + (d.dayNumber ? ', día ' + d.dayNumber : '')"
+              (click)="store.select(d.date)"
+            >
+              <span class="uppercase">{{ weekdayShort(d.date) }}</span>
+              <span class="text-base font-bold">{{ dayOfMonth(d.date) }}</span>
+              @if (d.stop) {
+                <span
+                  class="mt-0.5 h-1 w-6 rounded-full"
+                  aria-hidden="true"
+                  [style.background-color]="stopColor(d.stop.index)"
+                ></span>
+              }
+            </button>
+          </li>
+        }
+      </ul>
+      <button
+        z-button
+        type="button"
+        zType="ghost"
+        zSize="icon"
+        aria-label="Día siguiente"
+        (click)="store.shiftDay(1)"
+      >
+        <ng-icon name="lucideChevronRight" aria-hidden="true" />
+      </button>
+    </nav>
+  }
+
+  <div class="flex flex-wrap items-start justify-between gap-3">
+    <div>
+      <h3
+        id="agenda-day-title"
+        class="font-display text-base font-bold"
+        data-testid="agenda-day-title"
+      >
+        @if (day.dayNumber) {
+          Día {{ day.dayNumber }} ·
+        }
+        {{ longDate(day.date) }}
+      </h3>
+      <p class="text-muted-foreground text-sm">
+        {{
+          day.stop
+            ? day.stop.name
+            : 'Fuera del rango de paradas: puedes añadir actividades libremente'
+        }}
+      </p>
+    </div>
+    <button z-button type="button" data-testid="agenda-add-entry" (click)="addEntry.emit(day.date)">
+      <ng-icon name="lucidePlus" aria-hidden="true" /> Añadir actividad
+    </button>
+  </div>
+
+  @if (day.items.length) {
+    <ol class="flex flex-col gap-2" data-testid="agenda-day-items">
+      @for (item of day.items; track trackKey(item)) {
+        @let exp = store.experienceOf(item);
+        <li
+          class="bg-card flex flex-wrap items-start gap-3 rounded-xl border p-3"
+          [class.opacity-70]="exp?.done"
+          data-testid="agenda-item"
+        >
+          <input
+            type="checkbox"
+            class="accent-primary mt-1 size-5 shrink-0"
+            [id]="'done-' + trackKey(item)"
+            [checked]="exp?.done ?? false"
+            [attr.aria-label]="'Hecho: ' + title(item)"
+            (change)="store.toggleDone(item, $any($event.target).checked)"
+          />
+          <ng-icon [name]="icon(item)" class="mt-1 shrink-0" aria-hidden="true" />
+          <div class="min-w-0 flex-1">
+            <p class="text-sm font-semibold" [class.line-through]="exp?.done">
+              @if (item.time) {
+                <span class="text-muted-foreground mr-1 font-mono text-xs">{{ item.time }}</span>
+              }
+              {{ title(item) }}
+            </p>
+            <p class="text-muted-foreground text-xs">{{ subtitle(item) }}</p>
+            @if (item.notes) {
+              <p class="mt-1 text-xs">{{ item.notes }}</p>
+            }
+            @if (exp?.rating; as rating) {
+              <p
+                class="mt-1 flex items-center gap-0.5 text-amber-500"
+                [attr.aria-label]="rating + ' de 5 estrellas'"
+              >
+                @for (s of stars; track s) {
+                  <ng-icon name="lucideStar" aria-hidden="true" [class.opacity-30]="s > rating" />
+                }
+              </p>
+            }
+            @if (exp?.review) {
+              <p class="mt-1 text-xs italic">«{{ exp?.review }}»</p>
+            }
+          </div>
+          <div class="flex flex-wrap gap-1">
+            <button
+              z-button
+              type="button"
+              zType="outline"
+              zSize="sm"
+              [attr.aria-label]="'Calificar ' + title(item)"
+              (click)="rate.emit(item)"
+            >
+              <ng-icon name="lucideStar" aria-hidden="true" /> Calificar
+            </button>
+            @if (exp?.photo) {
+              <button
+                z-button
+                type="button"
+                zType="ghost"
+                zSize="sm"
+                [attr.aria-label]="'Ver foto de ' + title(item)"
+                (click)="viewPhoto.emit(item)"
+              >
+                <ng-icon name="lucideCamera" aria-hidden="true" />
+              </button>
+            }
+            @if (item.entryId; as entryId) {
+              <button
+                z-button
+                type="button"
+                zType="ghost"
+                zSize="sm"
+                [attr.aria-label]="'Editar ' + title(item)"
+                (click)="editEntry.emit(entryId)"
+              >
+                <ng-icon name="lucidePencil" aria-hidden="true" />
+              </button>
+              <button
+                z-button
+                type="button"
+                zType="ghost"
+                zSize="sm"
+                [attr.aria-label]="'Eliminar ' + title(item)"
+                (click)="removeEntry.emit(entryId)"
+              >
+                <ng-icon name="lucideTrash2" aria-hidden="true" />
+              </button>
+            }
+          </div>
+        </li>
+      }
+    </ol>
+  } @else {
+    <p
+      class="text-muted-foreground rounded-xl border border-dashed p-4 text-sm"
+      data-testid="agenda-day-empty"
+    >
+      Día libre. Pulsa «Añadir actividad» para planificar algo.
+    </p>
+  }
+</section>
