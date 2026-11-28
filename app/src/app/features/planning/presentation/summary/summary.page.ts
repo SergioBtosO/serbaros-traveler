@@ -179,12 +179,19 @@ export class SummaryPage {
       const id = this.tripId();
       if (id) void this.load(id);
     });
-    // Al cerrar «Editar viaje» (outlet `modal`), la definición puede haber cambiado.
-    const subscription = inject(Router)
-      .events.pipe(filter((event) => event instanceof NavigationEnd))
-      .subscribe(() => {
+    // Al cerrar «Editar viaje» (outlet `modal`), la definición puede haber cambiado. Solo se recarga
+    // cuando el modal pasa de abierto a cerrado: la primera carga ya la hace el `effect`.
+    const router = inject(Router);
+    const modalOpen = (url: string) => 'modal' in router.parseUrl(url).root.children;
+    let wasModalOpen = modalOpen(router.url);
+    const subscription = router.events
+      .pipe(filter((event) => event instanceof NavigationEnd))
+      .subscribe((event) => {
+        const open = modalOpen(event.urlAfterRedirects);
+        const closed = wasModalOpen && !open;
+        wasModalOpen = open;
         const id = this.tripId();
-        if (id) void this.load(id);
+        if (closed && id) void this.load(id);
       });
     inject(DestroyRef).onDestroy(() => subscription.unsubscribe());
   }
