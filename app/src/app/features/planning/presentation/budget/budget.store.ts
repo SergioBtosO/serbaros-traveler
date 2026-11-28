@@ -92,25 +92,39 @@ export class BudgetStore {
     }
   }
 
+  /**
+   * El otro campo (la moneda) se lee dentro de la cola, cuando las órdenes anteriores ya dejaron su
+   * plan: así una moneda y un estilo pulsados seguidos no se pisan (M2).
+   */
   setTier(tier: BudgetTier, label: string): Promise<void> {
-    const currency = this.plan()?.budget.displayCurrency ?? 'EUR';
     return this.run(
-      (tripId) => this.setSettings.execute({ tripId, tier, displayCurrency: currency }),
+      (tripId) =>
+        this.setSettings.execute({
+          tripId,
+          tier,
+          displayCurrency: this.plan()?.budget.displayCurrency ?? 'EUR',
+        }),
       `Estilo: ${label}`,
     );
   }
 
   setCurrency(displayCurrency: Currency): Promise<void> {
-    const tier = this.plan()?.budget.tier ?? 'mid';
     return this.run(
-      (tripId) => this.setSettings.execute({ tripId, tier, displayCurrency }),
+      (tripId) =>
+        this.setSettings.execute({
+          tripId,
+          tier: this.plan()?.budget.tier ?? 'mid',
+          displayCurrency,
+        }),
       `Presupuesto en ${displayCurrency}`,
     );
   }
 
   /**
    * Fija una tarifa personalizada con lo escrito, en la moneda del presupuesto (D-13); vacío la quita
-   * y vuelve a la tarifa de las tablas.
+   * y vuelve a la tarifa de las tablas. La moneda se fija al escribir, fuera de la cola: es la que
+   * la persona veía junto al campo, aunque haya un cambio de moneda pendiente (el importe guarda su
+   * moneda y se convierte al mostrarse).
    */
   setRate(stop: Stop, kind: keyof CustomRates, raw: string): Promise<void> {
     const currency = this.plan()?.budget.displayCurrency ?? 'EUR';
