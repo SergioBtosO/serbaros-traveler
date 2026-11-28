@@ -1,6 +1,10 @@
 import type { Currency } from '@/shared/kernel/domain/currency';
 import type { TripId } from '@/shared/kernel/domain/ids';
-import { PlanTripReader, type TripBudgetContext } from '../application/plan-trip-reader';
+import {
+  PlanTripReader,
+  type TripBudgetContext,
+  type TripOverview,
+} from '../application/plan-trip-reader';
 
 /**
  * Doble de PlanTripReader: la moneda base y el contexto del presupuesto de los viajes que conoce;
@@ -10,6 +14,7 @@ export class StubPlanTripReader extends PlanTripReader {
   constructor(
     private readonly currencies: ReadonlyMap<string, Currency> = new Map(),
     private readonly contexts: ReadonlyMap<string, TripBudgetContext> = new Map(),
+    private readonly overviews: ReadonlyMap<string, TripOverview> = new Map(),
   ) {
     super();
   }
@@ -20,5 +25,9 @@ export class StubPlanTripReader extends PlanTripReader {
 
   async budgetContext(tripId: TripId): Promise<TripBudgetContext | null> {
     return this.contexts.get(tripId) ?? null;
+  }
+
+  async overview(tripId: TripId): Promise<TripOverview | null> {
+    return this.overviews.get(tripId) ?? null;
   }
 }

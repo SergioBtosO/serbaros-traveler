@@ -33,6 +33,7 @@ import { ClearMap, ToggleCountry } from './application/toggle-country.use-case';
 import { UpdateRouteStyle } from './application/update-route-style.use-case';
 import { PlanTripReader } from './application/plan-trip-reader';
 import { TripPlanRepository } from './application/trip-plan-repository';
+import { GetTripReadinessQuery } from './application/trip-readiness.query';
 import {
   CopyTripPlan,
   GetAgendaStopsQuery,
@@ -72,6 +73,12 @@ export function providePlanningFeature(): EnvironmentProviders {
       provide: ResetCustomRates,
       useFactory: (e: PlanEditor) => new ResetCustomRates(e),
       deps: [PlanEditor],
+    },
+    {
+      provide: GetTripReadinessQuery,
+      useFactory: (r: TripPlanRepository, t: PlanTripReader, c: TravelRateCatalog, clock: Clock) =>
+        new GetTripReadinessQuery(r, t, c, clock),
+      deps: [TripPlanRepository, PlanTripReader, TravelRateCatalog, Clock],
     },
     {
       provide: GetBudgetContextQuery,
