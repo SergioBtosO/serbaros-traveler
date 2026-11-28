@@ -101,7 +101,7 @@
 
 /* Pines de las paradas (legacy `city-pin-group`, l. 6455; marca: ui/mapa/marcador-parada.svg). */
 .tr-world-map .tr-map-stop {
-  cursor: default;
+  cursor: pointer;
 }
 
 .tr-world-map .tr-map-stop-halo {
