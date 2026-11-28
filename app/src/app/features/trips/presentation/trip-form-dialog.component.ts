@@ -14,12 +14,20 @@ import { ZardDialogImports } from '@/shared/components/dialog/dialog.imports';
 import { ZardInputComponent } from '@/shared/components/input';
 import { ZardSelectImports } from '@/shared/components/select/select.imports';
 import { Clock } from '@/shared/kernel/application/clock';
+import { FileStorage } from '@/shared/kernel/application/file-storage';
+import { IdGenerator } from '@/shared/kernel/application/id-generator';
+import { ImageCompressor } from '@/shared/kernel/application/image-compressor';
+import { TransactionRunner } from '@/shared/kernel/application/transaction-runner';
 import { isCurrency, type Currency } from '@/shared/kernel/domain/currency';
 import type { DomainError } from '@/shared/kernel/domain/domain-error';
 import type { TripId } from '@/shared/kernel/domain/ids';
 import { formatMoney } from '@/shared/kernel/domain/money-format';
+import { LightboxComponent, type LightboxImage } from '@/shared/ui/lightbox/lightbox.component';
+import { ObjectUrls } from '@/shared/ui/lightbox/object-urls';
 import { CreateTrip } from '../application/create-trip.use-case';
 import { GetTripQuery } from '../application/get-trip.query';
+import { GetTripCoverQuery, SetTripCover } from '../application/set-trip-cover.use-case';
+import { TripRepository } from '../application/trip-repository';
 import { UpdateTripDefinition } from '../application/update-trip-definition.use-case';
 import type { BudgetGoalScope, TripDefinition } from '../domain/trip-definition';
 import type { GoalConversion, Trip } from '../domain/trip';
@@ -33,6 +41,12 @@ import {
   type TripFormValue,
 } from './trip-form';
 import { tripErrorMessage } from './trip-messages';
+
+/** Portada elegida en el formulario: se mantiene, se pone una nueva (ya comprimida) o se quita. */
+type CoverDraft =
+  | { readonly kind: 'keep' }
+  | { readonly kind: 'set'; readonly blob: Blob }
+  | { readonly kind: 'remove' };
 
 /** Cierra el outlet del modal y, si se indica, navega a otra página a la vez. */
 const closeModal = (primary?: readonly string[]) =>
@@ -66,7 +80,9 @@ function currencyNotice(definition: TripDefinition, conversion: GoalConversion |
  * Modal M02 «Define tu viaje» / «Editar tu viaje» (legacy l. 4094-4290 y 8243-8527). Va en el outlet
  * `modal` del shell, así que el dashboard sigue debajo y la URL se puede compartir.
  * Solo recoge datos: las reglas las valida el dominio y el error llega traducido.
- * Pendiente: portada (FileStorage, ADR-017) e integrantes del borrador (AddMember), fuera de TV1-021.
+ * Portada (RN-07, TV1-034): se comprime al elegirla, se ve como `blob:` y se guarda al enviar con
+ * `SetTripCover`. Se compone aquí y no en `trips.providers.ts`, que en S05 es de otra sesión.
+ * Pendiente: integrantes del borrador (AddMember), fuera de TV1-021.
  */
 @Component({
   selector: 'tr-trip-form-dialog',
@@ -76,6 +92,23 @@ function currencyNotice(definition: TripDefinition, conversion: GoalConversion |
     ...ZardSelectImports,
     ZardButtonComponent,
     ZardInputComponent,
+    LightboxComponent,
+  ],
+  providers: [
+    ObjectUrls,
+    {
+      provide: SetTripCover,
+      useFactory: () =>
+        new SetTripCover(
+          inject(TripRepository),
+          inject(FileStorage),
+          inject(ImageCompressor),
+          inject(IdGenerator),
+          inject(Clock),
+          inject(TransactionRunner),
+        ),
+    },
+    { provide: GetTripCoverQuery, useFactory: () => new GetTripCoverQuery(inject(FileStorage)) },
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './trip-form-dialog.component.html',
@@ -88,6 +121,9 @@ export class TripFormDialogComponent implements OnInit {
   private readonly createTrip = inject(CreateTrip);
   private readonly updateDefinition = inject(UpdateTripDefinition);
   private readonly getTrip = inject(GetTripQuery);
+  private readonly setTripCover = inject(SetTripCover);
+  private readonly getTripCover = inject(GetTripCoverQuery);
+  private readonly objectUrls = inject(ObjectUrls);
 
   protected readonly currencies = CURRENCY_OPTIONS;
   protected readonly currencyLabels = CURRENCY_LABELS;
@@ -108,6 +144,17 @@ export class TripFormDialogComponent implements OnInit {
   /** Aviso tras cambiar la moneda base (D-25), con la meta convertida si la hay (D-33). */
   protected readonly currencyNotice = signal<string | null>(null);
   private readonly editing = signal<Trip | null>(null);
+
+  /** URL `blob:` de la portada que se ve (la guardada o la recién elegida). */
+  protected readonly coverUrl = signal<string | null>(null);
+  protected readonly coverBusy = signal(false);
+  protected readonly coverError = signal<string | null>(null);
+  protected readonly coverViewerOpen = signal(false);
+  protected readonly coverImages = computed<readonly LightboxImage[]>(() => {
+    const url = this.coverUrl();
+    return url ? [{ url, alt: 'Portada del viaje' }] : [];
+  });
+  private coverDraft: CoverDraft = { kind: 'keep' };
   /** Adónde ir al cerrar: al espacio del viaje recién creado o solo cerrar el modal. */
   private nextPage: readonly string[] | undefined;
 
@@ -134,6 +181,8 @@ export class TripFormDialogComponent implements OnInit {
       }
       this.editing.set(trip);
       this.form.set(tripFormFrom(trip.definition));
+      const cover = await this.getTripCover.execute(trip);
+      if (cover && this.coverDraft.kind === 'keep') this.showCover(cover);
     } catch {
       this.loadError.set(tripErrorMessage({ code: 'TRIPS_UNAVAILABLE', message: '' }));
     }
@@ -170,6 +219,33 @@ export class TripFormDialogComponent implements OnInit {
       this.patch({ budgetCurrency: value as Currency });
   }
 
+  protected async onCoverSelected(event: Event): Promise<void> {
+    const input = event.target instanceof HTMLInputElement ? event.target : null;
+    const file = input?.files?.[0];
+    if (!input || !file) return;
+    this.coverError.set(null);
+    this.coverBusy.set(true);
+    try {
+      const prepared = await this.setTripCover.prepare(file);
+      if (!prepared.ok) {
+        this.coverError.set(prepared.error.message);
+        return;
+      }
+      this.coverDraft = { kind: 'set', blob: prepared.value };
+      this.showCover(prepared.value);
+    } finally {
+      // Se vacía para que volver a elegir el mismo archivo dispare `change` otra vez.
+      input.value = '';
+      this.coverBusy.set(false);
+    }
+  }
+
+  protected removeCover(): void {
+    this.coverDraft = { kind: 'remove' };
+    this.coverError.set(null);
+    this.showCover(null);
+  }
+
   protected async submit(event: Event): Promise<void> {
     event.preventDefault();
     if (this.busy()) return;
@@ -188,6 +264,7 @@ export class TripFormDialogComponent implements OnInit {
         });
         if (!result.ok) return this.fail(result.error);
         this.editing.set(result.value.trip);
+        if (!(await this.saveCover(result.value.trip))) return;
         if (result.value.baseCurrencyChanged) {
           this.form.set(tripFormFrom(result.value.trip.definition));
           this.currencyNotice.set(
@@ -199,6 +276,13 @@ export class TripFormDialogComponent implements OnInit {
         if (!result.ok) return this.fail(result.error);
         // Como el legacy (setAppView('workspace')): el viaje nuevo se abre en su Planificador.
         this.nextPage = ['viajes', result.value.id];
+        // Si la portada falla, el viaje ya existe: el siguiente envío lo edita en vez de crear otro.
+        this.editing.set(result.value);
+        const coverSaved = await this.saveCover(
+          result.value,
+          'El viaje se ha creado, pero no su portada. ',
+        );
+        if (!coverSaved) return;
         this.close();
       }
     } finally {
@@ -216,6 +300,34 @@ export class TripFormDialogComponent implements OnInit {
 
   protected afterClose(): void {
     void this.router.navigate([closeModal(this.nextPage)]);
+  }
+
+  /**
+   * Guarda la portada elegida, si cambió. Devuelve `false` si falla: el error se ve en el formulario,
+   * que sigue abierto con el viaje ya guardado para poder reintentar.
+   */
+  private async saveCover(trip: Trip, prefix = ''): Promise<boolean> {
+    const draft = this.coverDraft;
+    if (draft.kind === 'keep') return true;
+    if (draft.kind === 'remove' && !trip.definition.cover) return true;
+    const result = await this.setTripCover.execute({
+      tripId: trip.id,
+      expectedVersion: trip.meta.version,
+      cover: draft.kind === 'set' ? draft.blob : null,
+    });
+    if (!result.ok) {
+      this.coverError.set(prefix + result.error.message);
+      return false;
+    }
+    this.coverDraft = { kind: 'keep' };
+    this.editing.set(result.value);
+    return true;
+  }
+
+  /** Cambia la imagen que se ve y revoca la URL `blob:` anterior. */
+  private showCover(blob: Blob | null): void {
+    this.objectUrls.revoke(this.coverUrl());
+    this.coverUrl.set(blob ? this.objectUrls.create(blob) : null);
   }
 
   private fail(error: DomainError): void {

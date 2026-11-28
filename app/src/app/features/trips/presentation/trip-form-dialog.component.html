@@ -185,8 +185,69 @@
             </div>
           </div>
         </fieldset>
+
+        <fieldset
+          class="flex flex-col gap-2"
+          data-testid="trip-cover"
+          [attr.aria-busy]="coverBusy()"
+        >
+          <legend class="mb-1 text-sm font-medium">
+            Portada
+            <span class="text-muted-foreground font-normal">(opcional)</span>
+          </legend>
+          @if (coverUrl(); as url) {
+            <button
+              type="button"
+              class="border-border overflow-hidden rounded-md border"
+              aria-label="Ver la portada a tamaño completo"
+              data-testid="trip-cover-preview"
+              (click)="coverViewerOpen.set(true)"
+            >
+              <img [src]="url" alt="Portada del viaje" class="aspect-[16/10] w-full object-cover" />
+            </button>
+          }
+          <label for="trip-cover-file" class="text-muted-foreground text-xs">
+            {{ coverUrl() ? 'Cambiar la imagen' : 'Elegir una imagen' }}
+          </label>
+          <input
+            z-input
+            id="trip-cover-file"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            aria-describedby="trip-cover-hint"
+            [disabled]="coverBusy() || busy()"
+            (change)="onCoverSelected($event)"
+          />
+          @if (coverUrl()) {
+            <button
+              z-button
+              zType="outline"
+              zSize="sm"
+              type="button"
+              data-testid="trip-cover-remove"
+              [disabled]="coverBusy() || busy()"
+              (click)="removeCover()"
+            >
+              Quitar portada
+            </button>
+          }
+          <p id="trip-cover-hint" class="text-muted-foreground text-xs">
+            JPEG, PNG o WebP de hasta 15 MB. Se reduce a 1280×800, se guarda solo en este navegador
+            y no entra en el respaldo.
+          </p>
+          @if (coverBusy()) {
+            <p role="status" class="text-muted-foreground text-xs">Preparando la imagen…</p>
+          }
+          @if (coverError(); as message) {
+            <p role="alert" class="text-destructive text-sm" data-testid="trip-cover-error">
+              {{ message }}
+            </p>
+          }
+        </fieldset>
       </div>
     </form>
+
+    <tr-lightbox [images]="coverImages()" [(open)]="coverViewerOpen" label="Portada del viaje" />
 
     @if (error(); as message) {
       <p role="alert" class="text-destructive text-sm" data-testid="trip-form-error">
@@ -206,7 +267,7 @@
     } @else {
       <button z-button zType="outline" type="button" (click)="close()">Cancelar</button>
       @if (!loadError()) {
-        <button z-button type="submit" form="trip-form" [disabled]="busy()">
+        <button z-button type="submit" form="trip-form" [disabled]="busy() || coverBusy()">
           {{ submitLabel() }}
         </button>
       }
