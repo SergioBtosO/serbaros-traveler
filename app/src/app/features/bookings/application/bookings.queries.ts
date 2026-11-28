@@ -182,7 +182,8 @@ export class WorkspaceCopyTripBookings extends CopyTripBookings {
     for (const item of state.items) {
       const id = this.ids.next() as BookingItemId;
       map.set(item.id, id);
-      const { legacyId: _legacy, ...rest } = item;
+      const { legacyId, ...rest } = item;
+      void legacyId; // las copias no heredan la traza legacy
       await this.items.save({
         ...rest,
         id,
