@@ -73,12 +73,17 @@ export class DexieActivityLog extends ActivityLog {
     const [own, imported, cleared] = await Promise.all([
       this.recorded(tripId),
       this.imported(tripId),
-      this.db.meta.get(activityClearedKey(tripId)),
+      this.clearedAt(tripId),
     ]);
-    const visible = cleared ? imported.filter((e) => e.at > cleared.value) : imported;
+    const visible = cleared ? imported.filter((e) => e.at > cleared) : imported;
     return [...own, ...visible]
       .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0))
       .slice(0, ACTIVITY_LIMIT);
+  }
+
+  async clearedAt(tripId: string): Promise<Instant | null> {
+    const mark = await this.db.meta.get(activityClearedKey(tripId));
+    return mark ? (mark.value as Instant) : null;
   }
 
   async clear(tripId: string): Promise<void> {

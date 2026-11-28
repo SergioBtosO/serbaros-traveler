@@ -40,7 +40,8 @@ export class ExportBackup {
     options: ExportOptions = DEFAULT_EXPORT_OPTIONS,
   ): Promise<Result<ExportSummary, DomainError>> {
     try {
-      const trips = await this.gateway.exportAll();
+      // Lo que ve el Resumen: tras «Borrar historial», restaurar no lo devuelve (M3).
+      const trips = await this.gateway.exportAll({ activity: 'visible' });
       const now = this.clock.now();
       const { backup, excluded } = buildNativeBackup({
         exportedAt: now,

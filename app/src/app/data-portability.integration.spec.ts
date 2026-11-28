@@ -23,12 +23,13 @@ import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-gen
  */
 let n = 0;
 function setup() {
+  const clock = new FixedClock(NOW);
   const db = new TravelerDb(`portability-int-${++n}`, { indexedDB: new IDBFactory(), IDBKeyRange });
   const injector = createEnvironmentInjector(
     [
       provideSharedInfrastructure(),
       { provide: TravelerDb, useValue: db },
-      { provide: Clock, useValue: new FixedClock(NOW) },
+      { provide: Clock, useValue: clock },
       provideProfileFeature(),
       provideTripsFeature(),
       providePlanningFeature(),
@@ -38,6 +39,7 @@ function setup() {
   );
   return {
     db,
+    clock,
     gateway: injector.get(DexieTripDataGateway),
     activity: injector.get(ActivityLog),
   };
@@ -49,6 +51,8 @@ async function tripsOf(fixture: unknown): Promise<readonly PortableTrip[]> {
   const ids = new SequentialIdGenerator();
   return (await prepareTrips(parsed.value.trips, { kind: 'fresh', ids }, () => null)).trips;
 }
+
+const AFTER = '2028-01-10T11:00:00.000Z';
 
 const byId = (list: readonly PortableTrip[]) => [...list].sort((a, b) => a.id.localeCompare(b.id));
 
@@ -95,6 +99,54 @@ describe('DexieTripDataGateway (integración con trips, planning y profile)', ()
       expect.objectContaining({ text: 'Ruta elegida para la agenda: Ruta 1', imported: true }),
     );
     expect(await activity.recorded(tripId)).toEqual([]);
+  });
+
+  it('M3: tras «Borrar historial», exportar y restaurar no devuelve lo borrado; lo escrito después se conserva y el respaldo de seguridad lo guarda todo', async () => {
+    const { db, clock, gateway, activity } = setup();
+    const { trips } = await gateway.conform(await tripsOf(FIXTURES.exportUnificado));
+    await gateway.apply({ put: trips, delete: [] });
+    const tripId = trips[0]!.id;
+    expect((await activity.list(tripId)).some((e) => e.imported)).toBe(true);
+    // El historial legacy de la fixture llega hasta 2027: el borrado es posterior.
+    clock.set('2028-01-10T10:00:00.000Z');
+    await activity.record(tripId, { category: 'route', text: 'Antes de borrar' });
+
+    await activity.clear(tripId);
+    expect(await activity.list(tripId)).toEqual([]);
+    clock.set(AFTER);
+    await activity.record(tripId, { category: 'member', text: 'Después de borrar' });
+
+    // El respaldo de seguridad (completo) conserva el historial importado oculto, nunca se pierde sin
+    // respaldo; lo de V1 anterior al borrado ya no existe.
+    const complete = (await gateway.exportAll()).find((t) => t.id === tripId)!;
+    const importedCount = trips[0]!.history.length;
+    expect(complete.history).toHaveLength(Math.min(50, importedCount + 1));
+    expect(complete.history.map((h) => h.message)).not.toContain('Antes de borrar');
+
+    // «Exportar respaldo» lleva lo que ve el Resumen.
+    const exported = (await gateway.exportAll({ activity: 'visible' })).find(
+      (t) => t.id === tripId,
+    )!;
+    expect(exported.history.map((h) => h.message)).toEqual(['Después de borrar']);
+    expect(exported.history[0]).toEqual({
+      id: expect.any(String),
+      ts: AFTER,
+      category: 'member',
+      message: 'Después de borrar',
+    });
+
+    // Restaurar = reemplazar todo: borra la marca de «Borrar historial», y aun así no reaparece nada.
+    await gateway.apply({ put: [exported], delete: [], replaceAll: true });
+    expect(await db.meta.get(`activity-cleared:${tripId}`)).toBeUndefined();
+    expect((await activity.list(tripId)).map((e) => e.text)).toEqual(['Después de borrar']);
+  });
+
+  it('M3: sin «Borrar historial», el historial importado viaja intacto en el respaldo', async () => {
+    const { gateway } = setup();
+    const { trips } = await gateway.conform(await tripsOf(FIXTURES.exportUnificado));
+    await gateway.apply({ put: trips, delete: [] });
+    const exported = await gateway.exportAll();
+    expect(byId(exported).map((t) => t.history)).toEqual(byId(trips).map((t) => t.history));
   });
 
   it('reemplazar = borrar + importar en la misma transacción, también el payload', async () => {

@@ -1,5 +1,6 @@
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import type { Instant, LocalDate } from '@/shared/kernel/domain/time';
 import { FixedClock } from '@/shared/kernel/testing/fixed-clock';
@@ -25,7 +26,10 @@ const OVERVIEW: TripOverview = {
   registered: 2,
 };
 
-async function setup(overview: TripOverview | null = OVERVIEW) {
+@Component({ template: '' })
+class EmptyRoute {}
+
+async function setup(overview: TripOverview | null = OVERVIEW, initialUrl?: string) {
   const tripId = planTripId(1);
   const reader = new StubPlanTripReader(
     new Map(),
@@ -49,7 +53,10 @@ async function setup(overview: TripOverview | null = OVERVIEW) {
   TestBed.configureTestingModule({
     imports: [SummaryPage],
     providers: [
-      provideRouter([]),
+      provideRouter([
+        { path: 'editar-viaje', outlet: 'modal', component: EmptyRoute },
+        { path: '**', component: EmptyRoute },
+      ]),
       {
         provide: GetTripReadinessQuery,
         useValue: new GetTripReadinessQuery(
@@ -70,6 +77,7 @@ async function setup(overview: TripOverview | null = OVERVIEW) {
       },
     ],
   });
+  if (initialUrl) await TestBed.inject(Router).navigateByUrl(initialUrl);
   const fixture = TestBed.createComponent(SummaryPage);
   for (let i = 0; i < 4; i++) {
     fixture.detectChanges();
@@ -86,7 +94,8 @@ async function setup(overview: TripOverview | null = OVERVIEW) {
       await fixture.whenStable();
     }
   };
-  return { el, text, settle, reader, tripId };
+  const readiness = TestBed.inject(GetTripReadinessQuery);
+  return { el, text, settle, reader, tripId, readiness };
 }
 
 describe('SummaryPage (P08)', () => {
@@ -125,6 +134,30 @@ describe('SummaryPage (P08)', () => {
     expect(reader.lines.has(tripId)).toBe(false);
     expect(text('summary-history-empty')).toContain('Aún no hay ajustes registrados');
     expect(text('summary-status')).toBe('Historial borrado');
+  });
+
+  it('carga una vez al entrar y recarga solo al cerrar el modal «Editar viaje»', async () => {
+    const { settle, readiness } = await setup();
+    const execute = vi.spyOn(readiness, 'execute');
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/resumen');
+    await settle();
+    expect(execute).not.toHaveBeenCalled();
+    await router.navigateByUrl('/resumen(modal:editar-viaje)');
+    await settle();
+    expect(execute).not.toHaveBeenCalled();
+    await router.navigateByUrl('/resumen');
+    await settle();
+    expect(execute).toHaveBeenCalledTimes(1);
+  });
+
+  it('si entra con el modal ya abierto, recarga al cerrarlo', async () => {
+    const { settle, readiness } = await setup(OVERVIEW, '/resumen(modal:editar-viaje)');
+    const router = TestBed.inject(Router);
+    const execute = vi.spyOn(readiness, 'execute');
+    await router.navigateByUrl('/resumen');
+    await settle();
+    expect(execute).toHaveBeenCalledTimes(1);
   });
 
   it('sin viaje, lo dice', async () => {

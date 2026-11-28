@@ -158,6 +158,8 @@ describe('ApplyImport (ADR-014)', () => {
     expect(sort(await h.gateway.exportAll())).toEqual(sort(before));
     // La propia restauración dejó otro snapshot: también se puede deshacer.
     expect(h.backups.backups.map((b) => b.reason)).toEqual(['pre-import', 'pre-restore']);
+    // Los snapshots de seguridad guardan todo el historial, también el oculto (M3).
+    expect(h.gateway.exportedActivity).not.toContain('visible');
   });
 
   it('m8: tras muchas importaciones con reemplazo, solo quedan los 5 respaldos más recientes', async () => {
@@ -245,6 +247,8 @@ describe('ExportBackup y RestoreBackup (TV1-024, D-07, D-27)', () => {
     const { h } = await seeded();
     const result = await h.exportBackup.execute();
     if (!result.ok) throw new Error(result.error.code);
+    // «Exportar respaldo» lleva la bitácora que ve el Resumen (M3).
+    expect(h.gateway.exportedActivity.at(-1)).toBe('visible');
     expect(result.value.fileName).toBe('traveler-respaldo-2026-11-26.json');
     expect(result.value.excluded.personalDataFields).toBeGreaterThan(0);
     expect(result.value.excluded.attachments).toBeGreaterThan(0);
