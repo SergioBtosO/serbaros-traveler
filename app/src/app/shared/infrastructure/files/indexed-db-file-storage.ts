@@ -128,8 +128,20 @@ export class IndexedDbFileStorage extends FileStorage {
     }
   }
 
+  /**
+   * La transacción puede estar ya abortada: si esperar a `estimate` falla, el error de cuota sale igual,
+   * sin cifras, para que ningún otro error lo tape (QA de TV1-034).
+   */
   private async quotaError(cause: unknown): Promise<FileStorageError> {
-    const { usageBytes, quotaBytes } = await awaitOutsideIndexedDb(this.estimator.estimate());
-    return new FileStorageError('FILE_QUOTA_EXCEEDED', { usageBytes, quotaBytes }, { cause });
+    let snapshot: { usageBytes: number | null; quotaBytes: number | null } = {
+      usageBytes: null,
+      quotaBytes: null,
+    };
+    try {
+      snapshot = await awaitOutsideIndexedDb(this.estimator.estimate());
+    } catch {
+      // Sin cifras.
+    }
+    return new FileStorageError('FILE_QUOTA_EXCEEDED', snapshot, { cause });
   }
 }

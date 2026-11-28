@@ -9,6 +9,7 @@ import type { FileMimeType } from '../../kernel/domain/file-ref';
  * - `FILE_TOO_LARGE`: supera el tope de D-27 (15 MB imagen, 5 MB PDF).
  * - `FILE_QUOTA_EXCEEDED`: el navegador no tiene sitio (D1c-1). **No se borra nada para hacer hueco.**
  * - `FILE_STORAGE_UNAVAILABLE`: IndexedDB no se puede abrir (modo privado, bloqueo, esquema más nuevo).
+ * - `IMAGE_TOO_MANY_PIXELS`: la imagen declara más de 50 MP; decodificarla podría tumbar la pestaña.
  * - `IMAGE_DECODE_FAILED`: el navegador no pudo decodificar la imagen (archivo dañado o formato raro).
  */
 export type FileErrorCode =
@@ -17,11 +18,14 @@ export type FileErrorCode =
   | 'FILE_TOO_LARGE'
   | 'FILE_QUOTA_EXCEEDED'
   | 'FILE_STORAGE_UNAVAILABLE'
+  | 'IMAGE_TOO_MANY_PIXELS'
   | 'IMAGE_DECODE_FAILED';
 
 export interface FileErrorDetails {
   readonly sizeBytes?: number;
   readonly limitBytes?: number;
+  readonly pixels?: number;
+  readonly limitPixels?: number;
   readonly declared?: string;
   readonly detected?: FileMimeType | null;
   /** Con `FILE_QUOTA_EXCEEDED`: lo que dice `navigator.storage.estimate()`, si lo sabe. */

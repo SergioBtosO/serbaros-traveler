@@ -55,6 +55,7 @@ describe('SetTripCover (RN-07, ADR-017)', () => {
     ['FILE_TOO_LARGE', /15 MB/],
     ['FILE_MIME_NOT_ALLOWED', /JPEG, PNG o WebP/],
     ['IMAGE_DECODE_FAILED', /No se pudo leer la imagen/],
+    ['IMAGE_TOO_MANY_PIXELS', /50 megapíxeles/],
   ])('prepare traduce %s a un mensaje para el usuario', async (code, message) => {
     const ctx = setup();
     ctx.compressor.failWith = fileError(code);
@@ -144,9 +145,32 @@ describe('SetTripCover (RN-07, ADR-017)', () => {
     expect(ctx.files.files.has(withCover.definition.cover!.fileId)).toBe(true);
   });
 
-  it('un fallo al guardar el viaje es TRIP_NOT_PERSISTED', async () => {
+  it('la cuota que llega al guardar el viaje (al confirmar la transacción) también es FILE_QUOTA_EXCEEDED', async () => {
     const ctx = setup();
-    ctx.repo.failWrites = true;
+    ctx.repo.failWrites = true; // lanza QuotaExceededError
+    const direct = await ctx.useCase.execute({
+      tripId: ctx.trip.id,
+      expectedVersion: ctx.trip.meta.version,
+      cover: jpeg(),
+    });
+    expect(!direct.ok && direct.error.code).toBe('FILE_QUOTA_EXCEEDED');
+    ctx.repo.failWrites = false;
+    const wrapped = Object.assign(new Error('abort'), {
+      name: 'AbortError',
+      inner: new DOMException('', 'QuotaExceededError'),
+    });
+    vi.spyOn(ctx.repo, 'save').mockRejectedValueOnce(wrapped);
+    const viaDexie = await ctx.useCase.execute({
+      tripId: ctx.trip.id,
+      expectedVersion: ctx.trip.meta.version,
+      cover: jpeg(),
+    });
+    expect(!viaDexie.ok && viaDexie.error.code).toBe('FILE_QUOTA_EXCEEDED');
+  });
+
+  it('otro fallo al guardar el viaje es TRIP_NOT_PERSISTED', async () => {
+    const ctx = setup();
+    vi.spyOn(ctx.repo, 'save').mockRejectedValueOnce(new DOMException('', 'InvalidStateError'));
     const result = await ctx.useCase.execute({
       tripId: ctx.trip.id,
       expectedVersion: ctx.trip.meta.version,

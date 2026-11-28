@@ -26,12 +26,27 @@ const FILE_ERROR_MESSAGES: Readonly<Record<string, string>> = {
     'No queda espacio en este navegador para la portada. No se ha borrado nada: exporta un ' +
     'respaldo o quita adjuntos grandes y vuelve a intentarlo.',
   IMAGE_DECODE_FAILED: 'No se pudo leer la imagen. Prueba con otra foto.',
+  IMAGE_TOO_MANY_PIXELS: 'La imagen es demasiado grande (más de 50 megapíxeles). Prueba con otra.',
   FILE_STORAGE_UNAVAILABLE: 'No se pudo guardar la portada en este navegador.',
 };
 
+const field = (value: unknown, key: string): unknown =>
+  value && typeof value === 'object' && key in value
+    ? (value as Record<string, unknown>)[key]
+    : null;
+
+/**
+ * El navegador suele dar la falta de cuota al confirmar la transacción, no en `put`: llega como
+ * `QuotaExceededError`, directo o dentro de `inner` (Dexie), sin pasar por el adaptador de adjuntos.
+ */
+const isQuota = (cause: unknown): boolean =>
+  field(cause, 'name') === 'QuotaExceededError' ||
+  field(field(cause, 'inner'), 'name') === 'QuotaExceededError';
+
 const fileErrorCode = (cause: unknown): string | null => {
-  const code = cause && typeof cause === 'object' && 'code' in cause ? cause.code : null;
-  return typeof code === 'string' && code in FILE_ERROR_MESSAGES ? code : null;
+  const code = field(cause, 'code');
+  if (typeof code === 'string' && code in FILE_ERROR_MESSAGES) return code;
+  return isQuota(cause) ? 'FILE_QUOTA_EXCEEDED' : null;
 };
 
 /** Traduce un fallo de compresión o de almacenamiento al error que ve el usuario. */

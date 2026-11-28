@@ -119,19 +119,40 @@ describe('CanvasImageCompressor (ADR-017, RN-50)', () => {
     expect(out.type).toBe('image/jpeg');
   });
 
-  it('un JPEG que ya cabe y pesa menos que el recomprimido se devuelve tal cual', async () => {
+  it('un JPEG que ya cabe se recomprime igual, para quitar el EXIF (GPS) aunque pese más', async () => {
     const { codec, compressor } = setup();
     const original = syntheticJpeg(800, 600, 200);
     codec.outputBytes = 900;
-    expect(await compressor.compress(original, 'photo')).toBe(original);
+    const out = await compressor.compress(original, 'photo');
+    expect(out).not.toBe(original);
+    expect(out.size).toBe(900);
+    expect(codec.encoded).toEqual([{ width: 800, height: 600, quality: 0.72 }]);
   });
 
-  it('un JPEG grande se recomprime aunque el resultado pese más (hay que reducirlo)', async () => {
+  it('rechaza más de 50 MP por la cabecera, sin decodificar (no tumba la pestaña)', async () => {
     const { codec, compressor } = setup();
-    codec.outputBytes = 900;
-    const out = await compressor.compress(syntheticJpeg(2000, 1000, 200), 'photo');
-    expect(out.size).toBe(900);
-    expect(codec.encoded[0]).toMatchObject({ width: 960, height: 480 });
+    const decode = vi.spyOn(codec, 'decode');
+    const error = await failure(compressor.compress(syntheticPng(30000, 30000), 'cover'));
+    expect(error.code).toBe('IMAGE_TOO_MANY_PIXELS');
+    expect(error.details).toEqual({ pixels: 900_000_000, limitPixels: FILE_LIMITS.imageMaxPixels });
+    expect(decode).not.toHaveBeenCalled();
+    // 8000×6000 = 48 MP (una foto de móvil grande) sí entra.
+    await compressor.compress(syntheticPng(8000, 6000), 'cover');
+    expect(codec.encoded).toEqual([{ width: 1067, height: 800, quality: 0.8 }]);
+  });
+
+  it('si la cabecera no dice el tamaño, el tope de 50 MP se aplica tras decodificar', async () => {
+    const { codec, compressor } = setup();
+    const error = await failure(compressor.compress(syntheticJpeg(10000, 6000), 'photo'));
+    expect(error.code).toBe('IMAGE_TOO_MANY_PIXELS');
+    expect(codec.closed).toBe(1);
+  });
+
+  it('acepta 15 MB justos y rechaza un archivo vacío como no admitido', async () => {
+    const { compressor } = setup();
+    await compressor.compress(syntheticPng(100, 100, FILE_LIMITS.imageInputBytes - 33), 'photo');
+    const empty = await failure(compressor.compress(new Blob([], { type: 'image/png' }), 'photo'));
+    expect(empty.code).toBe('FILE_MIME_NOT_ALLOWED');
   });
 
   it('rechaza más de 15 MB sin decodificar (D-27)', async () => {

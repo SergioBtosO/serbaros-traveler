@@ -23,15 +23,15 @@ export function sniffMimeType(bytes: Uint8Array): FileMimeType | null {
 
 /** Lee la cabecera de un `Blob` y devuelve su tipo real. */
 export async function sniffBlob(blob: Blob): Promise<FileMimeType | null> {
-  return sniffMimeType(await readHead(blob));
+  return sniffMimeType(await readBytes(blob, SNIFF_BYTES));
 }
 
 /**
- * Lee los primeros bytes. `Blob.slice().arrayBuffer()` es lo normal; `FileReader` cubre los entornos
+ * Lee los primeros `count` bytes. `Blob.slice().arrayBuffer()` es lo normal; `FileReader` cubre los entornos
  * (WebView antiguos, jsdom) que no tienen `Blob.arrayBuffer`.
  */
-async function readHead(blob: Blob): Promise<Uint8Array> {
-  const head = blob.slice(0, SNIFF_BYTES);
+export async function readBytes(blob: Blob, count: number): Promise<Uint8Array> {
+  const head = blob.slice(0, count);
   if (typeof head.arrayBuffer === 'function') return new Uint8Array(await head.arrayBuffer());
   return new Promise((resolve, reject) => {
     const reader = new FileReader();

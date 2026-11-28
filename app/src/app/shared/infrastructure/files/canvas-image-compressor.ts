@@ -6,7 +6,8 @@ import {
 } from '../../kernel/application/image-compressor';
 import { FileStorageError } from './file-errors';
 import { FILE_LIMITS } from './file-limits';
-import { sniffBlob } from './mime-sniffer';
+import { DIMENSIONS_SCAN_BYTES, readImageDimensions, type PixelSize } from './image-dimensions';
+import { readBytes, sniffBlob } from './mime-sniffer';
 import { ImageCodec, type DecodedImage } from './image-codec';
 
 export interface Size {
@@ -30,12 +31,24 @@ export function fitWithin(size: Size, max: Size): Size {
 
 const RECOMPRESSIBLE = ['image/jpeg', 'image/png', 'image/webp'] as const;
 
+function assertPixels(size: PixelSize): void {
+  const pixels = size.width * size.height;
+  if (pixels > FILE_LIMITS.imageMaxPixels) {
+    throw new FileStorageError('IMAGE_TOO_MANY_PIXELS', {
+      pixels,
+      limitPixels: FILE_LIMITS.imageMaxPixels,
+    });
+  }
+}
+
 /**
  * Adaptador real de `ImageCompressor` (ADR-017, TV1-034). Se llama **antes** de la transacción.
  * - Entrada: JPEG, PNG o WebP por *magic bytes* y ≤ 15 MB (D-27). Si no, `FileStorageError`.
  * - Salida: JPEG dentro del perfil (portada 1280×800 a 0,8; foto 960 px a 0,72, RN-50).
- * - Si el JPEG original ya cabe en el perfil y pesa menos que el recomprimido, se devuelve el original:
- *   recomprimir nunca hace crecer un archivo.
+ * - Siempre pasa por canvas, aunque el JPEG ya quepa: así se quitan los metadatos EXIF (ubicación GPS,
+ *   cámara), como hacía el legacy (ADR-007, minimización).
+ * - Antes de decodificar lee el tamaño de la cabecera y rechaza más de 50 MP (`IMAGE_TOO_MANY_PIXELS`):
+ *   un PNG de 15 MB puede declarar 30000×30000 y tumbar la pestaña al decodificarlo.
  * - Si el navegador no puede decodificarla (`createImageBitmap`, o `<img>` donde no exista),
  *   lanza `IMAGE_DECODE_FAILED`, que es recuperable: no se guarda nada y se puede elegir otra imagen.
  */
@@ -55,6 +68,9 @@ export class CanvasImageCompressor extends ImageCompressor {
       throw new FileStorageError('FILE_MIME_NOT_ALLOWED', { declared: image.type, detected });
     }
 
+    const declared = readImageDimensions(await readBytes(image, DIMENSIONS_SCAN_BYTES), detected);
+    if (declared) assertPixels(declared);
+
     const { maxWidth, maxHeight, quality } = IMAGE_PROFILES[profile];
     let decoded: DecodedImage;
     try {
@@ -70,16 +86,13 @@ export class CanvasImageCompressor extends ImageCompressor {
       if (decoded.width < 1 || decoded.height < 1) {
         throw new FileStorageError('IMAGE_DECODE_FAILED', { declared: image.type, detected });
       }
+      assertPixels(decoded);
       const target = fitWithin(decoded, { width: maxWidth, height: maxHeight });
       let encoded: Blob;
       try {
         encoded = await this.codec.encodeJpeg(decoded, target.width, target.height, quality);
       } catch (cause) {
         throw new FileStorageError('IMAGE_DECODE_FAILED', { detected }, { cause });
-      }
-      const untouched = target.width === decoded.width && target.height === decoded.height;
-      if (detected === 'image/jpeg' && untouched && image.size <= encoded.size) {
-        return image.type === 'image/jpeg' ? image : image.slice(0, image.size, 'image/jpeg');
       }
       return encoded.type === 'image/jpeg' ? encoded : encoded.slice(0, encoded.size, 'image/jpeg');
     } finally {
