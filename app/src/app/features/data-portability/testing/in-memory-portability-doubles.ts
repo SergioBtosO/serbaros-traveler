@@ -15,6 +15,7 @@ import { ProfileGateway } from '../application/profile-gateway';
 import {
   TripDataGateway,
   type ConformedTrips,
+  type ExportedActivity,
   type TripChanges,
 } from '../application/trip-data-gateway';
 import { traceId, type ExistingTripSummary } from '../domain/import-plan';
@@ -38,7 +39,13 @@ export class InMemoryTripDataGateway extends TripDataGateway {
     }));
   }
 
-  async exportAll(): Promise<readonly PortableTrip[]> {
+  /** Historial pedido en cada `exportAll` (`complete` si no se indica). */
+  readonly exportedActivity: ExportedActivity[] = [];
+
+  async exportAll(
+    options: { readonly activity?: ExportedActivity } = {},
+  ): Promise<readonly PortableTrip[]> {
+    this.exportedActivity.push(options.activity ?? 'complete');
     return clone([...this.trips.values()]);
   }
 

@@ -4,6 +4,7 @@ import { RecordingActivityLog } from '@/shared/kernel/testing/recording-activity
 import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-generator';
 import { InMemoryTripRepository } from '../testing/in-memory-trip-repository';
 import { DEFINITION, sampleTrip, tripId } from '../testing/trip-fixtures';
+import { SaveGroup } from './group.use-cases';
 import { MemberReferences } from './member-references';
 import { AddMember, RemoveMember, SetMemberStatus, UpdateMember } from './member.use-cases';
 import { ClearTripActivity, GetTripActivityQuery } from './trip-activity.use-cases';
@@ -21,15 +22,17 @@ function setup() {
   const log = new RecordingActivityLog();
   const editor = new TripEditor(trips, new FixedClock(), log);
   const id = tripId(1) as TripId;
+  const ids = new SequentialIdGenerator();
   return {
     trips,
     log,
     id,
-    add: new AddMember(editor, new SequentialIdGenerator()),
+    add: new AddMember(editor, ids),
     update: new UpdateMember(editor),
     status: new SetMemberStatus(editor),
     remove: new RemoveMember(editor, new NoReferences()),
     definition: new UpdateTripDefinition(trips, new FixedClock(), log),
+    saveGroup: new SaveGroup(editor, ids),
     query: new GetTripActivityQuery(trips, log),
     clear: new ClearTripActivity(log),
   };
@@ -57,6 +60,40 @@ describe('Bitácora de trips (RN-10, ADR-007)', () => {
     const after = (await query.execute(id)).map((e) => e.text);
     expect(after[0]).toBe('Integrante eliminado');
     expect(after.at(-1)).toBe('Nuevo integrante añadido: un integrante');
+  });
+
+  it('m1: un grupo que se fusiona con su gemelo se anota como «Grupo actualizado» con sus integrantes', async () => {
+    const { add, saveGroup, log, id } = setup();
+    const people: MemberId[] = [];
+    for (const name of ['Ana', 'Beto']) {
+      const added = await add.execute({ tripId: id, member: { name } });
+      if (!added.ok) throw new Error(added.error.message);
+      people.push(added.value.memberId);
+    }
+    const base = { tripId: id, groupId: null, memberIds: people };
+    await saveGroup.execute({ ...base, name: 'Pareja', types: ['couple'] });
+    const twin = await saveGroup.execute({ ...base, name: 'Habitación', types: ['room'] });
+    expect(twin.ok && twin.value.merged).toBe(true);
+    expect(log.texts(id).slice(-2)).toEqual([
+      'Grupo creado (2 integrantes)',
+      'Grupo actualizado (2 integrantes)',
+    ]);
+
+    // Editar otro grupo hasta dejarlo con las mismas personas también fusiona.
+    const solo = await saveGroup.execute({
+      ...base,
+      memberIds: [people[0]!],
+      name: 'Solo',
+      types: [],
+    });
+    if (!solo.ok) throw new Error(solo.error.message);
+    const soloId = solo.value.trip.groups.find((g) => g.name === 'Solo')!.id;
+    const edited = await saveGroup.execute({ ...base, groupId: soloId, name: 'Solo', types: [] });
+    expect(edited.ok && edited.value.merged).toBe(true);
+    expect(log.texts(id).slice(-2)).toEqual([
+      'Grupo creado (1 integrantes)',
+      'Grupo actualizado (2 integrantes)',
+    ]);
   });
 
   it('un comando que falla no anota nada, y la bitácora caída no impide guardar', async () => {

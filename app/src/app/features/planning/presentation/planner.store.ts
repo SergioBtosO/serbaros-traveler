@@ -114,6 +114,12 @@ export class PlannerStore {
   private queue: Promise<unknown> = Promise.resolve();
   private searchRun = 0;
   private shapes: readonly CountryShape[] = [];
+  /**
+   * Carga del atlas en curso o hecha. Es una bandera interna y no la señal `countries`: si `open()`
+   * leyera la señal, el `effect` que lo llama se suscribiría a ella y volvería a abrir el plan al
+   * llegar el atlas, borrando la búsqueda y el aviso en pantalla (M1, segunda revisión de S04).
+   */
+  private atlas: Promise<void> | null = null;
 
   private readonly plan = signal<TripPlan | null>(null);
   readonly countries = signal<readonly PlannerCountry[]>([]);
@@ -316,6 +322,17 @@ export class PlannerStore {
       (added) =>
         `${place.name} añadida${added.visit > 1 ? ' de nuevo' : ''} (Parada #${added.position})`,
     );
+  }
+
+  /**
+   * «Limpiar todo el mapa» (M01) con el mapa ya vacío, sin países ni paradas en la ruta en edición:
+   * no hay nada que confirmar ni que guardar, solo se avisa (legacy, l. 11721).
+   */
+  readonly mapIsClean = computed(() => this.paintedCount() === 0 && this.stops().length === 0);
+
+  /** Aviso de «Limpiar todo el mapa» cuando no hay nada que limpiar. No escribe plan ni bitácora. */
+  announceMapClean(): void {
+    this.announcement.set('El mapa ya está limpio');
   }
 
   /** «Limpiar todo el mapa» (M01): países y paradas de la ruta en edición. La confirma la pantalla. */
@@ -554,8 +571,17 @@ export class PlannerStore {
     return next;
   }
 
-  private async loadCountries(): Promise<void> {
-    if (this.countries().length) return;
+  private loadCountries(): Promise<void> {
+    // Se anula fuera de `fetchCountries`: si el cargador fallara de forma síncrona, el `catch`
+    // correría antes de asignar `atlas` y quedaría guardada la promesa fallida, sin reintento.
+    this.atlas ??= this.fetchCountries().then((loaded) => {
+      if (!loaded) this.atlas = null;
+    });
+    return this.atlas;
+  }
+
+  /** `false` si el atlas no se pudo leer. */
+  private async fetchCountries(): Promise<boolean> {
     try {
       const shapes = await this.loadAtlas();
       this.shapes = shapes;
@@ -567,8 +593,10 @@ export class PlannerStore {
           })
           .sort((a, b) => a.nameEs.localeCompare(b.nameEs, 'es')),
       );
+      return true;
     } catch {
-      // El mapa ya avisa y ofrece reintentar; la lista se queda vacía.
+      // El mapa ya avisa y ofrece reintentar; la lista se queda vacía y el próximo `open()` reintenta.
+      return false;
     }
   }
 }

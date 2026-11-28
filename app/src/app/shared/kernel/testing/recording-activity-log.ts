@@ -8,6 +8,7 @@ export class RecordingActivityLog extends ActivityLog {
   /** Si es `true`, `record` falla (para probar que la bitácora no rompe el comando). */
   failing = false;
   private n = 0;
+  private readonly cleared = new Map<string, Instant>();
 
   async record(tripId: string, note: ActivityNote): Promise<void> {
     if (this.failing) throw new Error('Bitácora no disponible');
@@ -30,7 +31,12 @@ export class RecordingActivityLog extends ActivityLog {
     return this.list(tripId);
   }
 
+  async clearedAt(tripId: string): Promise<Instant | null> {
+    return this.cleared.get(tripId) ?? null;
+  }
+
   async clear(tripId: string): Promise<void> {
+    this.cleared.set(tripId, `2026-11-28T10:01:${String(this.n).padStart(2, '0')}.000Z` as Instant);
     this.entries.splice(0, this.entries.length, ...this.entries.filter((e) => e.tripId !== tripId));
   }
 

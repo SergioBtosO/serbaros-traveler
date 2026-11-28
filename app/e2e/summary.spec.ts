@@ -32,6 +32,17 @@ test('P08: Resumen con cuenta regresiva, preparación 0/3 y definición', async 
   await expect(page.getByTestId('summary-definition')).toContainText(/\d{2}\/\d{2}\/\d{4} –/);
   await expect(page.getByTestId('summary-definition')).toContainText('Sin meta');
 
+  // «Configurar» abre «Editar viaje» (outlet `modal`); al cerrarlo, el Resumen se recarga.
+  const editModal = page.getByRole('dialog').filter({ hasText: 'Editar tu viaje' });
+  await page.getByRole('link', { name: 'Configurar' }).click();
+  await expect(editModal).toBeVisible();
+  await editModal.getByRole('button', { name: 'Por grupo' }).click();
+  await editModal.getByLabel('Importe').fill('3000');
+  await editModal.getByRole('button', { name: 'Guardar cambios' }).click();
+  await expect(editModal).toHaveCount(0);
+  await expect(page).toHaveURL(/\/planificador\/resumen$/);
+  await expect(page.getByTestId('summary-definition')).toContainText('€3000,00 / grupo');
+
   await page.getByRole('button', { name: 'Editar ruta' }).click();
   await expect(page).toHaveURL(/\/planificador$/);
   const status = page.getByTestId('planner-status');

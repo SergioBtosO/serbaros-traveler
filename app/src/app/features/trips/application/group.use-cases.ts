@@ -27,6 +27,8 @@ export class SaveGroup {
   }): Promise<Result<{ trip: Trip; merged: boolean }, DomainError>> {
     const id = input.groupId ?? (this.ids.next() as GroupId);
     let merged = false;
+    // Al fusionar con un grupo gemelo, el grupo resultante es el gemelo (m1).
+    let savedId = id;
     const result = await this.editor.edit(
       input.tripId,
       (trip) => {
@@ -38,9 +40,10 @@ export class SaveGroup {
         });
         if (!saved.ok) return saved;
         merged = saved.value.merged;
+        savedId = saved.value.groupId;
         return ok(saved.value.trip);
       },
-      (_, after) => TRIP_ACTIVITY.groupSaved(after, id, input.groupId === null),
+      (_, after) => TRIP_ACTIVITY.groupSaved(after, savedId, input.groupId === null && !merged),
     );
     return result.ok ? ok({ trip: result.value, merged }) : result;
   }

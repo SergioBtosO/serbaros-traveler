@@ -10,6 +10,7 @@ import { TransactionRunner } from '@/shared/kernel/application/transaction-runne
 import {
   TripDataGateway,
   type ConformedTrips,
+  type ExportedActivity,
   type TripChanges,
 } from '../../application/trip-data-gateway';
 import type { ExistingTripSummary, ImportWarning } from '../../domain/import-plan';
@@ -70,29 +71,40 @@ export class DexieTripDataGateway extends TripDataGateway {
     }));
   }
 
-  async exportAll(): Promise<readonly PortableTrip[]> {
+  async exportAll(
+    options: { readonly activity?: ExportedActivity } = {},
+  ): Promise<readonly PortableTrip[]> {
+    const activity = options.activity ?? 'complete';
     const trips = await this.listTrips.execute();
     const out: PortableTrip[] = [];
     for (const trip of trips) {
       const plan = await this.getPlan.execute(trip.id);
       const record = await this.tables.legacyPayloads.get(trip.id);
       const portable = fromDomain(trip, plan, record ? fromPayloadRecord(record) : null);
-      out.push(await this.withRecordedActivity(portable));
+      out.push(await this.withRecordedActivity(portable, activity));
     }
     return out;
   }
 
   /**
    * Suma al historial del respaldo las entradas de la bitácora escritas en V1 (RN-10), junto a las
-   * importadas, de la más reciente a la más antigua y como máximo 50. Al importar, todo el historial
-   * queda en el payload pendiente y se sigue viendo en el Resumen.
+   * importadas, de la más reciente a la más antigua y como máximo 50, en el formato legacy. Con
+   * `visible`, las importadas anteriores al último «Borrar historial» (`clearedAt`) no van: restaurar
+   * borra la marca y, sin el corte, haría reaparecer lo borrado (M3). Con `complete` van todas.
    */
-  private async withRecordedActivity(trip: PortableTrip): Promise<PortableTrip> {
-    const own = await this.activity.recorded(trip.id);
-    if (own.length === 0) return trip;
+  private async withRecordedActivity(
+    trip: PortableTrip,
+    activity: ExportedActivity,
+  ): Promise<PortableTrip> {
+    const [own, cleared] = await Promise.all([
+      this.activity.recorded(trip.id),
+      activity === 'visible' ? this.activity.clearedAt(trip.id) : Promise.resolve(null),
+    ]);
+    if (own.length === 0 && cleared === null) return trip;
+    const imported = cleared === null ? trip.history : trip.history.filter((h) => h.ts > cleared);
     const history = [
       ...own.map((e) => ({ id: e.id, ts: e.at, category: e.category, message: e.text })),
-      ...trip.history,
+      ...imported,
     ]
       .sort((a, b) => (a.ts < b.ts ? 1 : a.ts > b.ts ? -1 : 0))
       .slice(0, ACTIVITY_LIMIT);
