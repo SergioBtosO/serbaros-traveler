@@ -43,6 +43,7 @@ import {
 } from './map/world-map-renderer';
 import { WorldMapComponent } from './map/world-map.component';
 import { PlannerPage } from './planner.page';
+import { PlannerStore } from './planner.store';
 
 /** País cuadrado alrededor de un punto, para que `locateCountry` lo encuentre por geometría. */
 const shape = (key: string, nameEn: string, lon = 0, lat = 0): CountryShape => ({
@@ -97,6 +98,7 @@ class FakeGeocoder extends Geocoder {
 async function setup(
   plan: TripPlan | null = samplePlan(1),
   prepare?: (origins: InMemoryTripOrigins) => unknown,
+  loadAtlas: () => Promise<readonly CountryShape[]> = () => Promise.resolve(SHAPES),
 ) {
   const tripId = plan?.tripId ?? planTripId(9);
   const plans = new InMemoryTripPlanRepository(plan ? [plan] : []);
@@ -149,7 +151,7 @@ async function setup(
         provide: ActivatedRoute,
         useValue: { parent: { paramMap: new BehaviorSubject(convertToParamMap({ tripId })) } },
       },
-      { provide: WORLD_ATLAS_LOADER, useValue: () => Promise.resolve(SHAPES) },
+      { provide: WORLD_ATLAS_LOADER, useValue: loadAtlas },
     ],
   });
   TestBed.overrideComponent(WorldMapComponent, {
@@ -189,6 +191,7 @@ async function setup(
     type,
     saved: async () => (await plans.get(tripId))!,
     mapCallbacks: () => callbacks,
+    store: fixture.debugElement.injector.get(PlannerStore),
     status: () => el.querySelector('[data-testid=planner-status]')?.textContent?.trim(),
     stopNames: () =>
       Array.from(el.querySelectorAll('[data-testid=stop-list] li')).map((li) =>
@@ -240,6 +243,30 @@ describe('PlannerPage · países (TV1-027)', () => {
     );
   });
 
+  it('M01: con el mapa ya vacío no abre la confirmación, avisa y no guarda nada', async () => {
+    const { el, settle, status, plans } = await setup(null);
+    el.querySelector<HTMLButtonElement>('[data-testid=clear-map]')!.click();
+    await settle();
+    expect(document.body.textContent).not.toContain('¿Limpiar todo el mapa?');
+    expect(document.querySelector('[data-testid=confirm-dialog-ok]')).toBeNull();
+    expect(status()).toBe('El mapa ya está limpio');
+    expect(await plans.get(planTripId(9))).toBeNull();
+  });
+
+  it.each([
+    [
+      'solo países',
+      (p: TripPlan): TripPlan => ({ ...p, routes: p.routes.map((r) => ({ ...r, stops: [] })) }),
+    ],
+    ['solo paradas', (p: TripPlan): TripPlan => ({ ...p, paintedCountries: {} })],
+  ])('M01: con %s en la ruta en edición, sí pide confirmación', async (_, only) => {
+    const { el, settle, status } = await setup(only(samplePlan(1)));
+    el.querySelector<HTMLButtonElement>('[data-testid=clear-map]')!.click();
+    await settle();
+    expect(document.body.textContent).toContain('¿Limpiar todo el mapa?');
+    expect(status()).not.toBe('El mapa ya está limpio');
+  });
+
   it('pintar desde la lista o el mapa usa el pincel elegido, guarda y avisa', async () => {
     const { el, button, settle, status, showCountries, mapCallbacks, saved } = await setup(null);
     await showCountries();
@@ -281,6 +308,55 @@ describe('PlannerPage · países (TV1-027)', () => {
     expect(keys()).toEqual(['392']);
     await type('#country-search', 'SPAIN');
     expect(keys()).toEqual(['724']);
+  });
+});
+
+describe('PlannerPage · apertura del plan (M1, segunda revisión de S04)', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('abre el plan una sola vez aunque el atlas llegue después, sin borrar la búsqueda ni el aviso', async () => {
+    const open = vi.spyOn(PlannerStore.prototype, 'open');
+    let deliver!: (shapes: readonly CountryShape[]) => void;
+    const atlas = new Promise<readonly CountryShape[]>((resolve) => (deliver = resolve));
+    const { el, type, settle, status, showCountries } = await setup(null, undefined, () => atlas);
+    await type('#city-search', 'mad');
+    const results = () => el.querySelector('[data-testid=city-results]')?.textContent ?? '';
+    expect(results()).toContain('Madrid');
+
+    deliver(SHAPES);
+    await settle();
+
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(results()).toContain('Madrid');
+    expect(status()).toBe('');
+    await showCountries();
+    expect(el.querySelectorAll('[data-country-key]')).toHaveLength(3);
+  });
+
+  // El mapa pide su propia copia del atlas con el mismo cargador: se cuentan las llamadas nuevas.
+  it('pide el atlas una vez aunque se abra el plan de nuevo mientras llega', async () => {
+    const loader = vi.fn(() => Promise.resolve(SHAPES));
+    const { store, settle } = await setup(null, undefined, loader);
+    const before = loader.mock.calls.length;
+    await store.open(planTripId(9));
+    await settle();
+    expect(loader.mock.calls.length - before).toBe(0);
+    expect(store.countries()).toHaveLength(3);
+  });
+
+  it('si el atlas falla (también de forma síncrona), el siguiente open() lo vuelve a pedir', async () => {
+    let failures = 2; // la del mapa y la del Planificador
+    const loader = vi.fn((): Promise<readonly CountryShape[]> => {
+      if (failures-- > 0) throw new Error('sin red');
+      return Promise.resolve(SHAPES);
+    });
+    const { store, settle } = await setup(null, undefined, loader);
+    expect(store.countries()).toHaveLength(0);
+    const before = loader.mock.calls.length;
+    await store.open(planTripId(9));
+    await settle();
+    expect(loader.mock.calls.length - before).toBe(1);
+    expect(store.countries()).toHaveLength(3);
   });
 });
 

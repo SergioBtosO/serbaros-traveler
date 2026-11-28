@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { map } from 'rxjs';
@@ -49,10 +56,17 @@ export class PlannerPage {
     { initialValue: null },
   );
 
+  /** «Limpiar todo el mapa»: con el mapa vacío solo avisa; si no, pide confirmación (M01, D-21). */
+  protected askClearMap(): void {
+    if (this.store.mapIsClean()) this.store.announceMapClean();
+    else this.confirmClear.set(true);
+  }
+
   constructor() {
     effect(() => {
       const id = this.tripId();
-      if (id) void this.store.open(id as TripId);
+      // `untracked`: el effect solo depende del viaje, no de las señales que lea `open()` (M1).
+      if (id) untracked(() => void this.store.open(id as TripId));
     });
   }
 }
