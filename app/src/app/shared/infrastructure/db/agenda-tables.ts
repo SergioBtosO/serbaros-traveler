@@ -1,7 +1,8 @@
 import type { Table } from 'dexie';
+import type { MigrationRecord } from './data-portability-tables';
 import type { RootRecordMeta } from './record-meta';
 
-export type { RootRecordMeta };
+export type { MigrationRecord, RootRecordMeta };
 
 /** Entrada propia de la agenda (`AgendaEntry`, RN-48). Índices: `tripId` y `[tripId+date]` (vista por día). */
 export interface AgendaEntryRecord extends RootRecordMeta {
@@ -23,8 +24,12 @@ export interface ExperienceRecord extends RootRecordMeta {
   readonly data: Readonly<Record<string, unknown>>;
 }
 
-/** Tablas de Dexie accesibles desde `agenda` (DR-13c, m11). */
+/**
+ * Tablas de Dexie accesibles desde `agenda` (DR-13c, m11). `migrations` es compartida: agenda solo
+ * escribe y lee sus propios `MigrationRecord` (`sourceKey: 'localStorage#agenda-v1'`, B1), uno por viaje.
+ */
 export abstract class AgendaDbTables {
   abstract readonly agendaEntries: Table<AgendaEntryRecord, string>;
   abstract readonly experiences: Table<ExperienceRecord, [string, string]>;
+  abstract readonly migrations: Table<MigrationRecord, string>;
 }
