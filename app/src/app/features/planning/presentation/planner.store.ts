@@ -22,7 +22,7 @@ import {
   SetAgendaRoute,
 } from '../application/route.use-cases';
 import { SearchPlacesQuery } from '../application/search-places.query';
-import { ToggleCountry } from '../application/toggle-country.use-case';
+import { ClearMap, ToggleCountry } from '../application/toggle-country.use-case';
 import { UpdateRouteStyle } from '../application/update-route-style.use-case';
 import { ConvertStopToOrigin } from '../application/convert-stop-to-origin.use-case';
 import {
@@ -92,6 +92,7 @@ const ATLAS_TOTAL = 177;
 export class PlannerStore {
   private readonly getPlan = inject(GetTripPlanQuery);
   private readonly toggleCountry = inject(ToggleCountry);
+  private readonly clearMapCommand = inject(ClearMap);
   private readonly addRouteStop = inject(AddRouteStop);
   private readonly removeRouteStop = inject(RemoveRouteStop);
   private readonly moveRouteStop = inject(MoveRouteStop);
@@ -314,6 +315,14 @@ export class PlannerStore {
         }),
       (added) =>
         `${place.name} añadida${added.visit > 1 ? ' de nuevo' : ''} (Parada #${added.position})`,
+    );
+  }
+
+  /** «Limpiar todo el mapa» (M01): países y paradas de la ruta en edición. La confirma la pantalla. */
+  clearMap(): Promise<void> {
+    return this.run(
+      (tripId) => this.clearMapCommand.execute({ tripId }),
+      () => 'Mapa y paradas de la ruta en edición restablecidos',
     );
   }
 

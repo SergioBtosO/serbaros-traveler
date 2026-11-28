@@ -562,3 +562,58 @@ test('S10 (ADR-004): 20 ciclos de montar y desmontar sin crecer la memoria ni de
   expect(await globalListeners(cdp)).toBe(listenersBefore);
   await cdp.detach();
 });
+
+test('cierre de S04: icono del medio en la insignia, centrar al tocar un pin (P14) y «Limpiar todo el mapa» (M01)', async ({
+  page,
+  baseURL,
+}) => {
+  const problems = watch(page, new URL(baseURL ?? '').origin);
+  await startAs(page, 'Viajera Cierre S04');
+  await openPlannerOfNewTrip(page, 'Cierre de S04');
+  const status = page.getByTestId('planner-status');
+  for (const [query, name] of [
+    ['madr', 'Madrid'],
+    ['valen', 'Valencia'],
+  ]) {
+    await page.getByLabel('Buscar ciudad').fill(query);
+    await page
+      .getByTestId('city-results')
+      .getByRole('button', { name: new RegExp(name) })
+      .first()
+      .click();
+    await expect(status).toContainText(`${name} añadida`);
+  }
+
+  // P14: la insignia del tramo lleva el icono del medio (auto, por estar a menos de 450 km).
+  const badge = worldMap(page).locator('[data-leg-badge]');
+  await expect(badge).toHaveCount(1);
+  await expect(badge).toHaveAttribute('data-transport', 'car');
+  expect(await badge.locator('.tr-map-route-badge-icon > *').count()).toBeGreaterThan(0);
+
+  // P14: tocar un pin centra el mapa y acerca (el zoom pasa de 1).
+  const layer = countriesLayer(page);
+  const before = await layer.getAttribute('transform');
+  await worldMap(page).locator('[data-stop]').first().dispatchEvent('click');
+  await expect
+    .poll(async () => {
+      const transform = (await layer.getAttribute('transform')) ?? '';
+      return Number(/scale\(([\d.]+)/.exec(transform)?.[1] ?? 1);
+    })
+    .toBeGreaterThan(5);
+  expect(await layer.getAttribute('transform')).not.toBe(before);
+
+  // M01: confirma, desmarca países y vacía la ruta en edición.
+  await page.getByTestId('clear-map').click();
+  const dialog = page.getByRole('alertdialog');
+  await expect(dialog).toContainText('¿Limpiar todo el mapa?');
+  await dialog.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(worldMap(page).locator('[data-stop]')).toHaveCount(2);
+  await page.getByTestId('clear-map').click();
+  await page.getByTestId('confirm-dialog-ok').click();
+  await expect(status).toHaveText('Mapa y paradas de la ruta en edición restablecidos');
+  await expect(worldMap(page).locator('[data-stop]')).toHaveCount(0);
+  await expect(worldMap(page).locator('.tr-map-country.is-painted')).toHaveCount(0);
+  await page.reload();
+  await expect(worldMap(page).locator('[data-stop]')).toHaveCount(0);
+  expect(problems).toEqual([]);
+});

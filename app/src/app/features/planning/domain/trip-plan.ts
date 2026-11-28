@@ -493,6 +493,25 @@ export const clearPaintedCountries = (plan: TripPlan): TripPlan => ({
   paintedCountries: {},
 });
 
+/** Lo que borra «Limpiar todo el mapa» (M01), para el aviso. */
+export interface ClearedMap {
+  readonly countries: number;
+  readonly stops: number;
+}
+
+/**
+ * «Limpiar todo el mapa» (M01, legacy `modal-confirm`, l. 11734): desmarca todos los países y vacía
+ * la ruta en edición, como el legacy hace con `selectedCountries` y `pinnedCities`. Las demás rutas,
+ * su estilo y los ajustes del presupuesto no cambian.
+ */
+export function clearMap(plan: TripPlan): { plan: TripPlan; cleared: ClearedMap } {
+  const route = editingRoute(plan);
+  return {
+    plan: replaceRoute(clearPaintedCountries(plan), { ...route, stops: [] }),
+    cleared: { countries: Object.keys(plan.paintedCountries).length, stops: route.stops.length },
+  };
+}
+
 export function setBudgetSettings(
   plan: TripPlan,
   budget: BudgetSettings,

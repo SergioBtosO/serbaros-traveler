@@ -34,6 +34,9 @@ class FakeRenderer implements WorldMapRenderer {
   resetView() {
     this.resets++;
   }
+  focusOn() {
+    // El componente no lo llama: el motor centra al tocar un pin.
+  }
   destroy() {
     this.destroyed = true;
   }

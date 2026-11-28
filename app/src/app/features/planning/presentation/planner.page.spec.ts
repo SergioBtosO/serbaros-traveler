@@ -22,7 +22,7 @@ import {
   SetAgendaRoute,
 } from '../application/route.use-cases';
 import { SearchPlacesQuery } from '../application/search-places.query';
-import { ToggleCountry } from '../application/toggle-country.use-case';
+import { ClearMap, ToggleCountry } from '../application/toggle-country.use-case';
 import { UpdateRouteStyle } from '../application/update-route-style.use-case';
 import { ConvertStopToOrigin } from '../application/convert-stop-to-origin.use-case';
 import { TripOrigins } from '../application/trip-origins';
@@ -118,6 +118,7 @@ async function setup(
     resize: () => undefined,
     zoomBy: () => undefined,
     resetView: () => undefined,
+    focusOn: () => undefined,
     destroy: () => undefined,
   };
   TestBed.configureTestingModule({
@@ -125,6 +126,7 @@ async function setup(
     providers: [
       { provide: GetTripPlanQuery, useValue: new GetTripPlanQuery(plans) },
       { provide: ToggleCountry, useValue: new ToggleCountry(editor) },
+      { provide: ClearMap, useValue: new ClearMap(editor) },
       { provide: AddRouteStop, useValue: new AddRouteStop(editor, new SequentialIdGenerator()) },
       { provide: RemoveRouteStop, useValue: new RemoveRouteStop(editor) },
       { provide: MoveRouteStop, useValue: new MoveRouteStop(editor) },
@@ -217,6 +219,25 @@ describe('PlannerPage · países (TV1-027)', () => {
     expect(names).toEqual(['Brasil', 'España', 'Japón']);
     // RN-32: el % se calcula sobre los países del atlas (aquí, 3).
     expect(el.querySelector('[data-testid=country-stats]')?.textContent).toContain('de 3 países');
+  });
+
+  it('M01: «Limpiar todo el mapa» pide confirmación y vacía países y paradas de la ruta en edición', async () => {
+    const plan = samplePlan(1);
+    const { models, el, settle, saved } = await setup(plan);
+    el.querySelector<HTMLButtonElement>('[data-testid=clear-map]')!.click();
+    await settle();
+    expect(document.body.textContent).toContain('¿Limpiar todo el mapa?');
+    expect(document.body.textContent).toContain('paradas de la ruta en edición «Ruta 1»');
+    document.querySelector<HTMLButtonElement>('[data-testid=confirm-dialog-ok]')!.click();
+    await settle();
+    const after = await saved();
+    expect(after.paintedCountries).toEqual({});
+    expect(after.routes[0]!.stops).toEqual([]);
+    expect(models.at(-1)!.paintedCountries.size).toBe(0);
+    expect(models.at(-1)!.stops).toEqual([]);
+    expect(el.querySelector('[data-testid=planner-status]')?.textContent).toContain(
+      'restablecidos',
+    );
   });
 
   it('pintar desde la lista o el mapa usa el pincel elegido, guarda y avisa', async () => {

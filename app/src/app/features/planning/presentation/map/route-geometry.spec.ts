@@ -18,6 +18,7 @@ const leg = (occurrence = 1): MapLeg => ({
   to: { lat: 0, lon: 100 },
   color: '#000',
   occurrence,
+  transport: 'plane',
   transportColor: '#000',
   tooltip: { title: '', detail: '', color: null },
 });

@@ -60,5 +60,29 @@
         (countryToggled)="store.paint($event)"
       />
     }
+
+    <button
+      z-button
+      type="button"
+      zType="ghost"
+      zSize="sm"
+      class="text-destructive self-start"
+      data-testid="clear-map"
+      (click)="confirmClear.set(true)"
+    >
+      Limpiar todo el mapa
+    </button>
   </div>
 </section>
+
+<tr-confirm-dialog
+  [(visible)]="confirmClear"
+  title="¿Limpiar todo el mapa?"
+  [description]="
+    'Se desmarcarán todos los países pintados y se quitarán las paradas de la ruta en edición «' +
+    (store.editingRouteCard()?.name ?? '') +
+    '». Las otras rutas, los orígenes y los integrantes no cambian.'
+  "
+  confirmLabel="Sí, limpiar todo"
+  (confirmed)="store.clearMap()"
+/>
