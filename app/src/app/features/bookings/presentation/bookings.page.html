@@ -1,4 +1,4 @@
-<div class="mx-auto flex max-w-5xl flex-col gap-4 p-4 md:p-6">
+<div class="mx-auto flex w-full max-w-5xl min-w-0 flex-col gap-4 p-4 md:p-6">
   <section aria-labelledby="bookings-title" class="flex flex-col gap-3">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div>
@@ -67,7 +67,7 @@
         <div
           role="tablist"
           aria-label="Secciones de Reservas"
-          class="flex gap-1 overflow-x-auto border-b"
+          class="flex w-0 min-w-full gap-1 overflow-x-auto border-b"
         >
           @for (t of tabs; track t.id; let i = $index) {
             <button
