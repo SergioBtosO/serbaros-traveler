@@ -11,6 +11,10 @@ export type OriginId = Id<'Origin'>;
 export type GroupId = Id<'Group'>;
 export type RouteId = Id<'Route'>;
 export type StopId = Id<'Stop'>;
+/** Partida de Booking (reserva y gasto a la vez, C3). La citan Agenda (`ScheduleItemKey`) y Finance. */
+export type BookingItemId = Id<'BookingItem'>;
+/** Entrada propia de la agenda (RN-48). La cita `ScheduleItemKey`. */
+export type AgendaEntryId = Id<'AgendaEntry'>;
 /** Fichero del almacén de adjuntos (ADR-017). */
 export type FileId = Id<'File'>;
 /**

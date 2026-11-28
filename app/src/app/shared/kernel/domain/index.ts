@@ -1,6 +1,7 @@
 export * from './currency';
 export * from './date-range';
 export * from './domain-error';
+export * from './domain-event';
 export * from './entity-metadata';
 export * from './file-ref';
 export * from './geo-point';

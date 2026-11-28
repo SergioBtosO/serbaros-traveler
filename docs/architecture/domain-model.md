@@ -122,19 +122,19 @@ Código en `features/trips/domain`, `features/planning/domain` y `shared/kernel/
 
 ### 4.3 Booking
 
-- **BookingGate** (raíz simple por viaje): `routeApproved`, `budgetApproved`, `membersConfirmed`, `approved`, `checklist: Task[]` (4 tareas por defecto). `approveAll()` marca los 3 checks y aprueba (RN-38, hoy sin exigir 3/3 → F-Q1); `reopen()` (RN-46); `invalidateRoute()` (manejador de `AgendaRouteChanged`, RN-24/25).
-- **BookingItem** (raíz simple): `category` (alojamiento, transporte, actividad, comida, otros); `title` obligatorio; `status` (pendiente, reservado, pagado; las altas manuales nacen "reservado", RN-43); `cost: Money ≥ 0`; `payer: MemberId | FUND | none`; `participants: {mode: manual|auto, ids}`; `dates?: DateRange`; `location`; `code` (localizador, sensible); `url?: SafeUrl`; `notes`; `source?: {kind: lodging|leg|ownLegArr|ownLegDep, stopRef, routeId}`; `routeStopRef?`.
+- **BookingGate** (raíz simple por viaje, clave `tripId`): `routeApproved`, `budgetApproved`, `membersConfirmed`, `approved`, `checklist: Task[]` (4 tareas por defecto). `approveAll()` marca los 3 checks y aprueba sin exigir 3/3 (RN-38, **D-42**: la presentación confirma antes indicando qué checks faltan); `reopen()` (RN-46); `invalidateRoute()` pone solo `routeApproved = false` y conserva `approved`, el checklist y las partidas (manejador de `AgendaRouteChanged`, RN-24/25, **D-43**).
+- **BookingItem** (raíz simple): `category` (alojamiento, transporte, actividad, comida, otros); `title` obligatorio; `status` (pendiente, reservado, pagado; las altas manuales nacen "reservado", RN-43); `cost: Money ≥ 0`; `payer: MemberId | FUND | none`; `participants: {mode: manual|auto, ids}`; `dates?: DateRange`; `location`; `code` (localizador, sensible); `url?: SafeUrl`; `notes`; `source?: {kind: lodging|leg|ownLegArr|ownLegDep, stopRef, routeId}` con su `sourceKey`; `routeStopRef?`; `manuallyEdited: boolean` (**D-45**: se pone a `true` cuando el usuario edita coste o reparto de una partida generada; las altas manuales no se recalculan nunca).
 - **Servicios**:
-  - `RouteToBookingSync`: idempotente por `[tripId+sourceKey]`; solo añade, no actualiza ni borra (RN-40, se conserva); solo alojamiento con noches > 0 y personas presentes (RN-42); **D-18**: coste y reparto usan **las mismas personas** (la regla única de `D-01` aplicada a los presentes en ese tramo: confirmados presentes → registrados presentes → mínimo; sustituye al legacy de RN-41 donde el coste ignoraba pendientes pero el reparto los incluía).
+  - `RouteToBookingSync`: idempotente por `[tripId+sourceKey]` (índice no único: el legacy puede traer una clave repetida); añade las claves que faltan y no borra (RN-40, se conserva); solo alojamiento con noches > 0 y personas presentes (RN-42); **D-18**: coste y reparto usan **las mismas personas** (la regla única de `D-01` aplicada a los presentes en ese tramo: confirmados presentes → registrados presentes → mínimo; sustituye al legacy de RN-41 donde el coste ignoraba pendientes pero el reparto los incluía). **D-45**: si después cambian las personas (un pendiente se confirma), recalcula coste y reparto **solo** de las partidas generadas que siguen en `pending` y con `manuallyEdited = false`; las reservadas, pagadas o editadas no se tocan.
   - `ParticipantResolver`: manual > presencia > guardados > todos (01 §5; excluye integrantes en estado `baja` en nuevas asignaciones automáticas, `D-16`).
   - `BookingProgress`: (reservados + pagados) / total (RN-44). El KPI "Real" de Reservas sigue **D-14** (`reserved` o `paid` **con pagador**).
-- **Observación de paridad**: las partidas de comida y otros no salen en las pestañas de Reservas (RN-45). Es una regla de presentación y está pendiente de validar.
+- **Observación de paridad**: las partidas de comida y otros no salen en las pestañas de Reservas (RN-45). Es una regla de presentación: se mantiene como paridad **asumida, pendiente de validación del PO** (`S05-decisiones-po.md`).
 
 ### 4.4 Agenda & Experiences
 
 - **AgendaEntry** (raíz simple): `date: LocalDate` y `title` obligatorios, `time` (10:00 por defecto), `type` (actividad, comida, alojamiento, trayecto, nota), `location`, `notes` (RN-48).
-- **Experience** (raíz simple, clave `ScheduleItemKey = routeId + (stopId|legId|bookingItemId|entryId) + índice de noche`): `done`, `rating 1..5?` (RN-49), `review`, `photo?: FileRef` (comprimida a 960 px y 0,72, RN-50).
-- **Servicio** `ScheduleBuilder`: el calendario empieza en `startDate` (o hoy) y suma noches; la fecha de regreso **no** lo limita (RN-47, F-Q15). Cruza las reservas por `routeStopRef` (y por `location` solo como fallback legacy, con aviso, 01 §9.9). Calcula el avance (RN-51) y la nota media (RN-49).
+- **Experience** (raíz simple, clave `[tripId+itemKey]`): `done`, `rating 1..5?` (RN-49), `review`, `photo?: FileRef` (comprimida a 960 px y 0,72, RN-50; el binario va a `FileStorage`, ADR-017). `itemKey` es la `ScheduleItemKey` serializada (`features/agenda/domain/schedule-item-key.ts`): `leg:<routeId>:<stopId>`, `night:<routeId>:<stopId>:<n>`, `booking:<bookingItemId>` o `entry:<entryId>`. Las del legacy (`leg_`, `hotel_`, `bk_`, `ent_`) se recalculan con el `idMap` al consumir el payload (B1).
+- **Servicio** `ScheduleBuilder`: el calendario empieza en `startDate` (o hoy) y suma noches; la fecha de regreso **no** lo limita, pero si se pasa de ella se muestra un aviso (RN-47, **D-44**). Cruza las reservas por `routeStopRef` (y por `location` solo como fallback legacy, con aviso, 01 §9.9). Calcula el avance (RN-51) y la nota media (RN-49). Es derivado: no se guarda ni se cachea, así que agenda no se suscribe a `AgendaRouteChanged` en V1.
 
 ### 4.5 Finance
 
@@ -163,7 +163,7 @@ Código en `features/trips/domain`, `features/planning/domain` y `shared/kernel/
 
 | Evento | Emisor | Consumidores | Justificación |
 |---|---|---|---|
-| `AgendaRouteChanged {tripId, routeId}` | TripPlan | BookingGate (`invalidateRoute`), caché de Agenda | RN-24/25; evita el ciclo Planning↔Booking |
+| `AgendaRouteChanged {tripId, routeId}` | TripPlan (lo publican `SetAgendaRoute` y `DeleteRoute` en su transacción) | BookingGate (`invalidateRoute`, D-43). Agenda no lo necesita en V1: su calendario es derivado | RN-24/25; evita el ciclo Planning↔Booking |
 | *(Sin evento de baja en V1)* | — | — | Con **D-16** (`baja` lógica dentro de `Trip`), las referencias históricas se conservan y no hay reacciones cruzadas que ejecutar en V1; no se emite `MemberRemoved` |
 
 No hay otros eventos. La bitácora no es un evento de dominio: la escribe cada caso de uso a través de `ActivityRecorder` (en código, `ActivityLog`, cierre de S04), guardando IDs y no nombres.
@@ -175,7 +175,7 @@ No hay otros eventos. La bitácora no es un evento de dominio: la escribe cada c
 | **Conservar (paridad)** | RN-01–04, 06–11, 13–19, 21–23, 25–33, 35, 37, 39–44, 46–53, 55, 57–62, 65–67, 70 |
 | **Corregir por ADR (no se replica)** | Borrado silencioso de portadas por cuota (02 §3.5) → ADR-013/017. Importación que reemplaza o sobrescribe (01 §7.3) → ADR-014. IDs de parada compartidos al duplicar (C7) → ADR-019. URL sin esquema validado, XSS → ADR-016. Recibos sin límite (RN-64) → ADR-017 |
 | **Decidido en S00** | RN-34 → D-02/D-17, RN-36/RN-06 → D-01/D-18, RN-54 → D-03/D-14, RN-56/RN-62 → D-04/D-15, RN-20 → D-16, RN-04 → D-13 (`docs/agent-work/S00-decisiones-po.md`) |
-| **Decidir con el PO** | RN-05 (F-Q8), RN-24/38 (F-Q1), RN-45, RN-68 (F-Q11), RN-69, RN-47 (F-Q15). Decididas en S02: RN-12 (D-23), RN-10/52/63 (D-21, confirmar siempre), RN-68 cerrar sesión (D-20) |
+| **Decidir con el PO** | RN-05 (F-Q8), RN-45 (paridad asumida, pendiente de validar), RN-68 (F-Q11), RN-69. Decididas en S02: RN-12 (D-23), RN-10/52/63 (D-21, confirmar siempre), RN-68 cerrar sesión (D-20). Decididas en S05: RN-38 (D-42), RN-24 (D-43), RN-47 (D-44), RN-40/41 recálculo (D-45) |
 
 ## 7. Correspondencia legacy → modelo (para el ACL)
 

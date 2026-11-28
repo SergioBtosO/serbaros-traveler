@@ -1,8 +1,11 @@
 import { type EnvironmentProviders, makeEnvironmentProviders } from '@angular/core';
 import { ActivityLog } from '@/shared/kernel/application/activity-log';
 import { Clock } from '@/shared/kernel/application/clock';
+import { DomainEventPublisher } from '@/shared/kernel/application/domain-event-publisher';
 import { IdGenerator } from '@/shared/kernel/application/id-generator';
 import { TransactionRunner } from '@/shared/kernel/application/transaction-runner';
+import { GetAgendaRoutePlanQuery } from './application/agenda-route-plan.query';
+import { AgendaRouteWork, HasAgendaRouteWorkQuery } from './application/agenda-route-work';
 import { ConvertStopToOrigin } from './application/convert-stop-to-origin.use-case';
 import {
   GetBudgetContextQuery,
@@ -47,6 +50,7 @@ import {
   ImportTripPlan,
   RemoveTripPlan,
 } from './application/trip-plan.use-cases';
+import { BookingsAgendaRouteWork } from './infrastructure/acl/bookings-agenda-route-work';
 import { TripsPlanTripReader } from './infrastructure/acl/trips-plan-trip-reader';
 import { TripsTripOrigins } from './infrastructure/acl/trips-trip-origins';
 import { CompositeGeocoder } from './infrastructure/geocoding/composite-geocoder';
@@ -64,6 +68,12 @@ export function providePlanningFeature(): EnvironmentProviders {
     { provide: Geocoder, useClass: CompositeGeocoder },
     { provide: TripOrigins, useClass: TripsTripOrigins },
     { provide: TravelRateCatalog, useClass: StaticRateCatalog },
+    { provide: AgendaRouteWork, useClass: BookingsAgendaRouteWork },
+    {
+      provide: HasAgendaRouteWorkQuery,
+      useFactory: (w: AgendaRouteWork) => new HasAgendaRouteWorkQuery(w),
+      deps: [AgendaRouteWork],
+    },
     {
       provide: SetBudgetSettings,
       useFactory: (e: PlanEditor) => new SetBudgetSettings(e),
@@ -170,15 +180,21 @@ export function providePlanningFeature(): EnvironmentProviders {
     },
     {
       provide: SetAgendaRoute,
-      useFactory: (e: PlanEditor) => new SetAgendaRoute(e),
-      deps: [PlanEditor],
+      useFactory: (e: PlanEditor, tx: TransactionRunner, ev: DomainEventPublisher) =>
+        new SetAgendaRoute(e, tx, ev),
+      deps: [PlanEditor, TransactionRunner, DomainEventPublisher],
     },
     {
       provide: UpdateRouteStyle,
       useFactory: (e: PlanEditor) => new UpdateRouteStyle(e),
       deps: [PlanEditor],
     },
-    { provide: DeleteRoute, useFactory: (e: PlanEditor) => new DeleteRoute(e), deps: [PlanEditor] },
+    {
+      provide: DeleteRoute,
+      useFactory: (e: PlanEditor, tx: TransactionRunner, ev: DomainEventPublisher) =>
+        new DeleteRoute(e, tx, ev),
+      deps: [PlanEditor, TransactionRunner, DomainEventPublisher],
+    },
     {
       provide: SearchPlacesQuery,
       useFactory: (g: Geocoder) => new SearchPlacesQuery(g),
@@ -208,6 +224,12 @@ export function providePlanningFeature(): EnvironmentProviders {
       provide: GetAgendaStopsQuery,
       useFactory: (r: TripPlanRepository) => new GetAgendaStopsQuery(r),
       deps: [TripPlanRepository],
+    },
+    {
+      provide: GetAgendaRoutePlanQuery,
+      useFactory: (r: TripPlanRepository, c: TravelRateCatalog) =>
+        new GetAgendaRoutePlanQuery(r, c),
+      deps: [TripPlanRepository, TravelRateCatalog],
     },
     {
       provide: GetPlanSummariesQuery,

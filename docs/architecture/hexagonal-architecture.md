@@ -81,14 +81,14 @@ Convención: hay un caso de uso por intención. Los comandos devuelven `Promise<
 | `TravelerProfileRepository` (profile) | Perfil local | Dexie | API + OIDC |
 | `ThemePreferenceStore` (profile) | Tema con lectura síncrona | `LocalStorageThemeStore` (`serbaros_traveler_theme_v1`) | Capacitor Preferences |
 | `SeenNotificationsStore` (notifications) | Notificaciones vistas en el perfil (RN-67) | `ProfileSeenNotificationsStore` (ACL sobre `profile`) | API |
-| `TripAlertSource` (notifications) | Alertas y actividad de viajes (RN-66) | `TripsAlertSource`, ACL sobre `trips` (S03); `bookings` se suma en S05 | API |
-| `TripMetricsSource` (reporting) | Métricas de viajes para el dashboard | `TripsMetricsSource`, ACL sobre `trips` y `planning` (S03); `finance` en S06 | API |
+| `TripAlertSource` (notifications) | Alertas y actividad de viajes (RN-66) | `TripsAlertSource`, ACL sobre `trips` (S03) y, desde el arranque de S05, sobre `GetBookingSummariesQuery` de bookings (reservas pendientes) | API |
+| `TripMetricsSource` (reporting) | Métricas de viajes para el dashboard | `TripsMetricsSource`, ACL sobre `trips` y `planning` (S03); `finance` en S06. S05 no lo amplía: el dashboard legacy no usa reservas (`computeTripMetricsEur`); si S06 necesita el gasto real, lo leerá de finance | API |
 | `Clock` (kernel) | `now(): Instant`, `today(): LocalDate` | `SystemClock` | — |
 | `IdGenerator` (kernel) | UUID | `CryptoIdGenerator` (`crypto.randomUUID`) | — |
 | `TransactionRunner` (kernel) | Atomicidad local entre raíces: `run(work)` sobre todas las tablas, con rollback y anidamiento (O2) | `DexieTransactionRunner` | — |
 | `LocalStoreStatus` (kernel) | Avisos `outdated`/`blocked` cuando otra pestaña cambia la versión de IndexedDB (O4) | `DexieLocalStoreStatus` (aviso en el shell, sin recarga automática) | — |
 | `TripScopedDataEraser` (kernel) | Borrar por `tripId` lo que cuelga de un viaje sin dueño en trips ni planning (hoy `legacyPayloads`, datos legacy aún no modelados), dentro de la transacción de `DeleteTrip` | `DexieTripScopedDataEraser` | Se amplía con cada tabla de ese tipo |
-| `DomainEventPublisher` (kernel) | Eventos in-process (ADR-020) | `InProcessEventPublisher` | Outbox (V2.x) |
+| `DomainEventPublisher` (kernel) | Eventos in-process (ADR-020): `publish` dentro de la transacción del emisor y `subscribe` desde la composición del consumidor. Si un manejador lanza, la transacción se deshace | `InProcessEventPublisher` (`shared/infrastructure`, en la raíz; arranque de S05) | Outbox (V2.x) |
 | `ActivityLog` (kernel; en el diseño, `ActivityRecorder`) | Bitácora (RN-10, máx. 50). La escriben `PlanEditor`, `TripEditor` y `UpdateTripDefinition` tras guardar, con el texto de cada comando (`activity-notes.ts`); los integrantes se citan por id (ADR-007). Si la bitácora falla, el cambio sigue guardado | `DexieActivityLog` (tabla `activity`, v4); lee también el historial legacy importado de `legacyPayloads` sin reescribirlo; «Borrar historial» guarda el corte (`clearedAt`), que aplican el Resumen y el respaldo, para que restaurar no devuelva lo borrado | API |
 | `PlanTripReader` (planning) | Moneda base del viaje para crear su plan la primera vez que se pinta un país (TV1-027); personas efectivas con su origen y meta de presupuesto, para el total del grupo y la meta (TV1-030) | `TripsPlanTripReader`, ACL sobre `GetTripQuery` y `headcountOf` de `trips/public-api.ts` | API |
 | `Geocoder` (planning) | Buscar lugares: `popular` al escribir, `world` al pulsar «Buscar» (ADR-015) | `CompositeGeocoder` = lista rápida del legacy (offline, `searchPopularCities`) + `NominatimGeocoder` (S04, TV1-027) | Proxy propio (V2) |
@@ -97,14 +97,14 @@ Convención: hay un caso de uso por intención. Los comandos devuelven `Promise<
 | `WORLD_ATLAS_LOADER` (planning/presentation/map) | Geometría TopoJSON de los países (`CountryShape`) | Carga de `/atlas/countries-110m.json`, asset autoalojado copiado de `world-atlas` (S04) | — |
 | `WorldMapRenderer` (planning/presentation) | Pintar `MapViewModel` y emitir intenciones | `D3WorldMapRenderer` (D-10 / ADR-004) | Adaptador nativo, WebView o MapLibre para mapas de calle con nuevo ADR |
 | `ExchangeRateProvider` (shared kernel) | Tasas versionadas | `StaticExchangeRateTable` (`legacy-2026-11`) | Fuente externa (F-Q14) |
-| `FileStorage` (kernel) | Blobs (portada, foto, recibo) | `IndexedDbFileStorage` | S3 (V2), Filesystem (V3) |
+| `FileStorage` (kernel) | Blobs (portada, foto, recibo): `put`, `get`, `delete`, `usage` | `IndexedDbFileStorage` sobre la tabla `files` (Dexie v5, `FilesDbTables`). El puerto y la tabla se fijan en el arranque de S05 con un adaptador provisional (`UnavailableFileStorage`); el real llega con TV1-034 | S3 (V2), Filesystem (V3) |
 | `ImageCompressor` (kernel) | Redimensionar y recomprimir | `CanvasImageCompressor` (OffscreenCanvas si está disponible) | Cámara nativa (V3) |
 | `FileExporter` / `FilePicker` (data-portability, reporting) | Descargar y leer archivos | `BrowserFileExporter` (`<a download>`, `Blob`) | Share (V3) |
 | `LegacyStorageReader` (data-portability) | Leer claves legacy **solo lectura** | `BrowserLegacyStorageReader` | — |
 | `LegacyStorageEraser` (data-portability) | Borrar solo `serbaros_tracker_multitrip_v4` y `geotracker_saved_map_v3/v2`, tras descargar el volcado y confirmar (D-37). Nunca el tema ni el perfil | `BrowserLegacyStorageEraser` (misma carpeta que el lector, DR-13) | — |
 | `BackupStore` (data-portability) | Snapshots previos a importar o restaurar, con retención de 5 por motivo (m8) | `DexieBackupStore` | — |
 | `MigrationLog` (data-portability) | `MigrationRecord`; `RestoreBackup` revoca los posteriores al respaldo (M3). Con D-30 no hay registros ligados a `localStorage` | `DexieMigrationLog` | — |
-| `PendingTripPayloadStore` (data-portability) | Lectura del payload pendiente de cada viaje (reservas, pagos, agenda, bitácora, portada, traza legacy), para S05/S06 (B1) | `DexiePendingTripPayloadStore` (tabla `legacyPayloads`) | — |
+| `PendingTripPayloadStore` (data-portability) | Lectura del payload pendiente de cada viaje (reservas, pagos, agenda, bitácora, portada, traza legacy), para S05/S06 (B1). Otras features lo leen con `GetPendingTripPayloadQuery` de `data-portability/public-api.ts` (§5.1) | `DexiePendingTripPayloadStore` (tabla `legacyPayloads`), compuesto en el shell por `providePendingTripPayloads()` | — |
 | `LegacyNoticeState` (data-portability) | Si el aviso de datos de la versión anterior se cerró (D-30) | `DexieLegacyNoticeState` (tabla `meta`) | — |
 | `Hasher` (data-portability) | Checksum SHA-256 | `WebCryptoHasher` | — |
 | `ReportRenderer` (reporting) | Informe Word (.doc HTML), HTML e impresión | `SafeHtmlReportRenderer` y `PrintRouteRenderer` | DOCX real (T-Q8) |
@@ -117,15 +117,18 @@ Convención: hay un caso de uso por intención. Los comandos devuelven `Promise<
 | Consumidor | Puerto | Upstream (vía `public-api.ts`) |
 |---|---|---|
 | trips | `CurrentTravelerReader` (el Viajero entra como primer integrante) | profile |
-| trips | `TripDependents` (`copy`/`remove` de lo que cuelga del viaje, dentro de la transacción de `DuplicateTrip`/`DeleteTrip`) | planning (S03); bookings, agenda y finance (S05–S06) |
-| trips | `MemberReferences` (¿tiene el integrante partidas, pagos o aportes? D-16) | `NoMemberReferences` en S04; ACL sobre bookings y finance en S05–S06 |
+| trips | `TripDependents` (`copy`/`remove` de lo que cuelga del viaje, dentro de la transacción de `DuplicateTrip`/`DeleteTrip`) | `FeatureTripDependents`: planning (S03), bookings y agenda (arranque de S05); finance en S06 |
+| trips | `MemberReferences` (¿tiene el integrante partidas, pagos o aportes? D-16) | `BookingsMemberReferences` sobre `HasMemberBookingsQuery` (arranque de S05); finance en S06 |
+| planning | `AgendaRouteWork` (¿hay trabajo ligado a la ruta de agenda? D-43) | `BookingsAgendaRouteWork` sobre `GetBookingSummariesQuery` (bookings) y `GetAgendaSummariesQuery` (agenda) |
 | trips | `RouteStopsReader` (paradas de la ruta de agenda para el recorrido de cada persona, C11) | planning (`GetAgendaStopsQuery`, S04, TV1-029) |
 | planning | `TripOrigins` (orígenes y residentes, que viven en Trip Management) | trips (`GetTripQuery`, `AddOrigin`, `UpdateOrigin`, `RemoveOrigin`, `SetResidents`, S04, TV1-029) |
 | reporting | `TripCatalog` (duplicar y eliminar desde la tarjeta) | trips |
 | profile | `LinkedMemberRenamer` (RN-65) | trips |
 | planning | `PlanTripReader` (moneda base, personas efectivas y meta, y resumen del viaje para P08; TV1-027, TV1-030 y cierre de S04) | trips (`GetTripQuery`, `headcountOf`, `confirmedMembers`, `registeredMembers`) |
-| bookings | `RoutePlanReader`, `PresenceReader`, `BudgetEstimateReader`, `MembersReader` | planning, trips |
-| agenda | `RoutePlanReader`, `BookingItemsReader`, `PresenceReader` | planning, bookings |
+| bookings | `RoutePlanReader` y `BudgetEstimateReader` sobre `GetAgendaRoutePlanQuery`; `PresenceReader` y `MembersReader` (fase 2 de S05) | planning, trips |
+| bookings | `LegacyBookingPayloadReader` (puerta, checklist y partidas legacy, B1) | data-portability (`GetPendingTripPayloadQuery`) |
+| agenda | `RoutePlanReader`, `PresenceReader` (fase 2 de S05) y `BookingItemsReader` (arranque de S05, cruce por `routeStopRef`) | planning, bookings (`ListScheduleBookingItemsQuery`) |
+| agenda | `LegacyAgendaPayloadReader` (entradas y experiencias legacy, B1) | data-portability (`GetPendingTripPayloadQuery`) |
 | finance | `ExpenseSource`, `MembersReader`, `GroupsReader` | bookings, trips |
 | notifications | `SeenNotificationsStore` (RN-67) | profile |
 | reporting, notifications | `TripMetricsSource`, `TripAlertSource` (lectores de proyección) | `TripsMetricsSource` y `TripsAlertSource` sobre `trips` y `planning` (S03); bookings y finance en S05–S06 |
@@ -143,6 +146,32 @@ Convención: hay un caso de uso por intención. Los comandos devuelven `Promise<
   Los manejadores se ejecutan dentro de la misma transacción local.
 - **Cascadas por viaje** (`DeleteTrip`, `DuplicateTrip`): se resuelven con `TripDependents` y `TripScopedDataEraser` sobre el índice `tripId` de todas las tablas. No hacen falta eventos en cadena ni ciclos. `DuplicateTrip` = snapshot + "importar como copia" (ADR-014).
 
+### 5.1 Contratos de S05 (arranque, 28-nov-2026)
+
+El arranque de S05 fija lo que comparten las tres sesiones de la fase 2 (bookings, agenda y fotos). Los consumidores ya están conectados; la fase 2 solo rellena los **stubs** de su feature, sin cambiar tokens ni firmas. Un stub es una clase de `application` sin dependencias que responde el valor neutro (sin partidas, sin agenda, `false`); la fase 2 le añade sus repositorios en el constructor y en su `*.providers.ts`.
+
+| Contrato | Dueño (archivo) | Consumidor | Hoy | Fase 2 |
+|---|---|---|---|---|
+| `DomainEventPublisher` + `InProcessEventPublisher` | kernel (`shared/kernel/application/domain-event-publisher.ts`, `shared/infrastructure/in-process-event-publisher.ts`) | planning publica; bookings se suscribe | Real | — |
+| `AgendaRouteChanged` (`AGENDA_ROUTE_CHANGED`) | planning (`domain/trip-plan.ts`, exportado en `public-api.ts`) | bookings | `SetAgendaRoute` y `DeleteRoute` lo publican dentro de `TransactionRunner.run`; si un manejador falla, el comando devuelve `PLAN_NOT_PERSISTED` y no se guarda nada | — |
+| Suscriptor `subscribeBookingsToAgendaRouteChanged` → `InvalidateRouteApproval` | bookings (`infrastructure/events/`, `application/invalidate-route-approval.use-case.ts`) | — | Stub (no hace nada) | Pone `routeApproved = false` (D-43) |
+| `AgendaRouteWork` / `HasAgendaRouteWorkQuery` | planning (`application/agenda-route-work.ts`, `infrastructure/acl/bookings-agenda-route-work.ts`) | presentación de planning | Real sobre los stubs (responde `false`) | El diálogo de confirmación en `route-bar`/`planner.store` (D-43, D-21) |
+| `GetBookingSummariesQuery` (`BookingSummary`) | bookings (`application/booking-summaries.query.ts`) | notifications (`TripsAlertSource`), planning (`BookingsAgendaRouteWork`) | Stub | Lee puertas y partidas |
+| `ListScheduleBookingItemsQuery` (`ScheduleBookingItem`) | bookings (`application/schedule-booking-items.query.ts`) | agenda (`BookingsBookingItemsReader` → `BookingItemsReader`) | Stub (`[]`) | Lee partidas con `routeStopRef` |
+| `HasMemberBookingsQuery` | bookings (`application/member-booking-references.query.ts`) | trips (`BookingsMemberReferences` → `MemberReferences`, D-16) | Stub (`false`) | Pagador o participante |
+| `CopyTripBookings` / `RemoveTripBookings` | bookings (`application/trip-bookings.use-cases.ts`) | trips (`FeatureTripDependents`) | Stubs | Copia con el mapa de paradas y devuelve el de partidas; borra por `tripId` |
+| `GetAgendaSummariesQuery` (`AgendaSummary`) | agenda (`application/agenda-summaries.query.ts`) | planning (`BookingsAgendaRouteWork`) | Stub | Cuenta entradas y experiencias |
+| `CopyTripAgenda` / `RemoveTripAgenda` | agenda (`application/trip-agenda.use-cases.ts`) | trips (`FeatureTripDependents`) | Stubs | Copia con los mapas de paradas y partidas |
+| `GetPendingTripPayloadQuery` | data-portability (`application/pending-trip-payload.query.ts`, `public-api.ts`, `pending-payload.providers.ts`) | bookings (`PendingPayloadBookingReader`), agenda (`PendingPayloadAgendaReader`) | Real (solo lectura) | Cada feature consume su parte con su propio `MigrationRecord` (`localStorage#booking-v1`, `localStorage#agenda-v1`), sin borrar ni reescribir el payload: el export lo sigue uniendo con `mergePendingPayload` |
+| `GetAgendaRoutePlanQuery` (`AgendaRoutePlan`) | planning (`application/agenda-route-plan.query.ts`, `public-api.ts`) | bookings (`RoutePlanReader`, generar partidas) y agenda (`RoutePlanReader`, calendario) | Real: ruta de agenda con noches, tramos y estimación por persona de cada parada, con las reglas de Presupuesto | Cada feature declara su `RoutePlanReader` con su DTO y su ACL; **no** hace falta tocar planning |
+| `FileStorage`, `ImageCompressor` (`IMAGE_PROFILES`: portada 1280×800/0,8, foto 960/0,72) | kernel (`shared/kernel/application/file-storage.ts`, `image-compressor.ts`) | agenda (foto de la experiencia, fotos legacy del payload), trips (portada), finance (recibos, S06) | `UnavailableFileStorage`/`UnavailableImageCompressor` (`shared/infrastructure/files/`): leer no encuentra nada y escribir lanza `FILE_STORAGE_UNAVAILABLE`. Doble de test: `InMemoryFileStorage` (`shared/kernel/testing`) | La sesión de fotos (TV1-034) pone `IndexedDbFileStorage` (tabla `files`, MIME por magic bytes, límites D-27, error de cuota visible sin borrado) y `CanvasImageCompressor` |
+| `ScheduleItemKey` (`serialize`/`parse`) | agenda (`domain/schedule-item-key.ts`) | tabla `experiences` (`itemKey`) | Real | — |
+| Tablas Dexie v5 | `shared/infrastructure/db` (`bookings-tables.ts`, `agenda-tables.ts`, `files-tables.ts`) | repositorios de bookings y agenda, `IndexedDbFileStorage` | Creadas y vacías; `files` ya se borra con el viaje (`DexieTripScopedDataEraser`) | Mappers y repositorios |
+
+Orden de las cascadas: `copy` = plan → reservas (con el mapa de paradas) → agenda (con los mapas de paradas y partidas); `remove` = agenda → reservas → plan. Los adjuntos (`files`) los borra `TripScopedDataEraser` por `tripId`.
+
+Composición: `SHELL_FEATURE_PROVIDERS` (`core/shell/shell.routes.ts`) añade `provideBookingsFeature()`, `provideAgendaFeature()` y `providePendingTripPayloads()`. Las fases `reservas` y `agenda` de `core/trip-workspace/trip-workspace.routes.ts` cargan `BOOKINGS_ROUTES` y `AGENDA_ROUTES`. Entre bookings y planning (y entre agenda y bookings) hay dependencias en los dos sentidos **entre features**, pero no entre archivos: cada lado importa solo la `public-api.ts` del otro desde su `infrastructure`, y DR-09 (sin ciclos) lo comprueba en CI.
+
 ## 6. Composición DI
 
 - `features/<f>/<f>.providers.ts` exporta `provide<F>Feature(): EnvironmentProviders`, que hace dos cosas: enlaza los puertos con sus adaptadores (`{ provide: TripRepository, useClass: DexieTripRepository }`) y registra los casos de uso como `useFactory` con `deps` explícitos.
@@ -154,7 +183,7 @@ Convención: hay un caso de uso por intención. Los comandos devuelven `Promise<
 
 ## 7. Persistencia y transacciones (Dexie)
 
-- Esquema `TravelerDb` en `shared/infrastructure` (único dueño, ADR-009): `trips`, `tripPlans`, `bookingItems` (índice `[tripId+sourceKey]`, RN-40), `bookingGates`, `agendaEntries`, `experiences` (clave `[tripId+itemKey]`), `payments`, `funds`, `profile`, `files`, `activity`, `backups`, `migrations`, `legacyPayloads` (S03, clave `tripId`), `meta`.
+- Esquema `TravelerDb` en `shared/infrastructure` (único dueño, ADR-009): `trips`, `tripPlans`, `bookingItems` (índices `tripId` y `[tripId+sourceKey]` no único, RN-40), `bookingGates` (clave `tripId`), `agendaEntries` (índices `tripId` y `[tripId+date]`), `experiences` (clave `[tripId+itemKey]`), `payments`, `funds`, `profile`, `files` (índice `tripId`), `activity`, `backups`, `migrations`, `legacyPayloads` (S03, clave `tripId`), `meta`. Versiones: v1 `profile`; v2 `trips`, `tripPlans`, `backups`, `migrations`, `legacyPayloads`; v3 `meta`; v4 `activity`; **v5 (arranque de S05)** `bookingGates`, `bookingItems`, `agendaEntries`, `experiences` y `files`. `payments` y `funds` llegan en S06.
 - Cada repositorio mapea registro ↔ entidad mediante un mapper propio. Los registros llevan `schemaVersion` y `version`; las actualizaciones de esquema van en `db.version(n).upgrade()` con tests.
 - `TransactionRunner.run(fn)` envuelve `db.transaction('rw', db.tables, fn)`: todas las tablas, y las transacciones anidadas reutilizan la exterior.
 - Control optimista (O2): `save` exige que lo guardado tenga `meta.version − 1` (o que no exista si es 1). Si no, lanza `ConcurrencyConflictError`, que el caso de uso traduce a un error estable (`TRIP_CHANGED_ELSEWHERE`). Nunca last-write-wins. `RootRecordMeta` (registro) extiende `EntityMetadata` del kernel y solo añade `schemaVersion` y `legacyId`.

@@ -28,14 +28,19 @@ function runnerFor(db: TravelerDb) {
 }
 
 describe('TravelerDb · esquema', () => {
-  it('v4 declara profile, trips, tripPlans, backups, migrations, legacyPayloads, meta y activity', async () => {
-    const db = new TravelerDb('schema-v4', options(new IDBFactory()));
+  it('v5 declara las tablas de S02–S04 y las de reservas, agenda y adjuntos (S05)', async () => {
+    const db = new TravelerDb('schema-v5', options(new IDBFactory()));
     await db.open();
-    expect(db.verno).toBe(4);
+    expect(db.verno).toBe(5);
     expect(db.activity.schema.indexes.map((i) => i.name).sort()).toEqual(['[tripId+at]', 'tripId']);
     expect(db.tables.map((t) => t.name).sort()).toEqual([
       'activity',
+      'agendaEntries',
       'backups',
+      'bookingGates',
+      'bookingItems',
+      'experiences',
+      'files',
       'legacyPayloads',
       'meta',
       'migrations',
@@ -43,6 +48,18 @@ describe('TravelerDb · esquema', () => {
       'tripPlans',
       'trips',
     ]);
+    expect(db.bookingGates.schema.primKey.keyPath).toBe('tripId');
+    expect(db.bookingItems.schema.indexes.map((i) => i.name).sort()).toEqual([
+      '[tripId+sourceKey]',
+      'tripId',
+    ]);
+    expect(db.bookingItems.schema.indexes.every((i) => !i.unique)).toBe(true);
+    expect(db.agendaEntries.schema.indexes.map((i) => i.name).sort()).toEqual([
+      '[tripId+date]',
+      'tripId',
+    ]);
+    expect(db.experiences.schema.primKey.keyPath).toEqual(['tripId', 'itemKey']);
+    expect(db.files.schema.indexes.map((i) => i.name)).toEqual(['tripId']);
     expect(db.migrations.schema.indexes.map((i) => i.name)).toContain('[sourceKey+checksum]');
     expect(db.trips.schema.primKey.keyPath).toBe('id');
     expect(db.trips.schema.indexes.map((i) => i.name).sort()).toEqual(['legacyId', 'updatedAt']);
@@ -70,7 +87,7 @@ describe('TravelerDb · esquema', () => {
     db.close();
   });
 
-  it('actualizar de v2 a v4 conserva las filas de todas las tablas (M2)', async () => {
+  it('actualizar de v2 a v5 conserva las filas de todas las tablas (M2)', async () => {
     const factory = new IDBFactory();
     const v2 = new Dexie('upgrade-v2-v3', options(factory));
     v2.version(1).stores({ profile: 'key' });
@@ -96,12 +113,75 @@ describe('TravelerDb · esquema', () => {
 
     const db = new TravelerDb('upgrade-v2-v3', options(factory));
     await db.open();
-    expect(db.verno).toBe(4);
+    expect(db.verno).toBe(5);
     for (const [table, values] of Object.entries(rows)) {
       expect(await db.table(table).toArray()).toEqual(values);
     }
     expect(await db.table('meta').count()).toBe(0);
     expect(await db.table('activity').count()).toBe(0);
+    db.close();
+  });
+
+  it('actualizar de v4 a v5 conserva las filas de todas las tablas y deja vacías las nuevas', async () => {
+    const factory = new IDBFactory();
+    const v4 = new Dexie('upgrade-v4-v5', options(factory));
+    v4.version(1).stores({ profile: 'key' });
+    v4.version(2).stores({
+      trips: 'id, updatedAt, legacyId',
+      tripPlans: 'tripId',
+      backups: 'id, createdAt, reason',
+      migrations: 'id, [sourceKey+checksum], appliedAt',
+      legacyPayloads: 'tripId',
+    });
+    v4.version(3).stores({ meta: 'key' });
+    v4.version(4).stores({ activity: 'id, tripId, [tripId+at]' });
+    const rows: Record<string, object[]> = {
+      profile: [{ key: 'current', id: '00000000-0000-4000-8000-000000000001', name: 'Viajera' }],
+      trips: [trip('t1')],
+      tripPlans: [{ ...trip('p1'), tripId: 't1' }],
+      backups: [{ id: 'b1', createdAt: '2026-11-25T10:00:00.000Z', reason: 'manual' }],
+      migrations: [
+        { id: 'm1', sourceKey: 'k', checksum: 'c', appliedAt: '2026-11-25T10:00:00.000Z' },
+      ],
+      // El payload legacy de reservas y agenda se queda donde está hasta que S05 lo consuma (B1).
+      legacyPayloads: [{ tripId: 't1', payloadVersion: 1, payload: '{"booking":{"items":[]}}' }],
+      meta: [{ key: 'legacy-notice', value: 'dismissed', updatedAt: '2026-11-26T10:00:00.000Z' }],
+      activity: [{ id: 'a1', tripId: 't1', at: '2026-11-27T10:00:00.000Z', text: 'Creó el viaje' }],
+    };
+    for (const [table, values] of Object.entries(rows)) await v4.table(table).bulkPut(values);
+    v4.close();
+
+    const db = new TravelerDb('upgrade-v4-v5', options(factory));
+    await db.open();
+    expect(db.verno).toBe(5);
+    for (const [table, values] of Object.entries(rows)) {
+      expect(await db.table(table).toArray()).toEqual(values);
+    }
+    for (const table of ['bookingGates', 'bookingItems', 'agendaEntries', 'experiences', 'files']) {
+      expect(await db.table(table).count()).toBe(0);
+    }
+    db.close();
+  });
+
+  it('busca partidas por [tripId+sourceKey] y admite claves repetidas del legacy (RN-40)', async () => {
+    const db = new TravelerDb('booking-source-key', options(new IDBFactory()));
+    const item = (id: string, tripId: string, sourceKey?: string) => ({
+      ...trip(id),
+      tripId,
+      ...(sourceKey ? { sourceKey } : {}),
+    });
+    await db.bookingItems.bulkPut([
+      item('i1', 't1', 'lodging_s1'),
+      item('i2', 't1', 'lodging_s1'),
+      item('i3', 't2', 'lodging_s1'),
+      item('i4', 't1'),
+    ]);
+    const hits = await db.bookingItems
+      .where('[tripId+sourceKey]')
+      .equals(['t1', 'lodging_s1'])
+      .toArray();
+    expect(hits.map((i) => i.id).sort()).toEqual(['i1', 'i2']);
+    expect(await db.bookingItems.where('tripId').equals('t1').count()).toBe(3);
     db.close();
   });
 
@@ -174,9 +254,9 @@ describe('TravelerDb · varias pestañas (O4)', () => {
     status.subscribe((e) => events.push(e));
 
     const newer = new Dexie('tabs-outdated', options(factory));
-    // Una versión posterior a la actual (v4).
+    // Una versión posterior a la actual (v5).
     newer
-      .version(5)
+      .version(6)
       .stores({ profile: 'key', trips: 'id, updatedAt, legacyId', tripPlans: 'tripId' });
     await newer.open(); // no queda bloqueada: la pestaña vieja cerró
 
@@ -210,7 +290,7 @@ describe('TravelerDb · varias pestañas (O4)', () => {
 
     old.close();
     await opening;
-    expect(db.verno).toBe(4);
+    expect(db.verno).toBe(5);
     db.close();
   });
 });

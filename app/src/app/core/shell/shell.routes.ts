@@ -1,5 +1,8 @@
 import type { EnvironmentProviders, Provider } from '@angular/core';
 import type { Routes } from '@angular/router';
+import { provideAgendaFeature } from '@/features/agenda/agenda.providers';
+import { provideBookingsFeature } from '@/features/bookings/bookings.providers';
+import { providePendingTripPayloads } from '@/features/data-portability/pending-payload.providers';
 import { provideNotificationsFeature } from '@/features/notifications/notifications.providers';
 import { NOTIFICATIONS_ROUTES } from '@/features/notifications/notifications.routes';
 import { providePlanningFeature } from '@/features/planning/planning.providers';
@@ -24,6 +27,9 @@ export const SHELL_FEATURE_PROVIDERS: RouteProviders = [
   provideTripsFeature(),
   provideProfileShellIntegration(),
   providePlanningFeature(),
+  provideBookingsFeature(),
+  provideAgendaFeature(),
+  providePendingTripPayloads(),
   provideReportingFeature(),
   provideNotificationsFeature(),
 ];
