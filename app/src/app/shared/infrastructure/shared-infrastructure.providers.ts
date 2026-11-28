@@ -23,8 +23,8 @@ import { PlanningDbTables } from './db/planning-tables';
 import { ProfileDbTables } from './db/profile-tables';
 import { TravelerDb } from './db/traveler-db';
 import { TripsDbTables } from './db/trips-tables';
+import { CanvasImageCompressor } from './files/canvas-image-compressor';
 import { IndexedDbFileStorage } from './files/indexed-db-file-storage';
-import { UnavailableImageCompressor } from './files/unavailable-file-storage';
 import { InProcessEventPublisher } from './in-process-event-publisher';
 import { SystemClock } from './system-clock';
 
@@ -46,7 +46,7 @@ export function provideSharedInfrastructure(): EnvironmentProviders {
     { provide: DomainEventPublisher, useClass: InProcessEventPublisher },
     // Adjuntos (ADR-017, TV1-034): binarios en la tabla `files`; compresión con canvas en el navegador.
     { provide: FileStorage, useClass: IndexedDbFileStorage },
-    { provide: ImageCompressor, useClass: UnavailableImageCompressor },
+    { provide: ImageCompressor, useClass: CanvasImageCompressor },
     { provide: TransactionRunner, useClass: DexieTransactionRunner },
     { provide: LocalStoreStatus, useClass: DexieLocalStoreStatus },
     { provide: TripScopedDataEraser, useClass: DexieTripScopedDataEraser },
