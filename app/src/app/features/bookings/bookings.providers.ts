@@ -1,6 +1,7 @@
 import {
   type EnvironmentProviders,
   makeEnvironmentProviders,
+  Optional,
   provideEnvironmentInitializer,
 } from '@angular/core';
 import { GetTripPresenceQuery, GetTripQuery } from '@/features/trips/public-api';
@@ -77,15 +78,16 @@ export function provideBookingsFeature(): EnvironmentProviders {
         l: LegacyBookingPayloadReader,
         tx: TransactionRunner,
         clock: Clock,
-        log: ActivityLog,
-      ) => new BookingsWorkspace(g, i, l, tx, clock, log),
+        log: ActivityLog | null,
+      ) => new BookingsWorkspace(g, i, l, tx, clock, log ?? undefined),
       deps: [
         BookingGateRepository,
         BookingItemRepository,
         LegacyBookingPayloadReader,
         TransactionRunner,
         Clock,
-        ActivityLog,
+        // Opcional: las lecturas no la necesitan; sin bitácora, el workspace usa NoActivityLog.
+        [new Optional(), ActivityLog],
       ],
     },
     {
