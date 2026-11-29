@@ -40,7 +40,8 @@ export const BOOKING_STATUS_LABELS: Record<string, string> = {
 };
 
 /** Colores de las franjas por destino (posición de la parada en la ruta). */
-export const STOP_COLORS = ['#0ea5e9', '#f59e0b', '#10b981', '#a855f7', '#ef4444', '#14b8a6'];
+/** Tonos 700: el texto blanco de la franja supera 4,5:1 (WCAG 1.4.3). */
+export const STOP_COLORS = ['#0369a1', '#b45309', '#047857', '#7e22ce', '#b91c1c', '#0f766e'];
 export const stopColor = (index: number): string => STOP_COLORS[index % STOP_COLORS.length]!;
 
 export function itemTitle(item: ScheduleItem, stopName: string | null): string {

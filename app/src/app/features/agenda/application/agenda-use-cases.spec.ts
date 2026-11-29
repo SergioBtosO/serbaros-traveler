@@ -89,7 +89,7 @@ describe('Entradas de agenda (M09, RN-48, RN-52)', () => {
     expect(!missing.ok && missing.error.code).toBe('AGENDA_ENTRY_NOT_FOUND');
   });
 
-  it('un conflicto de versión es un error estable, no last-write-wins', async () => {
+  it('el repositorio rechaza guardar sobre una versión que no es la anterior (O2)', async () => {
     const { add, update, entries } = setup();
     const created = await add.execute(T, DRAFT);
     if (!created.ok) throw new Error('fixture');

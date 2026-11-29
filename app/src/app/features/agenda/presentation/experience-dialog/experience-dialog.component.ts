@@ -8,6 +8,7 @@ import {
   model,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 import { ZardButtonComponent } from '@/shared/components/button';
 import { ZardDialogImports } from '@/shared/components/dialog/dialog.imports';
@@ -53,9 +54,12 @@ export class ExperienceDialogComponent {
   });
 
   constructor() {
+    // Solo al abrir o al cambiar de elemento: subir o quitar la foto recarga la agenda y no debe
+    // reponer lo que se está editando (nota, hecho, reseña).
     effect(() => {
       if (!this.visible()) return;
-      const exp = this.experience();
+      this.item();
+      const exp = untracked(() => this.experience());
       this.error.set(null);
       this.status.set('');
       this.done.set(exp?.done ?? false);

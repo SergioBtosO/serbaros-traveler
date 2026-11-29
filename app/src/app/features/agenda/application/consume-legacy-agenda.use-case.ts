@@ -163,21 +163,27 @@ export class ConsumeLegacyAgendaPayload {
 
       return await this.tx.run(async () => {
         if (await this.log.find(tripId)) return ok({ status: 'already' as const });
-        let photos = 0;
+        // Primero lo que puede fallar por cuota (las fotos) y después los registros: si una foto no
+        // cabe, no queda nada escrito aunque el almacén no participe en la transacción.
+        const pending: Experience[] = [];
         let kept = 0;
-        for (const entry of created) await this.entries.save(entry);
-        for (const { experience, photo } of experiences.values()) {
-          if (await this.experiences.get(tripId, experience.itemKey)) {
-            kept += 1;
+        for (const { experience } of experiences.values()) {
+          if (await this.experiences.get(tripId, experience.itemKey)) kept += 1;
+          else pending.push(experience);
+        }
+        let photos = 0;
+        const ready: Experience[] = [];
+        for (const experience of pending) {
+          const photo = experiences.get(serializeScheduleItemKey(experience.itemKey))?.photo;
+          if (!photo) {
+            ready.push(experience);
             continue;
           }
-          let next = experience;
-          if (photo) {
-            next = withPhoto(next, await this.files.put({ ...photo, tripId }));
-            photos += 1;
-          }
-          await this.experiences.save(next);
+          ready.push(withPhoto(experience, await this.files.put({ ...photo, tripId })));
+          photos += 1;
         }
+        for (const entry of created) await this.entries.save(entry);
+        for (const experience of ready) await this.experiences.save(experience);
         const counts = {
           entries: created.length,
           experiences: experiences.size - kept,

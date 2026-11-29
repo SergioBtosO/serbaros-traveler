@@ -20,7 +20,8 @@
               class="flex min-w-14 flex-col items-center rounded-xl border px-2 py-1.5 text-xs"
               [class.bg-primary]="d.date === day.date"
               [class.text-primary-foreground]="d.date === day.date"
-              [attr.aria-current]="d.date === day.date ? 'date' : null"
+              [attr.aria-pressed]="d.date === day.date"
+              [attr.aria-current]="d.date === store.today() ? 'date' : null"
               [attr.aria-label]="longDate(d.date) + (d.dayNumber ? ', día ' + d.dayNumber : '')"
               (click)="store.select(d.date)"
             >
@@ -106,7 +107,8 @@
             }
             @if (exp?.rating; as rating) {
               <p
-                class="mt-1 flex items-center gap-0.5 text-amber-500"
+                role="img"
+                class="mt-1 flex items-center gap-0.5 text-amber-600"
                 [attr.aria-label]="rating + ' de 5 estrellas'"
               >
                 @for (s of stars; track s) {

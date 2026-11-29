@@ -197,6 +197,42 @@ describe('AgendaPage (P21–P24)', () => {
     );
   });
 
+  it('Mes: Inicio y Fin van al lunes y al domingo, y el foco sigue al día', async () => {
+    const { el, settle, tab } = await render();
+    tab('Mes').click();
+    await settle();
+    const day = (date: string) => el.querySelector<HTMLButtonElement>(`[data-date="${date}"]`)!;
+    day('2027-06-02').dispatchEvent(new KeyboardEvent('keydown', { key: 'End' }));
+    await settle();
+    expect(day('2027-06-06').tabIndex).toBe(0);
+    expect(document.activeElement).toBe(day('2027-06-06'));
+    day('2027-06-06').dispatchEvent(new KeyboardEvent('keydown', { key: 'Home' }));
+    await settle();
+    expect(day('2027-05-31').tabIndex).toBe(0);
+    expect(document.activeElement).toBe(day('2027-05-31'));
+    expect(el.querySelector('[data-testid="agenda-month-title"]')?.textContent).toContain(
+      'Mayo de 2027',
+    );
+  });
+
+  it('subir una foto no repone la nota que se está editando (M10)', async () => {
+    const { el, settle } = await render();
+    el.querySelector<HTMLButtonElement>('[aria-label^="Calificar"]')!.click();
+    await settle();
+    const four = document.querySelector<HTMLInputElement>('[data-testid="experience-rating-4"]')!;
+    four.checked = true;
+    four.dispatchEvent(new Event('change'));
+    const input = document.querySelector<HTMLInputElement>('[data-testid="experience-photo"]')!;
+    const file = new File([new Uint8Array([0xff, 0xd8, 0xff])], 'foto.jpg', { type: 'image/jpeg' });
+    Object.defineProperty(input, 'files', { value: [file], configurable: true });
+    input.dispatchEvent(new Event('change'));
+    await settle();
+    expect(document.body.textContent).toContain('Foto guardada.');
+    expect(
+      document.querySelector<HTMLInputElement>('[data-testid="experience-rating-4"]')?.checked,
+    ).toBe(true);
+  });
+
   it('borrar una entrada pide confirmación (D-21, RN-52)', async () => {
     const { el, settle, entries } = await render();
     el.querySelector<HTMLButtonElement>('[data-testid="agenda-add-entry"]')!.click();

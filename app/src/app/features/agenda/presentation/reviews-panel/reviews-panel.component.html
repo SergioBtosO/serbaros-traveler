@@ -32,7 +32,8 @@
             </div>
             @if (rated.experience.rating; as rating) {
               <p
-                class="flex shrink-0 text-amber-500"
+                role="img"
+                class="flex shrink-0 text-amber-600"
                 [attr.aria-label]="rating + ' de 5 estrellas'"
               >
                 @for (s of stars; track s) {

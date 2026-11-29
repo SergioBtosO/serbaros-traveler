@@ -157,14 +157,17 @@ describe('ConsumeLegacyAgendaPayload (B1, MigrationRecord localStorage#agenda-v1
   });
 
   it('si FileStorage no acepta la foto no escribe nada y se puede reintentar', async () => {
-    const { useCase, files, log } = setup();
+    const { useCase, files, log, entries, experiences } = setup();
     files.full = true;
     const failed = await useCase.execute(T);
     expect(!failed.ok && failed.error.code).toBe('LEGACY_AGENDA_NOT_CONSUMED');
-    expect(log.rows.size).toBe(0);
+    expect([log.rows.size, entries.rows.size, experiences.rows.size, files.files.size]).toEqual([
+      0, 0, 0, 0,
+    ]);
     files.full = false;
     const retried = await useCase.execute(T);
     expect(retried.ok && retried.value.status).toBe('consumed');
+    expect([entries.rows.size, experiences.rows.size, files.files.size]).toEqual([2, 4, 1]);
   });
 
   it('una experiencia V1 con la misma clave gana a la legacy', async () => {
