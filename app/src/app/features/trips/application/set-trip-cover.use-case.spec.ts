@@ -1,3 +1,4 @@
+import type { TripId } from '@/shared/kernel/domain/ids';
 import { ImageCompressor, type ImageProfile } from '@/shared/kernel/application/image-compressor';
 import { FixedClock } from '@/shared/kernel/testing/fixed-clock';
 import { ImmediateTransactionRunner } from '@/shared/kernel/testing/immediate-transaction-runner';
@@ -28,7 +29,14 @@ function setup(trips: Trip[] = [sampleTrip(1)]) {
   const clock = new FixedClock('2026-11-28T12:00:00.000Z');
   const tx = new ImmediateTransactionRunner();
   const useCase = new SetTripCover(repo, files, compressor, new SequentialIdGenerator(), clock, tx);
-  return { repo, files, compressor, useCase, query: new GetTripCoverQuery(files), trip: trips[0]! };
+  return {
+    repo,
+    files,
+    compressor,
+    useCase,
+    query: new GetTripCoverQuery(files, repo),
+    trip: trips[0]!,
+  };
 }
 
 const jpeg = (text = 'foto') => new Blob([text], { type: 'image/jpeg' });
@@ -186,5 +194,15 @@ describe('SetTripCover (RN-07, ADR-017)', () => {
     expect(await ctx.query.execute(trip)).toBeNull();
     vi.spyOn(ctx.files, 'get').mockRejectedValueOnce(new Error('cerrada'));
     expect(await ctx.query.execute(trip)).toBeNull();
+  });
+
+  it('GetTripCoverQuery.byId lee la portada por id; null si el viaje no existe o falla la lectura', async () => {
+    const ctx = setup();
+    const trip = await setCover(ctx, ctx.trip, jpeg());
+    const blob = await ctx.query.byId(trip.id);
+    expect(await blob?.text()).toBe('foto');
+    expect(await ctx.query.byId('no-existe' as TripId)).toBeNull();
+    vi.spyOn(ctx.repo, 'get').mockRejectedValueOnce(new Error('cerrada'));
+    expect(await ctx.query.byId(trip.id)).toBeNull();
   });
 });

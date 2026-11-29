@@ -272,6 +272,44 @@ test('portada: el duplicado tiene su propia copia y la conserva al borrar el ori
   expect(problems).toEqual([]);
 });
 
+test('portada: se ve en la tarjeta de Mis viajes y en la cabecera del viaje, y se va al quitarla', async ({
+  page,
+}) => {
+  const problems = await watch(page);
+  await startAs(page, 'Viajera E2E');
+  await openNewTrip(page, 'Noruega');
+  await chooseCover(page, { kind: 'png', width: 1600, height: 1000 });
+  await expect(modal(page).getByRole('img', { name: /Portada del viaje/ })).toBeVisible();
+  await modal(page).getByRole('button', { name: 'Iniciar viaje' }).click();
+  await expect(page).toHaveURL(/\/planificador$/);
+
+  // Cabecera del espacio del viaje: banner con la portada de fondo (decorativa) y el título encima.
+  const banner = page.getByTestId('workspace-trip-header');
+  await expect(banner).toHaveAttribute('data-has-cover', 'true');
+  const bannerImage = banner.getByTestId('blob-image');
+  await expect(bannerImage).toHaveAttribute('src', /^blob:/);
+  await expect(bannerImage).toHaveAttribute('alt', '');
+  expect(await bannerImage.evaluate((img: HTMLImageElement) => img.decode().then(() => true))).toBe(
+    true,
+  );
+  await expect(banner.getByTestId('workspace-trip-title')).toHaveText('Noruega');
+
+  // Tarjeta de Mis viajes.
+  await page.goto('/viajes');
+  const card = page.locator('article', { hasText: 'Noruega' });
+  await expect(card.locator('[data-has-cover]')).toBeVisible();
+  await expect(card.getByTestId('blob-image')).toHaveAttribute('src', /^blob:/);
+
+  // Al quitarla, la tarjeta vuelve a la cabecera lisa sin recargar.
+  await editTrip(page, 'Noruega');
+  await modal(page).getByTestId('trip-cover-remove').click();
+  await modal(page).getByRole('button', { name: 'Guardar cambios' }).click();
+  await expect(modal(page)).toHaveCount(0);
+  await expect(card.locator('[data-has-cover]')).toHaveCount(0);
+  await expect(card.getByTestId('blob-image')).toHaveCount(0);
+  expect(problems).toEqual([]);
+});
+
 test('CSP: un <img> con una URL blob: dañada falla sin violar connect-src (ADR-016)', async ({
   page,
 }) => {

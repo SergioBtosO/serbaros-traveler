@@ -83,7 +83,7 @@ function currencyNotice(definition: TripDefinition, conversion: GoalConversion |
  * `modal` del shell, así que el dashboard sigue debajo y la URL se puede compartir.
  * Solo recoge datos: las reglas las valida el dominio y el error llega traducido.
  * Portada (RN-07, TV1-034): se comprime al elegirla, se ve como `blob:` y se guarda al enviar con
- * `SetTripCover`. Se compone aquí y no en `trips.providers.ts`, que en S05 es de otra sesión.
+ * `SetTripCover`, que se compone aquí. `GetTripCoverQuery` llega de `trips.providers.ts`.
  * Pendiente: integrantes del borrador (AddMember), fuera de TV1-021.
  */
 @Component({
@@ -110,7 +110,6 @@ function currencyNotice(definition: TripDefinition, conversion: GoalConversion |
           inject(TransactionRunner),
         ),
     },
-    { provide: GetTripCoverQuery, useFactory: () => new GetTripCoverQuery(inject(FileStorage)) },
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './trip-form-dialog.component.html',

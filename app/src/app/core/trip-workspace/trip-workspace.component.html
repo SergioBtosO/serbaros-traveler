@@ -36,12 +36,25 @@
       </div>
     }
     @case ('ready') {
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <h1 class="font-display text-xl font-bold" data-testid="workspace-trip-title">
+      <div
+        class="relative flex flex-wrap items-center justify-between gap-2"
+        [class]="cover() ? 'min-h-32 items-end overflow-hidden rounded-xl p-4 text-white' : ''"
+        data-testid="workspace-trip-header"
+        [attr.data-has-cover]="cover() ? true : null"
+      >
+        @if (cover(); as blob) {
+          <tr-blob-image [blob]="blob" imageClass="absolute inset-0 size-full object-cover" />
+          <div
+            class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-black/10"
+            aria-hidden="true"
+          ></div>
+        }
+        <h1 class="font-display relative text-xl font-bold" data-testid="workspace-trip-title">
           {{ title() }}
         </h1>
         <a
-          class="hover:bg-muted rounded-md border px-2.5 py-1 text-sm"
+          class="relative rounded-md border px-2.5 py-1 text-sm"
+          [class]="cover() ? 'bg-background text-foreground hover:bg-muted' : 'hover:bg-muted'"
           [routerLink]="['/', { outlets: { modal: ['editar-viaje', tripId()] } }]"
           >Editar viaje</a
         >

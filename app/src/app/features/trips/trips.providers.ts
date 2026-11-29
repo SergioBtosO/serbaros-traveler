@@ -14,6 +14,7 @@ import { ImportTrip } from './application/import-trip.use-case';
 import { ListTripSummariesQuery } from './application/list-trip-summaries.query';
 import { ListTripsQuery } from './application/list-trips.query';
 import { RenameLinkedMembers } from './application/rename-linked-members.use-case';
+import { GetTripCoverQuery } from './application/set-trip-cover.use-case';
 import { TripDependents } from './application/trip-dependents';
 import { TripRepository } from './application/trip-repository';
 import { UpdateTripDefinition } from './application/update-trip-definition.use-case';
@@ -174,6 +175,11 @@ export function provideTripsFeature(): EnvironmentProviders {
       provide: GetTripQuery,
       useFactory: (r: TripRepository) => new GetTripQuery(r),
       deps: [TripRepository],
+    },
+    {
+      provide: GetTripCoverQuery,
+      useFactory: (f: FileStorage, r: TripRepository) => new GetTripCoverQuery(f, r),
+      deps: [FileStorage, TripRepository],
     },
     {
       provide: RenameLinkedMembers,

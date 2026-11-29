@@ -27,12 +27,30 @@
     class="bg-card flex h-full flex-col overflow-hidden rounded-2xl border"
     [attr.data-trip-id]="t.id"
   >
-    <div class="bg-muted flex flex-col justify-between gap-3 p-3">
-      <div class="flex items-center justify-between gap-2">
-        <span class="bg-background rounded-full border px-2 py-0.5 text-[11px] font-bold">
+    <div
+      class="relative flex flex-col justify-between gap-3 p-3"
+      [class.bg-muted]="!cover()"
+      [class.min-h-28]="cover()"
+      [class.text-white]="cover()"
+      [attr.data-has-cover]="cover() ? true : null"
+    >
+      @if (cover(); as blob) {
+        <tr-blob-image [blob]="blob" imageClass="absolute inset-0 size-full object-cover" />
+        <div
+          class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-black/15"
+          aria-hidden="true"
+        ></div>
+      }
+      <div class="relative flex items-center justify-between gap-2">
+        <span
+          class="bg-background text-foreground rounded-full border px-2 py-0.5 text-[11px] font-bold"
+        >
           {{ t.countryIds.length }} países • {{ t.stops }} paradas
         </span>
-        <div class="flex items-center gap-1">
+        <div
+          class="flex items-center gap-1"
+          [class]="cover() ? 'bg-background text-foreground rounded-md' : ''"
+        >
           <a
             z-button
             zType="ghost"
@@ -67,9 +85,11 @@
           </button>
         </div>
       </div>
-      <div>
+      <div class="relative">
         <h3 class="truncate text-base font-extrabold">{{ t.title || 'Viaje sin título' }}</h3>
-        <p class="text-muted-foreground text-[11px]">{{ dates() }}</p>
+        <p class="text-[11px]" [class]="cover() ? 'text-white/85' : 'text-muted-foreground'">
+          {{ dates() }}
+        </p>
       </div>
     </div>
     <div class="flex flex-1 flex-col justify-between gap-3 p-3.5">

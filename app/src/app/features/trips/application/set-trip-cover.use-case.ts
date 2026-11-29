@@ -145,15 +145,31 @@ export class SetTripCover {
   }
 }
 
-/** Consulta: el binario de la portada, o `null` si no tiene o ya no está (respaldo sin adjuntos, D-27). */
+/**
+ * Consulta: el binario de la portada, o `null` si no tiene o ya no está (respaldo sin adjuntos, D-27).
+ * La usan el formulario, la cabecera del espacio del viaje y las tarjetas de Mis viajes (RN-07).
+ */
 export class GetTripCoverQuery {
-  constructor(private readonly files: FileStorage) {}
+  constructor(
+    private readonly files: FileStorage,
+    private readonly trips: TripRepository,
+  ) {}
 
   async execute(trip: Trip): Promise<Blob | null> {
     const cover = trip.definition.cover;
     if (!cover) return null;
     try {
       return await this.files.get(cover.fileId);
+    } catch {
+      return null;
+    }
+  }
+
+  /** Por id, para quien solo conoce el viaje por su proyección (las tarjetas de reporting). */
+  async byId(tripId: TripId): Promise<Blob | null> {
+    try {
+      const trip = await this.trips.get(tripId);
+      return trip ? await this.execute(trip) : null;
     } catch {
       return null;
     }
