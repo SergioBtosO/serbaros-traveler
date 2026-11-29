@@ -5,7 +5,8 @@
  * - reporting: DuplicateTrip y DeleteTrip, acciones de la tarjeta de Mis viajes (borrar con D-21).
  * - data-portability: ListTripsQuery, ImportTrip y DeleteTrip, dentro de la transacción del importador.
  * - profile: RenameLinkedMembers (RN-65).
- * - el shell (DR-15): GetTripQuery para el espacio del viaje.
+ * - el shell (DR-15): GetTripQuery y GetTripCoverQuery para el espacio del viaje.
+ * - reporting: GetTripCoverQuery, la portada de las tarjetas de Mis viajes (RN-07).
  * - planning: GetTripQuery, headcountOf (meta y total del grupo, TV1-030), confirmedMembers y
  *   registeredMembers (Resumen, P08), GetTripActivityQuery y ClearTripActivity (bitácora, RN-10), AddOrigin, UpdateOrigin, RemoveOrigin y SetResidents (orígenes del
  *   Planificador, TV1-029).
@@ -33,6 +34,7 @@ export {
 export { DeleteTrip } from './application/delete-trip.use-case';
 export { COPY_SUFFIX, DuplicateTrip } from './application/duplicate-trip.use-case';
 export { GetTripQuery } from './application/get-trip.query';
+export { GetTripCoverQuery } from './application/set-trip-cover.use-case';
 export {
   GetTripPresenceQuery,
   type PresenceMember,

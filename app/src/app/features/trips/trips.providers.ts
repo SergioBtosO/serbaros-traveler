@@ -1,5 +1,6 @@
 import { type EnvironmentProviders, makeEnvironmentProviders } from '@angular/core';
 import { Clock } from '@/shared/kernel/application/clock';
+import { FileStorage } from '@/shared/kernel/application/file-storage';
 import { IdGenerator } from '@/shared/kernel/application/id-generator';
 import { TransactionRunner } from '@/shared/kernel/application/transaction-runner';
 import { ActivityLog } from '@/shared/kernel/application/activity-log';
@@ -13,6 +14,7 @@ import { ImportTrip } from './application/import-trip.use-case';
 import { ListTripSummariesQuery } from './application/list-trip-summaries.query';
 import { ListTripsQuery } from './application/list-trips.query';
 import { RenameLinkedMembers } from './application/rename-linked-members.use-case';
+import { GetTripCoverQuery } from './application/set-trip-cover.use-case';
 import { TripDependents } from './application/trip-dependents';
 import { TripRepository } from './application/trip-repository';
 import { UpdateTripDefinition } from './application/update-trip-definition.use-case';
@@ -150,8 +152,9 @@ export function provideTripsFeature(): EnvironmentProviders {
         tx: TransactionRunner,
         ids: IdGenerator,
         c: Clock,
-      ) => new DuplicateTrip(r, d, tx, ids, c),
-      deps: [TripRepository, TripDependents, TransactionRunner, IdGenerator, Clock],
+        f: FileStorage,
+      ) => new DuplicateTrip(r, d, tx, ids, c, f),
+      deps: [TripRepository, TripDependents, TransactionRunner, IdGenerator, Clock, FileStorage],
     },
     {
       provide: ImportTrip,
@@ -172,6 +175,11 @@ export function provideTripsFeature(): EnvironmentProviders {
       provide: GetTripQuery,
       useFactory: (r: TripRepository) => new GetTripQuery(r),
       deps: [TripRepository],
+    },
+    {
+      provide: GetTripCoverQuery,
+      useFactory: (f: FileStorage, r: TripRepository) => new GetTripCoverQuery(f, r),
+      deps: [FileStorage, TripRepository],
     },
     {
       provide: RenameLinkedMembers,

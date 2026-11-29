@@ -1,0 +1,67 @@
+<z-dialog [(zVisible)]="open" zWidth="min(64rem, calc(100vw - 2rem))">
+  <z-dialog-header class="sr-only">
+    <z-dialog-title [zTitle]="label()" />
+  </z-dialog-header>
+
+  <div
+    class="tr-lightbox"
+    role="group"
+    [attr.aria-roledescription]="hasMany() ? 'carrusel' : null"
+    [attr.aria-label]="label()"
+    data-testid="lightbox"
+  >
+    @if (current(); as image) {
+      <figure class="tr-lightbox__figure">
+        @if (safeUrl(); as url) {
+          <img
+            class="tr-lightbox__image"
+            [src]="url"
+            [alt]="image.alt"
+            data-testid="lightbox-image"
+          />
+        } @else {
+          <p role="alert" class="text-destructive text-sm" data-testid="lightbox-blocked">
+            Esta imagen no se puede mostrar.
+          </p>
+        }
+        @if (image.caption) {
+          <figcaption class="text-muted-foreground text-sm">{{ image.caption }}</figcaption>
+        }
+      </figure>
+    } @else {
+      <p class="text-muted-foreground text-sm">No hay imágenes.</p>
+    }
+
+    @if (hasMany()) {
+      <div class="tr-lightbox__nav">
+        <button
+          type="button"
+          z-button
+          zType="outline"
+          aria-label="Imagen anterior"
+          data-testid="lightbox-previous"
+          (click)="previous()"
+        >
+          <span aria-hidden="true">‹</span>
+        </button>
+        <p class="text-sm tabular-nums" aria-hidden="true" data-testid="lightbox-counter">
+          {{ position() + 1 }} de {{ count() }}
+        </p>
+        <button
+          type="button"
+          z-button
+          zType="outline"
+          aria-label="Imagen siguiente"
+          data-testid="lightbox-next"
+          (click)="next()"
+        >
+          <span aria-hidden="true">›</span>
+        </button>
+      </div>
+    }
+    <!-- Al cambiar de imagen se anuncia la posición y qué muestra, no solo «2 de 3» (QA). -->
+    <p class="sr-only" aria-live="polite" data-testid="lightbox-announcement">
+      {{ hasMany() && current() ? position() + 1 + ' de ' + count() + ': ' + current()!.alt : '' }}
+    </p>
+  </div>
+</z-dialog>

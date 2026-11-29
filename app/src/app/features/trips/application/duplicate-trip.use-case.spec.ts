@@ -1,5 +1,7 @@
 import { FixedClock } from '@/shared/kernel/testing/fixed-clock';
+import type { FileId } from '@/shared/kernel/domain/ids';
 import { ImmediateTransactionRunner } from '@/shared/kernel/testing/immediate-transaction-runner';
+import { InMemoryFileStorage } from '@/shared/kernel/testing/in-memory-file-storage';
 import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-generator';
 import { InMemoryTripRepository } from '../testing/in-memory-trip-repository';
 import { RecordingTripDependents } from '../testing/trip-doubles';
@@ -10,14 +12,28 @@ const errorCode = (result: { ok: boolean; error?: { code: string } }) =>
   result.ok ? null : result.error?.code;
 
 describe('DuplicateTrip', () => {
-  function setup() {
-    const original = sampleTrip(1);
+  const coverId = '00000000-0000-4000-8000-0000000000c0' as FileId;
+
+  function setup(withCover = false) {
+    const base = sampleTrip(1);
+    const cover = { fileId: coverId, mimeType: 'image/jpeg' as const, sizeBytes: 5 };
+    const original = withCover ? { ...base, definition: { ...base.definition, cover } } : base;
     const trips = new InMemoryTripRepository([original]);
     const dependents = new RecordingTripDependents();
     const tx = new ImmediateTransactionRunner();
     const clock = new FixedClock('2026-11-26T09:00:00.000Z');
-    const duplicate = new DuplicateTrip(trips, dependents, tx, new SequentialIdGenerator(), clock);
-    return { original, trips, dependents, tx, duplicate };
+    const files = new InMemoryFileStorage();
+    if (withCover) {
+      files.files.set(coverId, {
+        fileId: coverId,
+        tripId: original.id,
+        mimeType: 'image/jpeg',
+        blob: new Blob(['jpeg!'], { type: 'image/jpeg' }),
+      });
+    }
+    const ids = new SequentialIdGenerator();
+    const duplicate = new DuplicateTrip(trips, dependents, tx, ids, clock, files);
+    return { original, trips, dependents, tx, duplicate, files };
   }
 
   it('copia el viaje con título «(Copia)», id e integrantes nuevos y versión 1', async () => {
@@ -56,5 +72,33 @@ describe('DuplicateTrip', () => {
     dependents.failOn = null;
     trips.failWrites = true;
     expect(errorCode(await duplicate.execute(original.id))).toBe('TRIP_NOT_PERSISTED');
+  });
+
+  it('copia la portada como binario nuevo de la copia: borrar el original no se la quita (QA TV1-034)', async () => {
+    const { original, duplicate, files } = setup(true);
+    const result = await duplicate.execute(original.id);
+    if (!result.ok) throw new Error(result.error.code);
+    const cover = result.value.definition.cover!;
+    expect(cover.fileId).not.toBe(coverId);
+    expect(cover).toMatchObject({ mimeType: 'image/jpeg', sizeBytes: 5 });
+    expect(files.files.get(cover.fileId)?.tripId).toBe(result.value.id);
+    // Lo que hace el borrado en cascada por tripId al eliminar el original.
+    for (const [id, file] of files.files) if (file.tripId === original.id) files.files.delete(id);
+    expect(await (await files.get(cover.fileId))?.text()).toBe('jpeg!');
+  });
+
+  it('si el binario de la portada ya no está (respaldo sin adjuntos), la copia queda sin portada', async () => {
+    const { original, duplicate, files } = setup(true);
+    files.files.clear();
+    const result = await duplicate.execute(original.id);
+    expect(result.ok && result.value.definition.cover).toBeNull();
+  });
+
+  it('si no cabe la copia de la portada, no se duplica nada (TRIP_NOT_PERSISTED)', async () => {
+    const { original, trips, duplicate, files } = setup(true);
+    files.full = true;
+    const result = await duplicate.execute(original.id);
+    expect(!result.ok && result.error.code).toBe('TRIP_NOT_PERSISTED');
+    expect(await trips.list()).toHaveLength(1);
   });
 });

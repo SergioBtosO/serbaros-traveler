@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
@@ -11,6 +20,8 @@ import {
   lucideTrash2,
 } from '@ng-icons/lucide';
 import { ZardButtonComponent } from '@/shared/components/button';
+import { BlobImageComponent } from '@/shared/ui/lightbox/blob-image.component';
+import { TripCoverSource } from '../application/trip-cover-source';
 import type { TripMetrics } from '../domain/dashboard-summary';
 import { formatTripAmount, membersLabel, tripDateLabel } from './trip-format';
 
@@ -21,10 +32,12 @@ import { formatTripAmount, membersLabel, tripDateLabel } from './trip-format';
  *   persona y grupo; Planificador, Organizar, Agenda y Balance.
  * Editar abre el modal M02 de trips por su URL (`editar-viaje/:id` en el outlet `modal`). Duplicar y
  * eliminar se emiten: la página confirma el borrado (D-21) y llama al store.
+ * La variante `full` lleva la portada (RN-07) de fondo en la cabecera, como el legacy (l. 9224); se
+ * vuelve a leer cuando cambia `updatedAt`, es decir, tras editar el viaje.
  */
 @Component({
   selector: 'tr-trip-card',
-  imports: [RouterLink, NgIcon, ZardButtonComponent],
+  imports: [RouterLink, NgIcon, ZardButtonComponent, BlobImageComponent],
   viewProviders: [
     provideIcons({
       lucidePencil,
@@ -45,6 +58,9 @@ export class TripCardComponent {
   readonly duplicate = output<TripMetrics>();
   readonly remove = output<TripMetrics>();
 
+  private readonly covers = inject(TripCoverSource);
+  protected readonly cover = signal<Blob | null>(null);
+
   protected readonly dates = computed(() =>
     tripDateLabel(this.trip().startDate, this.trip().endDate),
   );
@@ -58,4 +74,24 @@ export class TripCardComponent {
   protected readonly group = computed(() =>
     formatTripAmount(this.trip().groupTotalEurCents, this.trip().currency),
   );
+  private readonly coverKey = computed(() =>
+    this.variant() === 'full' ? `${this.trip().id}@${this.trip().updatedAt}` : null,
+  );
+
+  constructor() {
+    effect((onCleanup) => {
+      const key = this.coverKey();
+      if (key === null) {
+        this.cover.set(null);
+        return;
+      }
+      // Si la lectura termina después de otro cambio de viaje o de destruir la tarjeta, se descarta.
+      let stale = false;
+      onCleanup(() => (stale = true));
+      void this.covers.cover(this.trip().id).then(
+        (blob) => !stale && this.cover.set(blob),
+        () => !stale && this.cover.set(null),
+      );
+    });
+  }
 }

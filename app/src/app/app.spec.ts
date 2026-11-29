@@ -26,10 +26,12 @@ import { provideZard } from '@/shared/core/provider/providezard';
 import { Clock } from '@/shared/kernel/application/clock';
 import { IdGenerator } from '@/shared/kernel/application/id-generator';
 import { LocalStoreStatus } from '@/shared/kernel/application/local-store-status';
+import { FileStorage } from '@/shared/kernel/application/file-storage';
 import { TransactionRunner } from '@/shared/kernel/application/transaction-runner';
 import { TripScopedDataEraser } from '@/shared/kernel/application/trip-scoped-data-eraser';
 import { FixedClock } from '@/shared/kernel/testing/fixed-clock';
 import { ImmediateTransactionRunner } from '@/shared/kernel/testing/immediate-transaction-runner';
+import { InMemoryFileStorage } from '@/shared/kernel/testing/in-memory-file-storage';
 import { RecordingTripScopedDataEraser } from '@/shared/kernel/testing/recording-trip-scoped-data-eraser';
 import { ManualLocalStoreStatus } from '@/shared/kernel/testing/manual-local-store-status';
 import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-generator';
@@ -56,6 +58,7 @@ function withTestShell(appRoutes: Routes, trips: InMemoryTripRepository): Routes
               { provide: BookingItemRepository, useValue: new InMemoryBookingItemRepository() },
               { provide: LegacyBookingPayloadReader, useClass: StubLegacyBookingPayloadReader },
               { provide: TransactionRunner, useClass: ImmediateTransactionRunner },
+              { provide: FileStorage, useClass: InMemoryFileStorage },
               { provide: TripScopedDataEraser, useClass: RecordingTripScopedDataEraser },
             ]),
         }
