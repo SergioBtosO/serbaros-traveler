@@ -36,6 +36,22 @@ import { RecordingTripScopedDataEraser } from '@/shared/kernel/testing/recording
 import { ManualLocalStoreStatus } from '@/shared/kernel/testing/manual-local-store-status';
 import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-generator';
 import { routes } from './app.routes';
+import { FileStorage } from '@/shared/kernel/application/file-storage';
+import { ImageCompressor } from '@/shared/kernel/application/image-compressor';
+import { InMemoryFileStorage } from '@/shared/kernel/testing/in-memory-file-storage';
+import {
+  AgendaEntryRepository,
+  ExperienceRepository,
+} from '@/features/agenda/application/agenda-repositories';
+import { AgendaMigrationLog } from '@/features/agenda/application/agenda-migration-log';
+import { LegacyAgendaPayloadReader } from '@/features/agenda/application/legacy-agenda-payload-reader';
+import {
+  FakeImageCompressor,
+  FakeLegacyAgendaPayloadReader,
+  InMemoryAgendaEntryRepository,
+  InMemoryAgendaMigrationLog,
+  InMemoryExperienceRepository,
+} from '@/features/agenda/testing/agenda-doubles';
 import { SHELL_FEATURE_PROVIDERS, shellRoutes } from './core/shell/shell.routes';
 import type { Routes } from '@angular/router';
 
@@ -60,6 +76,12 @@ function withTestShell(appRoutes: Routes, trips: InMemoryTripRepository): Routes
               { provide: TransactionRunner, useClass: ImmediateTransactionRunner },
               { provide: FileStorage, useClass: InMemoryFileStorage },
               { provide: TripScopedDataEraser, useClass: RecordingTripScopedDataEraser },
+              { provide: AgendaEntryRepository, useClass: InMemoryAgendaEntryRepository },
+              { provide: ExperienceRepository, useClass: InMemoryExperienceRepository },
+              { provide: AgendaMigrationLog, useClass: InMemoryAgendaMigrationLog },
+              { provide: LegacyAgendaPayloadReader, useClass: FakeLegacyAgendaPayloadReader },
+              { provide: FileStorage, useClass: InMemoryFileStorage },
+              { provide: ImageCompressor, useClass: FakeImageCompressor },
             ]),
         }
       : route,
