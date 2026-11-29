@@ -271,3 +271,27 @@ test('portada: el duplicado tiene su propia copia y la conserva al borrar el ori
   ).toBeVisible();
   expect(problems).toEqual([]);
 });
+
+test('CSP: un <img> con una URL blob: dañada falla sin violar connect-src (ADR-016)', async ({
+  page,
+}) => {
+  const problems = await watch(page);
+  await startAs(page, 'Viajera E2E');
+  const outcome = await page.evaluate(
+    () =>
+      new Promise<string>((resolve) => {
+        const bytes = new Uint8Array(64).fill(7);
+        bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+        const url = URL.createObjectURL(new Blob([bytes], { type: 'image/png' }));
+        const img = new Image();
+        img.onload = () => resolve('load');
+        img.onerror = () => resolve('error');
+        img.src = url;
+        document.body.append(img);
+      }),
+  );
+  expect(outcome).toBe('error');
+  // Margen para que llegue un posible aviso de CSP tras el fallo de la imagen.
+  await page.waitForTimeout(500);
+  expect(problems).toEqual([]);
+});
