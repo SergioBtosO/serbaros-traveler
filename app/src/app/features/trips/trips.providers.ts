@@ -1,5 +1,6 @@
 import { type EnvironmentProviders, makeEnvironmentProviders } from '@angular/core';
 import { Clock } from '@/shared/kernel/application/clock';
+import { FileStorage } from '@/shared/kernel/application/file-storage';
 import { IdGenerator } from '@/shared/kernel/application/id-generator';
 import { TransactionRunner } from '@/shared/kernel/application/transaction-runner';
 import { ActivityLog } from '@/shared/kernel/application/activity-log';
@@ -150,8 +151,9 @@ export function provideTripsFeature(): EnvironmentProviders {
         tx: TransactionRunner,
         ids: IdGenerator,
         c: Clock,
-      ) => new DuplicateTrip(r, d, tx, ids, c),
-      deps: [TripRepository, TripDependents, TransactionRunner, IdGenerator, Clock],
+        f: FileStorage,
+      ) => new DuplicateTrip(r, d, tx, ids, c, f),
+      deps: [TripRepository, TripDependents, TransactionRunner, IdGenerator, Clock, FileStorage],
     },
     {
       provide: ImportTrip,

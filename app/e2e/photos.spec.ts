@@ -243,3 +243,31 @@ test('portada: sin cuota avisa (D1c-1), no borra nada y el viaje queda creado un
   await expect(page.locator('article[data-trip-id]')).toHaveCount(1);
   expect(problems).toEqual([]);
 });
+
+test('portada: el duplicado tiene su propia copia y la conserva al borrar el original', async ({
+  page,
+}) => {
+  const problems = await watch(page);
+  await startAs(page, 'Viajera E2E');
+  await openNewTrip(page, 'Escocia');
+  await chooseCover(page, { kind: 'png', width: 1600, height: 1000 });
+  await expect(modal(page).getByRole('img', { name: /Portada del viaje/ })).toBeVisible();
+  await modal(page).getByRole('button', { name: 'Iniciar viaje' }).click();
+  await expect(page).toHaveURL(/\/planificador$/);
+
+  await page.goto('/viajes');
+  await page.getByRole('button', { name: 'Duplicar viaje Escocia' }).click();
+  await expect(page.getByTestId('trips-notice')).toHaveText('Viaje duplicado');
+  expect(await storedFiles(page)).toHaveLength(2);
+
+  await page.getByRole('button', { name: 'Eliminar viaje Escocia', exact: true }).click();
+  await page.getByTestId('confirm-dialog-ok').click();
+  await expect(page.getByTestId('trips-notice')).toHaveText('"Escocia" eliminado');
+  expect(await storedFiles(page)).toHaveLength(1);
+
+  await editTrip(page, 'Escocia (Copia)');
+  await expect(
+    modal(page).getByRole('img', { name: 'Portada del viaje Escocia (Copia)' }),
+  ).toBeVisible();
+  expect(problems).toEqual([]);
+});

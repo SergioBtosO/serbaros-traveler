@@ -76,7 +76,8 @@ export interface SetTripCoverInput {
  *   imagen, como hacía el legacy; así el formulario enseña la vista previa y los errores enseguida.
  * - `execute` guarda en una transacción el binario nuevo, el `FileRef` del viaje y el borrado del
  *   anterior: si algo falla, no queda nada a medias. Nunca se borra nada por falta de cuota (D1c-1).
- * - La portada anterior no se borra si otro viaje la sigue usando (un duplicado comparte el `FileRef`).
+ * - La portada anterior no se borra si otro viaje la sigue usando. `DuplicateTrip` ya copia el binario,
+ *   pero un duplicado hecho antes de TV1-034 o importado podría compartir el `FileRef`.
  */
 export class SetTripCover {
   constructor(
