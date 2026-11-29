@@ -32,8 +32,11 @@ Se comprobó con Playwright contra el build de producción servido con la CSP (`
 - **`script-src 'self'` se mantiene.** El CSS crítico incrustado de Angular (`inlineCritical`) añadía un `<script>` y un `<style>` en línea, así que se desactiva en `angular.json` (ADR-021). El tema se aplica antes del primer pintado con un script **externo**, `theme-boot.js`, que vive en `profile/infrastructure/theme` (DR-13).
 - **`style-src` necesita `'unsafe-inline'`.** Angular (estilos de componentes), `@angular/cdk` (overlay) y Zard inyectan elementos `<style>` y atributos `style` en tiempo de ejecución. Un nonce exigiría un servidor que lo genere en cada petición, lo que no encaja con un hosting estático. Además, los nonces no cubren los atributos `style`.
 - **Riesgo aceptado:** con `'unsafe-inline'` solo en estilos, alguien podría inyectar CSS, pero no ejecutar scripts. La mitigación principal sigue siendo DR-12: no hay HTML de usuario en el DOM.
-- Política resultante: `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`.
+- Política resultante: `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' blob: https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`.
 - La E2E falla si aparece cualquier violación de CSP o un error de consola.
 
 ## Requiere aprobación del PO
 **No**.
+
+## Ajuste en S05 (TV1-034, 29-nov-2026)
+- **`connect-src` añade `blob:`.** Cuando un `<img>` con una URL `blob:` de `FileStorage` no se puede decodificar (adjunto dañado), Chrome hace una petición a esa URL que cuenta como `connect-src` y la CSP la bloqueaba con un error en consola (lo detectó `e2e/photos.spec.ts`). Una URL `blob:` solo puede apuntar a datos creados por el propio origen, así que no abre ningún host externo. El compresor, además, ya no usa `<img>` como alternativa si existe `createImageBitmap`.

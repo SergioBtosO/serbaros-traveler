@@ -23,10 +23,8 @@ import { PlanningDbTables } from './db/planning-tables';
 import { ProfileDbTables } from './db/profile-tables';
 import { TravelerDb } from './db/traveler-db';
 import { TripsDbTables } from './db/trips-tables';
-import {
-  UnavailableFileStorage,
-  UnavailableImageCompressor,
-} from './files/unavailable-file-storage';
+import { CanvasImageCompressor } from './files/canvas-image-compressor';
+import { IndexedDbFileStorage } from './files/indexed-db-file-storage';
 import { InProcessEventPublisher } from './in-process-event-publisher';
 import { SystemClock } from './system-clock';
 
@@ -46,9 +44,9 @@ export function provideSharedInfrastructure(): EnvironmentProviders {
     { provide: FilesDbTables, useExisting: TravelerDb },
     // Una sola instancia en la raíz: los suscriptores de cualquier inyector oyen lo que publica planning.
     { provide: DomainEventPublisher, useClass: InProcessEventPublisher },
-    // Adjuntos (ADR-017): provisionales hasta TV1-034, que pone IndexedDbFileStorage y CanvasImageCompressor.
-    { provide: FileStorage, useClass: UnavailableFileStorage },
-    { provide: ImageCompressor, useClass: UnavailableImageCompressor },
+    // Adjuntos (ADR-017, TV1-034): binarios en la tabla `files`; compresión con canvas en el navegador.
+    { provide: FileStorage, useClass: IndexedDbFileStorage },
+    { provide: ImageCompressor, useClass: CanvasImageCompressor },
     { provide: TransactionRunner, useClass: DexieTransactionRunner },
     { provide: LocalStoreStatus, useClass: DexieLocalStoreStatus },
     { provide: TripScopedDataEraser, useClass: DexieTripScopedDataEraser },

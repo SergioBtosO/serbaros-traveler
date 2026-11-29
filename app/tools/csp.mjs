@@ -12,7 +12,9 @@ export const CSP_DIRECTIVES = {
   'style-src': ["'self'", "'unsafe-inline'"],
   'img-src': ["'self'", 'blob:', 'data:'],
   'font-src': ["'self'"],
-  'connect-src': ["'self'", 'https://nominatim.openstreetmap.org'],
+  // blob: (TV1-034): cuando un <img> con URL blob: de FileStorage no se puede decodificar, Chrome hace
+  // una petición a esa URL que cuenta como connect-src. Solo abre las URLs blob: del propio origen.
+  'connect-src': ["'self'", 'blob:', 'https://nominatim.openstreetmap.org'],
   'worker-src': ["'self'"],
   'manifest-src': ["'self'"],
   'object-src': ["'none'"],
