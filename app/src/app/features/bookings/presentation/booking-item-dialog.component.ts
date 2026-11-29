@@ -214,9 +214,11 @@ export class BookingItemDialogComponent {
       routeStopRef: draft?.routeStopRef ?? null,
       participants: { mode: 'auto' as const, ids: [] },
     };
+    // El automático con los guardados de la partida: si la parada ya no está, caen en «guardados» y
+    // editar solo el título no convierte el reparto en manual (D-45, revisión QA).
     const auto = this.store.participantsOf({
       ...(base as BookingItem),
-      participants: { mode: 'auto', ids: [] },
+      participants: { mode: 'auto', ids: base.participants.ids },
     });
     const same =
       auto.length === f.participants.length &&

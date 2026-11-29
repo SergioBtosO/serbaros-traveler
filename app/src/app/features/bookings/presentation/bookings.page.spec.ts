@@ -12,7 +12,15 @@ import {
   UpdateChecklist,
 } from '../application/booking.use-cases';
 import { GetBookingsOverviewQuery } from '../application/bookings.queries';
-import { TRIP, bookingsHarness } from '../testing/booking-fixtures';
+import {
+  ANA,
+  BEA,
+  STOP_A,
+  TRIP,
+  bookingsHarness,
+  samplePlan,
+  sampleTrip,
+} from '../testing/booking-fixtures';
 import { BookingsPage } from './bookings.page';
 
 async function setup() {
@@ -149,5 +157,30 @@ describe('BookingsPage (P15–P20)', () => {
       cost: { amountMinor: 2550, currency: 'EUR' },
     });
     expect(el.querySelector('[data-tab="activities"]')?.getAttribute('aria-selected')).toBe('true');
+  });
+  it('D-45: editar solo el título de una generada cuya parada ya no está no fija el reparto', async () => {
+    const { h, el, button, click, settle } = await setup();
+    await click(button('Aprobar y empezar a reservar'));
+    await click(document.querySelector<HTMLButtonElement>('[data-testid="confirm-dialog-ok"]')!);
+    // La ruta de agenda pierde la parada B: el reparto cae en los guardados.
+    h.routes.plan = samplePlan([{}]);
+    h.trips.trip = sampleTrip(undefined, [[STOP_A, [ANA, BEA]]]);
+    await click(button('Sincronizar ruta'));
+    await click(el.querySelector<HTMLButtonElement>('[data-tab="lodging"]')!);
+    await click(
+      el.querySelector<HTMLButtonElement>(
+        '[aria-label="Editar Alojamiento en Ciudad B (2 noches)"]',
+      )!,
+    );
+    const title = document.querySelector<HTMLInputElement>('#booking-title')!;
+    title.value = 'Hotel B';
+    title.dispatchEvent(new Event('input'));
+    await settle();
+    await click(button('Guardar reserva'));
+    const saved = (await h.items.listByTrip(TRIP)).find((i) => i.title === 'Hotel B');
+    expect(saved).toMatchObject({
+      manuallyEdited: false,
+      participants: { mode: 'auto', ids: [ANA, BEA] },
+    });
   });
 });
