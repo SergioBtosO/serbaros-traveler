@@ -8,6 +8,7 @@ import { DexieTripDataGateway } from '@/features/data-portability/infrastructure
 import { JsonLegacyFormatReader } from '@/features/data-portability/infrastructure/legacy-format/json-legacy-format-reader';
 import { FIXTURES, NOW } from '@/features/data-portability/testing/legacy-fixtures';
 import { provideAgendaFeature } from '@/features/agenda/agenda.providers';
+import { providePendingTripPayloads } from '@/features/data-portability/pending-payload.providers';
 import { provideBookingsFeature } from '@/features/bookings/bookings.providers';
 import { providePlanningFeature } from '@/features/planning/planning.providers';
 import { provideProfileFeature } from '@/features/profile/profile.providers';
@@ -36,6 +37,7 @@ function setup() {
       provideTripsFeature(),
       providePlanningFeature(),
       provideBookingsFeature(),
+      providePendingTripPayloads(),
       provideAgendaFeature(),
       DexieTripDataGateway,
     ],
