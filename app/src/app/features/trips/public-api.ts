@@ -10,6 +10,8 @@
  * - planning: GetTripQuery, headcountOf (meta y total del grupo, TV1-030), confirmedMembers y
  *   registeredMembers (Resumen, P08), GetTripActivityQuery y ClearTripActivity (bitácora, RN-10), AddOrigin, UpdateOrigin, RemoveOrigin y SetResidents (orígenes del
  *   Planificador, TV1-029).
+ * - bookings (S05): GetTripPresenceQuery, integrantes sin PII y presencia por parada de la ruta de
+ *   agenda (generar partidas y repartir, RN-42, D-18). bookings la compone con GetTripQuery.
  */
 export type { Trip } from './domain/trip';
 export type { Member } from './domain/member';
@@ -33,6 +35,12 @@ export { DeleteTrip } from './application/delete-trip.use-case';
 export { COPY_SUFFIX, DuplicateTrip } from './application/duplicate-trip.use-case';
 export { GetTripQuery } from './application/get-trip.query';
 export { GetTripCoverQuery } from './application/set-trip-cover.use-case';
+export {
+  GetTripPresenceQuery,
+  type PresenceMember,
+  type TripPresence,
+  type TripSource,
+} from './application/trip-presence.query';
 export {
   ClearTripActivity,
   GetTripActivityQuery,

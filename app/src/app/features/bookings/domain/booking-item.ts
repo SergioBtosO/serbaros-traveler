@@ -1,0 +1,205 @@
+import { dateRange } from '@/shared/kernel/domain/date-range';
+import { domainError, type DomainError } from '@/shared/kernel/domain/domain-error';
+import { newMetadata, type EntityMetadata } from '@/shared/kernel/domain/entity-metadata';
+import type {
+  BookingItemId,
+  LegacyId,
+  MemberId,
+  RouteId,
+  StopId,
+  TripId,
+} from '@/shared/kernel/domain/ids';
+import { moneyEquals, type Money } from '@/shared/kernel/domain/money';
+import { err, ok, type Result } from '@/shared/kernel/domain/result';
+import { cleanText } from '@/shared/kernel/domain/text';
+import type { Instant, LocalDate } from '@/shared/kernel/domain/time';
+import type { BookingCategory, BookingSourceKey, BookingStatus } from './booking-vocabulary';
+import { parseSafeUrl, type SafeUrl } from './safe-url';
+
+export const BOOKING_TITLE_MAX = 120;
+export const BOOKING_TEXT_MAX = 2000;
+
+/** Quién pagó: un integrante, el fondo común (legacy `__fund__`) o nadie todavía (legacy `""`). */
+export type BookingPayer =
+  | { readonly kind: 'member'; readonly memberId: MemberId }
+  | { readonly kind: 'fund' }
+  | { readonly kind: 'none' };
+
+export const NO_PAYER: BookingPayer = { kind: 'none' };
+
+/**
+ * Entre quiénes se reparte. `auto`: lo decide `ParticipantResolver` (presencia en la ruta); `ids` son
+ * los guardados, el respaldo si la parada ya no está. `manual`: los elige el usuario.
+ */
+export interface BookingParticipants {
+  readonly mode: 'auto' | 'manual';
+  readonly ids: readonly MemberId[];
+}
+
+/** De dónde sale una partida generada desde la ruta (RN-39). Las manuales e importadas no llevan. */
+export interface BookingSource {
+  readonly kind: 'lodging' | 'leg';
+  readonly routeId: RouteId;
+  readonly stopRef: StopId;
+  /** Parada de salida del tramo (solo `leg`). */
+  readonly fromStopRef?: StopId;
+}
+
+/** Partida de reserva y gasto a la vez (raíz simple, C3, domain-model §4.3). */
+export interface BookingItem {
+  readonly id: BookingItemId;
+  readonly tripId: TripId;
+  readonly category: BookingCategory;
+  readonly title: string;
+  readonly status: BookingStatus;
+  readonly cost: Money;
+  readonly payer: BookingPayer;
+  readonly participants: BookingParticipants;
+  readonly startDate: LocalDate | null;
+  readonly endDate: LocalDate | null;
+  readonly location: string;
+  /** Localizador: dato sensible (ADR-007). */
+  readonly code: string;
+  readonly url: SafeUrl | null;
+  readonly notes: string;
+  /** Clave de generación (RN-40). También la llevan las altas pre-rellenadas desde «Por destino». */
+  readonly sourceKey: BookingSourceKey | null;
+  readonly source: BookingSource | null;
+  readonly routeStopRef: StopId | null;
+  /** **D-45**: el usuario cambió coste o reparto de una partida generada; ya no se recalcula. */
+  readonly manuallyEdited: boolean;
+  readonly legacyId?: LegacyId;
+  readonly meta: EntityMetadata;
+}
+
+/** Lo que llega del formulario (alta o edición). */
+export interface BookingItemInput {
+  readonly category: BookingCategory;
+  readonly title: string;
+  readonly status: BookingStatus;
+  readonly cost: Money;
+  readonly payer: BookingPayer;
+  readonly participants: BookingParticipants;
+  readonly startDate: LocalDate | null;
+  readonly endDate: LocalDate | null;
+  readonly location: string;
+  readonly code: string;
+  readonly url: string;
+  readonly notes: string;
+  /** Solo en altas pre-rellenadas desde «Por destino» (legacy `lodging_<id>`, `activity_<id>`…). */
+  readonly sourceKey?: BookingSourceKey | null;
+  readonly routeStopRef?: StopId | null;
+}
+
+/** Estado por defecto de las altas manuales (RN-43). */
+export const MANUAL_DEFAULT_STATUS: BookingStatus = 'reserved';
+
+interface ValidFields {
+  readonly title: string;
+  readonly url: SafeUrl | null;
+  readonly location: string;
+  readonly code: string;
+  readonly notes: string;
+}
+
+function validate(input: BookingItemInput): Result<ValidFields, DomainError> {
+  const title = cleanText(input.title);
+  if (!title) return err(domainError('BOOKING_TITLE_REQUIRED', 'El nombre es obligatorio'));
+  if (title.length > BOOKING_TITLE_MAX) {
+    return err(domainError('BOOKING_TITLE_TOO_LONG', `Máximo ${BOOKING_TITLE_MAX} caracteres`));
+  }
+  if (input.cost.amountMinor < 0) {
+    return err(domainError('BOOKING_COST_NEGATIVE', 'El coste no puede ser negativo'));
+  }
+  const dates = dateRange(input.startDate, input.endDate);
+  if (!dates.ok) return dates;
+  const url = parseSafeUrl(input.url);
+  if (!url.ok) return url;
+  const notes = input.notes.trim();
+  const location = cleanText(input.location);
+  const code = cleanText(input.code);
+  if ([notes, location, code].some((t) => t.length > BOOKING_TEXT_MAX)) {
+    return err(domainError('BOOKING_TEXT_TOO_LONG', `Máximo ${BOOKING_TEXT_MAX} caracteres`));
+  }
+  return ok({ title, url: url.value, location, code, notes });
+}
+
+/** Alta manual (RN-43: el formulario parte de «reservado»). Nunca se recalcula (D-45). */
+export function createBookingItem(
+  id: BookingItemId,
+  tripId: TripId,
+  input: BookingItemInput,
+  at: Instant,
+): Result<BookingItem, DomainError> {
+  const valid = validate(input);
+  if (!valid.ok) return valid;
+  return ok({
+    id,
+    tripId,
+    category: input.category,
+    status: input.status,
+    cost: input.cost,
+    payer: input.payer,
+    participants: { mode: input.participants.mode, ids: [...input.participants.ids] },
+    startDate: input.startDate,
+    endDate: input.endDate,
+    ...valid.value,
+    sourceKey: input.sourceKey ?? null,
+    source: null,
+    routeStopRef: input.routeStopRef ?? null,
+    manuallyEdited: false,
+    meta: newMetadata(at),
+  });
+}
+
+const sameIds = (a: readonly MemberId[], b: readonly MemberId[]): boolean =>
+  a.length === b.length && [...a].sort().join() === [...b].sort().join();
+
+/**
+ * Edición (legacy `{...old, ...payload}`). Conserva origen, clave y parada. **D-45**: si la partida es
+ * generada y cambian el coste o el reparto, queda marcada como editada a mano.
+ */
+export function updateBookingItem(
+  item: BookingItem,
+  input: BookingItemInput,
+): Result<BookingItem, DomainError> {
+  const valid = validate(input);
+  if (!valid.ok) return valid;
+  const participantsChanged =
+    item.participants.mode !== input.participants.mode ||
+    sameIds(item.participants.ids, input.participants.ids) === false;
+  const touched = !moneyEquals(item.cost, input.cost) || participantsChanged;
+  return ok({
+    ...item,
+    category: input.category,
+    status: input.status,
+    cost: input.cost,
+    payer: input.payer,
+    participants: { mode: input.participants.mode, ids: [...input.participants.ids] },
+    startDate: input.startDate,
+    endDate: input.endDate,
+    ...valid.value,
+    manuallyEdited: item.manuallyEdited || (item.source !== null && touched),
+  });
+}
+
+const NEXT_STATUS: Readonly<Record<BookingStatus, BookingStatus>> = {
+  pending: 'reserved',
+  reserved: 'paid',
+  paid: 'pending',
+};
+
+/** Ciclo de la pastilla de estado (legacy l. 9889): pendiente → reservado → pagado → pendiente. */
+export const cycleBookingStatus = (item: BookingItem): BookingItem => ({
+  ...item,
+  status: NEXT_STATUS[item.status],
+});
+
+/** **D-45**: solo las generadas que siguen pendientes y sin edición manual se recalculan. */
+export const isRecalculable = (item: BookingItem): boolean =>
+  item.source !== null && item.status === 'pending' && !item.manuallyEdited;
+
+/** ¿Es el integrante pagador o participante (D-16)? */
+export const referencesMember = (item: BookingItem, memberId: MemberId): boolean =>
+  (item.payer.kind === 'member' && item.payer.memberId === memberId) ||
+  item.participants.ids.includes(memberId);

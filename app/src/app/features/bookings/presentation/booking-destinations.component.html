@@ -1,0 +1,142 @@
+<section aria-labelledby="destinations-title" class="flex flex-col gap-3">
+  <div class="flex flex-wrap items-start justify-between gap-2">
+    <div>
+      <h3 id="destinations-title" class="text-base font-bold">Reservas por destino y transporte</h3>
+      <p class="text-muted-foreground text-sm">
+        Pulsa un destino o un tramo de transporte para ver el detalle de sus reservas.
+      </p>
+    </div>
+    <div class="flex gap-1">
+      <button z-button type="button" zType="outline" zSize="sm" (click)="expandAll()">
+        Expandir todo
+      </button>
+      <button z-button type="button" zType="outline" zSize="sm" (click)="collapseAll()">
+        Contraer
+      </button>
+    </div>
+  </div>
+
+  @if (!store.destinations().length) {
+    <p class="text-muted-foreground rounded-xl border border-dashed p-6 text-center text-sm">
+      No hay destinos en la ruta todavía. Añade paradas en el Planificador para ver tus reservas
+      organizadas por destino y transporte.
+    </p>
+  }
+
+  <ol class="flex flex-col gap-2" data-testid="destinations">
+    @for (group of store.destinations(); track group.stop.id) {
+      @if (group.leg; as leg) {
+        @let legKeyId = 'leg:' + group.stop.id;
+        @let legOpen = open().has(legKeyId);
+        <li class="ms-4 rounded-lg border border-dashed" data-testid="destination-leg">
+          <button
+            type="button"
+            class="hover:bg-muted flex w-full flex-wrap items-center justify-between gap-2 p-2 text-start text-sm"
+            [attr.aria-expanded]="legOpen"
+            (click)="toggle(legKeyId)"
+          >
+            <span class="flex items-center gap-2 font-medium">
+              <ng-icon name="lucideTrainFront" aria-hidden="true" /> {{ legTitle(group) }}
+            </span>
+            <span class="flex items-center gap-2 text-xs">
+              <span class="text-muted-foreground"
+                >{{ real(leg.items) }} · Est. {{ estimate(group.stop.legPerPerson) }}</span
+              >
+              <span
+                class="rounded-full border px-2 py-0.5 font-bold"
+                [class.border-emerald-500]="allDone(leg.items)"
+                [class.border-amber-500]="leg.items.length && !allDone(leg.items)"
+                >{{ pill(leg.items, 'Sin reserva') }}</span
+              >
+            </span>
+          </button>
+          @if (legOpen) {
+            <div class="flex flex-col gap-2 border-t p-2">
+              @for (item of leg.items; track item.id) {
+                <tr-booking-item-card
+                  [item]="item"
+                  (edit)="edit.emit($event)"
+                  (remove)="remove.emit($event)"
+                />
+              } @empty {
+                <p class="text-muted-foreground text-xs">Sin reservas registradas aquí todavía.</p>
+              }
+              <div>
+                <button z-button type="button" zType="ghost" zSize="sm" (click)="addLeg(group)">
+                  <ng-icon name="lucidePlus" aria-hidden="true" /> Añadir transporte
+                </button>
+              </div>
+            </div>
+          }
+        </li>
+      }
+
+      @let stopKey = 'stop:' + group.stop.id;
+      @let stopOpen = open().has(stopKey);
+      <li
+        class="rounded-lg border"
+        data-testid="destination-stop"
+        [attr.data-stop-id]="group.stop.id"
+      >
+        <button
+          type="button"
+          class="hover:bg-muted flex w-full flex-wrap items-center justify-between gap-2 p-2 text-start text-sm"
+          [attr.aria-expanded]="stopOpen"
+          (click)="toggle(stopKey)"
+        >
+          <span class="flex flex-col">
+            <span class="font-semibold">{{ group.stop.name }}</span>
+            <span class="text-muted-foreground text-xs"
+              >{{ group.stop.nights }} noches • {{ group.items.length }}
+              {{ group.items.length === 1 ? 'reserva vinculada' : 'reservas vinculadas' }}</span
+            >
+          </span>
+          <span class="flex items-center gap-2 text-xs">
+            <span class="text-muted-foreground"
+              >{{ real(group.items) }} · Est. {{ stopEstimate(group.stop) }}</span
+            >
+            <span
+              class="rounded-full border px-2 py-0.5 font-bold"
+              [class.border-emerald-500]="allDone(group.items)"
+              [class.border-amber-500]="group.items.length && !allDone(group.items)"
+              >{{ pill(group.items, group.stop.nights ? 'Sin reservas' : 'Solo paso') }}</span
+            >
+          </span>
+        </button>
+        @if (stopOpen) {
+          <div class="flex flex-col gap-2 border-t p-2">
+            @for (item of group.items; track item.id) {
+              <tr-booking-item-card
+                [item]="item"
+                (edit)="edit.emit($event)"
+                (remove)="remove.emit($event)"
+              />
+            } @empty {
+              <p class="text-muted-foreground text-xs">Sin reservas registradas aquí todavía.</p>
+            }
+            <div class="flex flex-wrap gap-1">
+              <button
+                z-button
+                type="button"
+                zType="ghost"
+                zSize="sm"
+                (click)="addLodging(group.stop)"
+              >
+                <ng-icon name="lucideBed" aria-hidden="true" /> Alojamiento
+              </button>
+              <button
+                z-button
+                type="button"
+                zType="ghost"
+                zSize="sm"
+                (click)="addActivity(group.stop)"
+              >
+                <ng-icon name="lucideTicket" aria-hidden="true" /> Actividad
+              </button>
+            </div>
+          </div>
+        }
+      </li>
+    }
+  </ol>
+</section>

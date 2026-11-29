@@ -98,7 +98,7 @@
             zType="outline"
             zSize="sm"
             class="min-h-9 md:min-h-7"
-            (click)="store.useForAgenda()"
+            (click)="useForAgenda()"
           >
             <ng-icon name="lucideCalendarCheck" aria-hidden="true" /> Usar para la agenda
           </button>
@@ -110,7 +110,7 @@
             zType="ghost"
             zSize="sm"
             class="text-destructive min-h-9 md:min-h-7"
-            (click)="confirmDelete.set(true)"
+            (click)="askDelete()"
           >
             <ng-icon name="lucideTrash2" aria-hidden="true" /> Eliminar ruta
           </button>
@@ -122,6 +122,14 @@
         [description]="deleteText()"
         confirmLabel="Eliminar ruta"
         (confirmed)="store.deleteEditingRoute()"
+      />
+      <tr-confirm-dialog
+        [(visible)]="confirmAgenda"
+        [title]="'¿Usar «' + route.name + '» para la agenda?'"
+        [description]="agendaText"
+        confirmLabel="Cambiar ruta de agenda"
+        [destructive]="false"
+        (confirmed)="store.useForAgenda()"
       />
     }
   }

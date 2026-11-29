@@ -22,6 +22,13 @@ export class RouteBarComponent {
   protected readonly store = inject(PlannerStore);
   protected readonly nameMax = ROUTE_NAME_MAX;
   protected readonly confirmDelete = signal(false);
+  /** D-43: confirmación al cambiar la ruta de agenda cuando ya hay trabajo. */
+  protected readonly confirmAgenda = signal(false);
+  /** D-43: al borrar la ruta de agenda con trabajo, el texto avisa de que hay que volver a aprobarla. */
+  protected readonly deleteHasWork = signal(false);
+  protected readonly agendaText =
+    'Reservas, Agenda y Balance pasarán a usar esta ruta y tendrás que volver a aprobarla en Reservas. ' +
+    'Las reservas y actividades que ya creaste se conservan: revísalas.';
   protected readonly km = new Intl.NumberFormat('es-ES');
 
   /** Texto de la confirmación (legacy `deleteActiveRoute`, l. 13422). */
@@ -30,8 +37,24 @@ export class RouteBarComponent {
     if (!route) return '';
     if (!route.agenda) return `Se borrarán sus ${route.stops} paradas. Las demás rutas no cambian.`;
     const next = this.store.routes().find((r) => r.id !== route.id);
-    return `Es la ruta usada en Reservas, Agenda y Balance. Si la eliminas, pasará a usarse «${next?.name ?? ''}».`;
+    const base = `Es la ruta usada en Reservas, Agenda y Balance. Si la eliminas, pasará a usarse «${next?.name ?? ''}».`;
+    return this.deleteHasWork()
+      ? `${base} Tendrás que volver a aprobarla en Reservas; las reservas y actividades se conservan.`
+      : base;
   });
+
+  /** «Usar para la agenda»: si ya hay trabajo, confirma antes (D-43); si no, cambia directamente. */
+  protected async useForAgenda(): Promise<void> {
+    if (await this.store.agendaHasWork()) this.confirmAgenda.set(true);
+    else await this.store.useForAgenda();
+  }
+
+  /** Borrar siempre confirma (D-21); en la ruta de agenda con trabajo, el texto lo dice (D-43). */
+  protected async askDelete(): Promise<void> {
+    const route = this.store.editingRouteCard();
+    this.deleteHasWork.set(!!route?.agenda && (await this.store.agendaHasWork()));
+    this.confirmDelete.set(true);
+  }
 
   protected summary(route: RouteCard): string {
     return `${route.stops} ${route.stops === 1 ? 'parada' : 'paradas'} · ${route.nights} ${

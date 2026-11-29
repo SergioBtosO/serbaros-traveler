@@ -1,3 +1,4 @@
+import { HasAgendaRouteWorkQuery } from '../application/agenda-route-work';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { domainError, type DomainError } from '@/shared/kernel/domain/domain-error';
 import type { MemberId, OriginId, RouteId, TripId } from '@/shared/kernel/domain/ids';
@@ -104,6 +105,7 @@ export class PlannerStore {
   private readonly selectEditingRoute = inject(SelectEditingRoute);
   private readonly setAgendaRoute = inject(SetAgendaRoute);
   private readonly deleteRouteCommand = inject(DeleteRoute);
+  private readonly agendaRouteWork = inject(HasAgendaRouteWorkQuery);
   private readonly updateRouteStyleCommand = inject(UpdateRouteStyle);
   private readonly tripOrigins = inject(TripOrigins);
   private readonly convertStopToOrigin = inject(ConvertStopToOrigin);
@@ -510,6 +512,15 @@ export class PlannerStore {
       (tripId) => this.renameRouteCommand.execute({ tripId, routeId: route.id, name }),
       () => `Ruta renombrada: «${this.editingRouteCard()?.name ?? ''}»`,
     );
+  }
+
+  /**
+   * ¿Hay trabajo ligado a la ruta de agenda (puerta aprobada, reservas o agenda)? La pantalla lo usa
+   * para confirmar antes de cambiarla o borrarla (D-43, D-21). Si no se puede leer, `true`.
+   */
+  async agendaHasWork(): Promise<boolean> {
+    const tripId = this.tripId;
+    return tripId ? this.agendaRouteWork.execute(tripId) : false;
   }
 
   /** La ruta en edición pasa a ser la de Reservas, Agenda y Balance (RN-24). */

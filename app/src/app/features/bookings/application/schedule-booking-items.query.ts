@@ -16,11 +16,17 @@ export interface ScheduleBookingItem {
   readonly routeStopRef: StopId | null;
   readonly startDate: LocalDate | null;
   readonly endDate: LocalDate | null;
+  /**
+   * Id legacy (`bki_…`) si la partida viene del payload legacy: Agenda traduce con él sus claves
+   * `bk_<id legacy>` a `booking:<id>` (B1). `null` en las partidas creadas en V1.
+   */
+  readonly legacyId: string | null;
 }
 
 /**
  * Consulta ListScheduleBookingItemsQuery: las partidas de un viaje para la agenda. Contrato fijado en
- * el arranque de S05; hasta la fase 2 lo implementa `NullListScheduleBookingItemsQuery` (`[]`).
+ * el arranque de S05; lo implementa `WorkspaceScheduleBookingItemsQuery` (incluye las del payload
+ * legacy aún sin consumir, con el mismo id que tendrán al consumirlo).
  */
 export abstract class ListScheduleBookingItemsQuery {
   abstract execute(tripId: TripId): Promise<readonly ScheduleBookingItem[]>;

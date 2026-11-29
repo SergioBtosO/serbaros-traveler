@@ -10,7 +10,7 @@ export interface AgendaRouteChange {
  * Manejador de `AgendaRouteChanged` (RN-24, RN-25, **D-43**): pone `routeApproved = false` y conserva
  * `approved`, el checklist y las partidas. Corre dentro de la transacción de SetAgendaRoute o
  * DeleteRoute (ADR-020): si lanza, planning tampoco guarda. Contrato fijado en el arranque de S05;
- * hasta que la fase 2 tenga `BookingGateRepository` lo implementa `NullInvalidateRouteApproval`.
+ * lo implementa `WorkspaceInvalidateRouteApproval` (`bookings.queries.ts`).
  */
 export abstract class InvalidateRouteApproval {
   abstract execute(change: AgendaRouteChange): Promise<void>;

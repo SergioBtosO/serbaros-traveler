@@ -3,6 +3,16 @@ import { DomainEventPublisher } from '@/shared/kernel/application/domain-event-p
 import { RecordingEventPublisher } from '@/shared/kernel/testing/recording-event-publisher';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import {
+  BookingGateRepository,
+  BookingItemRepository,
+} from '@/features/bookings/application/booking-ports';
+import { LegacyBookingPayloadReader } from '@/features/bookings/application/legacy-booking-payload-reader';
+import {
+  InMemoryBookingGateRepository,
+  InMemoryBookingItemRepository,
+  StubLegacyBookingPayloadReader,
+} from '@/features/bookings/testing/in-memory-bookings';
 import { TripPlanRepository } from '@/features/planning/application/trip-plan-repository';
 import { InMemoryTripPlanRepository } from '@/features/planning/testing/in-memory-trip-plan-repository';
 import { TravelerProfileRepository } from '@/features/profile/application/traveler-profile-repository';
@@ -43,6 +53,10 @@ function withTestShell(appRoutes: Routes, trips: InMemoryTripRepository): Routes
               ...SHELL_FEATURE_PROVIDERS,
               { provide: TripRepository, useValue: trips },
               { provide: TripPlanRepository, useValue: new InMemoryTripPlanRepository() },
+              // Reservas (S05): partidas y puerta en memoria, sin payload legacy pendiente.
+              { provide: BookingGateRepository, useValue: new InMemoryBookingGateRepository() },
+              { provide: BookingItemRepository, useValue: new InMemoryBookingItemRepository() },
+              { provide: LegacyBookingPayloadReader, useClass: StubLegacyBookingPayloadReader },
               { provide: TransactionRunner, useClass: ImmediateTransactionRunner },
               { provide: FileStorage, useClass: InMemoryFileStorage },
               { provide: TripScopedDataEraser, useClass: RecordingTripScopedDataEraser },

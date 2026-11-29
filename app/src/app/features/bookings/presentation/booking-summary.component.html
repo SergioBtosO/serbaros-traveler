@@ -1,0 +1,131 @@
+@let stats = store.stats();
+<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="booking-kpis">
+  <article class="bg-card flex flex-col gap-1 rounded-xl border p-3">
+    <h3 class="text-muted-foreground text-xs font-semibold">Avance de Reservas</h3>
+    <p class="text-2xl font-bold" data-testid="kpi-progress">{{ stats.progressPct }}%</p>
+    <p class="text-muted-foreground text-xs">{{ stats.done }} / {{ stats.total }}</p>
+    <div
+      class="bg-muted h-1.5 overflow-hidden rounded-full"
+      role="progressbar"
+      aria-label="Avance de Reservas"
+      [attr.aria-valuenow]="stats.progressPct"
+      aria-valuemin="0"
+      aria-valuemax="100"
+    >
+      <div class="h-full bg-emerald-500" [style.width.%]="stats.progressPct"></div>
+    </div>
+  </article>
+  <article class="bg-card flex flex-col gap-1 rounded-xl border p-3">
+    <h3 class="text-muted-foreground text-xs font-semibold">Costo real reservado</h3>
+    <p class="text-2xl font-bold" data-testid="kpi-real">{{ money(stats.real) }}</p>
+    <p class="text-muted-foreground text-xs" data-testid="kpi-real-per-person">
+      ~{{ money(stats.realPerPerson) }} / persona
+    </p>
+    <p class="text-muted-foreground text-xs" data-testid="kpi-forecast">
+      Previsto (pendiente o sin pagador): {{ money(stats.forecast) }}
+    </p>
+  </article>
+  <article class="bg-card flex flex-col gap-1 rounded-xl border p-3">
+    <h3 class="text-muted-foreground text-xs font-semibold">Presupuesto estimado</h3>
+    <p class="text-2xl font-bold">{{ money(estimateGroup()) }}</p>
+    @if (diff().amountMinor >= 0) {
+      <p class="text-xs text-emerald-700 dark:text-emerald-300">
+        Ahorro vs estimado: {{ money(diff()) }}
+      </p>
+    } @else {
+      <p class="text-xs text-rose-700 dark:text-rose-300">
+        Excede estimado: {{ money(abs(diff())) }}
+      </p>
+    }
+  </article>
+  <article class="bg-card flex flex-col gap-1 rounded-xl border p-3">
+    <h3 class="text-muted-foreground text-xs font-semibold">Pagado vs pendiente</h3>
+    <p class="text-2xl font-bold" data-testid="kpi-paid">{{ money(stats.paid) }}</p>
+    <p class="text-muted-foreground text-xs">
+      {{ stats.pending }} {{ stats.pending === 1 ? 'reserva pendiente' : 'reservas pendientes' }}
+    </p>
+  </article>
+</div>
+
+<div class="grid gap-4 lg:grid-cols-2">
+  <section aria-labelledby="areas-title" class="bg-card flex flex-col gap-2 rounded-xl border p-3">
+    <h3 id="areas-title" class="text-sm font-semibold">Estado de organización por área</h3>
+    @for (area of stats.areas; track area.area) {
+      <button
+        type="button"
+        class="hover:bg-muted focus-visible:ring-ring/50 flex flex-col gap-1 rounded-lg p-2 text-start outline-none focus-visible:ring-3"
+        [attr.data-area]="area.area"
+        (click)="openArea.emit(area.area)"
+      >
+        <span class="flex justify-between gap-2 text-sm">
+          <span class="font-medium">{{ copy[area.area].row }}</span>
+          <span class="text-muted-foreground text-xs"
+            >{{ area.done }}/{{ area.total }} • {{ money(area.cost) }}</span
+          >
+        </span>
+        <span class="bg-muted h-1.5 overflow-hidden rounded-full" aria-hidden="true">
+          <span class="block h-full bg-emerald-500" [style.width.%]="area.pct"></span>
+        </span>
+      </button>
+    }
+  </section>
+
+  <section
+    aria-labelledby="checklist-title"
+    class="bg-card flex flex-col gap-2 rounded-xl border p-3"
+  >
+    <h3 id="checklist-title" class="flex justify-between text-sm font-semibold">
+      Checklist del viaje
+      <span class="text-muted-foreground text-xs font-normal" data-testid="checklist-count"
+        >{{ checklistDone() }} / {{ store.gate()?.checklist?.length ?? 0 }}</span
+      >
+    </h3>
+    <ul class="flex flex-col gap-1" data-testid="checklist">
+      @for (task of store.gate()?.checklist ?? []; track task.id) {
+        <li class="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            class="size-4"
+            [id]="'task-' + task.id"
+            [checked]="task.done"
+            (change)="store.updateChecklist({ kind: 'toggle', taskId: task.id })"
+          />
+          <label
+            class="flex-1"
+            [for]="'task-' + task.id"
+            [class.line-through]="task.done"
+            [class.text-muted-foreground]="task.done"
+            >{{ task.text }}</label
+          >
+          <button
+            z-button
+            type="button"
+            zType="ghost"
+            zSize="sm"
+            [attr.aria-label]="'Quitar tarea: ' + task.text"
+            (click)="store.updateChecklist({ kind: 'remove', taskId: task.id })"
+          >
+            <ng-icon name="lucideX" aria-hidden="true" />
+          </button>
+        </li>
+      }
+    </ul>
+    <form class="flex gap-2" (submit)="$event.preventDefault(); addTask()">
+      <label for="new-task" class="sr-only">Nueva tarea</label>
+      <input
+        z-input
+        id="new-task"
+        type="text"
+        autocomplete="off"
+        maxlength="120"
+        class="min-w-0 flex-1"
+        placeholder="Añadir tarea (ej. Seguro médico, eSIM, pasaportes)..."
+        [value]="newTask()"
+        (input)="newTask.set($any($event.target).value)"
+      />
+      <button z-button type="submit" zType="outline" aria-label="Añadir tarea">
+        <ng-icon name="lucidePlus" aria-hidden="true" />
+      </button>
+    </form>
+  </section>
+</div>
