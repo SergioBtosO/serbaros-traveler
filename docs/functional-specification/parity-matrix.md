@@ -59,7 +59,7 @@
 | `M07` | Nuevo / editar grupo | `trips` | S03 | Paridad | Hecho (S04, TV1-029 PR 3: nuevo y editar grupo personalizado en «Grupos», con tipos y fusión de grupos con las mismas personas (RN-19)) |
 | `M08` | Origen | `trips` / `planning` | S03/S04 | Paridad + `StopId` (`C11`) | Hecho (S04, TV1-029 PR 2: ventana «Origen» desde «Mapa y rutas», con dónde se une y deja la ruta (paradas de la ruta de agenda, C11), cómo llega y regresa y quién vive allí) |
 | `M09` | Nueva actividad del día | `agenda` | S05 | Paridad | Hecho (S05, TV1-033): `AddAgendaEntry`/`UpdateAgendaEntry`, 10:00 por defecto |
-| `M10` | Calificar y reseñar | `agenda` | S05 | Paridad + foto en `FileStorage` (`ADR-017`) | Hecho (S05, TV1-033): `UpdateExperience` y `SetExperiencePhoto` (perfil `photo`, ≤ 15 MB). Las fotos se guardan de verdad cuando se fusione TV1-034 (hasta entonces `UnavailableFileStorage` da un error visible) |
+| `M10` | Calificar y reseñar | `agenda` | S05 | Paridad + foto en `FileStorage` (`ADR-017`) | Hecho (S05, TV1-033): `UpdateExperience` y `SetExperiencePhoto` (perfil `photo`, ≤ 15 MB). Las fotos se guardan en el `FileStorage` real de TV1-034 (`IndexedDbFileStorage`, compresión `CanvasImageCompressor`) |
 | `M11` | Lightbox de foto | `agenda` | S05 | Paridad (dialog + `blob:` `ADR-016/017`); punto de integración con `shared/ui/lightbox` | Hecho provisional (S05, TV1-033): `PhotoViewerComponent` con `z-dialog`; se sustituye por el lightbox de TV1-034 |
 | `M12` | `askConfirm` genérico | `shared/ui` | S02 | Cambio `D-21` (`ConfirmDialogComponent` declarativo sobre `alert-dialog` de Zard, sin `ZardAlertDialogService`) | Hecho (S02: `tr-confirm-dialog` en `shared/ui/confirm-dialog`) |
 

@@ -36,9 +36,7 @@ import { RecordingTripScopedDataEraser } from '@/shared/kernel/testing/recording
 import { ManualLocalStoreStatus } from '@/shared/kernel/testing/manual-local-store-status';
 import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-generator';
 import { routes } from './app.routes';
-import { FileStorage } from '@/shared/kernel/application/file-storage';
 import { ImageCompressor } from '@/shared/kernel/application/image-compressor';
-import { InMemoryFileStorage } from '@/shared/kernel/testing/in-memory-file-storage';
 import {
   AgendaEntryRepository,
   ExperienceRepository,
@@ -80,7 +78,6 @@ function withTestShell(appRoutes: Routes, trips: InMemoryTripRepository): Routes
               { provide: ExperienceRepository, useClass: InMemoryExperienceRepository },
               { provide: AgendaMigrationLog, useClass: InMemoryAgendaMigrationLog },
               { provide: LegacyAgendaPayloadReader, useClass: FakeLegacyAgendaPayloadReader },
-              { provide: FileStorage, useClass: InMemoryFileStorage },
               { provide: ImageCompressor, useClass: FakeImageCompressor },
             ]),
         }
