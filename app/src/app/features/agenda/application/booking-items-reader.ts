@@ -14,6 +14,11 @@ export interface AgendaBookingItem {
   readonly routeStopRef: StopId | null;
   readonly startDate: LocalDate | null;
   readonly endDate: LocalDate | null;
+  /**
+   * Id legacy (`bki_…`) si la partida vino del payload: casa las experiencias legacy `bk_<id>` al
+   * consumir el payload de la agenda. `null` en las creadas en V1.
+   */
+  readonly legacyId: string | null;
 }
 
 /**

@@ -1,0 +1,163 @@
+<div class="mx-auto flex max-w-6xl flex-col gap-4 p-4 md:p-6">
+  @switch (store.state()) {
+    @case ('loading') {
+      <p class="text-muted-foreground text-sm" role="status">Cargando la agenda…</p>
+    }
+    @case ('missing') {
+      <p role="alert" class="text-sm">Este viaje ya no existe en el dispositivo.</p>
+    }
+    @case ('error') {
+      <p role="alert" class="text-sm">No se pudo leer la agenda de este viaje.</p>
+    }
+    @default {
+      @if (agenda(); as a) {
+        <header class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 class="font-display text-xl font-bold" data-testid="agenda-title">
+              {{ a.trip.title }}
+            </h2>
+            <p class="text-muted-foreground text-sm" data-testid="agenda-subtitle">
+              {{ dates() }} · {{ a.stops }} {{ a.stops === 1 ? 'parada' : 'paradas' }} ·
+              {{ a.schedule.days.length }} días programados
+              @if (a.routeName) {
+                · Ruta de agenda: {{ a.routeName }}
+              }
+            </p>
+          </div>
+          <button
+            z-button
+            type="button"
+            zType="outline"
+            data-testid="agenda-today"
+            (click)="store.goToday()"
+          >
+            {{ store.hasToday() ? 'Ir a hoy' : 'Ir al día 1' }}
+          </button>
+        </header>
+
+        <dl class="grid grid-cols-2 gap-2 md:grid-cols-4" data-testid="agenda-kpis">
+          <div class="bg-card rounded-xl border p-3">
+            <dt class="text-muted-foreground text-xs">Días</dt>
+            <dd class="text-lg font-bold">{{ a.schedule.days.length }} días</dd>
+            <dd class="text-muted-foreground text-xs">
+              {{ a.schedule.totalNights }} noches en ruta
+            </dd>
+          </div>
+          <div class="bg-card rounded-xl border p-3">
+            <dt class="text-muted-foreground text-xs">Avance</dt>
+            <dd class="text-lg font-bold" data-testid="agenda-progress">
+              {{ a.progress.percent }} %
+            </dd>
+            <dd class="text-muted-foreground text-xs">
+              {{ a.progress.done }} / {{ a.progress.total }} completados
+            </dd>
+          </div>
+          <div class="bg-card rounded-xl border p-3">
+            <dt class="text-muted-foreground text-xs">Actividades</dt>
+            <dd class="text-lg font-bold">{{ a.progress.activities }}</dd>
+          </div>
+          <div class="bg-card rounded-xl border p-3">
+            <dt class="text-muted-foreground text-xs">Nota media</dt>
+            <dd class="text-lg font-bold" data-testid="agenda-rating">
+              {{ a.progress.averageRating !== null ? a.progress.averageRating + ' ★' : '—' }}
+            </dd>
+            <dd class="text-muted-foreground text-xs">
+              {{ a.progress.ratings }} notas · {{ a.progress.photos }} fotos
+            </dd>
+          </div>
+        </dl>
+
+        @if (a.schedule.warnings.length) {
+          <ul class="flex flex-col gap-1" data-testid="agenda-warnings">
+            @for (w of a.schedule.warnings; track $index) {
+              <li class="rounded-lg border border-amber-500/60 bg-amber-500/10 px-3 py-2 text-sm">
+                {{ warningMessage(w) }}
+              </li>
+            }
+          </ul>
+        }
+        @if (store.legacyNotice(); as notice) {
+          <p role="alert" class="rounded-lg border border-amber-500/60 px-3 py-2 text-sm">
+            {{ notice }}
+          </p>
+        }
+        <p role="status" class="text-muted-foreground min-h-5 text-sm" data-testid="agenda-status">
+          {{ store.announcement() }}
+        </p>
+        @if (store.error(); as error) {
+          <p role="alert" class="text-destructive text-sm">{{ error }}</p>
+        }
+
+        @if (!a.schedule.days.length) {
+          <z-empty
+            zTitle="La agenda está vacía"
+            zDescription="Cuando la ruta de agenda tenga paradas y noches, aquí verás cada día del viaje. También puedes añadir actividades sueltas."
+          />
+        }
+
+        <div role="tablist" aria-label="Vistas de la agenda" class="flex flex-wrap gap-1.5">
+          @for (v of views; track v.value; let i = $index) {
+            <!-- Botón nativo: z-button fuerza role="button" y anularía role="tab". -->
+            <button
+              type="button"
+              role="tab"
+              class="focus-visible:ring-ring/50 inline-flex h-8 items-center rounded-lg border px-3 text-sm font-medium outline-none focus-visible:ring-3"
+              [class.bg-primary]="store.view() === v.value"
+              [class.text-primary-foreground]="store.view() === v.value"
+              [class.border-primary]="store.view() === v.value"
+              [id]="'agenda-tab-' + v.value"
+              [attr.aria-selected]="store.view() === v.value"
+              [attr.aria-controls]="'agenda-panel'"
+              [tabindex]="store.view() === v.value ? 0 : -1"
+              (click)="store.setView(v.value)"
+              (keydown)="onTabKeydown($event, i)"
+            >
+              {{ v.label }}
+              @if (v.value === 'reviews') {
+                <span class="ml-1 text-xs opacity-80">({{ a.progress.rated.length }})</span>
+              }
+            </button>
+          }
+        </div>
+
+        <div
+          id="agenda-panel"
+          role="tabpanel"
+          [attr.aria-labelledby]="'agenda-tab-' + store.view()"
+        >
+          @switch (store.view()) {
+            @case ('day') {
+              <tr-day-timeline
+                (addEntry)="addEntry($event)"
+                (editEntry)="editEntry($event)"
+                (removeEntry)="askRemove($event)"
+                (rate)="rate($event)"
+                (viewPhoto)="viewPhoto($event)"
+              />
+            }
+            @case ('week') {
+              <tr-week-grid />
+            }
+            @case ('month') {
+              <tr-month-grid />
+            }
+            @case ('reviews') {
+              <tr-reviews-panel (rate)="rate($event)" (viewPhoto)="viewPhoto($event)" />
+            }
+          }
+        </div>
+      }
+    }
+  }
+</div>
+
+<tr-entry-dialog [(visible)]="entryOpen" [entry]="editing()" [date]="entryDate()" />
+<tr-experience-dialog [(visible)]="rateOpen" [item]="rating()" (viewPhoto)="viewPhoto($event)" />
+<tr-photo-viewer [(visible)]="photoOpen" [fileId]="photoId()" [title]="photoTitle()" />
+<tr-confirm-dialog
+  [(visible)]="confirmOpen"
+  [title]="'¿Eliminar «' + (toRemove()?.title ?? '') + '»?'"
+  description="Se borran también su calificación, su reseña y su foto. No se puede deshacer."
+  confirmLabel="Eliminar actividad"
+  (confirmed)="remove()"
+/>

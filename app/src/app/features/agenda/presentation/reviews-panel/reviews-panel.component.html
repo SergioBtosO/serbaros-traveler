@@ -1,0 +1,80 @@
+<section
+  aria-labelledby="agenda-reviews-title"
+  class="flex flex-col gap-3"
+  data-testid="agenda-reviews"
+>
+  <h3 id="agenda-reviews-title" class="font-display text-base font-bold">Calificaciones</h3>
+  <div role="group" aria-label="Filtrar calificaciones" class="flex flex-wrap gap-1.5">
+    @for (f of filters; track f.value) {
+      <button
+        z-button
+        type="button"
+        zSize="sm"
+        [zType]="filter() === f.value ? 'default' : 'outline'"
+        [attr.aria-pressed]="filter() === f.value"
+        (click)="filter.set(f.value)"
+      >
+        {{ f.label }}
+      </button>
+    }
+  </div>
+
+  @if (items().length) {
+    <ul class="grid gap-2 md:grid-cols-2" data-testid="agenda-reviews-list">
+      @for (rated of items(); track key(rated)) {
+        <li class="bg-card flex flex-col gap-1.5 rounded-xl border p-3">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <p class="truncate text-sm font-semibold">{{ title(rated) }}</p>
+              <p class="text-muted-foreground text-xs">
+                {{ categoryLabels[rated.item.category] }} · {{ shortDate(rated.item.date) }}
+              </p>
+            </div>
+            @if (rated.experience.rating; as rating) {
+              <p
+                role="img"
+                class="flex shrink-0 text-amber-600"
+                [attr.aria-label]="rating + ' de 5 estrellas'"
+              >
+                @for (s of stars; track s) {
+                  <ng-icon name="lucideStar" aria-hidden="true" [class.opacity-30]="s > rating" />
+                }
+              </p>
+            }
+          </div>
+          @if (rated.experience.review) {
+            <p class="text-sm italic">«{{ rated.experience.review }}»</p>
+          }
+          <div class="flex gap-1">
+            <button
+              z-button
+              type="button"
+              zType="outline"
+              zSize="sm"
+              (click)="rate.emit(rated.item)"
+            >
+              Editar calificación
+            </button>
+            @if (rated.experience.photo) {
+              <button
+                z-button
+                type="button"
+                zType="ghost"
+                zSize="sm"
+                [attr.aria-label]="'Ver foto de ' + title(rated)"
+                (click)="viewPhoto.emit(rated.item)"
+              >
+                <ng-icon name="lucideCamera" aria-hidden="true" /> Foto
+              </button>
+            }
+          </div>
+        </li>
+      }
+    </ul>
+  } @else {
+    <p class="text-muted-foreground rounded-xl border border-dashed p-4 text-sm">
+      Aún no hay calificaciones en esta categoría. Abre un día en «Hoy / Día» y pulsa «Calificar» en
+      un trayecto, un alojamiento o una actividad.
+    </p>
+  }
+</section>

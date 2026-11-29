@@ -35,10 +35,10 @@
 | `P18` | Reservas · Transportes | `bookings` | S05 (`TV1-032`) | Paridad | Hecho (S05, TV1-031/032 (rama `feature/S05-bookings`): pestaña Transportes con alta, edición, ciclo de estado y borrado con confirmación `D-21`) |
 | `P19` | Reservas · Actividades | `bookings` | S05 (`TV1-032`) | Paridad | Hecho (S05, TV1-031/032 (rama `feature/S05-bookings`): pestaña Actividades con alta, edición, ciclo de estado y borrado con confirmación `D-21`) |
 | `P20` | Reservas · Por destino | `bookings` | S05 (`TV1-032`) | Paridad | Hecho (S05, TV1-031/032 (rama `feature/S05-bookings`): tramo y parada por clave o parada, con fallback por nombre; altas pre-rellenadas) |
-| `P21` | Agenda · Hoy/Día | `agenda` | S05 (`TV1-033`) | Paridad (`DayTimeline` propio en `shared/ui`) | Pendiente |
-| `P22` | Agenda · Semana | `agenda` | S05 (`TV1-033`) | Paridad (`WeekGrid` propio en `shared/ui`) | Pendiente |
-| `P23` | Agenda · Mes | `agenda` | S05 (`TV1-033`) | Paridad (`calendar` Zard + franjas por destino) | Pendiente |
-| `P24` | Agenda · Calificaciones | `agenda` | S05 (`TV1-033`) | Paridad | Pendiente |
+| `P21` | Agenda · Hoy/Día | `agenda` | S05 (`TV1-033`) | Paridad (`DayTimeline` en `features/agenda/presentation`) | Hecho (S05, TV1-033): tira de días y línea de tiempo con trayectos, noches, reservas y entradas; hecho y calificar por elemento. Test de componente y E2E |
+| `P22` | Agenda · Semana | `agenda` | S05 (`TV1-033`) | Paridad (`WeekGrid` en `features/agenda/presentation`) | Hecho (S05, TV1-033): 7 columnas de lunes a domingo con parada, avance y hechos |
+| `P23` | Agenda · Mes | `agenda` | S05 (`TV1-033`) | Paridad (rejilla propia con franjas por destino: `calendar` de Zard no está instalado y no admite contenido propio en la celda) | Hecho (S05, TV1-033): `role="grid"`, tabindex móvil, flechas, Inicio/Fin, RePág/AvPág e Intro. Desviación: no usa `calendar` de Zard |
+| `P24` | Agenda · Calificaciones | `agenda` | S05 (`TV1-033`) | Paridad | Hecho (S05, TV1-033): filtro Todas/Trayectos/Alojamiento/Actividades |
 | `P25` | Balance · Liquidar | `finance` | S06 (`TV1-035`) | Cambios `D-03`, `D-04`, `D-13..D-16` (casos `BAL-*`, `LIM-*`) | Pendiente |
 | `P26` | Balance · Control de gastos | `finance` | S06 (`TV1-035`) | Cambios `D-03`, `D-13`, `D-14` | Pendiente |
 | `P27` | Balance · Fondo común | `finance` | S06 (`TV1-036`) | Cambios `D-04`, `D-13`, `D-15` (casos `FON-01..04`) | Pendiente |
@@ -58,9 +58,9 @@
 | `M06` | Aportar al fondo común | `finance` | S06 | Paridad (`Money > 0`) | Pendiente |
 | `M07` | Nuevo / editar grupo | `trips` | S03 | Paridad | Hecho (S04, TV1-029 PR 3: nuevo y editar grupo personalizado en «Grupos», con tipos y fusión de grupos con las mismas personas (RN-19)) |
 | `M08` | Origen | `trips` / `planning` | S03/S04 | Paridad + `StopId` (`C11`) | Hecho (S04, TV1-029 PR 2: ventana «Origen» desde «Mapa y rutas», con dónde se une y deja la ruta (paradas de la ruta de agenda, C11), cómo llega y regresa y quién vive allí) |
-| `M09` | Nueva actividad del día | `agenda` | S05 | Paridad | Pendiente |
-| `M10` | Calificar y reseñar | `agenda` | S05 | Paridad + foto en `FileStorage` (`ADR-017`) | Pendiente |
-| `M11` | Lightbox de foto | `agenda` | S05 | Paridad (dialog + `blob:` `ADR-016/017`) | Pendiente |
+| `M09` | Nueva actividad del día | `agenda` | S05 | Paridad | Hecho (S05, TV1-033): `AddAgendaEntry`/`UpdateAgendaEntry`, 10:00 por defecto |
+| `M10` | Calificar y reseñar | `agenda` | S05 | Paridad + foto en `FileStorage` (`ADR-017`) | Hecho (S05, TV1-033): `UpdateExperience` y `SetExperiencePhoto` (perfil `photo`, ≤ 15 MB). Las fotos se guardan en el `FileStorage` real de TV1-034 (`IndexedDbFileStorage`, compresión `CanvasImageCompressor`) |
+| `M11` | Lightbox de foto | `agenda` | S05 | Paridad (dialog + `blob:` `ADR-016/017`); punto de integración con `shared/ui/lightbox` | Hecho provisional (S05, TV1-033): `PhotoViewerComponent` con `z-dialog`; se sustituye por el lightbox de TV1-034 |
 | `M12` | `askConfirm` genérico | `shared/ui` | S02 | Cambio `D-21` (`ConfirmDialogComponent` declarativo sobre `alert-dialog` de Zard, sin `ZardAlertDialogService`) | Hecho (S02: `tr-confirm-dialog` en `shared/ui/confirm-dialog`) |
 
 ---
@@ -94,9 +94,9 @@
 | `RN-42`–`RN-44` | Solo alojamiento si noches > 0 y presentes; categorías/estados; % avance | `bookings` | S05 | Paridad (`D-14` aplica al KPI "Real" en `P16`) | Hecho (S05, TV1-031/032 (rama `feature/S05-bookings`)) |
 | `RN-45` | Comida y otros no salen en pestañas de Reservas | `bookings` | S05 | Paridad **asumida, pendiente de validación del PO** (`S05-decisiones-po.md`) | Hecho como paridad asumida (S05, TV1-031/032 (rama `feature/S05-bookings`)); sigue pendiente de validación del PO |
 | `RN-46` | "Ver estado de aprobación" reabre puerta sin borrar | `bookings` | S05 | Paridad | Hecho (S05, TV1-031/032 (rama `feature/S05-bookings`)) |
-| `RN-47` | Calendario empieza en `startDate` y avanza por noches (regreso no limita) | `agenda` | S05 | Cambio `D-44`: se suman las noches desde `startDate` y no se corta, pero se avisa si pasa de la fecha de regreso | Pendiente |
-| `RN-48`–`RN-51` | Entradas agenda, calificación 1–5, foto 960px/0,72, % avance | `agenda` | S05 | Paridad (`FileStorage` `ADR-017`; cruce por `routeStopRef` `C11`) | Pendiente |
-| `RN-52` | Eliminar entrada de agenda sin confirmar | `agenda` | S05 | Cambio aprobado `D-21` (confirmar al borrar) | Pendiente |
+| `RN-47` | Calendario empieza en `startDate` y avanza por noches (regreso no limita) | `agenda` | S05 | Cambio `D-44`: se suman las noches desde `startDate` y no se corta, pero se avisa si pasa de la fecha de regreso | Hecho (S05, TV1-033): `ScheduleBuilder` con TDD (fecha límite, noches 0, ruta alternativa y cambio de ruta de agenda) |
+| `RN-48`–`RN-51` | Entradas agenda, calificación 1–5, foto 960px/0,72, % avance | `agenda` | S05 | Paridad (`FileStorage` `ADR-017`; cruce por `routeStopRef` `C11`) | Hecho (S05, TV1-033): cruce por `routeStopRef` y fallback por `location` con aviso; avance y nota media sobre el calendario actual. Valoraciones legacy `bk_` resueltas con el `legacyId` que publica bookings |
+| `RN-52` | Eliminar entrada de agenda sin confirmar | `agenda` | S05 | Cambio aprobado `D-21` (confirmar al borrar) | Hecho (S05, TV1-033): `tr-confirm-dialog`; borra también la experiencia y su foto |
 | `RN-53` | Reparto a partes iguales con pagador y coste > 0 | `finance` | S06 | Paridad + `D-13` (céntimos sobrantes por orden de alta) | Pendiente |
 | `RN-54` | Todas las reservas cuentan como gasto (incluidas `pending`) | `finance` / `bookings` | S05/S06 | Cambios `D-03` y `D-14` (`pending` o sin pagador = previsto; `reserved`/`paid` con pagador = real) | Pendiente |
 | `RN-55` | Gastos sin pagador suman al total pero no se reparten | `finance` | S06 | Cambio `D-14` (cuentan como **previsto**, no entran en gasto real ni saldos; caso `LIM-02`) | Pendiente |

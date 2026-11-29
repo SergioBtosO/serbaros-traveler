@@ -1,0 +1,75 @@
+<section aria-labelledby="agenda-week-title" class="flex flex-col gap-3" data-testid="agenda-week">
+  <div class="flex items-center justify-between gap-2">
+    <button
+      z-button
+      type="button"
+      zType="ghost"
+      zSize="icon"
+      aria-label="Semana anterior"
+      (click)="store.shiftWeek(-1)"
+    >
+      <ng-icon name="lucideChevronLeft" aria-hidden="true" />
+    </button>
+    <h3
+      id="agenda-week-title"
+      class="font-display text-base font-bold"
+      aria-live="polite"
+      data-testid="agenda-week-range"
+    >
+      {{ range() }}
+    </h3>
+    <button
+      z-button
+      type="button"
+      zType="ghost"
+      zSize="icon"
+      aria-label="Semana siguiente"
+      (click)="store.shiftWeek(1)"
+    >
+      <ng-icon name="lucideChevronRight" aria-hidden="true" />
+    </button>
+  </div>
+
+  <ul class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-7">
+    @for (col of columns(); track col.date) {
+      <li>
+        <button
+          type="button"
+          class="bg-card flex h-full min-h-36 w-full flex-col justify-between gap-2 rounded-xl border p-2.5 text-left"
+          [class.border-primary]="col.date === store.selectedDate()"
+          [class.ring-2]="col.date === store.selectedDate()"
+          [attr.aria-pressed]="col.date === store.selectedDate()"
+          [attr.aria-current]="col.date === store.today() ? 'date' : null"
+          [attr.aria-label]="label(col.date, col.day?.dayNumber, col.total)"
+          data-testid="agenda-week-day"
+          (click)="store.select(col.date, true)"
+        >
+          <span class="flex w-full items-center justify-between text-xs font-bold uppercase">
+            {{ weekdayShort(col.date) }} {{ dayOfMonth(col.date) }}
+            @if (col.day?.dayNumber) {
+              <span class="rounded-full border px-1.5 text-[10px]">D{{ col.day?.dayNumber }}</span>
+            }
+          </span>
+          <span class="flex items-center gap-1.5 text-xs font-semibold">
+            <span
+              class="size-2 shrink-0 rounded-full"
+              aria-hidden="true"
+              [style.background-color]="col.day?.stop ? stopColor(col.day!.stop!.index) : '#94a3b8'"
+            ></span>
+            <span class="truncate">{{ col.day?.stop?.name ?? 'Sin parada' }}</span>
+          </span>
+          <span class="flex flex-col gap-0.5 text-[11px]" aria-hidden="true">
+            @for (text of col.preview; track $index) {
+              <span class="truncate">{{ text }}</span>
+            } @empty {
+              <span class="text-muted-foreground italic">Sin planes</span>
+            }
+          </span>
+          <span class="text-muted-foreground border-t pt-1 text-[11px]">
+            {{ col.total ? col.done + '/' + col.total + ' hechos' : 'Libre' }}
+          </span>
+        </button>
+      </li>
+    }
+  </ul>
+</section>
