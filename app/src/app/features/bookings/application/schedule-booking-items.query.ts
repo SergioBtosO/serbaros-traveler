@@ -18,9 +18,9 @@ export interface ScheduleBookingItem {
   readonly endDate: LocalDate | null;
   /**
    * Id legacy (`bki_…`) si la partida viene del payload legacy: Agenda traduce con él sus claves
-   * `bk_<id legacy>` a `booking:<id>` (B1). Opcional y compatible con el contrato del arranque.
+   * `bk_<id legacy>` a `booking:<id>` (B1). `null` en las partidas creadas en V1.
    */
-  readonly legacyId?: string;
+  readonly legacyId: string | null;
 }
 
 /**

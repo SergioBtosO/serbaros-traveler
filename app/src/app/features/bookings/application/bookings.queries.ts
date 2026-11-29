@@ -108,7 +108,7 @@ export class WorkspaceScheduleBookingItemsQuery extends ListScheduleBookingItems
       routeStopRef: item.routeStopRef,
       startDate: item.startDate,
       endDate: item.endDate,
-      ...(item.legacyId ? { legacyId: item.legacyId } : {}),
+      legacyId: item.legacyId ?? null,
     }));
   }
 }
