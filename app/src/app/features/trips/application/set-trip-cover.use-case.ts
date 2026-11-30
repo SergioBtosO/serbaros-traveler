@@ -1,9 +1,10 @@
 import type { Clock } from '@/shared/kernel/application/clock';
 import type { FileStorage } from '@/shared/kernel/application/file-storage';
+import { fileStorageError } from '@/shared/kernel/application/file-storage-errors';
 import type { IdGenerator } from '@/shared/kernel/application/id-generator';
 import type { ImageCompressor } from '@/shared/kernel/application/image-compressor';
 import type { TransactionRunner } from '@/shared/kernel/application/transaction-runner';
-import { domainError, type DomainError } from '@/shared/kernel/domain/domain-error';
+import type { DomainError } from '@/shared/kernel/domain/domain-error';
 import { touch } from '@/shared/kernel/domain/entity-metadata';
 import type { FileRef } from '@/shared/kernel/domain/file-ref';
 import type { FileId, TripId } from '@/shared/kernel/domain/ids';
@@ -14,45 +15,9 @@ import { writeError } from './save-guard';
 import { TRIP_ERRORS } from './trip-errors';
 import type { TripRepository } from './trip-repository';
 
-/**
- * Mensajes de los códigos que lanzan los adaptadores de adjuntos (`FileStorageError.code`, ADR-017).
- * Se leen por código para no importar infrastructure (DR-04). El texto es el que ve el usuario.
- */
-const FILE_ERROR_MESSAGES: Readonly<Record<string, string>> = {
-  FILE_MIME_NOT_ALLOWED: 'La portada tiene que ser una imagen JPEG, PNG o WebP.',
-  FILE_MIME_MISMATCH: 'El archivo no es la imagen que dice ser. Prueba con otra.',
-  FILE_TOO_LARGE: 'La imagen pesa más de 15 MB. Elige una más ligera.',
-  FILE_QUOTA_EXCEEDED:
-    'No queda espacio en este navegador para la portada. No se ha borrado nada: exporta un ' +
-    'respaldo o quita adjuntos grandes y vuelve a intentarlo.',
-  IMAGE_DECODE_FAILED: 'No se pudo leer la imagen. Prueba con otra foto.',
-  IMAGE_TOO_MANY_PIXELS: 'La imagen es demasiado grande (más de 50 megapíxeles). Prueba con otra.',
-  FILE_STORAGE_UNAVAILABLE: 'No se pudo guardar la portada en este navegador.',
-};
-
-const field = (value: unknown, key: string): unknown =>
-  value && typeof value === 'object' && key in value
-    ? (value as Record<string, unknown>)[key]
-    : null;
-
-/**
- * El navegador suele dar la falta de cuota al confirmar la transacción, no en `put`: llega como
- * `QuotaExceededError`, directo o dentro de `inner` (Dexie), sin pasar por el adaptador de adjuntos.
- */
-const isQuota = (cause: unknown): boolean =>
-  field(cause, 'name') === 'QuotaExceededError' ||
-  field(field(cause, 'inner'), 'name') === 'QuotaExceededError';
-
-const fileErrorCode = (cause: unknown): string | null => {
-  const code = field(cause, 'code');
-  if (typeof code === 'string' && code in FILE_ERROR_MESSAGES) return code;
-  return isQuota(cause) ? 'FILE_QUOTA_EXCEEDED' : null;
-};
-
-/** Traduce un fallo de compresión o de almacenamiento al error que ve el usuario. */
+/** Traduce un fallo de compresión o de almacenamiento al error que ve el usuario (ADR-017). */
 function coverError(cause: unknown): DomainError {
-  const code = fileErrorCode(cause);
-  return code ? domainError(code, FILE_ERROR_MESSAGES[code]!) : writeError(cause);
+  return fileStorageError(cause, 'cover') ?? writeError(cause);
 }
 
 /** Lleva un error de dominio fuera de la transacción, para que se deshaga lo escrito. */

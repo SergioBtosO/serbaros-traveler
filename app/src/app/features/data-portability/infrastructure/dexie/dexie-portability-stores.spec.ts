@@ -2,6 +2,8 @@ import { Injector } from '@angular/core';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { DataPortabilityDbTables } from '@/shared/infrastructure/db/data-portability-tables';
 import { TravelerDb } from '@/shared/infrastructure/db/traveler-db';
+import { Clock } from '@/shared/kernel/application/clock';
+import { FixedClock } from '@/shared/kernel/testing/fixed-clock';
 import { splitPendingPayload } from '../../domain/pending-trip-payload';
 import type { PortableTrip } from '../../domain/portable-trip';
 import { FIXTURES } from '../../testing/legacy-fixtures';
@@ -18,6 +20,7 @@ function setup() {
   const injector = Injector.create({
     providers: [
       { provide: DataPortabilityDbTables, useValue: db },
+      { provide: Clock, useValue: new FixedClock('2026-11-26T10:00:00.000Z') },
       { provide: DexieBackupStore, useClass: DexieBackupStore },
       { provide: DexieMigrationLog, useClass: DexieMigrationLog },
       { provide: DexiePendingTripPayloadStore, useClass: DexiePendingTripPayloadStore },
@@ -90,5 +93,15 @@ describe('Adaptadores Dexie de data-portability (fake-indexeddb)', () => {
     expect(await payloads.get(trip.id)).toEqual(pending);
     expect(await payloads.get('roto')).toBeNull();
     expect((await payloads.list()).map((p) => p.tripId)).toEqual([trip.id]);
+  });
+
+  it('DexiePendingTripPayloadStore.put: guarda el payload de un viaje nuevo y nunca pisa uno existente', async () => {
+    const { payloads } = setup();
+    const trip = structuredClone(FIXTURES.multitripV4.trips[0]!) as unknown as PortableTrip;
+    const { pending } = splitPendingPayload(trip);
+    await payloads.put(pending);
+    expect(await payloads.get(trip.id)).toEqual(pending);
+    await expect(payloads.put({ ...pending, history: [] })).rejects.toThrow();
+    expect(await payloads.get(trip.id)).toEqual(pending);
   });
 });

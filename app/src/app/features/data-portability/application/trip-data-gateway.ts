@@ -36,8 +36,8 @@ export interface ConformedTrips {
 export type ExportedActivity = 'complete' | 'visible';
 
 /**
- * Cómo salen las fotos de V1 (D-46): `reference` (por defecto), solo el `FileRef`; `embedded`, además la
- * foto como data URL. «Exportar respaldo» con «incluir adjuntos» usa `embedded`; los respaldos locales,
+ * Cómo salen la portada y las fotos de V1 (D-46, M2): `reference` (por defecto), solo el `FileRef`;
+ * `embedded`, además la imagen como data URL. «Exportar respaldo» con «incluir adjuntos» usa `embedded`; los respaldos locales,
  * `reference` (el blob sigue en el dispositivo).
  */
 export type ExportedAttachments = 'reference' | 'embedded';

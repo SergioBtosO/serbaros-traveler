@@ -118,7 +118,7 @@ Pagos, fondo y aportes y subgrupos los consumirá S06 (finance); hasta entonces 
 9. **Recuentos.** `countTrip` suma las partidas, entradas, experiencias y fotos de `v1`. Así la vista previa y `verifyApplied` ven lo mismo antes y después del round-trip.
 10. **DuplicateTrip y DeleteTrip.**
     - `DeleteTrip` ya borra todo en su transacción: agenda (con su `MigrationRecord`), reservas, plan, payload, bitácora y `files`. No cambia.
-    - `DuplicateTrip` no cambia en esta adenda. Copia las tablas con ids nuevos, y las partidas legacy sin consumir se materializan en la copia. Pero **no copia el payload**: en la copia se pierden la agenda legacy sin consumir, los pagos, el fondo y los subgrupos legacy, la bitácora importada y la portada legacy. Queda como pendiente de trips (no es un archivo de data-portability): copiar el payload no consumido, remapeado, en la misma transacción.
+    - `DuplicateTrip` no cambia en esta adenda. Copia las tablas con ids nuevos, y las partidas legacy sin consumir se materializan en la copia. Pero **no copia el payload**: en la copia se pierden la agenda legacy sin consumir, los pagos, el fondo y los subgrupos legacy, la bitácora importada y la portada legacy. Queda como pendiente de trips (no es un archivo de data-portability): copiar el payload no consumido, remapeado, en la misma transacción. **Resuelto en S06** (ver «Adenda S06»).
 
 ### Alternativas descartadas
 - **Volver a pasar lo consumido a la forma legacy (`booking`/`agenda`) y dejar que se consuma otra vez.** Pierde datos que el formato v4 no tiene (`source`, `manuallyEdited`, fechas de V1, valoraciones de claves V1) y cambia los ids en cada round-trip.
@@ -151,10 +151,66 @@ Pagos, fondo y aportes y subgrupos los consumirá S06 (finance); hasta entonces 
 - E2E: exportar y reimportar como copia la agenda creada en V1 (escritorio y móvil). Las reservas y las fotos se cubren en integración.
 
 ### Riesgos conocidos
-- Un error de cuota o de `FileStorage` al guardar una foto **dentro** de la transacción aborta toda la importación, sin escribir nada. Solo son recuperables (se omite la foto y sigue el resto) los fallos que `conform` detecta antes: tope, MIME y blob ausente.
+- Un error de cuota o de `FileStorage` al guardar una foto **dentro** de la transacción aborta toda la importación, sin escribir nada. Solo son recuperables (se omite la foto y sigue el resto) los fallos que `conform` detecta antes: tope, MIME y blob ausente. Desde S06 (m8), la falta de cuota da `IMPORT_QUOTA_EXCEEDED` y /respaldo ofrece «Importar sin adjuntos».
 - El respaldo con fotos incrustadas se monta entero en memoria (`JSON.stringify`), y el base64 ocupa un 33 % más.
 - Los snapshots locales pueden pesar el doble con fotos legacy: la data URL en `legacyConsumed` más el blob en `files`.
 - Una copia sin «Incluir adjuntos» pierde siempre las fotos de V1 (se avisa con `ATTACHMENT_DROPPED`).
 - La validación de `v1` es la de los mappers de registro de cada feature (tipos, enumerados, UUID, fechas, URL segura), más ids y `sourceKey` únicos. No comprueba que `routeStopRef`, `payer` o `participants` apunten a paradas o integrantes del propio viaje: un archivo manipulado puede dejar referencias colgantes, que las vistas ya toleran como huérfanas.
 - Si `v1.bookings` trae partidas pero no puerta, no hay marca: la parte de reservas que quede en el payload se consumiría también. Un export de la app no lo produce, porque la puerta se escribe al consumir o editar.
-- La portada de V1 (`Trip.cover`) sigue sin salir en el respaldo. Restaurar o reemplazar la pierde, porque `DeleteTrip` borra `files` del viaje. Es previo a esta adenda.
+- La portada de V1 (`Trip.cover`) sigue sin salir en el respaldo. Restaurar o reemplazar la pierde, porque `DeleteTrip` borra `files` del viaje. Es previo a esta adenda. **Resuelto en S06 (M2)**, ver «Adenda S06».
+
+## Adenda S06 (30-nov-2026): deudas de datos de S05 (M2, `DuplicateTrip`, m8)
+Cierra lo que la segunda opinión de cierre de S05 difirió a S06 (`docs/second-reviews/S05/s05-cierre-resolucion.md`). Rama `feature/S06-deudas-datos`. No cambia la versión del respaldo (sigue en v6) ni el esquema de Dexie: los campos nuevos son opcionales y un v6 anterior se lee igual.
+
+### 1. Portada de V1 en el respaldo (M2, patrón de D-46)
+- `v1.cover` (`NativeFileRef`: `fileId`, `mimeType`, `sizeBytes`) es la referencia de `Trip.definition.cover`. `v1.coverData` es la imagen como data URL y **solo** va con «Incluir portadas, fotos y recibos» (`exportAll({ attachments: 'embedded' })`). Sin la casilla, `stripNative` deja `cover: null`, quita `coverData` y la cuenta en `excluded.attachments`.
+- `countNative` cuenta la portada como un adjunto. `nativeIds` incluye su `fileId`, así que una copia lo renueva.
+- Al importar, `conform` aplica los topes de D-27 a `coverData` (`inspectDataUrl(…, 'image')`: MIME por magic bytes y 15 MB). Si no los cumple, o si es una referencia cuyo blob no está en el dispositivo, la portada se omite con `ATTACHMENT_DROPPED` (`v1.cover:<motivo>`) y el resto del viaje se importa. Un `fileId` que no es UUID recibe uno nuevo, para que `ImportTrip` no rechace el viaje.
+- `apply` lee el blob antes de abrir la transacción (el incrustado o el del dispositivo). Dentro, lo guarda con `FileStorage.put` **después** de los borrados de `DeleteTrip` y antes de `ImportTrip`, que guarda el `FileRef` resultante. Así, restaurar un snapshot o reemplazar un viaje ya no pierde la portada **mientras su blob siga en el dispositivo** o venga incrustada en el archivo.
+- Los snapshots locales llevan solo la referencia, como las fotos (D-46). Límites, con test en `s06-deudas-datos.integration.spec.ts`:
+  - Si después del snapshot se cambia o se quita la portada, `SetTripCover` borra el blob anterior.
+  - Si un reemplazo o una restauración borra el viaje, `DeleteTrip` borra sus `files`, y el viaje importado o restaurado recibe un `fileId` nuevo. Pasa con «reemplazar todo», «reemplazar coincidentes» y los viajes que una restauración quita.
+  - En los dos casos, restaurar el snapshot previo (`pre-import`, `pre-restore` o cualquier otro) deja el viaje sin portada. Las fotos de V1 tienen el mismo límite desde S05.
+  - `RestoreSummary.warnings` (nuevo en S06) devuelve el `ATTACHMENT_DROPPED` y /respaldo lo enseña tras restaurar.
+  - Evitarlo exige que esos snapshots incrusten los adjuntos o que `DeleteTrip` no borre los blobs que referencia un snapshot retenido. Las dos opciones cambiaban D-46, y el PO decidió dejarlo como está y aceptar la pérdida con aviso (**D-52**, 30-nov-2026, `S06-decisiones-po.md`).
+  - Los snapshots anteriores a S06 no llevan `v1.cover`: restaurarlos deja el viaje sin portada, y sin aviso, porque el archivo no la menciona.
+- M02 ya no dice que la portada «no entra en el respaldo»: ahora dice que va si se marca la casilla. /respaldo menciona las portadas en el aviso de tamaño.
+- La portada legacy (`tripMeta.coverImage`, data URL en el payload) no cambia: sigue en el payload y sigue la misma casilla.
+
+### 2. `DuplicateTrip` copia el payload pendiente
+- Puerto de trips `LegacyPayloadCopier` (`trips/application/legacy-payload-copier.ts`), con el adaptador ACL `DataPortabilityPayloadCopier` sobre `CopyPendingTripPayload` (nuevo en `data-portability/public-api.ts`). `DuplicateTrip` lo llama dentro de su transacción, después de copiar el plan, las reservas y la agenda. Le pasa el mapa id original → id de la copia: viaje, paradas (`stopIdMap`), integrantes, orígenes y grupos.
+- `copyPendingPayload` (`data-portability/domain/pending-trip-payload.ts`) decide qué se copia:
+  - **Reservas** (aprobaciones, partidas y checklist): no, si la copia ya tiene puerta. `CopyTripBookings` la crea al materializar las partidas legacy, así que la copia nunca las vuelve a consumir.
+  - **Agenda**: no, si el original tiene su `MigrationRecord` (`localStorage#agenda-v1`), porque `CopyTripAgenda` ya copió sus tablas. Si no, va entera y la copia la consume una vez, con **su propio** `MigrationRecord`, al abrir la Agenda.
+  - **Pagos, fondo y aportes, subgrupos**: siempre y en bruto, para que finance los consuma en S06.
+  - **Portada legacy** (`coverImage`): tal cual.
+  - **Bitácora**: no. La copia empieza la suya, igual que su `ActivityLog`.
+- Los ids del mapa se reescriben con `remapUuids` en todo el payload, también en las claves de `agenda.meta` y en `legacy.idMap`. Un UUID que no identifica nada del viaje (en una nota o una URL) no se toca. La traza de la copia lleva como id el de la copia: al importar no casa con el viaje legacy original, pero sí consigo misma, como cualquier viaje de V1 sin traza.
+- Los ids propios del payload (partidas, pagos, aportes, subgrupos, checklist y entradas) reciben UUID nuevos (`IdGenerator`), siempre el mismo para el mismo id, también en `agenda.meta` y en `legacy.idMap`. Así, original y copia no comparten ninguno, y finance puede usarlos como clave sin chocar.
+- Los ids de **ruta** no se remapean: `CopyTripPlan` no devuelve su mapa de rutas. Las claves de ruta de `legacy.idMap` de la copia siguen siendo las del original. Ningún consumidor las usa hoy (agenda y reservas resuelven paradas e integrantes).
+- `MigrationRecord`: la copia no hereda el del original. Si el original ya consumió la agenda, la copia no tiene nada que consumir (`ConsumeLegacyAgendaPayload` devuelve `none`). Si no, la copia crea el suyo al consumirla.
+- `PendingTripPayloadStore` gana `put`. Solo lo usa `CopyPendingTripPayload` y nunca pisa el payload de un viaje que ya lo tiene. Las marcas de consumo se leen con el puerto `PayloadConsumptionMarks`, cuyo adaptador `FeaturePayloadConsumptionMarks` usa `ExportTripBookings` y `ExportTripAgenda`.
+
+### 3. Falta de cuota al importar con adjuntos (m8)
+- `ApplyImport` traduce la falta de cuota a `IMPORT_QUOTA_EXCEEDED`, venga de `FileStorage.put` o sea el `QuotaExceededError` del navegador al confirmar, aunque Dexie lo envuelva en `inner`. Antes era `IMPORT_NOT_PERSISTED`. Como siempre, no queda nada escrito.
+- Si no hay adjuntos que quitar (el archivo no los trae o ya se intentó sin ellos), /respaldo da un texto propio y no ofrece el botón.
+- Solo `ApplyImport` usa `IMPORT_QUOTA_EXCEEDED`. La falta de cuota en `RestoreBackup` sigue dando `IMPORT_NOT_PERSISTED`, y en `DuplicateTrip`, `TRIP_NOT_PERSISTED`.
+- Con una estrategia de reemplazo, cada intento guarda antes su snapshot, que también ocupa cuota. Si lo que se queda sin cuota es el snapshot, el error es `BACKUP_NOT_SAVED` y no se ofrece «Importar sin adjuntos».
+- `ApplyImport.execute(plan, strategy, { attachments: 'omit' })` quita portadas, fotos y recibos de los viajes (`stripTrip`, conservando los datos personales) antes de prepararlos, y devuelve cuántos omitió (`ImportSummary.attachmentsOmitted`).
+- /respaldo enseña el error y, si el archivo trae adjuntos, el botón «Importar sin adjuntos», que repite la estrategia elegida sin ellos. Al terminar dice cuántos adjuntos no se importaron.
+
+### 4. Mensajes de `FileStorageError` en el kernel
+`shared/kernel/application/file-storage-errors.ts` reúne los códigos, la detección de cuota (en la cadena `inner`/`cause`) y el texto por tipo de adjunto (`cover`, `photo` y `receipt`, con los topes de D-27). Lo usan `SetTripCover`, la agenda (`photo-errors.ts`, `agenda-labels.ts`) y `ApplyImport`. Finance lo usará para los recibos.
+
+### Pruebas
+- `src/app/s06-deudas-datos.integration.spec.ts`, sobre fake-indexeddb con los adaptadores reales:
+  - M2: incrustada solo con la casilla; round-trip con los mismos bytes; snapshot con solo la referencia que conserva la portada al restaurarse; reemplazar todo con el archivo; tope de D-27; referencia sin blob; snapshot cuya portada cambió después.
+  - `DuplicateTrip`: payload sin consumir (ids de la copia, pagos con integrantes de la copia); agenda que la copia consume una sola vez; payload a medio consumir que no se duplica; borrar el original; traza sin id legacy.
+  - m8: cuota en `put` y al confirmar (`inner`) → `IMPORT_QUOTA_EXCEEDED` sin escribir nada; reintento sin adjuntos; cualquier otro fallo sigue siendo `IMPORT_NOT_PERSISTED`.
+- Unitarios: `file-storage-errors.spec.ts`, `copy-pending-trip-payload.use-case.spec.ts`, `parse-native-sections.spec.ts`, portada en `native-sections.spec.ts`, `put` en `dexie-portability-stores.spec.ts`, `DuplicateTrip` con el mapa de ids y `backup.page.spec.ts` (botón «Importar sin adjuntos»).
+- E2E `e2e/s06-cover-backup.spec.ts` (escritorio y móvil): portada elegida en M02, respaldo sin y con la casilla, importar como copia y portada en la cabecera de la copia.
+
+### Riesgos conocidos
+- En la copia, las experiencias legacy de la agenda ligadas a una partida (`bk_<id legacy>`) no se resuelven, porque `CopyTripBookings` no hereda el `legacyId` de las partidas. Quedan como `unresolved`. Como la copia ya tiene su `MigrationRecord`, no se reintentan: esas valoraciones, reseñas y fotos legacy no se ven en la Agenda de la copia. Solo quedan en el payload, que va en los respaldos completos como `legacyConsumed`. **Es pérdida funcional en la copia**, no en el original. Arreglarlo toca bookings o agenda: heredar el `legacyId` en `CopyTripBookings`, o pasar el mapa de partidas a `DuplicateTrip` y que `ConsumeLegacyAgendaPayload` lo use. Queda como deuda para registrar en el backlog.
+- La copia del payload duplica en `legacyPayloads` las data URL legacy del original (portada y fotos sin consumir). Ocupa cuota; si no cabe, el duplicado falla entero con `TRIP_NOT_PERSISTED`.
+- «Importar sin adjuntos» quita **todos** los adjuntos del archivo, no solo los que no caben.

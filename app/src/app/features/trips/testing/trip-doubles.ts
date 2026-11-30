@@ -4,6 +4,7 @@ import {
   CurrentTravelerReader,
   type CurrentTraveler,
 } from '../application/current-traveler-reader';
+import { LegacyPayloadCopier } from '../application/legacy-payload-copier';
 import { TripDependents } from '../application/trip-dependents';
 
 export const SAMPLE_TRAVELER: CurrentTraveler = {
@@ -37,5 +38,16 @@ export class RecordingTripDependents extends TripDependents {
   async remove(tripId: TripId): Promise<void> {
     if (this.failOn === 'remove') throw new DOMException('Bloqueado', 'InvalidStateError');
     this.removed.push(tripId);
+  }
+}
+
+/** Doble de LegacyPayloadCopier que registra cada copia (con su mapa de ids). `fail` lanza. */
+export class RecordingLegacyPayloadCopier extends LegacyPayloadCopier {
+  readonly copies: { from: TripId; to: TripId; ids: ReadonlyMap<string, string> }[] = [];
+  fail = false;
+
+  async copy(from: TripId, to: TripId, ids: ReadonlyMap<string, string>): Promise<void> {
+    if (this.fail) throw new DOMException('Cuota superada', 'QuotaExceededError');
+    this.copies.push({ from, to, ids });
   }
 }

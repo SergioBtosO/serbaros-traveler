@@ -15,6 +15,7 @@ import { ListTripSummariesQuery } from './application/list-trip-summaries.query'
 import { ListTripsQuery } from './application/list-trips.query';
 import { RenameLinkedMembers } from './application/rename-linked-members.use-case';
 import { GetTripCoverQuery } from './application/set-trip-cover.use-case';
+import { LegacyPayloadCopier } from './application/legacy-payload-copier';
 import { TripDependents } from './application/trip-dependents';
 import { TripRepository } from './application/trip-repository';
 import { UpdateTripDefinition } from './application/update-trip-definition.use-case';
@@ -39,6 +40,7 @@ import {
 import { RouteStopsReader } from './application/route-stops-reader';
 import { PlanningRouteStopsReader } from './infrastructure/acl/planning-route-stops-reader';
 import { BookingsMemberReferences } from './infrastructure/acl/bookings-member-references';
+import { DataPortabilityPayloadCopier } from './infrastructure/acl/data-portability-payload-copier';
 import { FeatureTripDependents } from './infrastructure/acl/feature-trip-dependents';
 import { ProfileCurrentTravelerReader } from './infrastructure/acl/profile-current-traveler-reader';
 import { DexieTripRepository } from './infrastructure/dexie/dexie-trip-repository';
@@ -49,6 +51,7 @@ export function provideTripsFeature(): EnvironmentProviders {
     { provide: TripRepository, useClass: DexieTripRepository },
     { provide: CurrentTravelerReader, useClass: ProfileCurrentTravelerReader },
     { provide: TripDependents, useClass: FeatureTripDependents },
+    { provide: LegacyPayloadCopier, useClass: DataPortabilityPayloadCopier },
     { provide: MemberReferences, useClass: BookingsMemberReferences },
     { provide: RouteStopsReader, useClass: PlanningRouteStopsReader },
     {
@@ -153,8 +156,17 @@ export function provideTripsFeature(): EnvironmentProviders {
         ids: IdGenerator,
         c: Clock,
         f: FileStorage,
-      ) => new DuplicateTrip(r, d, tx, ids, c, f),
-      deps: [TripRepository, TripDependents, TransactionRunner, IdGenerator, Clock, FileStorage],
+        p: LegacyPayloadCopier,
+      ) => new DuplicateTrip(r, d, tx, ids, c, f, p),
+      deps: [
+        TripRepository,
+        TripDependents,
+        TransactionRunner,
+        IdGenerator,
+        Clock,
+        FileStorage,
+        LegacyPayloadCopier,
+      ],
     },
     {
       provide: ImportTrip,
