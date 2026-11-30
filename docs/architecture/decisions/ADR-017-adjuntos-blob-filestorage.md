@@ -83,7 +83,7 @@ Las rutas son relativas a `app/src/app/`. Las firmas de los puertos `FileStorage
   - Va como `v1.cover` (la referencia) y, con la casilla, `v1.coverData` (la imagen incrustada).
   - Al importar pasa los topes de D-27. Si no los cumple, se omite con `ATTACHMENT_DROPPED` y el viaje se importa igual.
   - Restaurar o reemplazar el viaje vuelve a guardar el blob después de `DeleteTrip`, así que ya no la pierde si el blob sigue en el dispositivo o viene incrustado.
-  - Límite: los snapshots llevan solo la referencia (D-46). Si después la portada se cambia, o el viaje se borra o reemplaza, el blob desaparece y restaurar ese snapshot deja el viaje sin portada. /respaldo lo avisa tras restaurar (`ATTACHMENT_DROPPED`). Cambiarlo es una decisión del PO (ver la adenda S06 de ADR-005).
+  - Límite: los snapshots llevan solo la referencia (D-46). Si después la portada se cambia, o el viaje se borra o reemplaza, el blob desaparece y restaurar ese snapshot deja el viaje sin portada. /respaldo lo avisa tras restaurar (`ATTACHMENT_DROPPED`). El PO lo aceptó así (**D-52**, 30-nov-2026; ver la adenda S06 de ADR-005).
   - El formulario M02 dice que la portada va en el respaldo si se marca la casilla.
 - Si falta cuota al importar con adjuntos incrustados, /respaldo ofrece «Importar sin adjuntos» (S06, m8).
 

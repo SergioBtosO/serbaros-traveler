@@ -172,7 +172,7 @@ Cierra lo que la segunda opinión de cierre de S05 difirió a S06 (`docs/second-
   - Si un reemplazo o una restauración borra el viaje, `DeleteTrip` borra sus `files`, y el viaje importado o restaurado recibe un `fileId` nuevo. Pasa con «reemplazar todo», «reemplazar coincidentes» y los viajes que una restauración quita.
   - En los dos casos, restaurar el snapshot previo (`pre-import`, `pre-restore` o cualquier otro) deja el viaje sin portada. Las fotos de V1 tienen el mismo límite desde S05.
   - `RestoreSummary.warnings` (nuevo en S06) devuelve el `ATTACHMENT_DROPPED` y /respaldo lo enseña tras restaurar.
-  - Evitarlo exige que esos snapshots incrusten los adjuntos o que `DeleteTrip` no borre los blobs que referencia un snapshot retenido. Las dos opciones cambian D-46 y quedan pendientes de decisión del PO.
+  - Evitarlo exige que esos snapshots incrusten los adjuntos o que `DeleteTrip` no borre los blobs que referencia un snapshot retenido. Las dos opciones cambiaban D-46, y el PO decidió dejarlo como está y aceptar la pérdida con aviso (**D-52**, 30-nov-2026, `S06-decisiones-po.md`).
   - Los snapshots anteriores a S06 no llevan `v1.cover`: restaurarlos deja el viaje sin portada, y sin aviso, porque el archivo no la menciona.
 - M02 ya no dice que la portada «no entra en el respaldo»: ahora dice que va si se marca la casilla. /respaldo menciona las portadas en el aviso de tamaño.
 - La portada legacy (`tripMeta.coverImage`, data URL en el payload) no cambia: sigue en el payload y sigue la misma casilla.
