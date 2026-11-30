@@ -1,21 +1,38 @@
 import { Injectable, inject } from '@angular/core';
+import { ExportTripAgenda, RestoreTripAgenda } from '@/features/agenda/public-api';
+import { ExportTripBookings, RestoreTripBookings } from '@/features/bookings/public-api';
 import { GetTripPlanQuery, ImportTripPlan } from '@/features/planning/public-api';
 import { RestoreTravelerProfile } from '@/features/profile/public-api';
 import { DeleteTrip, ImportTrip, ListTripsQuery } from '@/features/trips/public-api';
 import { DataPortabilityDbTables } from '@/shared/infrastructure/db/data-portability-tables';
 import { ActivityLog } from '@/shared/kernel/application/activity-log';
 import { Clock } from '@/shared/kernel/application/clock';
-import { ACTIVITY_LIMIT } from '@/shared/kernel/domain/activity';
+import { FileStorage } from '@/shared/kernel/application/file-storage';
+import { IdGenerator } from '@/shared/kernel/application/id-generator';
 import { TransactionRunner } from '@/shared/kernel/application/transaction-runner';
+import { ACTIVITY_LIMIT } from '@/shared/kernel/domain/activity';
+import type { FileMimeType } from '@/shared/kernel/domain/file-ref';
+import type { FileId, TripId } from '@/shared/kernel/domain/ids';
 import {
   TripDataGateway,
   type ConformedTrips,
+  type ExportAllOptions,
   type ExportedActivity,
+  type ExportedAttachments,
   type TripChanges,
 } from '../../application/trip-data-gateway';
+import { consumedParts, joinConsumed, splitConsumed } from '../../domain/consumed-legacy';
 import type { ExistingTripSummary, ImportWarning } from '../../domain/import-plan';
+import { inspectDataUrl } from '../../domain/import-limits';
+import type {
+  NativeAgenda,
+  NativeBookings,
+  NativeExperience,
+  NativeSections,
+} from '../../domain/native-sections';
 import type { PendingTripPayload } from '../../domain/pending-trip-payload';
-import type { PortableTrip } from '../../domain/portable-trip';
+import type { ConsumedLegacy, PortableTrip } from '../../domain/portable-trip';
+import { blobToDataUrl, dataUrlToBlob } from '../file/data-url';
 import { fromDomain, toDomain } from '../trips/portable-trip-mapper';
 import { fromPayloadRecord, toPayloadRecord } from './dexie-pending-trip-payload-store';
 
@@ -42,13 +59,23 @@ const hasContent = (p: PendingTripPayload): boolean =>
   p.coverImage !== '' ||
   p.legacy !== undefined;
 
+type Warn = (code: ImportWarning['code'], detail: string) => void;
+
+interface PhotoToStore {
+  readonly itemKey: string;
+  readonly file: { readonly fileId: FileId; readonly mimeType: FileMimeType; readonly blob: Blob };
+}
+
 /**
- * Adaptador de `TripDataGateway` sobre trips, planning y las tablas de data-portability (B1, opción A).
+ * Adaptador de `TripDataGateway` sobre trips, planning, bookings, agenda y las tablas de
+ * data-portability (B1, opción A; adenda S05 de ADR-005).
  *
  * `apply` hace todo dentro de `TransactionRunner.run(...)`: borra con `DeleteTrip` (que también borra
- * el payload pendiente, `TripScopedDataEraser`), guarda con `ImportTrip`/`ImportTripPlan` (que validan
- * y lanzan), escribe `legacyPayloads`, las revocaciones de `MigrationRecord` y el perfil. Si algo
- * lanza, no queda nada escrito. Dentro solo se espera a repositorios: el mapeo se hace antes.
+ * el payload pendiente, la agenda, las reservas y los `files` del viaje), guarda con
+ * `ImportTrip`/`ImportTripPlan` (que validan y lanzan), escribe `legacyPayloads`, restaura reservas y
+ * agenda con sus marcas de consumo, las fotos, las revocaciones de `MigrationRecord` y el perfil. Si
+ * algo lanza, no queda nada escrito. Dentro solo se espera a repositorios y a `FileStorage`: el mapeo y
+ * la lectura de blobs se hacen antes.
  */
 @Injectable()
 export class DexieTripDataGateway extends TripDataGateway {
@@ -62,6 +89,12 @@ export class DexieTripDataGateway extends TripDataGateway {
   private readonly importPlan = inject(ImportTripPlan);
   private readonly getPlan = inject(GetTripPlanQuery);
   private readonly restoreProfile = inject(RestoreTravelerProfile);
+  private readonly exportBookings = inject(ExportTripBookings);
+  private readonly restoreBookings = inject(RestoreTripBookings);
+  private readonly exportAgenda = inject(ExportTripAgenda);
+  private readonly restoreAgenda = inject(RestoreTripAgenda);
+  private readonly files = inject(FileStorage);
+  private readonly ids = inject(IdGenerator);
 
   async list(): Promise<readonly ExistingTripSummary[]> {
     return (await this.listTrips.execute()).map((t) => ({
@@ -71,9 +104,7 @@ export class DexieTripDataGateway extends TripDataGateway {
     }));
   }
 
-  async exportAll(
-    options: { readonly activity?: ExportedActivity } = {},
-  ): Promise<readonly PortableTrip[]> {
+  async exportAll(options: ExportAllOptions = {}): Promise<readonly PortableTrip[]> {
     const activity = options.activity ?? 'complete';
     const trips = await this.listTrips.execute();
     const out: PortableTrip[] = [];
@@ -81,9 +112,32 @@ export class DexieTripDataGateway extends TripDataGateway {
       const plan = await this.getPlan.execute(trip.id);
       const record = await this.tables.legacyPayloads.get(trip.id);
       const portable = fromDomain(trip, plan, record ? fromPayloadRecord(record) : null);
-      out.push(await this.withRecordedActivity(portable, activity));
+      const native = await this.exportNative(trip.id, options.attachments ?? 'reference');
+      out.push(await this.withRecordedActivity(withNative(portable, native, activity), activity));
     }
     return out;
+  }
+
+  /** Secciones nativas del viaje (adenda S05 de ADR-005); `null` si ninguna feature tiene datos. */
+  private async exportNative(
+    tripId: TripId,
+    attachments: ExportedAttachments,
+  ): Promise<NativeSections | null> {
+    const [bookings, agenda] = await Promise.all([
+      this.exportBookings.execute(tripId),
+      this.exportAgenda.execute(tripId),
+    ]);
+    if (!bookings && !agenda) return null;
+    if (!agenda || attachments === 'reference') return { bookings, agenda };
+    // D-46: con «incluir adjuntos», cada foto cuyo blob está en el dispositivo va como data URL.
+    const experiences: NativeExperience[] = [];
+    for (const e of agenda.experiences) {
+      const blob = e.photo ? await this.files.get(e.photo.fileId as FileId) : null;
+      experiences.push(
+        blob && e.photo ? { ...e, photoData: await blobToDataUrl(blob, e.photo.mimeType) } : e,
+      );
+    }
+    return { bookings, agenda: { ...agenda, experiences } };
   }
 
   /**
@@ -114,17 +168,96 @@ export class DexieTripDataGateway extends TripDataGateway {
   async conform(trips: readonly PortableTrip[]): Promise<ConformedTrips> {
     const warnings: ImportWarning[] = [];
     const at = this.clock.now();
-    const conformed = trips.map((t) => {
+    const conformed: PortableTrip[] = [];
+    for (const t of trips) {
       const d = toDomain(t, at, warnings);
-      return fromDomain(d.trip, d.plan, d.pending);
-    });
+      const core = fromDomain(d.trip, d.plan, d.pending);
+      const v1 = t.v1 ? await this.conformNative(t, t.v1, warnings) : null;
+      conformed.push(canonical(core, v1, t.legacyConsumed));
+    }
     return { trips: conformed, warnings };
+  }
+
+  /**
+   * Cada feature deja solo sus registros legibles (aviso `INVALID_RECORD_SKIPPED`). Las fotos se
+   * resuelven aquí, sin escribir: incrustada y válida (D-27, D-46) → se guardará; referencia cuyo blob
+   * está en el dispositivo (restaurar) → se conserva; si no, se quita con `ATTACHMENT_DROPPED`. Una foto
+   * que no vale nunca aborta el resto.
+   */
+  private async conformNative(
+    trip: PortableTrip,
+    v1: NativeSections,
+    warnings: ImportWarning[],
+  ): Promise<NativeSections | null> {
+    const tripId = trip.id as TripId;
+    const warn: Warn = (code, detail) =>
+      warnings.push({ code, tripId: trip.legacy?.id || trip.id, detail });
+    let bookings: NativeBookings | null = null;
+    if (v1.bookings) {
+      const r = this.restoreBookings.conform(tripId, v1.bookings);
+      if (r.skipped > 0) warn('INVALID_RECORD_SKIPPED', `v1.bookings:${r.skipped}`);
+      bookings = r.data;
+    }
+    let agenda: NativeAgenda | null = null;
+    if (v1.agenda) {
+      const r = this.restoreAgenda.conform(tripId, v1.agenda);
+      if (r.skipped > 0) warn('INVALID_RECORD_SKIPPED', `v1.agenda:${r.skipped}`);
+      const embedded = new Map(
+        v1.agenda.experiences.flatMap((e): [string, string][] =>
+          typeof e.photoData === 'string' ? [[e.itemKey, e.photoData]] : [],
+        ),
+      );
+      if (r.data) {
+        const experiences: NativeExperience[] = [];
+        for (const e of r.data.experiences) {
+          experiences.push(await this.conformPhoto(e, embedded.get(e.itemKey), warn));
+        }
+        agenda = { ...r.data, experiences };
+      }
+    }
+    return bookings || agenda ? { bookings, agenda } : null;
+  }
+
+  private async conformPhoto(
+    e: NativeExperience,
+    data: string | undefined,
+    warn: Warn,
+  ): Promise<NativeExperience> {
+    if (data !== undefined) {
+      const info = inspectDataUrl(data, 'image');
+      if (info.ok) {
+        return {
+          ...e,
+          photo: {
+            fileId: e.photo?.fileId ?? this.ids.next(),
+            mimeType: info.value.mime,
+            sizeBytes: info.value.bytes,
+          },
+          photoData: data,
+        };
+      }
+      warn('ATTACHMENT_DROPPED', `v1.agenda.photo:${info.error}`);
+      return { ...e, photo: null };
+    }
+    if (!e.photo) return e;
+    if (await this.files.get(e.photo.fileId as FileId)) return e;
+    warn('ATTACHMENT_DROPPED', 'v1.agenda.photo:FILE_NOT_ON_DEVICE');
+    return { ...e, photo: null };
   }
 
   async apply(changes: TripChanges): Promise<void> {
     const at = this.clock.now();
-    const domains = changes.put.map((t) => toDomain(t, at, []));
+    const domains = changes.put.map((t) => ({ portable: t, ...toDomain(t, at, []) }));
     const putIds = new Set(domains.map((d) => d.trip.id as string));
+    // Los blobs se leen antes de abrir la transacción y antes de que DeleteTrip borre `files`.
+    const photos = new Map<string, readonly PhotoToStore[]>();
+    for (const d of domains) photos.set(d.trip.id, await this.photosOf(d.portable));
+    const restoredMigrations = new Set(
+      domains.flatMap((d) => {
+        const id = d.portable.v1?.agenda?.legacyImport?.id;
+        return id ? [id] : [];
+      }),
+    );
     await this.tx.run(async () => {
       const existing = (await this.listTrips.execute()).map((t) => t.id as string);
       const existingSet = new Set(existing);
@@ -140,14 +273,113 @@ export class DexieTripDataGateway extends TripDataGateway {
       for (const d of domains) {
         await this.importTrip.execute(d.trip);
         await this.importPlan.execute(d.plan);
-        if (hasContent(d.pending)) {
-          await this.tables.legacyPayloads.put(toPayloadRecord(d.pending, at));
+        const v1 = d.portable.v1;
+        // Lo consumido vuelve al payload solo con su marca (adenda S05 de ADR-005): nunca se reconsume.
+        const pending: PendingTripPayload = {
+          ...d.pending,
+          ...joinConsumed(
+            d.pending.booking,
+            d.pending.agenda,
+            d.portable.legacyConsumed,
+            consumedParts(v1),
+          ),
+        };
+        if (hasContent(pending)) {
+          await this.tables.legacyPayloads.put(toPayloadRecord(pending, at));
+        }
+        if (v1?.bookings) await this.restoreBookings.execute(d.trip.id, v1.bookings);
+        if (v1?.agenda) {
+          await this.restoreAgenda.execute(
+            d.trip.id,
+            await this.withStoredPhotos(d.trip.id, v1.agenda, photos.get(d.trip.id) ?? []),
+          );
         }
       }
-      if (changes.revokeMigrations?.length) {
-        await this.tables.migrations.bulkDelete([...changes.revokeMigrations]);
-      }
+      const revoke = (changes.revokeMigrations ?? []).filter((id) => !restoredMigrations.has(id));
+      if (revoke.length) await this.tables.migrations.bulkDelete(revoke);
       if (changes.restoreProfile) await this.restoreProfile.execute(changes.restoreProfile);
     });
   }
+
+  /** Blobs de las fotos de la sección nativa: incrustados (D-46) o los del dispositivo (restaurar). */
+  private async photosOf(trip: PortableTrip): Promise<readonly PhotoToStore[]> {
+    const out: PhotoToStore[] = [];
+    for (const e of trip.v1?.agenda?.experiences ?? []) {
+      if (!e.photo) continue;
+      const mimeType = e.photo.mimeType as FileMimeType;
+      const fileId = e.photo.fileId as FileId;
+      const blob = e.photoData
+        ? dataUrlToBlob(e.photoData, mimeType)
+        : await this.files.get(fileId);
+      if (blob) out.push({ itemKey: e.itemKey, file: { fileId, mimeType, blob } });
+    }
+    return out;
+  }
+
+  /** Guarda las fotos en `FileStorage` (dentro de la transacción) y deja las referencias resultantes. */
+  private async withStoredPhotos(
+    tripId: TripId,
+    agenda: NativeAgenda,
+    photos: readonly PhotoToStore[],
+  ): Promise<NativeAgenda> {
+    const stored = new Map<string, NativeExperience['photo']>();
+    for (const photo of photos) {
+      stored.set(photo.itemKey, await this.files.put({ ...photo.file, tripId }));
+    }
+    return {
+      ...agenda,
+      experiences: agenda.experiences.map((e) => {
+        const { photoData: _data, ...rest } = e;
+        void _data;
+        return { ...rest, photo: e.photo ? (stored.get(e.itemKey) ?? null) : null };
+      }),
+    };
+  }
+}
+
+/**
+ * Viaje exportado (adenda S05 de ADR-005): el payload solo con lo no consumido, las secciones nativas
+ * y, con `complete`, el original consumido (inerte) para que restaurar no pierda nada.
+ */
+function withNative(
+  trip: PortableTrip,
+  v1: NativeSections | null,
+  activity: ExportedActivity,
+): PortableTrip {
+  const split = splitConsumed(trip.booking, trip.agenda, consumedParts(v1 ?? undefined));
+  const keepConsumed = activity === 'complete' && (split.consumed.booking || split.consumed.agenda);
+  return {
+    ...trip,
+    booking: split.booking,
+    agenda: split.agenda,
+    ...(v1 ? { v1 } : {}),
+    ...(keepConsumed ? { legacyConsumed: split.consumed } : {}),
+  };
+}
+
+/**
+ * Forma canónica de un viaje importado: si la sección nativa trae la marca de una parte, lo que llegue
+ * de esa parte en el payload pasa a `legacyConsumed` (no se consume de nuevo ni se cuenta dos veces).
+ * Sin marca, el `legacyConsumed` de esa parte se descarta.
+ */
+function canonical(
+  core: PortableTrip,
+  v1: NativeSections | null,
+  incoming: ConsumedLegacy | undefined,
+): PortableTrip {
+  const parts = consumedParts(v1 ?? undefined);
+  const split = splitConsumed(core.booking, core.agenda, parts);
+  const booking = parts.booking ? (incoming?.booking ?? split.consumed.booking) : undefined;
+  const agenda = parts.agenda ? (incoming?.agenda ?? split.consumed.agenda) : undefined;
+  const consumed: ConsumedLegacy = {
+    ...(booking ? { booking } : {}),
+    ...(agenda ? { agenda } : {}),
+  };
+  return {
+    ...core,
+    booking: split.booking,
+    agenda: split.agenda,
+    ...(v1 ? { v1 } : {}),
+    ...(booking || agenda ? { legacyConsumed: consumed } : {}),
+  };
 }

@@ -7,7 +7,8 @@ import {
   LEGACY_KEYS,
   type LegacyStorageSnapshot,
 } from '../../application/legacy-storage-reader';
-import { NATIVE_FORMAT, NATIVE_VERSION } from '../../domain/backup-format';
+import { NATIVE_FORMAT, NATIVE_READABLE_VERSIONS } from '../../domain/backup-format';
+import { parseNativeSections } from './parse-native-sections';
 import {
   IMPORT_ERRORS,
   type ImportWarning,
@@ -204,22 +205,41 @@ export class JsonLegacyFormatReader extends LegacyFormatReader {
     return ok({ ...parsed, format: 'legacy-dump' });
   }
 
-  /** Respaldo nativo v5: misma validación que el legacy, conservando la traza `legacy`. */
+  /**
+   * Respaldo nativo v5 o v6: misma validación que el legacy, conservando la traza `legacy`. En v6,
+   * además, las secciones nativas `v1` y el original consumido `legacyConsumed` (adenda S05 de ADR-005).
+   */
   private parseNative(
     data: Record<string, unknown>,
     now: string,
   ): Result<ParsedSource, DomainError> {
-    if (data['version'] !== NATIVE_VERSION) {
-      return err(PORTABILITY_ERRORS.versionUnsupported(data['version']));
+    const version = data['version'];
+    if (typeof version !== 'number' || !NATIVE_READABLE_VERSIONS.includes(version)) {
+      return err(PORTABILITY_ERRORS.versionUnsupported(version));
     }
+    const format = version === 5 ? 'native-v5' : 'native-v6';
     const warnings: ImportWarning[] = [];
     const rawTrips = Array.isArray(data['trips']) ? data['trips'] : [];
-    const base = this.fromTrips('native-v5', rawTrips, data['activeTripId'], now, warnings);
+    const base = this.fromTrips(format, rawTrips, data['activeTripId'], now, warnings);
+    // `fromTrips` se salta los viajes que no son objetos: se emparejan por posición entre los válidos.
+    const validRaw = rawTrips.filter(isObject);
     const trips = base.trips.map((trip, i) => {
-      const legacy = parseTrace(isObject(rawTrips[i]) ? rawTrips[i]['legacy'] : undefined);
-      return legacy ? { ...trip, legacy } : trip;
+      const raw = validRaw[i];
+      const legacy = parseTrace(raw ? raw['legacy'] : undefined);
+      let out: PortableTrip = legacy ? { ...trip, legacy } : trip;
+      if (version >= 6 && raw) {
+        const v1 = parseNativeSections(raw['v1'], trip.id, warnings);
+        const legacyConsumed = parseConsumed(raw, now, i);
+        out = {
+          ...out,
+          ...(v1 ? { v1 } : {}),
+          ...(legacyConsumed ? { legacyConsumed } : {}),
+        };
+      }
+      return out;
     });
-    // El campo `legacy` es propio de v5: no cuenta como desconocido.
+    // `legacy`, `v1` y `legacyConsumed` son propios del formato nativo: no cuentan como desconocidos.
+    const NATIVE_FIELDS = ['legacy', 'v1', 'legacyConsumed'];
     const cleaned = warnings
       .map((w) =>
         w.code === 'UNKNOWN_FIELDS_DROPPED' && w.detail
@@ -227,7 +247,7 @@ export class JsonLegacyFormatReader extends LegacyFormatReader {
               ...w,
               detail: w.detail
                 .split(',')
-                .filter((f) => f !== 'legacy')
+                .filter((f) => !NATIVE_FIELDS.includes(f))
                 .join(','),
             }
           : w,
@@ -236,7 +256,7 @@ export class JsonLegacyFormatReader extends LegacyFormatReader {
     const options = isObject(data['options']) ? data['options'] : {};
     if (options['includePersonalData'] === false) cleaned.push({ code: 'PERSONAL_DATA_ABSENT' });
     return ok({
-      format: 'native-v5',
+      format,
       trips,
       activeTripId: base.activeTripId,
       profile: parseNativeProfile(data['profile']),
@@ -262,6 +282,43 @@ function hasData(leg: Record<string, unknown>): boolean {
     (Array.isArray(pins) && pins.length > 0) ||
     (isObject(countries) && Object.keys(countries).length > 0)
   );
+}
+
+/**
+ * Original consumido (solo en respaldos locales completos): se normaliza con el mismo ACL que un viaje
+ * legacy, sustituyendo su reserva y su agenda por las archivadas, y se queda solo con esas partes.
+ */
+function parseConsumed(raw: Record<string, unknown>, now: string, index: number) {
+  const lc = raw['legacyConsumed'];
+  if (!isObject(lc)) return undefined;
+  const booking = isObject(lc['booking']) ? lc['booking'] : null;
+  const agenda = isObject(lc['agenda']) ? lc['agenda'] : null;
+  if (!booking && !agenda) return undefined;
+  const rawBooking = isObject(raw['booking']) ? raw['booking'] : {};
+  const normalized = normalizeLegacyTrip(
+    {
+      ...raw,
+      booking: { ...rawBooking, ...(booking ?? {}) },
+      agenda: agenda ?? { entries: [], meta: {} },
+    },
+    { now, index, warnings: [] },
+  );
+  const b = normalized.booking;
+  return {
+    ...(booking
+      ? {
+          booking: {
+            approved: b.approved,
+            routeApproved: b.routeApproved,
+            budgetApproved: b.budgetApproved,
+            membersConfirmed: b.membersConfirmed,
+            items: b.items,
+            checklist: Array.isArray(booking['checklist']) ? b.checklist : [],
+          },
+        }
+      : {}),
+    ...(agenda ? { agenda: normalized.agenda } : {}),
+  };
 }
 
 function parseTrace(v: unknown): LegacyTrace | null {

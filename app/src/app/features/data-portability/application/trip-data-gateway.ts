@@ -36,6 +36,18 @@ export interface ConformedTrips {
 export type ExportedActivity = 'complete' | 'visible';
 
 /**
+ * Cómo salen las fotos de V1 (D-46): `reference` (por defecto), solo el `FileRef`; `embedded`, además la
+ * foto como data URL. «Exportar respaldo» con «incluir adjuntos» usa `embedded`; los respaldos locales,
+ * `reference` (el blob sigue en el dispositivo).
+ */
+export type ExportedAttachments = 'reference' | 'embedded';
+
+export interface ExportAllOptions {
+  readonly activity?: ExportedActivity;
+  readonly attachments?: ExportedAttachments;
+}
+
+/**
  * Puerto de salida hacia los viajes de V1 (ACL; hexagonal §4 lo llama `TripSnapshotStore`).
  * Traduce el modelo portable ↔ agregados `Trip`/`TripPlan` y lo demás que cuelga del viaje.
  * Es el único sitio que conoce el dominio de `trips` (vía su `public-api.ts`, DR-07).
@@ -44,10 +56,12 @@ export type ExportedActivity = 'complete' | 'visible';
  */
 export abstract class TripDataGateway {
   abstract list(): Promise<readonly ExistingTripSummary[]>;
-  /** Snapshot completo de todos los viajes (con PII y adjuntos), para respaldos y exportación. */
-  abstract exportAll(options?: {
-    readonly activity?: ExportedActivity;
-  }): Promise<readonly PortableTrip[]>;
+  /**
+   * Snapshot completo de todos los viajes (con PII y adjuntos), para respaldos y exportación. Lleva las
+   * secciones nativas `v1` y, en el payload, solo lo no consumido; con `complete`, también
+   * `legacyConsumed` (adenda S05 de ADR-005).
+   */
+  abstract exportAll(options?: ExportAllOptions): Promise<readonly PortableTrip[]>;
   /**
    * Ajusta los viajes a las invariantes de V1 **sin escribir nada** (portable → Trip/TripPlan →
    * portable): importes a céntimos (ADR-018), paradas por nombre → `StopId` (C11), colores, enumerados…

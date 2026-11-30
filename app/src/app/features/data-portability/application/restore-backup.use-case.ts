@@ -58,7 +58,9 @@ export class RestoreBackup {
     }
     const parsed = this.reader.parseFile(stored.payload, this.clock.now());
     if (!parsed.ok) return err(PORTABILITY_ERRORS.backupCorrupt(backupId));
-    if (parsed.value.format !== 'native-v5') return err(PORTABILITY_ERRORS.backupCorrupt(backupId));
+    if (parsed.value.format !== 'native-v5' && parsed.value.format !== 'native-v6') {
+      return err(PORTABILITY_ERRORS.backupCorrupt(backupId));
+    }
 
     let preRestoreBackupId: string;
     let current;

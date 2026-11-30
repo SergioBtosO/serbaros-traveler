@@ -253,7 +253,7 @@ describe('ExportBackup y RestoreBackup (TV1-024, D-07, D-27)', () => {
     expect(result.value.excluded.personalDataFields).toBeGreaterThan(0);
     expect(result.value.excluded.attachments).toBeGreaterThan(0);
     const content = JSON.parse(h.exporter.files[0]!.content);
-    expect(content).toMatchObject({ format: 'serbaros-traveler-backup', version: 5 });
+    expect(content).toMatchObject({ format: 'serbaros-traveler-backup', version: 6 });
     for (const trip of content.trips as PortableTrip[]) {
       for (const member of trip.tripMeta.travelers) {
         for (const f of PERSONAL_DATA_FIELDS) expect(member[f]).toBe('');
@@ -280,12 +280,12 @@ describe('ExportBackup y RestoreBackup (TV1-024, D-07, D-27)', () => {
     expect(h.exporter.files[0]!.content).toContain('data:image/png;base64,');
   });
 
-  it('round-trip v5: exportar todo e importarlo en otro dispositivo da los mismos viajes', async () => {
+  it('round-trip v6: exportar todo e importarlo en otro dispositivo da los mismos viajes', async () => {
     const { h } = await seeded();
     await h.exportBackup.execute({ includePersonalData: true, includeAttachments: true });
     const other = portabilityHarness();
     const plan = await planFor(other, h.exporter.files[0]!.content);
-    expect(plan.format).toBe('native-v5');
+    expect(plan.format).toBe('native-v6');
     expect(plan.warnings.map((w) => w.code)).not.toContain('UNKNOWN_FIELDS_DROPPED');
     await other.apply.execute(plan, { kind: 'copy' });
     const strip = (t: PortableTrip) => {

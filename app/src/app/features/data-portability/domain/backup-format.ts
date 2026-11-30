@@ -1,20 +1,27 @@
+import { stripNative } from './native-sections';
 import {
   agendaRoute,
   omitKey,
   PERSONAL_DATA_FIELDS,
+  type ConsumedLegacy,
   type PortableProfile,
   type PortableTrip,
   type PortableTraveler,
 } from './portable-trip';
 
-/** Marca y versión del respaldo nativo de Traveler V1 (ADR-014: «el export nativo pasa a v5»). */
+/**
+ * Marca y versión del respaldo nativo de Traveler V1. v5 (ADR-014) es el modelo v4 normalizado; v6
+ * (adenda S05 de ADR-005) añade por viaje las secciones nativas `v1` (reservas y agenda) y, en los
+ * respaldos locales, `legacyConsumed`. Se leen las dos.
+ */
 export const NATIVE_FORMAT = 'serbaros-traveler-backup';
-export const NATIVE_VERSION = 5;
+export const NATIVE_VERSION = 6;
+export const NATIVE_READABLE_VERSIONS: readonly number[] = [5, 6];
 
 export interface ExportOptions {
   /** Datos personales de los integrantes y localizadores de reservas (ADR-007, D-07: **no** por defecto). */
   readonly includePersonalData: boolean;
-  /** Portadas, fotos y recibos (D-27: **no** por defecto). */
+  /** Portadas, fotos y recibos (D-27: **no** por defecto; D-46: las fotos de V1, incrustadas). */
   readonly includeAttachments: boolean;
 }
 
@@ -23,7 +30,7 @@ export const DEFAULT_EXPORT_OPTIONS: ExportOptions = {
   includeAttachments: false,
 };
 
-export interface NativeBackupV5 {
+export interface NativeBackup {
   readonly format: typeof NATIVE_FORMAT;
   readonly version: typeof NATIVE_VERSION;
   readonly exportedAt: string;
@@ -81,15 +88,43 @@ export function stripTrip(
       }),
     );
   }
+  let v1 = trip.v1;
+  if (v1) {
+    const native = stripNative(v1, options);
+    v1 = native.v1;
+    codes += native.codes;
+    attachments += native.attachments;
+  }
+  const legacyConsumed = trip.legacyConsumed && stripConsumed(trip.legacyConsumed, options);
   return {
     trip: {
       ...trip,
       tripMeta: { ...trip.tripMeta, travelers, coverImage },
       booking: { ...trip.booking, items, payments },
       agenda: { ...trip.agenda, meta },
+      ...(v1 ? { v1 } : {}),
+      ...(legacyConsumed ? { legacyConsumed } : {}),
     },
     excluded: { personalDataFields: personal, bookingCodes: codes, attachments },
   };
+}
+
+/** El original consumido sigue las mismas opciones (no cuenta: no es un dato visible). */
+function stripConsumed(consumed: ConsumedLegacy, options: ExportOptions): ConsumedLegacy {
+  const booking =
+    consumed.booking && !options.includePersonalData
+      ? { ...consumed.booking, items: consumed.booking.items.map((i) => ({ ...i, code: '' })) }
+      : consumed.booking;
+  const agenda =
+    consumed.agenda && !options.includeAttachments
+      ? {
+          ...consumed.agenda,
+          meta: Object.fromEntries(
+            Object.entries(consumed.agenda.meta).map(([k, m]) => [k, { ...m, photo: '' }]),
+          ),
+        }
+      : consumed.agenda;
+  return { ...(booking ? { booking } : {}), ...(agenda ? { agenda } : {}) };
 }
 
 export function buildNativeBackup(input: {
@@ -98,7 +133,7 @@ export function buildNativeBackup(input: {
   readonly options: ExportOptions;
   readonly profile: PortableProfile | null;
   readonly trips: readonly PortableTrip[];
-}): { backup: NativeBackupV5; excluded: ExportExclusions } {
+}): { backup: NativeBackup; excluded: ExportExclusions } {
   const stripped = input.trips.map((t) => stripTrip(t, input.options));
   const excluded = stripped.reduce<ExportExclusions>(
     (acc, s) => ({

@@ -20,8 +20,10 @@ export type SourceFormat =
   | 'unified-export-v4'
   /** Respaldo de un viaje (superconjunto de v3, l. 11813). */
   | 'single-trip-v3'
-  /** Respaldo nativo de Traveler V1. */
+  /** Respaldo nativo de Traveler V1 (modelo v4 normalizado). */
   | 'native-v5'
+  /** Respaldo nativo con las secciones de reservas y agenda de V1 (adenda S05 de ADR-005). */
+  | 'native-v6'
   /** Volcado completo de las claves legacy de `localStorage` (D-30). */
   | 'legacy-dump';
 
@@ -48,6 +50,7 @@ export type ImportWarningCode =
   | 'AMOUNT_ROUNDED'
   | 'STOP_NOT_FOUND'
   | 'ATTACHMENT_DROPPED'
+  | 'INVALID_RECORD_SKIPPED'
   | 'URL_DROPPED'
   | 'INVALID_TRIP_SKIPPED'
   | 'STOP_WITHOUT_COORDINATES'
