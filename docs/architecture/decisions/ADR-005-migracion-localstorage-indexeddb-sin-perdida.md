@@ -166,8 +166,14 @@ Cierra lo que la segunda opinión de cierre de S05 difirió a S06 (`docs/second-
 - `v1.cover` (`NativeFileRef`: `fileId`, `mimeType`, `sizeBytes`) es la referencia de `Trip.definition.cover`. `v1.coverData` es la imagen como data URL y **solo** va con «Incluir portadas, fotos y recibos» (`exportAll({ attachments: 'embedded' })`). Sin la casilla, `stripNative` deja `cover: null`, quita `coverData` y la cuenta en `excluded.attachments`.
 - `countNative` cuenta la portada como un adjunto. `nativeIds` incluye su `fileId`, así que una copia lo renueva.
 - Al importar, `conform` aplica los topes de D-27 a `coverData` (`inspectDataUrl(…, 'image')`: MIME por magic bytes y 15 MB). Si no los cumple, o si es una referencia cuyo blob no está en el dispositivo, la portada se omite con `ATTACHMENT_DROPPED` (`v1.cover:<motivo>`) y el resto del viaje se importa. Un `fileId` que no es UUID recibe uno nuevo, para que `ImportTrip` no rechace el viaje.
-- `apply` lee el blob antes de abrir la transacción (el incrustado o el del dispositivo). Dentro, lo guarda con `FileStorage.put` **después** de los borrados de `DeleteTrip` y antes de `ImportTrip`, que guarda el `FileRef` resultante. Así, restaurar un snapshot o reemplazar un viaje ya no pierde la portada.
-- Los snapshots locales llevan solo la referencia, como las fotos. Límite: si después del snapshot se cambia o se quita la portada, `SetTripCover` borra el blob anterior, y restaurar ese snapshot deja el viaje sin portada (con `ATTACHMENT_DROPPED`).
+- `apply` lee el blob antes de abrir la transacción (el incrustado o el del dispositivo). Dentro, lo guarda con `FileStorage.put` **después** de los borrados de `DeleteTrip` y antes de `ImportTrip`, que guarda el `FileRef` resultante. Así, restaurar un snapshot o reemplazar un viaje ya no pierde la portada **mientras su blob siga en el dispositivo** o venga incrustada en el archivo.
+- Los snapshots locales llevan solo la referencia, como las fotos (D-46). Límites, con test en `s06-deudas-datos.integration.spec.ts`:
+  - Si después del snapshot se cambia o se quita la portada, `SetTripCover` borra el blob anterior.
+  - Si un reemplazo o una restauración borra el viaje, `DeleteTrip` borra sus `files`, y el viaje importado o restaurado recibe un `fileId` nuevo. Pasa con «reemplazar todo», «reemplazar coincidentes» y los viajes que una restauración quita.
+  - En los dos casos, restaurar el snapshot previo (`pre-import`, `pre-restore` o cualquier otro) deja el viaje sin portada. Las fotos de V1 tienen el mismo límite desde S05.
+  - `RestoreSummary.warnings` (nuevo en S06) devuelve el `ATTACHMENT_DROPPED` y /respaldo lo enseña tras restaurar.
+  - Evitarlo exige que esos snapshots incrusten los adjuntos o que `DeleteTrip` no borre los blobs que referencia un snapshot retenido. Las dos opciones cambian D-46 y quedan pendientes de decisión del PO.
+  - Los snapshots anteriores a S06 no llevan `v1.cover`: restaurarlos deja el viaje sin portada, y sin aviso, porque el archivo no la menciona.
 - M02 ya no dice que la portada «no entra en el respaldo»: ahora dice que va si se marca la casilla. /respaldo menciona las portadas en el aviso de tamaño.
 - La portada legacy (`tripMeta.coverImage`, data URL en el payload) no cambia: sigue en el payload y sigue la misma casilla.
 
@@ -179,12 +185,17 @@ Cierra lo que la segunda opinión de cierre de S05 difirió a S06 (`docs/second-
   - **Pagos, fondo y aportes, subgrupos**: siempre y en bruto, para que finance los consuma en S06.
   - **Portada legacy** (`coverImage`): tal cual.
   - **Bitácora**: no. La copia empieza la suya, igual que su `ActivityLog`.
-- Los ids del mapa se reescriben con `remapUuids` en todo el payload, también en las claves de `agenda.meta` y en `legacy.idMap`. Un UUID que no identifica nada del viaje (en una nota o una URL) no se toca. La traza de la copia lleva `legacy.id: ''`: es otro viaje y, al importar, no debe casar con el original.
+- Los ids del mapa se reescriben con `remapUuids` en todo el payload, también en las claves de `agenda.meta` y en `legacy.idMap`. Un UUID que no identifica nada del viaje (en una nota o una URL) no se toca. La traza de la copia lleva como id el de la copia: al importar no casa con el viaje legacy original, pero sí consigo misma, como cualquier viaje de V1 sin traza.
+- Los ids propios del payload (partidas, pagos, aportes, subgrupos, checklist y entradas) reciben UUID nuevos (`IdGenerator`), siempre el mismo para el mismo id, también en `agenda.meta` y en `legacy.idMap`. Así, original y copia no comparten ninguno, y finance puede usarlos como clave sin chocar.
+- Los ids de **ruta** no se remapean: `CopyTripPlan` no devuelve su mapa de rutas. Las claves de ruta de `legacy.idMap` de la copia siguen siendo las del original. Ningún consumidor las usa hoy (agenda y reservas resuelven paradas e integrantes).
 - `MigrationRecord`: la copia no hereda el del original. Si el original ya consumió la agenda, la copia no tiene nada que consumir (`ConsumeLegacyAgendaPayload` devuelve `none`). Si no, la copia crea el suyo al consumirla.
 - `PendingTripPayloadStore` gana `put`. Solo lo usa `CopyPendingTripPayload` y nunca pisa el payload de un viaje que ya lo tiene. Las marcas de consumo se leen con el puerto `PayloadConsumptionMarks`, cuyo adaptador `FeaturePayloadConsumptionMarks` usa `ExportTripBookings` y `ExportTripAgenda`.
 
 ### 3. Falta de cuota al importar con adjuntos (m8)
 - `ApplyImport` traduce la falta de cuota a `IMPORT_QUOTA_EXCEEDED`, venga de `FileStorage.put` o sea el `QuotaExceededError` del navegador al confirmar, aunque Dexie lo envuelva en `inner`. Antes era `IMPORT_NOT_PERSISTED`. Como siempre, no queda nada escrito.
+- Si no hay adjuntos que quitar (el archivo no los trae o ya se intentó sin ellos), /respaldo da un texto propio y no ofrece el botón.
+- Solo `ApplyImport` usa `IMPORT_QUOTA_EXCEEDED`. La falta de cuota en `RestoreBackup` sigue dando `IMPORT_NOT_PERSISTED`, y en `DuplicateTrip`, `TRIP_NOT_PERSISTED`.
+- Con una estrategia de reemplazo, cada intento guarda antes su snapshot, que también ocupa cuota. Si lo que se queda sin cuota es el snapshot, el error es `BACKUP_NOT_SAVED` y no se ofrece «Importar sin adjuntos».
 - `ApplyImport.execute(plan, strategy, { attachments: 'omit' })` quita portadas, fotos y recibos de los viajes (`stripTrip`, conservando los datos personales) antes de prepararlos, y devuelve cuántos omitió (`ImportSummary.attachmentsOmitted`).
 - /respaldo enseña el error y, si el archivo trae adjuntos, el botón «Importar sin adjuntos», que repite la estrategia elegida sin ellos. Al terminar dice cuántos adjuntos no se importaron.
 
@@ -200,6 +211,6 @@ Cierra lo que la segunda opinión de cierre de S05 difirió a S06 (`docs/second-
 - E2E `e2e/s06-cover-backup.spec.ts` (escritorio y móvil): portada elegida en M02, respaldo sin y con la casilla, importar como copia y portada en la cabecera de la copia.
 
 ### Riesgos conocidos
-- En la copia, las experiencias legacy de la agenda ligadas a una partida (`bk_<id legacy>`) no se resuelven, porque `CopyTripBookings` no hereda el `legacyId` de las partidas. Quedan como `unresolved` y el payload se conserva, así que no se pierde nada, pero no se ven en la Agenda de la copia. Arreglarlo es cosa de bookings: heredar el `legacyId` en la copia o exponer el mapa de partidas.
+- En la copia, las experiencias legacy de la agenda ligadas a una partida (`bk_<id legacy>`) no se resuelven, porque `CopyTripBookings` no hereda el `legacyId` de las partidas. Quedan como `unresolved`. Como la copia ya tiene su `MigrationRecord`, no se reintentan: esas valoraciones, reseñas y fotos legacy no se ven en la Agenda de la copia. Solo quedan en el payload, que va en los respaldos completos como `legacyConsumed`. **Es pérdida funcional en la copia**, no en el original. Arreglarlo toca bookings o agenda: heredar el `legacyId` en `CopyTripBookings`, o pasar el mapa de partidas a `DuplicateTrip` y que `ConsumeLegacyAgendaPayload` lo use. Queda como deuda para registrar en el backlog.
 - La copia del payload duplica en `legacyPayloads` las data URL legacy del original (portada y fotos sin consumir). Ocupa cuota; si no cabe, el duplicado falla entero con `TRIP_NOT_PERSISTED`.
 - «Importar sin adjuntos» quita **todos** los adjuntos del archivo, no solo los que no caben.
