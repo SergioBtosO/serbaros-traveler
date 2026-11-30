@@ -41,6 +41,10 @@ import { LegacyBookingPayloadReader } from './application/legacy-booking-payload
 import { HasMemberBookingsQuery } from './application/member-booking-references.query';
 import { ListScheduleBookingItemsQuery } from './application/schedule-booking-items.query';
 import { CopyTripBookings, RemoveTripBookings } from './application/trip-bookings.use-cases';
+import {
+  ListTripExpensesQuery,
+  WorkspaceListTripExpensesQuery,
+} from './application/trip-expenses.query';
 import { PendingPayloadBookingReader } from './infrastructure/acl/pending-payload-booking-reader';
 import { PlanningBookingRouteReader } from './infrastructure/acl/planning-booking-route-reader';
 import { TripsBookingTripReader } from './infrastructure/acl/trips-booking-trip-reader';
@@ -149,6 +153,12 @@ export function provideBookingsFeature(): EnvironmentProviders {
       provide: ListScheduleBookingItemsQuery,
       useFactory: (w: W) => new WorkspaceScheduleBookingItemsQuery(w),
       deps: [BookingsWorkspace],
+    },
+    {
+      provide: ListTripExpensesQuery,
+      useFactory: (w: W, r: BookingRouteReader, t: BookingTripReader) =>
+        new WorkspaceListTripExpensesQuery(w, r, t),
+      deps: [BookingsWorkspace, BookingRouteReader, BookingTripReader],
     },
     {
       provide: HasMemberBookingsQuery,

@@ -12,6 +12,7 @@ import { TripScopedDataEraser } from '../kernel/application/trip-scoped-data-era
 import { CryptoIdGenerator } from './crypto-id-generator';
 import { AgendaDbTables } from './db/agenda-tables';
 import { BookingsDbTables } from './db/bookings-tables';
+import { FinanceDbTables } from './db/finance-tables';
 import { DataPortabilityDbTables } from './db/data-portability-tables';
 import { DexieActivityLog } from './db/dexie-activity-log';
 import { DexieLocalDataEraser } from './db/dexie-local-data-eraser';
@@ -41,6 +42,7 @@ export function provideSharedInfrastructure(): EnvironmentProviders {
     { provide: DataPortabilityDbTables, useExisting: TravelerDb },
     { provide: BookingsDbTables, useExisting: TravelerDb },
     { provide: AgendaDbTables, useExisting: TravelerDb },
+    { provide: FinanceDbTables, useExisting: TravelerDb },
     { provide: FilesDbTables, useExisting: TravelerDb },
     // Una sola instancia en la raíz: los suscriptores de cualquier inyector oyen lo que publica planning.
     { provide: DomainEventPublisher, useClass: InProcessEventPublisher },

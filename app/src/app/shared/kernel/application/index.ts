@@ -1,5 +1,6 @@
 export * from './clock';
 export * from './domain-event-publisher';
+export * from './exchange-rate-provider';
 export * from './file-storage';
 export * from './image-compressor';
 export * from './id-generator';

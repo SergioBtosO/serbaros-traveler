@@ -12,6 +12,20 @@ export interface ExchangeRateTable {
   >;
 }
 
+/**
+ * Tasa con que se convirtió un importe (**D-48**): cada gasto, pago o aporte la guarda junto a su
+ * moneda, para que cambiar después las tasas del viaje no mueva lo ya registrado. `tableVersion` es la
+ * `version` de la tabla usada (`legacy-2026-11` o la del viaje). La fracción va en texto porque `bigint`
+ * no se serializa en JSON ni en IndexedDB.
+ */
+export interface AppliedExchangeRate {
+  readonly tableVersion: string;
+  readonly from: Currency;
+  readonly to: Currency;
+  /** Unidades de `to` por unidad de `from`, como fracción exacta en texto (`"108/100"`). */
+  readonly rate: string;
+}
+
 /** Tabla `legacy-2026-11` (legacy `CURRENCY_RATES`, l. 5435): 1 EUR = 1,08 USD = 4650 COP. */
 export const LEGACY_2026_11: ExchangeRateTable = {
   version: 'legacy-2026-11',

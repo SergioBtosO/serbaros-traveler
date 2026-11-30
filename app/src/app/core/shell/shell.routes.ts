@@ -2,6 +2,7 @@ import type { EnvironmentProviders, Provider } from '@angular/core';
 import type { Routes } from '@angular/router';
 import { provideAgendaFeature } from '@/features/agenda/agenda.providers';
 import { provideBookingsFeature } from '@/features/bookings/bookings.providers';
+import { provideFinanceFeature } from '@/features/finance/finance.providers';
 import { providePendingTripPayloads } from '@/features/data-portability/pending-payload.providers';
 import { provideNotificationsFeature } from '@/features/notifications/notifications.providers';
 import { NOTIFICATIONS_ROUTES } from '@/features/notifications/notifications.routes';
@@ -9,7 +10,7 @@ import { providePlanningFeature } from '@/features/planning/planning.providers';
 import { provideProfileShellIntegration } from '@/features/profile/profile-shell.providers';
 import { PROFILE_ROUTES } from '@/features/profile/profile.routes';
 import { provideReportingFeature } from '@/features/reporting/reporting.providers';
-import { DASHBOARD_ROUTES } from '@/features/reporting/reporting.routes';
+import { DASHBOARD_ROUTES, REPORT_ROUTES } from '@/features/reporting/reporting.routes';
 import { provideTripsFeature } from '@/features/trips/trips.providers';
 import { NEW_TRIP_REDIRECT_ROUTES, TRIP_MODAL_ROUTES } from '@/features/trips/trips.routes';
 import { TRIP_WORKSPACE_ROUTES } from '../trip-workspace/trip-workspace.routes';
@@ -29,6 +30,7 @@ export const SHELL_FEATURE_PROVIDERS: RouteProviders = [
   providePlanningFeature(),
   provideBookingsFeature(),
   provideAgendaFeature(),
+  provideFinanceFeature(),
   providePendingTripPayloads(),
   provideReportingFeature(),
   provideNotificationsFeature(),
@@ -48,6 +50,7 @@ export function shellRoutes(providers: RouteProviders = SHELL_FEATURE_PROVIDERS)
         ...NEW_TRIP_REDIRECT_ROUTES,
         ...DASHBOARD_ROUTES,
         ...TRIP_WORKSPACE_ROUTES,
+        ...REPORT_ROUTES,
         ...NOTIFICATIONS_ROUTES,
         ...PROFILE_ROUTES,
         {
