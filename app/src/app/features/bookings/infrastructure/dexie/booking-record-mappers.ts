@@ -78,6 +78,19 @@ export function toBookingItemRecord(item: BookingItem): BookingItemRecord {
 const validPayer = (p: BookingPayer | undefined): boolean =>
   !!p && (p.kind === 'fund' || p.kind === 'none' || (p.kind === 'member' && isUuid(p.memberId)));
 
+/** D-48: una tasa ilegible se descarta (finance usa entonces `legacy-2026-11`), sin perder la partida. */
+function appliedRateOf(value: unknown, currency: string): BookingItem['appliedRate'] {
+  const r = value as BookingItem['appliedRate'] | undefined;
+  const valid =
+    !!r &&
+    typeof r.tableVersion === 'string' &&
+    r.from === currency &&
+    isCurrency(r.to) &&
+    typeof r.rate === 'string' &&
+    /^\d{1,18}\/\d{1,18}$/.test(r.rate);
+  return valid ? { tableVersion: r.tableVersion, from: r.from, to: r.to, rate: r.rate } : undefined;
+}
+
 const optionalDate = (value: unknown): boolean =>
   value === null || (typeof value === 'string' && parseLocalDate(value) !== null);
 
@@ -107,8 +120,11 @@ export function toBookingItem(record: BookingItemRecord): BookingItem | null {
   } catch {
     return null;
   }
+  const { appliedRate, ...rest } = d;
+  const rate = appliedRateOf(appliedRate, d.cost.currency);
   return {
-    ...d,
+    ...rest,
+    ...(rate ? { appliedRate: rate } : {}),
     id: record.id as BookingItemId,
     tripId: record.tripId as TripId,
     sourceKey: (record.sourceKey ?? null) as BookingItem['sourceKey'],

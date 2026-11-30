@@ -1,3 +1,4 @@
+import type { AppliedExchangeRate } from '@/shared/kernel/domain/exchange-rates';
 import type { BookingItemId, MemberId, TripId } from '@/shared/kernel/domain/ids';
 import type { Money } from '@/shared/kernel/domain/money';
 import type { BookingPayer } from '../domain/booking-item';
@@ -24,6 +25,8 @@ export interface TripExpense {
   readonly status: BookingStatus;
   /** Coste en la moneda en que se guardó la partida (D-48: la conversión la hace finance). */
   readonly amount: Money;
+  /** **D-48**: tasa a EUR guardada con la partida; `null` si es anterior a S06 (`legacy-2026-11`). */
+  readonly appliedRate: AppliedExchangeRate | null;
   readonly payer: TripExpensePayer;
   readonly participants: readonly MemberId[];
   /** **D-03/D-14**: `actual` si está reservada o pagada **con pagador**; si no, `planned`. */
@@ -79,6 +82,7 @@ export class WorkspaceListTripExpensesQuery extends ListTripExpensesQuery {
         title: item.title,
         status: item.status,
         amount: item.cost,
+        appliedRate: item.appliedRate ?? null,
         payer: item.payer,
         participants: resolveParticipants(item, people),
         kind: isActualExpense(item) ? 'actual' : 'planned',
