@@ -84,5 +84,10 @@ Diferir `import('dexie')` dentro de `shared/infrastructure/db/` reduciría el ch
 - `ng build` con M01, P14, el Resumen (P08) y la bitácora (RN-10): inicial **515,66 kB** raw (**128,77 kB** transferidos), +3,5 kB sobre el PR 2 de TV1-030, por la pestaña y la ruta del Resumen, `ActivityLog` y los textos de la bitácora.
 - `summary-page` va en su propio chunk diferido: **9,57 kB** (3,58 kB). `planner-page` sube a **171,64 kB** (48,00 kB) por los iconos de lucide del transporte en las insignias (P14).
 
+## Medición al cerrar S05 (30-nov-2026)
+- `ng build` en la rama `chore/S05-cierre` (S05 entero: Reservas, Agenda, adjuntos y respaldo v6, más M3 y el lightbox de la agenda): inicial **531,75 kB** raw (**132,34 kB** transferidos): `main` 424,44 kB (117,89 kB) y `styles` 107,31 kB (14,44 kB). Son +16,1 kB sobre el cierre de S04; en el arranque entran ahora, entre otros, `provideSharedInfrastructure()` (`IndexedDbFileStorage`, `CanvasImageCompressor`) y el publicador de eventos con su suscriptor de bookings. Sigue por debajo del aviso de 650 kB y de los 180 kB transferidos.
+- Chunks diferidos de S05: `bookings-page` **51,11 kB** (13,31 kB), `agenda-page` **49,68 kB** (12,82 kB), `data-portability-routes` **59,70 kB** (18,29 kB) y `trip-form-dialog-component` **17,81 kB** (5,56 kB). `planner-page` sube a **173,16 kB** (48,39 kB) por la confirmación de D-43.
+- Vigilar en S06 (`finance`, recibos): si el inicial vuelve a crecer, cargar `CanvasImageCompressor` de forma diferida (O2 de la segunda opinión de S05).
+
 ## Requiere aprobación del PO
 **Sí.** Aprobado el 25-nov-2026 (`D-28`).

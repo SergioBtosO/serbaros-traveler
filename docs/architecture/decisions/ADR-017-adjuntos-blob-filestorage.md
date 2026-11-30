@@ -88,10 +88,13 @@ Las rutas son relativas a `app/src/app/`. Las firmas de los puertos `FileStorage
   - `features/trips/application/set-trip-cover.use-case.spec.ts` y `duplicate-trip.use-case.spec.ts`;
   - `features/reporting/presentation/trip-card.component.spec.ts`.
 - E2E: `e2e/photos.spec.ts`, con canvas real y la CSP de producción. Cubre el Blob en IndexedDB, 1200×800, la transparencia en blanco, el lightbox con teclado y foco, los rechazos, el aviso de cuota, la copia del duplicado, la portada en la tarjeta y en la cabecera, y que el `blob:` dañado no viola la CSP.
+- Cierre de S05 (rama `chore/S05-cierre`):
+  - `SetExperiencePhoto` delega tipo, tamaño y píxeles en `ImageCompressor` y devuelve el código de cada fallo de adjuntos (y `FILE_QUOTA_EXCEEDED` si la cuota llega al confirmar), con mensaje recuperable en `agenda-labels.ts` (M3). Tests en `agenda-use-cases.spec.ts` y `agenda-labels.spec.ts`.
+  - La agenda abre sus fotos en `shared/ui/lightbox` con `ObjectUrls` (`AgendaPhotoLightboxComponent`, m4); ya no hay visor propio. Spec `agenda-photo-lightbox.component.spec.ts`.
+  - E2E en `e2e/photos.spec.ts`: foto de la experiencia rechazada por magic bytes, guardada, vista en el lightbox con teclado y foco, URL revocada al cerrar, y aviso de cuota conservando la foto anterior.
 - Cierre de PR #46: lint, typecheck, arch, 730 unitarios, build (inicial 528,05 kB raw / 131,55 kB transferidos, dentro de ADR-023) y E2E. El CI «App web» del PR salió en verde.
 
 ### Pendiente
-- Que la agenda use `shared/ui/lightbox` en lugar de su `PhotoViewerComponent` (M11).
 - Los recibos de finance (S06, RN-64).
 - La portada de V1 en el respaldo con «Incluir portadas, fotos y recibos» (las fotos de la agenda ya salen, D-46).
 - Una vista para revisar los adjuntos grandes cuando falta cuota.
