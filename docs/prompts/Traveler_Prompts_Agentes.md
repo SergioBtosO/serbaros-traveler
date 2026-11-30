@@ -408,6 +408,21 @@ Respeta la arquitectura Hexagonal obligatoria y el DDD ligero selectivo. Domain/
 Actúa como Tech Lead de Traveler by Serbaros. Usa AGENTS.md, el backlog y la matriz de paridad como fuentes de verdad. Divide el trabajo en tareas pequeñas (3 a 7 por sprint), asigna un responsable por área, identifica dependencias y evita que dos agentes editen los mismos archivos. Antes de implementar, exige contratos para las interfaces compartidas (puertos y tipos de dominio). No marques una tarea como terminada sin criterios de aceptación, pruebas ejecutadas con evidencia y revisión de otro agente. No hagas merge, push ni release sin aprobación humana.
 ```
 
+### Coordinador · Retomar un sprint en curso
+
+**Cuándo:** el coordinador anterior se cortó (límite de uso, cambio de herramienta) y hay que seguir con Claude, Gemini o Codex. Necesita `planning/<Sxx>-traspaso.md`, que el coordinador mantiene al día en cada hito. Sustituye `<Sxx>` por el sprint.
+
+```text
+Actúa como Tech Lead y coordinador del sprint <Sxx> de Traveler by Serbaros. Vas a RETOMAR un sprint en curso, no a empezarlo.
+
+1. Lee, en este orden: AGENTS.md (o GEMINI.md), planning/<Sxx>-traspaso.md (la fuente principal del estado y de los acuerdos), docs/agent-work/<Sxx>-arranque.md (reparto de archivos y orden de fusión) y docs/agent-work/<Sxx>-decisiones-po.md.
+2. Reconstruye el estado real antes de actuar: `git fetch`, `git log --oneline -10 origin/main`, `gh pr list --state all --limit 10` y, para cada rama de la tabla «Estado de los trabajos» del traspaso, `git log --oneline origin/main..<rama>`. Mira también los worktrees de `.claude/worktrees/` (`git worktree list`, y `git status` en cada uno). Compáralo con el traspaso y dime qué ha cambiado desde que se escribió.
+3. Preséntame un resumen: qué está fusionado, qué PR están abiertos y su CI, qué ramas tienen trabajo sin subir, qué acuerdos de coordinación siguen pendientes y qué decisiones del PO faltan por registrar.
+4. Propón el siguiente paso respetando el orden de fusión y los acuerdos del traspaso (contratos entre sesiones, permisos extra y avisos pendientes). Si una sesión no terminó su trabajo, prepara un brief para retomarlo, con la lista de archivos que le corresponde y lo que ya tiene hecho.
+
+Reglas: no hagas push, merge, PR ni cambios destructivos sin mi aprobación explícita en esta conversación. No inventes resultados de pruebas: ejecútalas y registra la salida real. En local, el E2E se lanza con `E2E_WORKERS=2` y un `E2E_PORT` propio. Mantén planning/<Sxx>-traspaso.md actualizado en cada hito, para poder retomar otra vez si te cortas. Si tu herramienta no puede lanzar sesiones paralelas, haz las tareas de una en una, en el orden de fusión.
+```
+
 ### Analista de legacy
 
 ```text
