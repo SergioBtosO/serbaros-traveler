@@ -174,6 +174,24 @@ Orden de las cascadas: `copy` = plan → reservas (con el mapa de paradas) → a
 
 Composición: `SHELL_FEATURE_PROVIDERS` (`core/shell/shell.routes.ts`) añade `provideBookingsFeature()`, `provideAgendaFeature()` y `providePendingTripPayloads()`. Las fases `reservas` y `agenda` de `core/trip-workspace/trip-workspace.routes.ts` cargan `BOOKINGS_ROUTES` y `AGENDA_ROUTES`. Entre bookings y planning (y entre agenda y bookings) hay dependencias en los dos sentidos **entre features**, pero no entre archivos: cada lado importa solo la `public-api.ts` del otro desde su `infrastructure`, y DR-09 (sin ciclos) lo comprueba en CI.
 
+### 5.2 Contratos de S06 (arranque, 30-nov-2026)
+
+Mismo patrón que §5.1: la fase 2 rellena los stubs de su feature sin cambiar tokens ni firmas. Reparto de archivos en `docs/agent-work/S06-arranque.md`.
+
+| Contrato | Dueño (archivo) | Consumidor | Hoy | Fase 2 |
+|---|---|---|---|---|
+| `ListTripExpensesQuery` (`TripExpenses`, `TripExpense`) | bookings (`application/trip-expenses.query.ts`, `public-api.ts`) | finance (`BookingsExpenseSource` → `ExpenseSource`) | Real: `WorkspaceListTripExpensesQuery` reutiliza `isActualExpense` (D-14), `resolveParticipants` (D-16/D-18) y `headcount` (D-01). Incluye las partidas legacy sin consumir. Sin `code` ni `url` | — (C3: sin `ExpenseRepository`) |
+| `ExpenseSource` (`Expense`, `TripExpenseSet`) | finance (`application/expense-source.ts`, `domain/expense.ts`, `infrastructure/acl/bookings-expense-source.ts`) | casos de uso de Balance | Real (solo traduce) | finance-saldos |
+| `ExchangeRateProvider.forTrip` (`AppliedExchangeRate`) | kernel (`shared/kernel/application/exchange-rate-provider.ts`, `domain/exchange-rates.ts`) | finance; bookings cuando guarde la tasa (D-48) | `FixedExchangeRateProvider` (`shared/infrastructure`): siempre `legacy-2026-11`, compuesto en `finance.providers.ts` | finance-saldos: adaptador Dexie sobre `tripExchangeRates` con la fija de respaldo |
+| `LegacyFinancePayloadReader` (`LegacyFinancePayload`) | finance (`application/legacy-finance-payload-reader.ts`, `infrastructure/acl/pending-payload-finance-reader.ts`) | consumo de pagos (finance-saldos), fondo y subgrupos (finance-fondo) | Real (solo lectura de `GetPendingTripPayloadQuery`) | Cada sesión consume su parte con su `MigrationRecord` (`localStorage#finance-payments-v1`, `localStorage#finance-fund-v1`), sin borrar ni reescribir el payload |
+| `HasMemberFinanceReferencesQuery` (D-16) | finance (`application/trip-finance.contracts.ts`, `public-api.ts`) | trips (`MemberReferences`) | Stub `false`. **Sin conectar todavía** en trips | finance-saldos (pagos) y finance-fondo (aportes); la conexión en trips va tras fusionar «S06 deudas de datos» |
+| `CopyTripFinance` | finance (ídem) | trips (`TripDependents`, `DuplicateTrip`) | Stub sin efecto. **Sin conectar todavía** en trips | Ídem, en `feature-trip-dependents.ts`. El borrado no necesita contrato: `DexieTripScopedDataEraser` ya borra `payments`, `commonFunds` y `tripExchangeRates` por `tripId` |
+| `GetFinanceSummariesQuery` (`FinanceSummary`) | finance (ídem) | reporting (`TripsMetricsSource` → `TripMetrics.actualSpentEurCents`) | Stub a 0. Conectado | finance-saldos |
+| `ReportTripReader`, `ReportRouteReader` (D-49), `MapImageRenderer`, `TripReportRenderer`, `GetTripReportQuery` (`TripReportModel`) | reporting (`application/report-ports.ts`, `trip-report-model.ts`, `get-trip-report.query.ts`) | página `imprimir/viajes/:tripId`, descarga .doc/.html | Nulos (`infrastructure/null/null-report-adapters.ts`); `GetTripReportQuery` real (solo orquesta) | reporting |
+| Tablas Dexie v6 | `shared/infrastructure/db/finance-tables.ts` (`payments`, `commonFunds`, `tripExchangeRates`) | repositorios de finance | Creadas y vacías; se borran con el viaje | Mappers y repositorios |
+
+`TripAlertSource` no se amplía: el legacy no avisa de pagos, aportes ni saldos (`buildNotifications`, L14540-14564).
+
 ## 6. Composición DI
 
 - `features/<f>/<f>.providers.ts` exporta `provide<F>Feature(): EnvironmentProviders`, que hace dos cosas: enlaza los puertos con sus adaptadores (`{ provide: TripRepository, useClass: DexieTripRepository }`) y registra los casos de uso como `useFactory` con `deps` explícitos.
@@ -248,9 +266,11 @@ El dominio solo recibe `PlaceCandidate` → `Stop`.
 
 ### 8.5 Informes y PNG
 
-- `ExportTripReport` construye un `TripReportModel` (DTO puro) a partir de los lectores. La ruta usada es parametrizable (F-Q13).
+- `GetTripReportQuery` construye un `TripReportModel` (DTO puro, `reporting/application/trip-report-model.ts`) a partir de los lectores `ReportTripReader` (cabecera e integrantes sin PII) y `ReportRouteReader`, más la portada (`TripCoverSource`) y el PNG del mapa (`MapImageRenderer`). **La ruta es siempre la de agenda (D-49)**, la de Reservas, Agenda y Balance; el legacy usaba la ruta en edición. El contenido es el del legacy (estimación, itinerario, integrantes, países, mapa), sin gasto real.
+- Formatos (D-49): Word como .doc HTML (paridad, `application/msword`) y HTML, generados por `TripReportRenderer`; el PDF es la impresión del navegador de la página `imprimir/viajes/:tripId`. Sin DOCX real.
+- Estado (arranque de S06): puertos, DTO, `GetTripReportQuery` y la página de impresión vacía, con adaptadores nulos en `reporting/infrastructure/null/`; la fase 2 (sesión reporting) escribe los reales.
 - `SafeHtmlReportRenderer` usa un builder que escapa siempre y solo acepta imágenes `blob:` o `data:image` generadas internamente.
-- La impresión va por una ruta Angular `/print/trip/:id` con CSS de impresión, sin `window.open` + `document.write`.
+- La impresión va por una ruta Angular `imprimir/viajes/:tripId` (antes `/print/trip/:id`; se usa la convención de rutas en español de la app) con CSS de impresión, sin `window.open` + `document.write`.
 - `MapImageRenderer` genera el PNG a partir del `MapViewModel` mediante `SvgToPngRenderer` (D3), incrustando los iconos como `<path>` (corrige los glyphs de Font Awesome) y usando el fondo del tema.
 
 ## 9. Reglas de dependencia verificables en CI

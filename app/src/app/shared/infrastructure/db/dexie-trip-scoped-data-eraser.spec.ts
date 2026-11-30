@@ -1,5 +1,6 @@
 import { Injector } from '@angular/core';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
+import type { Instant } from '@/shared/kernel/domain/time';
 import { DexieTransactionRunner } from './dexie-transaction-runner';
 import { DexieTripScopedDataEraser } from './dexie-trip-scoped-data-eraser';
 import { TravelerDb } from './traveler-db';
@@ -65,6 +66,28 @@ describe('DexieTripScopedDataEraser', () => {
     await db.files.bulkPut([file('f1', 't1'), file('f2', 't2')]);
     await eraser.eraseTrip('t1');
     expect((await db.files.toArray()).map((r) => r.id)).toEqual(['f2']);
+  });
+
+  it('borra los pagos, el fondo común y las tasas propias del viaje (S06) y no los de otros', async () => {
+    const { db, eraser } = setup('eraser-finance');
+    const root = (tripId: string) => ({
+      tripId,
+      schemaVersion: 1,
+      version: 1,
+      createdAt: '2026-11-30T10:00:00.000Z' as Instant,
+      updatedAt: '2026-11-30T10:00:00.000Z' as Instant,
+      data: {},
+    });
+    await db.payments.bulkPut([
+      { ...root('t1'), id: 'p1' },
+      { ...root('t2'), id: 'p2' },
+    ]);
+    await db.commonFunds.bulkPut([root('t1'), root('t2')]);
+    await db.tripExchangeRates.bulkPut([root('t1'), root('t2')]);
+    await eraser.eraseTrip('t1');
+    expect((await db.payments.toArray()).map((r) => r.id)).toEqual(['p2']);
+    expect((await db.commonFunds.toArray()).map((r) => r.tripId)).toEqual(['t2']);
+    expect((await db.tripExchangeRates.toArray()).map((r) => r.tripId)).toEqual(['t2']);
   });
 
   it('dentro de una transacción que falla no borra nada', async () => {

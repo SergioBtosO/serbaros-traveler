@@ -19,6 +19,7 @@ function trip(overrides: Partial<TripMetrics>): TripMetrics {
     currency: 'EUR',
     perPersonEurCents: 0,
     groupTotalEurCents: 0,
+    actualSpentEurCents: 0,
     ...overrides,
   };
 }

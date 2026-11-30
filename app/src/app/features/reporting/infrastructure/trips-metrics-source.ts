@@ -1,25 +1,32 @@
 import { Injectable, inject } from '@angular/core';
+import { GetFinanceSummariesQuery } from '@/features/finance/public-api';
 import { GetPlanSummariesQuery } from '@/features/planning/public-api';
 import { ListTripSummariesQuery } from '@/features/trips/public-api';
 import { TripMetricsSource } from '../application/trip-metrics-source';
 import type { TripMetrics } from '../domain/dashboard-summary';
 
 /**
- * Adaptador ACL de reporting sobre las public-api de trips y planning (DR-07, m10). Sustituye a
+ * Adaptador ACL de reporting sobre las public-api de trips, planning y finance (DR-07, m10). Sustituye a
  * NoTripsYetMetricsSource (S02). El estimado por persona llega de planning en EUR (ruta de agenda,
  * TV1-030) y el del grupo lo multiplica por las personas efectivas de trips (D-01), como
- * `computeTripMetricsEur` del legacy (l. 8646). El gasto real llegará con finance (S06).
+ * `computeTripMetricsEur` del legacy (l. 8646). El gasto real llega de finance
+ * (`GetFinanceSummariesQuery`, arranque de S06; 0 hasta la fase 2).
  */
 @Injectable()
 export class TripsMetricsSource extends TripMetricsSource {
   private readonly listSummaries = inject(ListTripSummariesQuery);
   private readonly planSummaries = inject(GetPlanSummariesQuery);
+  private readonly financeSummaries = inject(GetFinanceSummariesQuery);
 
   async list(): Promise<readonly TripMetrics[]> {
     const trips = await this.listSummaries.execute();
-    const summaries = new Map(
-      (await this.planSummaries.execute(trips.map((t) => t.id))).map((s) => [s.tripId, s]),
-    );
+    const ids = trips.map((t) => t.id);
+    const [plans, finances] = await Promise.all([
+      this.planSummaries.execute(ids),
+      this.financeSummaries.execute(ids),
+    ]);
+    const summaries = new Map(plans.map((s) => [s.tripId, s]));
+    const spent = new Map(finances.map((f) => [f.tripId, f.actualSpentEur.amountMinor]));
     return trips.map((trip) => {
       const plan = summaries.get(trip.id);
       const perPersonEurCents = plan?.perPersonEstimateEur.amountMinor ?? 0;
@@ -40,6 +47,7 @@ export class TripsMetricsSource extends TripMetricsSource {
         currency: trip.baseCurrency,
         perPersonEurCents,
         groupTotalEurCents: perPersonEurCents * trip.effectivePeople,
+        actualSpentEurCents: spent.get(trip.id) ?? 0,
       };
     });
   }

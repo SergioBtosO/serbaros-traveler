@@ -14,6 +14,12 @@ import {
   type MetaRecord,
   type MigrationRecord,
 } from './data-portability-tables';
+import {
+  FinanceDbTables,
+  type CommonFundRecord,
+  type PaymentRecord,
+  type TripExchangeRatesRecord,
+} from './finance-tables';
 import { FilesDbTables, type FileRecord } from './files-tables';
 import { PlanningDbTables, type TripPlanRecord } from './planning-tables';
 import { ProfileDbTables, type ProfileRecord } from './profile-tables';
@@ -25,12 +31,15 @@ export type {
   BackupRecord,
   BookingGateRecord,
   BookingItemRecord,
+  CommonFundRecord,
   ExperienceRecord,
   FileRecord,
   LegacyPayloadRecord,
   MetaRecord,
   MigrationRecord,
+  PaymentRecord,
   ProfileRecord,
+  TripExchangeRatesRecord,
   TripPlanRecord,
   TripRecord,
 };
@@ -51,6 +60,11 @@ export const TRAVELER_DB_NAME = 'serbaros-traveler';
  * - v5 (S05, arranque): `bookingGates` y `bookingItems` (bookings, TV1-031/032), `agendaEntries` y
  *   `experiences` (agenda, TV1-033) y `files` (adjuntos, ADR-017, TV1-034). Solo añade tablas: el
  *   payload legacy de reservas y agenda sigue en `legacyPayloads` hasta que cada feature lo consuma (B1).
+ * - v6 (S06, arranque): `payments` (pagos totales y parciales, RN-60), `commonFunds` (fondo común con sus
+ *   aportes dentro, agregado, D-04/D-15/D-51) y `tripExchangeRates` (tasas propias del viaje, D-48).
+ *   Solo añade tablas. Los gastos siguen en `bookingItems` (C3); los subgrupos ya son `Trip.groups`; la
+ *   liquidación es un cálculo y no se guarda; los recibos van a `files` (ADR-017). Pagos, fondo y
+ *   subgrupos del legacy siguen en `legacyPayloads` hasta que finance los consuma (B1).
  *
  * Entre pestañas (O4): si otra pestaña abre una versión más nueva, esta cierra su conexión para no
  * bloquear la actualización y avisa con `outdated`. Si es esta la que actualiza y otra con la versión
@@ -66,7 +80,8 @@ export class TravelerDb
     ActivityDbTables,
     BookingsDbTables,
     AgendaDbTables,
-    FilesDbTables
+    FilesDbTables,
+    FinanceDbTables
 {
   // `declare`: Dexie crea las tablas en el constructor; un campo inicializado las pisaría.
   declare readonly profile: Table<ProfileRecord, 'current'>;
@@ -82,6 +97,9 @@ export class TravelerDb
   declare readonly agendaEntries: Table<AgendaEntryRecord, string>;
   declare readonly experiences: Table<ExperienceRecord, [string, string]>;
   declare readonly files: Table<FileRecord, string>;
+  declare readonly payments: Table<PaymentRecord, string>;
+  declare readonly commonFunds: Table<CommonFundRecord, string>;
+  declare readonly tripExchangeRates: Table<TripExchangeRatesRecord, string>;
 
   private readonly lifecycleListeners = new Set<(event: LocalStoreEvent) => void>();
 
@@ -104,6 +122,11 @@ export class TravelerDb
       agendaEntries: 'id, tripId, [tripId+date]',
       experiences: '[tripId+itemKey], tripId',
       files: 'id, tripId',
+    });
+    this.version(6).stores({
+      payments: 'id, tripId',
+      commonFunds: 'tripId',
+      tripExchangeRates: 'tripId',
     });
 
     this.on('versionchange', () => {

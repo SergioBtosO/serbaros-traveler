@@ -28,10 +28,10 @@ function runnerFor(db: TravelerDb) {
 }
 
 describe('TravelerDb · esquema', () => {
-  it('v5 declara las tablas de S02–S04 y las de reservas, agenda y adjuntos (S05)', async () => {
-    const db = new TravelerDb('schema-v5', options(new IDBFactory()));
+  it('v6 declara las tablas de S02–S05 y las de finanzas (S06)', async () => {
+    const db = new TravelerDb('schema-v6', options(new IDBFactory()));
     await db.open();
-    expect(db.verno).toBe(5);
+    expect(db.verno).toBe(6);
     expect(db.activity.schema.indexes.map((i) => i.name).sort()).toEqual(['[tripId+at]', 'tripId']);
     expect(db.tables.map((t) => t.name).sort()).toEqual([
       'activity',
@@ -39,15 +39,22 @@ describe('TravelerDb · esquema', () => {
       'backups',
       'bookingGates',
       'bookingItems',
+      'commonFunds',
       'experiences',
       'files',
       'legacyPayloads',
       'meta',
       'migrations',
+      'payments',
       'profile',
+      'tripExchangeRates',
       'tripPlans',
       'trips',
     ]);
+    expect(db.payments.schema.primKey.keyPath).toBe('id');
+    expect(db.payments.schema.indexes.map((i) => i.name)).toEqual(['tripId']);
+    expect(db.commonFunds.schema.primKey.keyPath).toBe('tripId');
+    expect(db.tripExchangeRates.schema.primKey.keyPath).toBe('tripId');
     expect(db.bookingGates.schema.primKey.keyPath).toBe('tripId');
     expect(db.bookingItems.schema.indexes.map((i) => i.name).sort()).toEqual([
       '[tripId+sourceKey]',
@@ -87,7 +94,7 @@ describe('TravelerDb · esquema', () => {
     db.close();
   });
 
-  it('actualizar de v2 a v5 conserva las filas de todas las tablas (M2)', async () => {
+  it('actualizar de v2 a v6 conserva las filas de todas las tablas (M2)', async () => {
     const factory = new IDBFactory();
     const v2 = new Dexie('upgrade-v2-v3', options(factory));
     v2.version(1).stores({ profile: 'key' });
@@ -113,7 +120,7 @@ describe('TravelerDb · esquema', () => {
 
     const db = new TravelerDb('upgrade-v2-v3', options(factory));
     await db.open();
-    expect(db.verno).toBe(5);
+    expect(db.verno).toBe(6);
     for (const [table, values] of Object.entries(rows)) {
       expect(await db.table(table).toArray()).toEqual(values);
     }
@@ -153,11 +160,71 @@ describe('TravelerDb · esquema', () => {
 
     const db = new TravelerDb('upgrade-v4-v5', options(factory));
     await db.open();
-    expect(db.verno).toBe(5);
+    expect(db.verno).toBe(6);
     for (const [table, values] of Object.entries(rows)) {
       expect(await db.table(table).toArray()).toEqual(values);
     }
     for (const table of ['bookingGates', 'bookingItems', 'agendaEntries', 'experiences', 'files']) {
+      expect(await db.table(table).count()).toBe(0);
+    }
+    db.close();
+  });
+
+  it('actualizar de v5 a v6 conserva las filas de todas las tablas y deja vacías las de finanzas', async () => {
+    const factory = new IDBFactory();
+    const v5 = new Dexie('upgrade-v5-v6', options(factory));
+    v5.version(1).stores({ profile: 'key' });
+    v5.version(2).stores({
+      trips: 'id, updatedAt, legacyId',
+      tripPlans: 'tripId',
+      backups: 'id, createdAt, reason',
+      migrations: 'id, [sourceKey+checksum], appliedAt',
+      legacyPayloads: 'tripId',
+    });
+    v5.version(3).stores({ meta: 'key' });
+    v5.version(4).stores({ activity: 'id, tripId, [tripId+at]' });
+    v5.version(5).stores({
+      bookingGates: 'tripId',
+      bookingItems: 'id, tripId, [tripId+sourceKey]',
+      agendaEntries: 'id, tripId, [tripId+date]',
+      experiences: '[tripId+itemKey], tripId',
+      files: 'id, tripId',
+    });
+    const rows: Record<string, object[]> = {
+      profile: [{ key: 'current', id: '00000000-0000-4000-8000-000000000001', name: 'Viajera' }],
+      trips: [trip('t1')],
+      tripPlans: [{ ...trip('p1'), tripId: 't1' }],
+      backups: [{ id: 'b1', createdAt: '2026-11-25T10:00:00.000Z', reason: 'manual' }],
+      migrations: [
+        { id: 'm1', sourceKey: 'k', checksum: 'c', appliedAt: '2026-11-25T10:00:00.000Z' },
+      ],
+      // Pagos, fondo y subgrupos del legacy se quedan en el payload hasta que finance los consuma (B1).
+      legacyPayloads: [
+        {
+          tripId: 't1',
+          payloadVersion: 1,
+          payload:
+            '{"booking":{"payments":[{"id":"p1"}],"fund":{"closed":false,"contributions":[]}}}',
+        },
+      ],
+      meta: [{ key: 'legacy-notice', value: 'dismissed', updatedAt: '2026-11-26T10:00:00.000Z' }],
+      activity: [{ id: 'a1', tripId: 't1', at: '2026-11-27T10:00:00.000Z', text: 'Creó el viaje' }],
+      bookingGates: [{ ...trip('g1'), tripId: 't1' }],
+      bookingItems: [{ ...trip('i1'), tripId: 't1', sourceKey: 'lodging_s1' }],
+      agendaEntries: [{ ...trip('e1'), tripId: 't1', date: '2026-12-01' }],
+      experiences: [{ tripId: 't1', itemKey: 'entry:e1', done: true }],
+      files: [{ id: 'f1', tripId: 't1', mimeType: 'image/jpeg', sizeBytes: 3 }],
+    };
+    for (const [table, values] of Object.entries(rows)) await v5.table(table).bulkPut(values);
+    v5.close();
+
+    const db = new TravelerDb('upgrade-v5-v6', options(factory));
+    await db.open();
+    expect(db.verno).toBe(6);
+    for (const [table, values] of Object.entries(rows)) {
+      expect(await db.table(table).toArray()).toEqual(values);
+    }
+    for (const table of ['payments', 'commonFunds', 'tripExchangeRates']) {
       expect(await db.table(table).count()).toBe(0);
     }
     db.close();
@@ -254,9 +321,9 @@ describe('TravelerDb · varias pestañas (O4)', () => {
     status.subscribe((e) => events.push(e));
 
     const newer = new Dexie('tabs-outdated', options(factory));
-    // Una versión posterior a la actual (v5).
+    // Una versión posterior a la actual (v6).
     newer
-      .version(6)
+      .version(7)
       .stores({ profile: 'key', trips: 'id, updatedAt, legacyId', tripPlans: 'tripId' });
     await newer.open(); // no queda bloqueada: la pestaña vieja cerró
 
@@ -290,7 +357,7 @@ describe('TravelerDb · varias pestañas (O4)', () => {
 
     old.close();
     await opening;
-    expect(db.verno).toBe(5);
+    expect(db.verno).toBe(6);
     db.close();
   });
 });
