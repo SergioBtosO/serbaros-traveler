@@ -26,6 +26,11 @@ export interface TripMetrics {
   readonly currency: DisplayCurrency;
   readonly perPersonEurCents: number;
   readonly groupTotalEurCents: number;
+  /**
+   * Gasto real del viaje en céntimos de euro (D-03/D-14, con las tasas del viaje, D-48). Llega de
+   * finance (`GetFinanceSummariesQuery`); hasta la fase 2 de S06 es 0.
+   */
+  readonly actualSpentEurCents: number;
 }
 
 /** Monedas en que se muestran importes (RN-04). */

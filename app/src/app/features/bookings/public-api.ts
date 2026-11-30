@@ -7,7 +7,8 @@
  * - notifications y planning: GetBookingSummariesQuery (reservas pendientes, RN-66; ¿hay trabajo?, D-43).
  * - data-portability: ExportTripBookings y RestoreTripBookings (respaldo nativo v6, adenda S05 de
  *   ADR-005).
- * - finance (S06): ExpenseSource se añadirá aquí.
+ * - finance (S06): ListTripExpensesQuery, las partidas como gastos para el ACL `BookingItem → Expense`
+ *   (C3, D-14, D-18).
  */
 export type { BookingCategory, BookingStatus } from './domain/booking-vocabulary';
 export {
@@ -29,3 +30,9 @@ export {
   type PortableBookingItemRecord,
   type PortableTripBookings,
 } from './application/trip-bookings-portability';
+export {
+  ListTripExpensesQuery,
+  type TripExpense,
+  type TripExpensePayer,
+  type TripExpenses,
+} from './application/trip-expenses.query';

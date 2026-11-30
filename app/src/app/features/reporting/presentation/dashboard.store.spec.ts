@@ -74,6 +74,7 @@ describe('DashboardStore (m8)', () => {
           currency: 'EUR',
           perPersonEurCents: 10_000,
           groupTotalEurCents: 20_000,
+          actualSpentEurCents: 0,
         },
       ],
     });

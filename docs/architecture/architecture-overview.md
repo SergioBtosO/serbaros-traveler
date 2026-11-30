@@ -14,7 +14,7 @@ Antes de proponer la arquitectura crucé el inventario funcional (01) con el té
 | C1 | Según AGENTS.md y la guía §3.7, la clave del perfil contiene PII (documento, fecha de nacimiento, teléfono, correo). El informe 02 §3.3 lo corrige: el perfil solo guarda `{id, name, createdAt, seenNotifications}`, y la PII está en `tripMeta.travelers[]`. | AGENTS, guía, 02 | Prevalece el informe 02, que se comprobó en el código. La PII pertenece al contexto **Trip Management** (`Member.personalData`) y el perfil es mínimo. Hay que corregir el texto de AGENTS.md y de la guía mediante PR (ADR-007). |
 | C2 | AGENTS.md habla de "ruta activa". En el legacy, `activeRouteId` es la ruta **en edición** y `agendaRouteId` es la que gobierna Reservas, Agenda y Balance (01 §5, RN-24/25). | AGENTS, 01 | En el lenguaje ubicuo se usan dos términos: **ruta de agenda**, que es la que gobierna las fases (equivale a la "ruta activa" de AGENTS), y **ruta en edición**. Requiere validación del PO (glosario). |
 | C3 | Reserva y gasto son **el mismo objeto** (`booking.items`; 01 §5, RN-54). La guía §3.4 propone en cambio un `ExpenseRepository` aparte. | guía, 01 | Hay una única partida persistida, `BookingItem`, cuyo dueño es Booking. Finance la consume como `Expense` a través de un ACL. En V1 no existe `ExpenseRepository`. Se puede revisar si el PO separa los conceptos (F-Q4, F-Q5). |
-| C4 | Los informes usan la ruta en edición; el Dashboard y el Perfil usan la ruta de agenda (01 §9.7, RN-69). | 01 | Los puertos de consulta reciben la ruta como parámetro explícito. Mientras el PO no responda F-Q13, se mantiene la paridad con el legacy. |
+| C4 | Los informes usan la ruta en edición; el Dashboard y el Perfil usan la ruta de agenda (01 §9.7, RN-69). | 01 | **Resuelto por `D-49`** (S06): los informes también usan la ruta de agenda (`ReportRouteReader`). |
 | C5 | La guía exige aplicar el tema "antes del primer render", pero IndexedDB es asíncrono. | guía, 02 | El tema se queda en LocalStorage (`serbaros_traveler_theme_v1`, sin PII) detrás de `ThemePreferenceStore` (ADR-009). |
 | C6 | La guía cita `NotificationGateway` como puerto de salida. En V1 las notificaciones son derivadas e internas a la app (RN-66/67). | guía, 01 | En V1 Notifications es un **módulo de consulta**, sin gateway. El puerto llega con push en V3 (S16). |
 | C7 | Al duplicar una ruta, los IDs de parada se repiten, y `agenda.meta` y `sourceId` dependen de ellos (02 §3.3, 01 §9.6). | 01, 02 | IDs nuevos (UUID) por parada. Las claves de experiencia son `routeId + stopId`. El ID legacy se conserva como `legacyId` (ADR-019). |
@@ -158,9 +158,9 @@ Notas de los ADR reservados (no se redactan ahora):
 | PII: mantener, cifrar o excluir del export (D-07); "Líder": **decidido** (D-23: texto honesto, sin roles en V1) | T-Q4, F-Q7 | ADR-007 | S03 |
 | Cerrar sesión: **decidido** (D-20: borra solo el perfil) | T-Q11 | ADR-007 | S02 |
 | Preset Eurotrip y `DEFAULT_USER_BACKUP` | F-Q16, T-Q6 | ADR-007/013 | S04 |
-| Tasas fijas frente a fuente externa; moneda por transacción | F-Q14, T-Q7 | ADR-018 | S04/S06 |
+| Tasas fijas frente a fuente externa; moneda por transacción: **decidido** (`D-48`: tabla fija `legacy-2026-11` y tasas propias por viaje; cada gasto guarda su moneda y la tasa aplicada; sin red) | F-Q14, T-Q7 | ADR-018, S06-decisiones-po | — |
 | Moneda bloqueada en estado "borrador": **decidido** (`D-25`: cambio permitido con recálculo y aviso) | F-Q8 | domain-model §4.1, S03-decisiones-po | S03 |
-| Informes: contenido, ruta usada, Word real | F-Q13, T-Q8 | ADR-016, hexagonal §8.5 | S06 |
+| Informes: contenido, ruta usada, Word real: **decidido** (`D-49`: ruta de agenda; Word .doc HTML de paridad y PDF por impresión del navegador; sin DOCX) | F-Q13, T-Q8 | ADR-016, hexagonal §8.5, S06-decisiones-po | — |
 | Fin del calendario: fecha de regreso o suma de noches: **decidido** (`D-44`: suma de noches, con aviso si pasa del regreso) | F-Q15 | domain-model §4.4, S05-decisiones-po | — |
 | Motor del mapa: **decidido** (D-10): D3 sin spike en V1; sin mapa base de teselas | T-Q8, T-Q9, T-Q10 | ADR-004 | — |
 | PWA offline en V1 | T-Q9 | ADR-008 | S07 (decisión en S00) |

@@ -1,4 +1,5 @@
 import { Injector } from '@angular/core';
+import { GetFinanceSummariesQuery, type FinanceSummary } from '@/features/finance/public-api';
 import { GetPlanSummariesQuery, type TripPlanSummary } from '@/features/planning/public-api';
 import { ListTripSummariesQuery, type TripSummary } from '@/features/trips/public-api';
 import type { Currency } from '@/shared/kernel/domain/currency';
@@ -30,11 +31,16 @@ const summary = (
   unconfirmedMembers: 0,
 });
 
-function source(trips: TripSummary[], summaries: TripPlanSummary[]) {
+function source(
+  trips: TripSummary[],
+  summaries: TripPlanSummary[],
+  finances: FinanceSummary[] = [],
+) {
   return Injector.create({
     providers: [
       { provide: ListTripSummariesQuery, useValue: { execute: async () => trips } },
       { provide: GetPlanSummariesQuery, useValue: { execute: async () => summaries } },
+      { provide: GetFinanceSummariesQuery, useValue: { execute: async () => finances } },
       { provide: TripsMetricsSource, useClass: TripsMetricsSource },
     ],
   }).get(TripsMetricsSource);
@@ -91,7 +97,18 @@ describe('TripsMetricsSource (ACL de reporting sobre trips y planning, m10)', ()
       distanceKm: 0,
       perPersonEurCents: 0,
       groupTotalEurCents: 0,
+      actualSpentEurCents: 0,
     });
     expect(metrics?.effectivePeople).toBe(2);
+  });
+
+  it('el gasto real llega de finance en céntimos de euro (arranque de S06)', async () => {
+    const eur = (amountMinor: number) => ({ amountMinor, currency: 'EUR' as const });
+    const [metrics] = await source(
+      [summary(T1, 2, 2)],
+      [],
+      [{ tripId: T1, actualSpentEur: eur(12_345), pendingToSettleEur: eur(0), payments: 0 }],
+    ).list();
+    expect(metrics?.actualSpentEurCents).toBe(12_345);
   });
 });

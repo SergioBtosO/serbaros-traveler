@@ -19,5 +19,10 @@ export class DexieTripScopedDataEraser extends TripScopedDataEraser {
     await this.db.meta.delete(activityClearedKey(tripId));
     // Adjuntos del viaje (ADR-017): portada, fotos y recibos se borran con él.
     await this.db.files.where('tripId').equals(tripId).delete();
+    // Finanzas del viaje (S06): pagos, fondo común y tasas propias. Se borran aquí, como los adjuntos,
+    // para que no queden huérfanas aunque finance aún no esté en TripDependents (solo la copia lo está).
+    await this.db.payments.where('tripId').equals(tripId).delete();
+    await this.db.commonFunds.delete(tripId);
+    await this.db.tripExchangeRates.delete(tripId);
   }
 }
