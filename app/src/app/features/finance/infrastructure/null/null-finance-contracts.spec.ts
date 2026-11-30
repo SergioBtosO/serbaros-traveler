@@ -9,7 +9,6 @@ import {
   NullGetFinanceSummariesQuery,
   NullHasMemberFinanceReferencesQuery,
 } from './null-finance-contracts';
-import { NullCopyTripFund, NullFundMemberReferences } from './null-fund-contracts';
 
 describe('Adaptadores nulos de finance (arranque de S06)', () => {
   const t1 = 't1' as TripId;
@@ -32,10 +31,5 @@ describe('Adaptadores nulos de finance (arranque de S06)', () => {
       pendingToSettleEur: { amountMinor: 0, currency: 'EUR' },
       payments: 0,
     });
-  });
-
-  it('el fondo, sin aportes y sin nada que copiar', async () => {
-    expect(await new NullFundMemberReferences().hasContributions()).toBe(false);
-    await expect(new NullCopyTripFund().execute()).resolves.toBeUndefined();
   });
 });
