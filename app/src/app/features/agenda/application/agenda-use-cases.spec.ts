@@ -1,3 +1,4 @@
+import { ConcurrencyConflictError } from '@/shared/kernel/application/concurrency-conflict';
 import type { AgendaEntryId, FileId, RouteId, StopId, TripId } from '@/shared/kernel/domain/ids';
 import { FixedClock } from '@/shared/kernel/testing/fixed-clock';
 import { ImmediateTransactionRunner } from '@/shared/kernel/testing/immediate-transaction-runner';
@@ -13,7 +14,6 @@ import {
 import { AddAgendaEntry, RemoveAgendaEntry, UpdateAgendaEntry } from './agenda-entry.use-cases';
 import {
   GetExperiencePhoto,
-  PHOTO_MAX_BYTES,
   RemoveExperiencePhoto,
   SetExperiencePhoto,
   UpdateExperience,
@@ -34,6 +34,21 @@ const DRAFT: AgendaEntryDraft = {
   location: 'Lisboa',
   notes: '',
 };
+/** Error con la forma de `FileStorageError` (código estable), sin importar infrastructure (DR-04). */
+const fileError = (code: string) => Object.assign(new Error(code), { code });
+const PHOTO_COMPRESSOR_CODES = [
+  'FILE_MIME_NOT_ALLOWED',
+  'FILE_MIME_MISMATCH',
+  'FILE_TOO_LARGE',
+  'IMAGE_DECODE_FAILED',
+  'IMAGE_TOO_MANY_PIXELS',
+] as const;
+const PHOTO_STORAGE_CODES = [
+  'FILE_QUOTA_EXCEEDED',
+  'FILE_STORAGE_UNAVAILABLE',
+  'FILE_MIME_MISMATCH',
+  'FILE_TOO_LARGE',
+] as const;
 const jpeg = (size = 10) => new Blob([new Uint8Array(size)], { type: 'image/jpeg' });
 
 function setup() {
@@ -160,38 +175,70 @@ describe('Experiencias (M10, RN-49, RN-50)', () => {
       expect((await getPhoto.execute(fileId))?.size).toBe(3);
     });
 
-    it.each([
-      [new Blob(['%PDF'], { type: 'application/pdf' }), 'PHOTO_TYPE_NOT_ALLOWED'],
-      [new Blob(['x'], { type: 'image/gif' }), 'PHOTO_TYPE_NOT_ALLOWED'],
-      [{ type: 'image/png', size: PHOTO_MAX_BYTES + 1 } as Blob, 'PHOTO_TOO_LARGE'],
-    ])('rechaza %o con %s sin comprimir ni guardar', async (image, code) => {
-      const { setPhoto, compressor, files } = setup();
-      const result = await setPhoto.execute({ tripId: T, itemKey: NIGHT, image });
-      expect(!result.ok && result.error.code).toBe(code);
-      expect(compressor.profiles).toEqual([]);
-      expect(files.files.size).toBe(0);
-    });
-
-    it('acepta justo 15 MB', async () => {
-      const { setPhoto } = setup();
-      const image = { type: 'image/webp', size: PHOTO_MAX_BYTES } as Blob;
-      expect((await setPhoto.execute({ tripId: T, itemKey: NIGHT, image })).ok).toBe(true);
-    });
-
-    it('sin sitio da un error visible y no borra nada para hacer hueco (ADR-017)', async () => {
-      const { setPhoto, rate, files, experiences } = setup();
-      await rate.execute({ tripId: T, itemKey: NIGHT, patch: { rating: 3 } });
-      files.full = true;
-      const result = await setPhoto.execute({ tripId: T, itemKey: NIGHT, image: jpeg() });
-      expect(!result.ok && result.error.code).toBe('PHOTO_NOT_STORED');
-      expect([...experiences.rows.values()][0]).toMatchObject({ rating: 3, photo: null });
-    });
-
-    it('si falla la compresión, error visible', async () => {
+    it('delega tipo y tamaño en el compresor: no filtra por el MIME declarado (M3)', async () => {
       const { setPhoto, compressor } = setup();
+      // Un archivo sin `type` (algunos selectores de Android) es válido si sus magic bytes lo son.
+      const untyped = new Blob([new Uint8Array([0xff, 0xd8, 0xff])]);
+      expect((await setPhoto.execute({ tripId: T, itemKey: NIGHT, image: untyped })).ok).toBe(true);
+      expect(compressor.profiles).toEqual(['photo']);
+    });
+
+    // Un test por código de `ImageCompressor` (ADR-017): llega tal cual y no se guarda nada.
+    it.each(PHOTO_COMPRESSOR_CODES)(
+      'si el compresor rechaza con %s, devuelve ese código sin guardar nada (M3)',
+      async (code) => {
+        const { setPhoto, compressor, files, rate, experiences } = setup();
+        await rate.execute({ tripId: T, itemKey: NIGHT, patch: { rating: 4 } });
+        compressor.failWith = fileError(code);
+        const result = await setPhoto.execute({ tripId: T, itemKey: NIGHT, image: jpeg() });
+        expect(!result.ok && result.error.code).toBe(code);
+        expect(files.files.size).toBe(0);
+        expect([...experiences.rows.values()][0]).toMatchObject({ rating: 4, photo: null });
+      },
+    );
+
+    // Un test por código de `FileStorage.put` (ADR-017, D1c-1).
+    it.each(PHOTO_STORAGE_CODES)(
+      'si FileStorage rechaza con %s, devuelve ese código y no borra nada (M3)',
+      async (code) => {
+        const { setPhoto, files, experiences } = setup();
+        const first = await setPhoto.execute({ tripId: T, itemKey: NIGHT, image: jpeg() });
+        const kept = first.ok && first.value.photo?.fileId;
+        vi.spyOn(files, 'put').mockRejectedValueOnce(fileError(code));
+        const result = await setPhoto.execute({ tripId: T, itemKey: NIGHT, image: jpeg() });
+        expect(!result.ok && result.error.code).toBe(code);
+        expect([...files.files.keys()]).toEqual([kept]);
+        expect([...experiences.rows.values()][0]?.photo?.fileId).toBe(kept);
+      },
+    );
+
+    it('la cuota que llega al confirmar (QuotaExceededError, directo o en `inner`) es FILE_QUOTA_EXCEEDED (D1c-1)', async () => {
+      const { setPhoto, experiences } = setup();
+      const quota = new DOMException('', 'QuotaExceededError');
+      vi.spyOn(experiences, 'save')
+        .mockRejectedValueOnce(quota)
+        .mockRejectedValueOnce(Object.assign(new Error('AbortError'), { inner: quota }));
+      const direct = await setPhoto.execute({ tripId: T, itemKey: NIGHT, image: jpeg() });
+      const viaDexie = await setPhoto.execute({ tripId: T, itemKey: NIGHT, image: jpeg() });
+      expect(!direct.ok && direct.error.code).toBe('FILE_QUOTA_EXCEEDED');
+      expect(!viaDexie.ok && viaDexie.error.code).toBe('FILE_QUOTA_EXCEEDED');
+    });
+
+    it('un fallo sin código sigue siendo un error visible (PHOTO_NOT_STORED o AGENDA_*)', async () => {
+      const { setPhoto, compressor, files, experiences } = setup();
       compressor.fail = true;
-      const result = await setPhoto.execute({ tripId: T, itemKey: NIGHT, image: jpeg() });
-      expect(!result.ok && result.error.code).toBe('PHOTO_NOT_STORED');
+      const compress = await setPhoto.execute({ tripId: T, itemKey: NIGHT, image: jpeg() });
+      expect(!compress.ok && compress.error.code).toBe('PHOTO_NOT_STORED');
+      compressor.fail = false;
+      files.full = true; // Error sin `code` ni `name` de cuota
+      const put = await setPhoto.execute({ tripId: T, itemKey: NIGHT, image: jpeg() });
+      expect(!put.ok && put.error.code).toBe('PHOTO_NOT_STORED');
+      files.full = false;
+      vi.spyOn(experiences, 'save').mockRejectedValueOnce(
+        new ConcurrencyConflictError('Experience', 'x'),
+      );
+      const record = await setPhoto.execute({ tripId: T, itemKey: NIGHT, image: jpeg() });
+      expect(!record.ok && record.error.code).toBe('AGENDA_CHANGED_ELSEWHERE');
     });
 
     it('cambiar la foto borra la anterior; quitarla borra el binario', async () => {

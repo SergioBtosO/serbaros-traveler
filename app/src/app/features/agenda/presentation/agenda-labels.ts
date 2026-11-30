@@ -114,9 +114,17 @@ const ERRORS: Record<string, string> = {
   AGENDA_CHANGED_ELSEWHERE: 'La agenda cambió en otra pestaña. Recarga para ver lo último.',
   AGENDA_NOT_PERSISTED: 'No se pudo guardar en el dispositivo.',
   EXPERIENCE_RATING_INVALID: 'La nota va de 1 a 5 estrellas.',
-  PHOTO_TYPE_NOT_ALLOWED: 'La foto debe ser JPEG, PNG o WebP.',
-  PHOTO_TOO_LARGE: 'La foto supera los 15 MB.',
   PHOTO_NOT_STORED: 'No se pudo guardar la foto en el dispositivo. No se ha borrado nada.',
+  // Fallos de adjuntos (ADR-017). Todos recuperables: lo que ya estaba guardado sigue intacto.
+  FILE_MIME_NOT_ALLOWED: 'La foto tiene que ser una imagen JPEG, PNG o WebP.',
+  FILE_MIME_MISMATCH: 'El archivo no es la imagen que dice ser. Prueba con otra.',
+  FILE_TOO_LARGE: 'La foto pesa más de 15 MB. Elige una más ligera.',
+  FILE_QUOTA_EXCEEDED:
+    'No queda espacio en este navegador para la foto. No se ha borrado nada: exporta un respaldo ' +
+    'o quita fotos grandes y vuelve a intentarlo.',
+  FILE_STORAGE_UNAVAILABLE: 'No se pudo guardar la foto en este navegador. No se ha borrado nada.',
+  IMAGE_DECODE_FAILED: 'No se pudo leer la imagen. Prueba con otra foto.',
+  IMAGE_TOO_MANY_PIXELS: 'La imagen es demasiado grande (más de 50 megapíxeles). Prueba con otra.',
 };
 
 export const agendaErrorMessage = (error: DomainError): string =>
