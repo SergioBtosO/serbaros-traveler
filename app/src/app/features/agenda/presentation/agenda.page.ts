@@ -11,7 +11,7 @@ import { ActivatedRoute } from '@angular/router';
 import { map } from 'rxjs';
 import { ZardButtonComponent } from '@/shared/components/button';
 import { ZardEmptyComponent } from '@/shared/components/empty';
-import type { AgendaEntryId, FileId, TripId } from '@/shared/kernel/domain/ids';
+import type { AgendaEntryId, TripId } from '@/shared/kernel/domain/ids';
 import type { LocalDate } from '@/shared/kernel/domain/time';
 import { ConfirmDialogComponent } from '@/shared/ui/confirm-dialog.component';
 import type { AgendaEntry } from '../domain/agenda-entry';
@@ -22,7 +22,10 @@ import { DayTimelineComponent } from './day-timeline/day-timeline.component';
 import { EntryDialogComponent } from './entry-dialog/entry-dialog.component';
 import { ExperienceDialogComponent } from './experience-dialog/experience-dialog.component';
 import { MonthGridComponent } from './month-grid/month-grid.component';
-import { PhotoViewerComponent } from './photo-viewer.component';
+import {
+  AgendaPhotoLightboxComponent,
+  type AgendaPhoto,
+} from './photo-lightbox/agenda-photo-lightbox.component';
 import { ReviewsPanelComponent } from './reviews-panel/reviews-panel.component';
 import { WeekGridComponent } from './week-grid/week-grid.component';
 
@@ -41,12 +44,12 @@ const VIEWS: readonly { value: AgendaView; label: string }[] = [
 @Component({
   selector: 'tr-agenda-page',
   imports: [
+    AgendaPhotoLightboxComponent,
     ConfirmDialogComponent,
     DayTimelineComponent,
     EntryDialogComponent,
     ExperienceDialogComponent,
     MonthGridComponent,
-    PhotoViewerComponent,
     ReviewsPanelComponent,
     WeekGridComponent,
     ZardButtonComponent,
@@ -71,8 +74,8 @@ export class AgendaPage {
   protected readonly rateOpen = signal(false);
   protected readonly rating = signal<ScheduleItem | null>(null);
   protected readonly photoOpen = signal(false);
-  protected readonly photoId = signal<FileId | null>(null);
-  protected readonly photoTitle = signal('');
+  protected readonly photos = signal<readonly AgendaPhoto[]>([]);
+  protected readonly photoStart = signal(0);
 
   protected readonly agenda = computed(() => this.store.agenda());
   protected readonly dates = computed(() => {
@@ -129,13 +132,29 @@ export class AgendaPage {
     this.rateOpen.set(true);
   }
 
+  /**
+   * Abre el visor (M11) en la foto de `item`, con todas las fotos del viaje en el orden del calendario
+   * para pasar de una a otra con ← →.
+   */
   protected viewPhoto(item: ScheduleItem): void {
     const photo = this.store.experienceOf(item)?.photo;
     if (!photo) return;
-    const stop = item.stopId ? (this.store.stopNames().get(item.stopId) ?? null) : null;
-    this.photoId.set(photo.fileId);
-    this.photoTitle.set(itemTitle(item, stop));
+    const photos = (this.agenda()?.progress.rated ?? []).flatMap(({ item: rated, experience }) =>
+      experience.photo ? [{ fileId: experience.photo.fileId, alt: this.photoAlt(rated) }] : [],
+    );
+    let start = photos.findIndex((p) => p.fileId === photo.fileId);
+    if (start < 0) {
+      photos.unshift({ fileId: photo.fileId, alt: this.photoAlt(item) });
+      start = 0;
+    }
+    this.photos.set(photos);
+    this.photoStart.set(start);
     this.photoOpen.set(true);
+  }
+
+  private photoAlt(item: ScheduleItem): string {
+    const stop = item.stopId ? (this.store.stopNames().get(item.stopId) ?? null) : null;
+    return `Foto: ${itemTitle(item, stop)}`;
   }
 
   /** Flechas izquierda y derecha entre pestañas (patrón APG «tabs»). */

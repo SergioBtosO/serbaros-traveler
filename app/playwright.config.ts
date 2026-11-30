@@ -6,6 +6,8 @@ import { defineConfig, devices } from '@playwright/test';
  */
 // E2E_PORT permite correr dos copias del repo a la vez (worktrees) sin compartir servidor.
 const PORT = Number(process.env['E2E_PORT'] ?? 4300);
+// E2E_WORKERS fija los workers (p. ej. `2`, como en CI, o `50%`). Sin él, el valor de Playwright.
+const WORKERS = process.env['E2E_WORKERS'];
 
 export default defineConfig({
   testDir: 'e2e',
@@ -13,6 +15,7 @@ export default defineConfig({
   forbidOnly: !!process.env['CI'],
   // Sin reintentos: un test inestable debe fallar a la vista (segunda opinión S01, m4).
   retries: 0,
+  workers: WORKERS ? (/^\d+$/.test(WORKERS) ? Number(WORKERS) : WORKERS) : undefined,
   reporter: process.env['CI'] ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: `http://127.0.0.1:${PORT}`,
@@ -25,6 +28,8 @@ export default defineConfig({
   webServer: {
     command: `node tools/serve-dist.mjs ${PORT}`,
     url: `http://127.0.0.1:${PORT}`,
-    reuseExistingServer: !process.env['CI'],
+    // Solo se reutiliza un servidor ya levantado si se pide (E2E_REUSE_SERVER=1): así no se prueba
+    // por error el build de otro worktree que escuche en el mismo puerto (segunda opinión S05, O6).
+    reuseExistingServer: !process.env['CI'] && process.env['E2E_REUSE_SERVER'] === '1',
   },
 });

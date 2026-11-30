@@ -18,18 +18,15 @@ import {
 } from '../domain/experience';
 import type { ScheduleItemKey } from '../domain/schedule-item-key';
 import { persistenceError } from './agenda-errors';
+import { photoFileError } from './photo-errors';
 import type { ExperienceRepository } from './agenda-repositories';
 
-/** Tope de la foto antes de recomprimir (D-27: portadas y fotos ≤ 15 MB). */
-export const PHOTO_MAX_BYTES = 15 * 1024 * 1024;
-/** Tipos de imagen que se aceptan para la foto de una experiencia (ADR-017). */
+/**
+ * Tipos de imagen que ofrece el selector de la foto (atributo `accept`). Solo es una pista: quien
+ * decide es `ImageCompressor`, que mira los *magic bytes* y el tope de 15 MB de D-27 (ADR-017, M3).
+ */
 export const PHOTO_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 
-export const PHOTO_TYPE_NOT_ALLOWED = domainError(
-  'PHOTO_TYPE_NOT_ALLOWED',
-  'La foto debe ser JPEG, PNG o WebP',
-);
-export const PHOTO_TOO_LARGE = domainError('PHOTO_TOO_LARGE', 'La foto supera los 15 MB');
 export const PHOTO_NOT_STORED = domainError(
   'PHOTO_NOT_STORED',
   'No se pudo guardar la foto en el dispositivo',
@@ -85,9 +82,15 @@ export interface SetExperiencePhotoCommand {
 }
 
 /**
- * Caso de uso SetExperiencePhoto (M10, RN-50): valida tipo y tamaño (≤ 15 MB, D-27), comprime a
- * 960 px y JPEG 0,72 **antes** de abrir la transacción (hexagonal §7) y guarda el binario en
- * `FileStorage` (ADR-017). Si había otra foto, la borra. Si no cabe, error visible, sin borrar nada más.
+ * Caso de uso SetExperiencePhoto (M10, RN-50). Como `SetTripCover`:
+ * - `ImageCompressor` valida tipo por *magic bytes*, tamaño (≤ 15 MB, D-27) y píxeles (≤ 50 MP) y
+ *   comprime a 960 px y JPEG 0,72 **antes** de abrir la transacción (hexagonal §7). No se filtra por
+ *   el MIME declarado: un archivo sin `type` es válido si su contenido lo es.
+ * - En la transacción se guarda el binario en `FileStorage` (ADR-017), la experiencia y el borrado de
+ *   la foto anterior. Si algo falla, no queda nada a medias.
+ * - Los fallos de adjuntos llegan con su código (`FILE_QUOTA_EXCEEDED`, `IMAGE_TOO_MANY_PIXELS`…) para
+ *   que la pantalla dé un mensaje recuperable; la cuota al confirmar (`QuotaExceededError`) también es
+ *   `FILE_QUOTA_EXCEEDED`. Nunca se borra nada para hacer sitio (D1c-1).
  */
 export class SetExperiencePhoto {
   constructor(
@@ -100,16 +103,11 @@ export class SetExperiencePhoto {
   ) {}
 
   async execute(command: SetExperiencePhotoCommand): Promise<Result<Experience, DomainError>> {
-    const { image } = command;
-    if (!(PHOTO_MIME_TYPES as readonly string[]).includes(image.type)) {
-      return err(PHOTO_TYPE_NOT_ALLOWED);
-    }
-    if (image.size > PHOTO_MAX_BYTES) return err(PHOTO_TOO_LARGE);
     let compressed: Blob;
     try {
-      compressed = await this.compressor.compress(image, 'photo');
-    } catch {
-      return err(PHOTO_NOT_STORED);
+      compressed = await this.compressor.compress(command.image, 'photo');
+    } catch (cause) {
+      return err(photoFileError(cause) ?? PHOTO_NOT_STORED);
     }
     const mimeType: FileMimeType = (FILE_MIME_TYPES as readonly string[]).includes(compressed.type)
       ? (compressed.type as FileMimeType)
@@ -134,8 +132,10 @@ export class SetExperiencePhoto {
           return store(this.experiences, current, withPhoto(base, photo), this.clock);
         }),
       );
-    } catch (error) {
-      return err(stage === 'file' ? PHOTO_NOT_STORED : persistenceError(error));
+    } catch (cause) {
+      return err(
+        photoFileError(cause) ?? (stage === 'file' ? PHOTO_NOT_STORED : persistenceError(cause)),
+      );
     }
   }
 }

@@ -127,7 +127,10 @@ export class FakeLegacyAgendaPayloadReader extends LegacyAgendaPayloadReader {
 export class FakeImageCompressor extends ImageCompressor {
   readonly profiles: ImageProfile[] = [];
   fail = false;
+  /** Si se fija, `compress` lo lanza tal cual (p. ej. un error con `code` de `FileStorageError`). */
+  failWith: unknown = null;
   async compress(_image: Blob, profile: ImageProfile): Promise<Blob> {
+    if (this.failWith) throw this.failWith;
     if (this.fail) throw new Error('canvas');
     this.profiles.push(profile);
     return new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: 'image/jpeg' });

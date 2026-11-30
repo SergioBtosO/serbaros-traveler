@@ -153,7 +153,7 @@
 
 <tr-entry-dialog [(visible)]="entryOpen" [entry]="editing()" [date]="entryDate()" />
 <tr-experience-dialog [(visible)]="rateOpen" [item]="rating()" (viewPhoto)="viewPhoto($event)" />
-<tr-photo-viewer [(visible)]="photoOpen" [fileId]="photoId()" [title]="photoTitle()" />
+<tr-agenda-photo-lightbox [(open)]="photoOpen" [photos]="photos()" [start]="photoStart()" />
 <tr-confirm-dialog
   [(visible)]="confirmOpen"
   [title]="'¿Eliminar «' + (toRemove()?.title ?? '') + '»?'"
