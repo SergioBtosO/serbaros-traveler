@@ -147,20 +147,10 @@
               <tr-expense-control-panel />
             }
             @case ('fund') {
-              <!-- finance-fondo: insertar aquí la vista del fondo común (P27) -->
-              <p
-                class="text-muted-foreground rounded-xl border border-dashed p-6 text-center text-sm"
-              >
-                El panel del fondo común se activa al integrar TV1-036.
-              </p>
+              <tr-fund-panel [tripId]="bal.tripId" (changed)="store.reload()" />
             }
             @case ('subgroups') {
-              <!-- finance-fondo: insertar aquí la vista de grupos en Balance (P28) -->
-              <p
-                class="text-muted-foreground rounded-xl border border-dashed p-6 text-center text-sm"
-              >
-                El panel de grupos de Balance se activa al integrar TV1-036.
-              </p>
+              <tr-groups-panel [tripId]="bal.tripId" [memberBalances]="bal.settlement.balances" />
             }
           }
         </div>

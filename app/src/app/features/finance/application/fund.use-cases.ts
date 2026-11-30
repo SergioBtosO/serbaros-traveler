@@ -7,7 +7,7 @@ import type { TransactionRunner } from '@/shared/kernel/application/transaction-
 import { memberRef, type ActivityNote } from '@/shared/kernel/domain/activity';
 import { domainError, type DomainError } from '@/shared/kernel/domain/domain-error';
 import { newMetadata, touch } from '@/shared/kernel/domain/entity-metadata';
-import { convertMoney } from '@/shared/kernel/domain/exchange-rates';
+import { LEGACY_2026_11 } from '@/shared/kernel/domain/exchange-rates';
 import type { BookingItemId, GroupId, MemberId, TripId } from '@/shared/kernel/domain/ids';
 import type { Money } from '@/shared/kernel/domain/money';
 import { formatAmount } from '@/shared/kernel/domain/money-format';
@@ -25,6 +25,7 @@ import {
   type CommonFund,
   type DeficitSettlement,
 } from '../domain/common-fund';
+import { toCalculationCurrency } from '../domain/exchange';
 import { createContribution, type Contribution, type ContributionId } from '../domain/contribution';
 import type { ExpenseCategory } from '../domain/finance-vocabulary';
 import {
@@ -166,24 +167,14 @@ export interface FundSpendingResult {
 }
 
 /**
- * Gasto real del fondo para la pantalla del fondo y el reintegro de D-51: los gastos `actual` con
- * `payer.kind === 'fund'`, convertidos a EUR con la tabla del viaje (D-48). Saldos no lo usa: le pasa
- * a `FundBalanceQuery` su propio gasto del fondo, convertido con la tasa de cada partida.
- *
- * Hasta que las partidas guarden su tasa (D-48, finance-saldos), la tabla del viaje y la de cada
- * partida coinciden (`legacy-2026-11`). Cuando la guarden, este cálculo tiene que usar esa tasa.
+ * Gasto real (D-14) pagado por el fondo común. Cada partida real usa su `appliedRate` (D-48) y, si
+ * no la tiene (datos previos a S06), cae a `LEGACY_2026_11` igual que `GetTripBalanceQuery`.
  */
 export class FundSpending {
-  constructor(
-    private readonly expenses: ExpenseSource,
-    private readonly rates: ExchangeRateProvider,
-  ) {}
+  constructor(private readonly expenses: ExpenseSource) {}
 
   async read(tripId: TripId): Promise<FundSpendingResult> {
-    const [set, table] = await Promise.all([
-      this.expenses.list(tripId),
-      this.rates.forTrip(tripId),
-    ]);
+    const set = await this.expenses.list(tripId);
     const expenses = set.expenses
       .filter((e) => e.kind === 'actual' && e.payer.kind === 'fund')
       .map((e) => ({
@@ -191,7 +182,7 @@ export class FundSpending {
         title: e.title,
         category: e.category,
         amount: e.amount,
-        amountEur: convertMoney(e.amount, 'EUR', table),
+        amountEur: toCalculationCurrency(e.amount, e.appliedRate, LEGACY_2026_11),
       }));
     const spent = expenses.reduce((s, e) => s + e.amountEur.amountMinor, 0);
     return { spentEur: { amountMinor: spent, currency: 'EUR' }, expenses };

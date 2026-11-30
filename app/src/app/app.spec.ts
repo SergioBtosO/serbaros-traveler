@@ -18,7 +18,9 @@ import {
   PaymentsMigrationLog,
   TripExchangeRatesRepository,
 } from '@/features/finance/application/finance-ports';
+import { CommonFundRepository } from '@/features/finance/application/fund-ports';
 import { LegacyFinancePayloadReader } from '@/features/finance/application/legacy-finance-payload-reader';
+import { InMemoryCommonFundRepository } from '@/features/finance/testing/in-memory-fund';
 import {
   InMemoryLegacyFinancePayloadReader,
   InMemoryPaymentRepository,
@@ -95,6 +97,7 @@ function withTestShell(appRoutes: Routes, trips: InMemoryTripRepository): Routes
               { provide: ImageCompressor, useClass: FakeImageCompressor },
               // Finanzas (S06): pagos, tasas y migración en memoria.
               { provide: ActivityLog, useClass: RecordingActivityLog },
+              { provide: CommonFundRepository, useClass: InMemoryCommonFundRepository },
               { provide: PaymentRepository, useClass: InMemoryPaymentRepository },
               { provide: PaymentsMigrationLog, useClass: InMemoryPaymentsMigrationLog },
               {

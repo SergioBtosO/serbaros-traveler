@@ -1,6 +1,11 @@
 import type { MemberId, TripId } from '@/shared/kernel/domain/ids';
 import type { Money } from '@/shared/kernel/domain/money';
-import type { FundMemberPosition, FundStatement } from '../domain/fund-refund-calculator';
+import {
+  hasDeficit,
+  type FundMemberPosition,
+  type FundStatement,
+} from '../domain/fund-refund-calculator';
+import { FundBalanceSource, type FundBalanceSnapshot } from './fund-balance-source';
 
 /**
  * Contrato del fondo común con saldos (TV1-036 → TV1-035, **D-04 y D-15**). `SettlementCalculator`
@@ -39,4 +44,31 @@ export abstract class FundBalanceQuery {
     spentEur: Money,
     memberOrder: readonly MemberId[],
   ): Promise<FundBalance>;
+}
+
+/**
+ * Adaptador real de `FundBalanceSource` sobre `FundBalanceQuery` (acuerdo de coordinación
+ * saldos ↔ fondo, TV1-036). Sustituye a `NullFundBalanceSource`.
+ */
+export class WorkspaceFundBalanceSource extends FundBalanceSource {
+  constructor(private readonly query: FundBalanceQuery) {
+    super();
+  }
+
+  async forTrip(
+    tripId: TripId,
+    fundSpentEur: Money,
+    memberOrder: readonly MemberId[],
+  ): Promise<FundBalanceSnapshot> {
+    const balance = await this.query.execute(tripId, fundSpentEur, memberOrder);
+    return {
+      contributedEur: balance.contributed,
+      spentEur: balance.spent,
+      availableEur: balance.balance,
+      unallocatedDeficitEur: balance.unallocatedDeficit,
+      closed: balance.closed,
+      deficit: hasDeficit(balance),
+      imputed: balance.members.map((m) => ({ memberId: m.memberId, amount: m.imputed })),
+    };
+  }
 }

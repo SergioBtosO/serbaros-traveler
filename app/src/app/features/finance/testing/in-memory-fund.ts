@@ -88,6 +88,7 @@ export function fundExpense(n: number, euros: number, kind: Expense['kind'] = 'a
     title: `Gasto ${n}`,
     category: 'food',
     amount: { amountMinor: Math.round(euros * 100), currency: 'EUR' },
+    appliedRate: null,
     payer: { kind: 'fund' },
     participants: [],
     kind,

@@ -5,6 +5,7 @@ import {
   effect,
   inject,
   input,
+  output,
   signal,
 } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -58,6 +59,7 @@ export class FundPanelComponent {
   protected readonly originLabels = CONTRIBUTION_ORIGIN_LABELS;
 
   readonly tripId = input.required<TripId>();
+  readonly changed = output<void>();
 
   protected readonly contributeOpen = signal(false);
   protected readonly deficitOpen = signal(false);
@@ -74,6 +76,9 @@ export class FundPanelComponent {
     effect(() => {
       const id = this.tripId();
       if (id) void this.store.open(id);
+    });
+    effect(() => {
+      if (this.store.mutations() > 0) this.changed.emit();
     });
   }
 

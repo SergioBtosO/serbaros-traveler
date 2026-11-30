@@ -55,7 +55,7 @@ async function renderFund(spentEur = 0) {
   }
 
   const workspace = new FundWorkspace(funds, legacy, tx, clock);
-  const spending = new FundSpending(expenses, rates);
+  const spending = new FundSpending(expenses);
 
   await TestBed.configureTestingModule({
     imports: [FundPanelComponent],

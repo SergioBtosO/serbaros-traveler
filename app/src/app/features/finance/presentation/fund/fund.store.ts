@@ -40,6 +40,7 @@ export class FundStore {
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
   readonly announcement = signal('');
+  readonly mutations = signal(0);
 
   async open(tripId: TripId): Promise<void> {
     this.tripId = tripId;
@@ -133,6 +134,7 @@ export class FundStore {
         }
         await this.reload();
         this.announcement.set(message(result.value));
+        this.mutations.update((n) => n + 1);
         return null;
       } finally {
         this.busy.set(false);

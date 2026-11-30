@@ -15,6 +15,7 @@ import {
   StubFundTripReader,
   StubLegacyFinancePayloadReader,
 } from '../testing/in-memory-fund';
+import { WorkspaceFundBalanceSource } from './fund-balance';
 import {
   ConfirmContribution,
   Contribute,
@@ -51,7 +52,7 @@ function setup() {
   const tx = new ImmediateTransactionRunner();
   trips.trips.set(tripId, { members: [A, B, C, Z], groups: [] });
   const workspace = new FundWorkspace(funds, legacy, tx, clock, log);
-  const spending = new FundSpending(expenses, rates);
+  const spending = new FundSpending(expenses);
   return {
     funds,
     trips,
@@ -364,7 +365,7 @@ describe('GetFundOverviewQuery (P27)', () => {
 });
 
 describe('Contratos con saldos y trips', () => {
-  it('FundBalanceQuery: aporte imputado de FON-01 con el gasto que pasa saldos', async () => {
+  it('FundBalanceQuery y WorkspaceFundBalanceSource: aporte imputado de FON-01 y déficit', async () => {
     const s = setup();
     await give(s, A, 100);
     await give(s, B, 100);
@@ -372,6 +373,31 @@ describe('Contratos con saldos y trips', () => {
     const balance = await s.balance.execute(tripId, eur(150), [A.id, B.id, C.id]);
     expect(balance.tripId).toBe(tripId);
     expect(balance.members.map((p) => p.imputed.amountMinor)).toEqual([6000, 6000, 3000]);
+
+    const source = new WorkspaceFundBalanceSource(s.balance);
+    const snap = await source.forTrip(tripId, eur(150), [A.id, B.id, C.id]);
+    expect(snap).toMatchObject({
+      contributedEur: eur(250),
+      spentEur: eur(150),
+      availableEur: eur(100),
+      unallocatedDeficitEur: eur(0),
+      closed: false,
+      deficit: false,
+    });
+    expect(snap.imputed.map((i) => i.amount.amountMinor)).toEqual([6000, 6000, 3000]);
+
+    const deficit = await new WorkspaceFundBalanceSource(
+      new WorkspaceFundBalanceQuery(
+        new FundWorkspace(
+          new InMemoryCommonFundRepository(),
+          s.legacy,
+          new ImmediateTransactionRunner(),
+          s.clock,
+        ),
+      ),
+    ).forTrip(tripId, eur(40), [A.id]);
+    expect(deficit.deficit).toBe(true);
+    expect(deficit.unallocatedDeficitEur).toEqual(eur(40));
   });
 
   it('FundMemberReferences (D-16): ve los aportes guardados y los legacy sin consumir', async () => {

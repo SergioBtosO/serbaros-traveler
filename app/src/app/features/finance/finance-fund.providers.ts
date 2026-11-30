@@ -5,7 +5,8 @@ import { ExchangeRateProvider } from '@/shared/kernel/application/exchange-rate-
 import { IdGenerator } from '@/shared/kernel/application/id-generator';
 import { TransactionRunner } from '@/shared/kernel/application/transaction-runner';
 import { ExpenseSource } from './application/expense-source';
-import { FundBalanceQuery } from './application/fund-balance';
+import { FundBalanceQuery, WorkspaceFundBalanceSource } from './application/fund-balance';
+import { FundBalanceSource } from './application/fund-balance-source';
 import { CopyTripFund, FundMemberReferences } from './application/fund-contracts';
 import { CommonFundRepository, FundTripReader } from './application/fund-ports';
 import {
@@ -59,8 +60,8 @@ export const FINANCE_FUND_PROVIDERS: Provider[] = [
   },
   {
     provide: FundSpending,
-    useFactory: (e: ExpenseSource, r: ExchangeRateProvider) => new FundSpending(e, r),
-    deps: [ExpenseSource, ExchangeRateProvider],
+    useFactory: (e: ExpenseSource) => new FundSpending(e),
+    deps: [ExpenseSource],
   },
   {
     provide: Contribute,
@@ -99,6 +100,11 @@ export const FINANCE_FUND_PROVIDERS: Provider[] = [
     provide: FundBalanceQuery,
     useFactory: (w: W) => new WorkspaceFundBalanceQuery(w),
     deps: [FundWorkspace],
+  },
+  {
+    provide: FundBalanceSource,
+    useFactory: (q: FundBalanceQuery) => new WorkspaceFundBalanceSource(q),
+    deps: [FundBalanceQuery],
   },
   {
     provide: FundMemberReferences,
