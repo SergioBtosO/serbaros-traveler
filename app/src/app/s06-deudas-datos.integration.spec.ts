@@ -5,6 +5,7 @@ import { provideAgendaFeature } from '@/features/agenda/agenda.providers';
 import { ConsumeLegacyAgendaPayload } from '@/features/agenda/application/consume-legacy-agenda.use-case';
 import { SetGateCheck } from '@/features/bookings/application/booking.use-cases';
 import { provideBookingsFeature } from '@/features/bookings/bookings.providers';
+import { provideFinanceFeature } from '@/features/finance/finance.providers';
 import { ApplyImport } from '@/features/data-portability/application/apply-import.use-case';
 import { ExportBackup } from '@/features/data-portability/application/export-backup.use-case';
 import { PreviewImport } from '@/features/data-portability/application/preview-import.use-case';
@@ -75,6 +76,7 @@ function setup() {
       provideBookingsFeature(),
       providePendingTripPayloads(),
       provideAgendaFeature(),
+      provideFinanceFeature(),
       DexieTripDataGateway,
       DexieMigrationLog,
     ],

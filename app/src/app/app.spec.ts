@@ -13,6 +13,18 @@ import {
   InMemoryBookingItemRepository,
   StubLegacyBookingPayloadReader,
 } from '@/features/bookings/testing/in-memory-bookings';
+import {
+  PaymentRepository,
+  PaymentsMigrationLog,
+  TripExchangeRatesRepository,
+} from '@/features/finance/application/finance-ports';
+import { LegacyFinancePayloadReader } from '@/features/finance/application/legacy-finance-payload-reader';
+import {
+  InMemoryLegacyFinancePayloadReader,
+  InMemoryPaymentRepository,
+  InMemoryPaymentsMigrationLog,
+  InMemoryTripExchangeRatesRepository,
+} from '@/features/finance/testing/in-memory-saldos';
 import { TripPlanRepository } from '@/features/planning/application/trip-plan-repository';
 import { InMemoryTripPlanRepository } from '@/features/planning/testing/in-memory-trip-plan-repository';
 import { TravelerProfileRepository } from '@/features/profile/application/traveler-profile-repository';
@@ -23,6 +35,7 @@ import { TripRepository } from '@/features/trips/application/trip-repository';
 import { InMemoryTripRepository } from '@/features/trips/testing/in-memory-trip-repository';
 import { sampleTrip } from '@/features/trips/testing/trip-fixtures';
 import { provideZard } from '@/shared/core/provider/providezard';
+import { ActivityLog } from '@/shared/kernel/application/activity-log';
 import { Clock } from '@/shared/kernel/application/clock';
 import { IdGenerator } from '@/shared/kernel/application/id-generator';
 import { LocalStoreStatus } from '@/shared/kernel/application/local-store-status';
@@ -34,6 +47,7 @@ import { ImmediateTransactionRunner } from '@/shared/kernel/testing/immediate-tr
 import { InMemoryFileStorage } from '@/shared/kernel/testing/in-memory-file-storage';
 import { RecordingTripScopedDataEraser } from '@/shared/kernel/testing/recording-trip-scoped-data-eraser';
 import { ManualLocalStoreStatus } from '@/shared/kernel/testing/manual-local-store-status';
+import { RecordingActivityLog } from '@/shared/kernel/testing/recording-activity-log';
 import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-generator';
 import { routes } from './app.routes';
 import { ImageCompressor } from '@/shared/kernel/application/image-compressor';
@@ -79,6 +93,18 @@ function withTestShell(appRoutes: Routes, trips: InMemoryTripRepository): Routes
               { provide: AgendaMigrationLog, useClass: InMemoryAgendaMigrationLog },
               { provide: LegacyAgendaPayloadReader, useClass: FakeLegacyAgendaPayloadReader },
               { provide: ImageCompressor, useClass: FakeImageCompressor },
+              // Finanzas (S06): pagos, tasas y migración en memoria.
+              { provide: ActivityLog, useClass: RecordingActivityLog },
+              { provide: PaymentRepository, useClass: InMemoryPaymentRepository },
+              { provide: PaymentsMigrationLog, useClass: InMemoryPaymentsMigrationLog },
+              {
+                provide: TripExchangeRatesRepository,
+                useClass: InMemoryTripExchangeRatesRepository,
+              },
+              {
+                provide: LegacyFinancePayloadReader,
+                useClass: InMemoryLegacyFinancePayloadReader,
+              },
             ]),
         }
       : route,

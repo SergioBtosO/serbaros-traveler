@@ -3,6 +3,8 @@ import { LEGACY_2026_11, type AppliedExchangeRate } from '@/shared/kernel/domain
 import type { Money } from '@/shared/kernel/domain/money';
 import {
   applyRate,
+  formatRateDecimal,
+  parseDecimalRateToFraction,
   parseRateFraction,
   rateBetween,
   toCalculationCurrency,
@@ -58,5 +60,16 @@ describe('Conversión con la tasa aplicada (D-48, D-13 R2)', () => {
     expect(table?.version).toBe('viaje-v2');
     expect(rateBetween(table!, 'COP', 'EUR').rate).toBe('1/4000');
     expect(tripRateTable('x', { USD: '0/1', COP: '1/1' })).toBeNull();
+  });
+
+  it('convierte tasas decimales de entrada en fracciones exactas (hasta 6 decimales)', () => {
+    expect(parseDecimalRateToFraction('1,08')).toBe('108/100');
+    expect(parseDecimalRateToFraction('4650')).toBe('4650/1');
+    expect(parseDecimalRateToFraction('1.123456')).toBe('1123456/1000000');
+    for (const bad of ['', '0', '0.00', '-1.2', '1.1234567', 'abc']) {
+      expect(parseDecimalRateToFraction(bad)).toBeNull();
+    }
+    expect(formatRateDecimal('108/100')).toBe('1.08');
+    expect(formatRateDecimal('4650/1')).toBe('4650');
   });
 });

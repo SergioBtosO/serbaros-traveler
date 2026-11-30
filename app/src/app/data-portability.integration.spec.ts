@@ -10,6 +10,7 @@ import { FIXTURES, NOW } from '@/features/data-portability/testing/legacy-fixtur
 import { provideAgendaFeature } from '@/features/agenda/agenda.providers';
 import { providePendingTripPayloads } from '@/features/data-portability/pending-payload.providers';
 import { provideBookingsFeature } from '@/features/bookings/bookings.providers';
+import { provideFinanceFeature } from '@/features/finance/finance.providers';
 import { providePlanningFeature } from '@/features/planning/planning.providers';
 import { provideProfileFeature } from '@/features/profile/profile.providers';
 import { provideTripsFeature } from '@/features/trips/trips.providers';
@@ -39,6 +40,7 @@ function setup() {
       provideBookingsFeature(),
       providePendingTripPayloads(),
       provideAgendaFeature(),
+      provideFinanceFeature(),
       DexieTripDataGateway,
     ],
     TestBed.inject(EnvironmentInjector),

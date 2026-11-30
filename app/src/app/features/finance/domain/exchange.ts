@@ -93,6 +93,35 @@ export function toCalculationCurrency(
 /** Tasas propias de un viaje (D-48): unidades de cada moneda por 1 EUR, como fracción en texto. */
 export type TripRates = Readonly<Record<Exclude<Currency, 'EUR'>, string>>;
 
+const DECIMAL_RATE = /^(\d{1,12})(?:[.,](\d{1,6}))?$/;
+
+/**
+ * Convierte un número escrito por el usuario («1,08», «1.125», «4650») en una fracción exacta
+ * («108/100», «1125/1000», «4650/1»). Admite hasta 6 decimales y exige valor > 0 (D-48).
+ */
+export function parseDecimalRateToFraction(raw: string): string | null {
+  const match = DECIMAL_RATE.exec(raw.trim());
+  if (!match) return null;
+  const whole = match[1]!;
+  const frac = match[2] ?? '';
+  const numerator = BigInt(`${whole}${frac}`);
+  if (numerator <= 0n) return null;
+  const denominator = 10n ** BigInt(frac.length);
+  return `${numerator}/${denominator}`;
+}
+
+/** Formatea una fracción exacta (`"108/100"`, `"4650/1"`) como decimal editable (`"1.08"`, `"4650"`). */
+export function formatRateDecimal(fractionText: string): string {
+  const f = parseRateFraction(fractionText);
+  if (!f) return '';
+  if (f.denominator === 1n) return f.numerator.toString();
+  const scale = 1_000_000n;
+  const scaled = divideHalfEven(f.numerator * scale, f.denominator);
+  const whole = scaled / scale;
+  const rem = (scaled % scale).toString().padStart(6, '0').replace(/0+$/, '');
+  return rem ? `${whole}.${rem}` : whole.toString();
+}
+
 /** Tabla de un viaje a partir de sus tasas (EUR siempre vale 1). `null` si alguna no es válida. */
 export function tripRateTable(version: string, rates: TripRates): ExchangeRateTable | null {
   const entries: [Currency, Fraction][] = [];

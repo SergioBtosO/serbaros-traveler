@@ -1,0 +1,145 @@
+@if (store.balance(); as bal) {
+  <div class="flex flex-col gap-6">
+    <div class="grid gap-3 sm:grid-cols-2">
+      <div class="bg-card rounded-xl border p-4">
+        <p class="text-muted-foreground text-xs uppercase">Gasto real (en saldos)</p>
+        <p class="mt-1 text-xl font-bold" data-testid="control-actual-total">
+          {{ formatEur(bal.totals.actual) }}
+        </p>
+        <p class="text-muted-foreground mt-0.5 text-xs">
+          Partidas reservadas o pagadas con pagador asignado (D-03/D-14).
+        </p>
+      </div>
+      <div class="bg-card rounded-xl border p-4">
+        <p class="text-muted-foreground text-xs uppercase">Previsto (fuera de saldos)</p>
+        <p class="mt-1 text-xl font-bold" data-testid="control-planned-total">
+          {{ formatEur(bal.totals.planned) }}
+        </p>
+        <p class="text-muted-foreground mt-0.5 text-xs">
+          Partidas pendientes o sin pagador (RN-55).
+        </p>
+      </div>
+    </div>
+
+    <section
+      aria-labelledby="categories-heading"
+      class="bg-card flex flex-col gap-3 rounded-xl border p-4"
+    >
+      <h3 id="categories-heading" class="text-sm font-semibold">
+        Distribución por categoría (gasto real)
+      </h3>
+      <div class="flex flex-col gap-3">
+        @for (c of bal.categories; track c.category) {
+          @let copy = categoryCopy[c.category];
+          <div class="flex flex-col gap-1 text-xs">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-medium">
+                {{ copy.label }}
+                <span class="text-muted-foreground">({{ countForCategory(c.category) }})</span>
+              </span>
+              <span class="font-semibold">
+                {{ formatEur(c.amount) }}
+                <span class="text-muted-foreground font-normal">({{ c.percent }}%)</span>
+              </span>
+            </div>
+            <div class="bg-muted h-2 w-full overflow-hidden rounded-full">
+              <div
+                class="h-full rounded-full transition-all"
+                [class]="copy.barClass"
+                [style.width.%]="c.percent"
+              ></div>
+            </div>
+          </div>
+        }
+      </div>
+    </section>
+
+    <section aria-labelledby="expenses-list-heading" class="flex flex-col gap-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h3 id="expenses-list-heading" class="text-base font-semibold">Listado de gastos</h3>
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="sr-only" for="control-filter-category">Filtrar por categoría</label>
+          <select
+            id="control-filter-category"
+            class="border-input bg-background h-8 rounded-md border px-2 text-xs"
+            (change)="onCategoryChange($any($event.target).value)"
+          >
+            <option value="all" [selected]="store.categoryFilter() === 'all'">
+              Todas las categorías
+            </option>
+            @for (cat of categories; track cat) {
+              <option [value]="cat" [selected]="store.categoryFilter() === cat">
+                {{ categoryCopy[cat].label }}
+              </option>
+            }
+          </select>
+
+          <label class="sr-only" for="control-filter-payer">Filtrar por pagador</label>
+          <select
+            id="control-filter-payer"
+            class="border-input bg-background h-8 rounded-md border px-2 text-xs"
+            (change)="onPayerChange($any($event.target).value)"
+          >
+            <option value="all" [selected]="store.payerFilter() === 'all'">
+              Todos los pagadores
+            </option>
+            <option value="__fund__" [selected]="store.payerFilter() === '__fund__'">
+              Fondo común
+            </option>
+            @for (m of bal.members; track m.id) {
+              <option [value]="m.id" [selected]="store.payerFilter() === m.id">{{ m.name }}</option>
+            }
+          </select>
+
+          <a
+            [routerLink]="['..', 'reservas']"
+            class="text-primary text-xs font-medium underline-offset-2 hover:underline"
+          >
+            Gestionar en Reservas
+          </a>
+        </div>
+      </div>
+
+      @let list = store.filteredExpenses();
+      @if (list.length === 0) {
+        <p class="text-muted-foreground rounded-xl border border-dashed p-6 text-center text-sm">
+          No hay gastos que coincidan con el filtro.
+        </p>
+      } @else {
+        <div class="divide-y rounded-xl border">
+          @for (e of list; track e.itemId) {
+            <div
+              class="flex items-center justify-between gap-3 px-4 py-3 text-xs"
+              data-testid="expense-row"
+            >
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="truncate font-semibold">{{ e.title }}</span>
+                  <span
+                    class="rounded-full border px-2 py-0.5 text-[10px] font-semibold"
+                    [class.border-emerald-500/40]="e.kind === 'actual'"
+                    [class.text-emerald-700]="e.kind === 'actual'"
+                    [class.dark:text-emerald-300]="e.kind === 'actual'"
+                    [class.text-muted-foreground]="e.kind === 'planned'"
+                  >
+                    {{ e.kind === 'actual' ? 'Real' : 'Previsto' }}
+                  </span>
+                </div>
+                <p class="text-muted-foreground mt-0.5">
+                  {{ categoryCopy[e.category].label }} • {{ payerLabel(e) }} • Reparto:
+                  {{ e.participants.length }} pers.
+                </p>
+              </div>
+              <div class="shrink-0 text-right">
+                <p class="font-bold">{{ formatOriginal(e.amount) }}</p>
+                @if (e.amount.currency !== bal.displayCurrency) {
+                  <p class="text-muted-foreground text-[10px]">≈ {{ formatEur(e.amountEur) }}</p>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </section>
+  </div>
+}
