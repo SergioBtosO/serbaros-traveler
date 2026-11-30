@@ -79,7 +79,19 @@ Las rutas son relativas a `app/src/app/`. Las firmas de los puertos `FileStorage
   - Al importar pasan por `FileStorage` con los topes de D-27. Una foto que no los cumple se omite con `ATTACHMENT_DROPPED` y el resto se importa.
   - Los snapshots locales llevan solo la referencia; al restaurarlos se vuelve a guardar el blob del dispositivo.
   - /respaldo avisa del tamaño con la casilla marcada y alerta si el archivo pasa de los 50 MB que admite la importación.
-- **Pendiente:** la portada de V1 (`Trip.cover`) sigue sin salir en el respaldo, ni con la casilla; restaurar o reemplazar un viaje la pierde.
+- La portada de V1 (`Trip.cover`) sigue el mismo patrón desde S06 (M2; detalle en la adenda S06 de ADR-005):
+  - Va como `v1.cover` (la referencia) y, con la casilla, `v1.coverData` (la imagen incrustada).
+  - Al importar pasa los topes de D-27. Si no los cumple, se omite con `ATTACHMENT_DROPPED` y el viaje se importa igual.
+  - Restaurar o reemplazar el viaje vuelve a guardar el blob después de `DeleteTrip`, así que ya no la pierde.
+  - Límite: los snapshots llevan solo la referencia. Si la portada se cambia después del snapshot, `SetTripCover` borra el blob anterior y restaurar ese snapshot deja el viaje sin portada.
+  - El formulario M02 dice que la portada va en el respaldo si se marca la casilla.
+- Si falta cuota al importar con adjuntos incrustados, /respaldo ofrece «Importar sin adjuntos» (S06, m8).
+
+### Mensajes de error (S06)
+- Los textos de `FileStorageError` están en un solo módulo del kernel: `shared/kernel/application/file-storage-errors.ts`.
+- Por tipo de adjunto (`cover`, `photo`, `receipt`) cambian el nombre, los tipos admitidos y el tope de D-27.
+- Busca el código o el `QuotaExceededError` también dentro de los errores que Dexie envuelve (`inner`/`cause`).
+- Lo usan `SetTripCover`, la agenda (`photo-errors.ts`, `agenda-labels.ts`) y `ApplyImport`. Finance lo usará para los recibos.
 
 ### Evidencia
 - Unitarios y de contrato:
@@ -95,6 +107,5 @@ Las rutas son relativas a `app/src/app/`. Las firmas de los puertos `FileStorage
 - Cierre de PR #46: lint, typecheck, arch, 730 unitarios, build (inicial 528,05 kB raw / 131,55 kB transferidos, dentro de ADR-023) y E2E. El CI «App web» del PR salió en verde.
 
 ### Pendiente
-- Los recibos de finance (S06, RN-64).
-- La portada de V1 en el respaldo con «Incluir portadas, fotos y recibos» (las fotos de la agenda ya salen, D-46).
+- Los recibos de finance (S06, RN-64), con el patrón de D-46 y los mensajes del kernel.
 - Una vista para revisar los adjuntos grandes cuando falta cuota.
