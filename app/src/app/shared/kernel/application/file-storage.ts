@@ -19,10 +19,11 @@ export interface FileStorageUsage {
  * Puerto de salida del almacén de adjuntos (ADR-017): portadas, fotos de experiencias y recibos.
  * Las entidades solo guardan el `FileRef` que devuelve `put`. Nunca hay borrado automático por cuota:
  * si no cabe, `put` lanza y el caso de uso lo traduce a un error visible.
- * Contrato fijado en el arranque de S05; el adaptador real (`IndexedDbFileStorage`, tabla `files`)
- * llega con TV1-034. Hasta entonces `UnavailableFileStorage` rechaza las escrituras.
- * `put` y `delete` pueden ir dentro de `TransactionRunner.run` (solo esperan a IndexedDB); validar el
- * MIME y comprimir se hace antes (`ImageCompressor`).
+ * Adaptador V1: `IndexedDbFileStorage` (tabla `files`, TV1-034), que comprueba el MIME real y los
+ * topes de D-27. Los fallos llevan un `code` estable (`FILE_QUOTA_EXCEEDED`, `FILE_TOO_LARGE`…) que
+ * application lee sin importar infrastructure. Contrato en `shared/infrastructure/files/testing/`.
+ * `put` y `delete` pueden ir dentro de `TransactionRunner.run`; comprimir se hace antes, fuera de la
+ * transacción (`ImageCompressor`).
  */
 export abstract class FileStorage {
   abstract put(file: FileToStore): Promise<FileRef>;
