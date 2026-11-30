@@ -31,6 +31,8 @@ export class InMemoryTripDataGateway extends TripDataGateway {
   readonly trips = new Map<string, PortableTrip>();
   applyCalls = 0;
   failNextApply = false;
+  /** Error concreto que lanza el siguiente `apply` (p. ej. de cuota, m8). */
+  nextApplyError: unknown = null;
   /** Donde se guardan los `MigrationRecord` que llegan con `apply` (misma «transacción»). */
   migrationLog: InMemoryMigrationLog | null = null;
 
@@ -63,6 +65,11 @@ export class InMemoryTripDataGateway extends TripDataGateway {
 
   async apply(changes: TripChanges): Promise<void> {
     this.applyCalls++;
+    if (this.nextApplyError) {
+      const error = this.nextApplyError;
+      this.nextApplyError = null;
+      throw error;
+    }
     if (this.failNextApply) {
       this.failNextApply = false;
       throw new Error('fallo simulado');

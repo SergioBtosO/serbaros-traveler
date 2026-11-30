@@ -20,6 +20,21 @@ describe('Mensajes de FileStorageError (ADR-017): un solo módulo para portada, 
     expect(fileStorageErrorCode(viaDexie)).toBe('FILE_QUOTA_EXCEEDED');
   });
 
+  it('busca en la cadena de errores envueltos (`inner` de Dexie o `cause`), con tope', () => {
+    const quota = Object.assign(new Error('q'), { name: 'QuotaExceededError' });
+    const twice = Object.assign(new Error('a'), {
+      name: 'AbortError',
+      inner: Object.assign(new Error('b'), { inner: quota }),
+    });
+    expect(fileStorageErrorCode(twice)).toBe('FILE_QUOTA_EXCEEDED');
+    expect(fileStorageErrorCode(new Error('x', { cause: withCode('FILE_TOO_LARGE') }))).toBe(
+      'FILE_TOO_LARGE',
+    );
+    const loop: { inner?: unknown } = {};
+    loop.inner = loop;
+    expect(fileStorageErrorCode(loop)).toBeNull();
+  });
+
   it('cualquier otro fallo no es de adjuntos', () => {
     expect(fileStorageErrorCode(new Error('x'))).toBeNull();
     expect(fileStorageErrorCode(withCode('TRIP_NOT_FOUND'))).toBeNull();

@@ -1,5 +1,9 @@
 import { inject, Injectable, signal } from '@angular/core';
-import { ApplyImport, type ImportSummary } from '../application/apply-import.use-case';
+import {
+  ApplyImport,
+  type ApplyImportOptions,
+  type ImportSummary,
+} from '../application/apply-import.use-case';
 import type { BackupSummary } from '../application/backup-store';
 import { ExportBackup, type ExportSummary } from '../application/export-backup.use-case';
 import {
@@ -33,6 +37,11 @@ export class PortabilityStore {
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
   readonly plan = signal<ImportPlan | null>(null);
+  /**
+   * m8: la importación con adjuntos falló por cuota. Guarda la estrategia elegida para repetirla sin
+   * portadas, fotos ni recibos con «Importar sin adjuntos».
+   */
+  readonly quotaRetry = signal<ImportStrategy | null>(null);
   readonly lastImport = signal<ImportSummary | null>(null);
   readonly lastExport = signal<ExportSummary | null>(null);
   readonly lastRestore = signal<RestoreSummary | null>(null);
@@ -102,13 +111,18 @@ export class PortabilityStore {
     });
   }
 
-  async apply(strategy: ImportStrategy): Promise<void> {
+  async apply(strategy: ImportStrategy, options: ApplyImportOptions = {}): Promise<void> {
     const plan = this.plan();
     if (!plan) return;
+    this.quotaRetry.set(null);
     await this.run(async () => {
-      const result = await this.applyImport.execute(plan, strategy);
+      const result = await this.applyImport.execute(plan, strategy, options);
       if (!result.ok) {
         this.error.set(portabilityErrorMessage(result.error));
+        const canOmit = options.attachments !== 'omit' && plan.totals.attachments > 0;
+        if (result.error.code === 'IMPORT_QUOTA_EXCEEDED' && canOmit) {
+          this.quotaRetry.set(strategy);
+        }
         return;
       }
       this.lastImport.set(result.value);
@@ -117,8 +131,15 @@ export class PortabilityStore {
     });
   }
 
+  /** m8: repite la importación que falló por cuota, sin adjuntos. */
+  async retryWithoutAttachments(): Promise<void> {
+    const strategy = this.quotaRetry();
+    if (strategy) await this.apply(strategy, { attachments: 'omit' });
+  }
+
   cancelImport(): void {
     this.plan.set(null);
+    this.quotaRetry.set(null);
   }
 
   async restore(backupId: string): Promise<void> {

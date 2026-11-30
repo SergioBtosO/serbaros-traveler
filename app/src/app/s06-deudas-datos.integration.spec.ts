@@ -491,3 +491,68 @@ describe('DuplicateTrip copia el payload legacy pendiente (deuda de S05)', () =>
     );
   });
 });
+
+describe('m8: sin cuota para los adjuntos incrustados, se puede importar sin adjuntos', () => {
+  useBlobSafeStructuredClone();
+
+  const quota = () => Object.assign(new Error('sin cuota'), { code: 'FILE_QUOTA_EXCEEDED' });
+
+  it('la falta de cuota no escribe nada y lo dice; «importar sin adjuntos» importa el resto', async () => {
+    const env = setup();
+    const tripId = await seeded(env);
+    await consumeBookings(env, tripId);
+    await env.consumeAgenda.execute(tripId);
+    await addCover(env, tripId);
+    const text = await exported(env, ALL);
+    await deleteAll(env);
+
+    const plan = await env.preview.execute({ text, sizeBytes: text.length });
+    if (!plan.ok) throw new Error(plan.error.code);
+    expect(plan.value.totals.attachments).toBeGreaterThan(0);
+    const put = vi.spyOn(env.files, 'put').mockRejectedValue(quota());
+    const failed = await env.apply.execute(plan.value, { kind: 'copy' });
+    expect(!failed.ok && failed.error.code).toBe('IMPORT_QUOTA_EXCEEDED');
+    expect(await env.gateway.list()).toEqual([]);
+    expect(await env.db.bookingItems.count()).toBe(0);
+    expect(put).toHaveBeenCalled();
+    put.mockClear();
+
+    const retried = await env.apply.execute(plan.value, { kind: 'copy' }, { attachments: 'omit' });
+    if (!retried.ok) throw new Error(retried.error.code);
+    expect(put).not.toHaveBeenCalled();
+    expect(retried.value.attachmentsOmitted).toBe(plan.value.totals.attachments);
+    const [imported] = await env.gateway.exportAll();
+    expect(countTrip(imported!).attachments).toBe(0);
+    expect(countTrip(imported!).bookingItems).toBe(plan.value.totals.bookingItems);
+    expect(countTrip(imported!).agendaEntries).toBe(plan.value.totals.agendaEntries);
+    expect((await env.getTrip.execute(imported!.id as TripId))!.definition.cover).toBeNull();
+    expect(await env.db.files.count()).toBe(0);
+  });
+
+  it('la cuota que llega al confirmar la transacción (QuotaExceededError en `inner`) también es IMPORT_QUOTA_EXCEEDED', async () => {
+    const env = setup();
+    const tripId = await seeded(env);
+    await addCover(env, tripId);
+    const text = await exported(env, ALL);
+    const plan = await env.preview.execute({ text, sizeBytes: text.length });
+    if (!plan.ok) throw new Error(plan.error.code);
+    const inner = Object.assign(new Error('q'), { name: 'QuotaExceededError' });
+    vi.spyOn(env.files, 'put').mockRejectedValue(
+      Object.assign(new Error('abort'), { name: 'AbortError', inner }),
+    );
+    const failed = await env.apply.execute(plan.value, { kind: 'copy' });
+    expect(!failed.ok && failed.error.code).toBe('IMPORT_QUOTA_EXCEEDED');
+  });
+
+  it('cualquier otro fallo de escritura sigue siendo IMPORT_NOT_PERSISTED', async () => {
+    const env = setup();
+    const tripId = await seeded(env);
+    await addCover(env, tripId);
+    const text = await exported(env, ALL);
+    const plan = await env.preview.execute({ text, sizeBytes: text.length });
+    if (!plan.ok) throw new Error(plan.error.code);
+    vi.spyOn(env.files, 'put').mockRejectedValue(new Error('otro'));
+    const failed = await env.apply.execute(plan.value, { kind: 'copy' });
+    expect(!failed.ok && failed.error.code).toBe('IMPORT_NOT_PERSISTED');
+  });
+});

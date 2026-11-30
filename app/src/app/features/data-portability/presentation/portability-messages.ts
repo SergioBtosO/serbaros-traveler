@@ -15,6 +15,9 @@ const ERRORS: Readonly<Record<string, string>> = {
   IMPORT_NOT_A_CONFLICT: 'Ese viaje no coincide con ninguno guardado.',
   IMPORT_UNKNOWN_TRIP: 'Ese viaje no está en el archivo.',
   IMPORT_NOT_PERSISTED: 'No se pudieron guardar los datos. No se ha cambiado nada.',
+  IMPORT_QUOTA_EXCEEDED:
+    'No queda espacio en este navegador para importar el archivo con sus portadas, fotos y ' +
+    'recibos. No se ha cambiado nada.',
   IMPORT_VERIFICATION_FAILED: 'La comprobación posterior falló. Restaura el respaldo previo.',
   BACKUP_NOT_SAVED: 'No se pudo guardar el respaldo previo, así que no se ha cambiado nada.',
   BACKUP_NOT_FOUND: 'Ese respaldo ya no existe.',

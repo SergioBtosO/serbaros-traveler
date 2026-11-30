@@ -94,20 +94,29 @@ const field = (value: unknown, key: string): unknown =>
     : null;
 
 /**
- * El navegador suele dar la falta de cuota al confirmar la transacción, no en `put`: llega como
- * `QuotaExceededError`, directo o dentro de `inner` (Dexie), sin pasar por el adaptador de adjuntos.
+ * El fallo y los que envuelve (`inner` de Dexie, `cause` estándar), con un tope por si hay ciclos. Dentro
+ * de una transacción, Dexie puede envolver el error del adaptador o el `QuotaExceededError` del
+ * navegador (que suele llegar al confirmar, no en `put`) uno o más niveles.
  */
-const isQuota = (cause: unknown): boolean =>
-  field(cause, 'name') === 'QuotaExceededError' ||
-  field(field(cause, 'inner'), 'name') === 'QuotaExceededError';
-
-/** El código de adjuntos del fallo, o `null` si no es uno de ellos. */
-export function fileStorageErrorCode(cause: unknown): FileStorageErrorCode | null {
-  const code = field(cause, 'code');
-  if (typeof code === 'string' && (FILE_STORAGE_ERROR_CODES as readonly string[]).includes(code)) {
-    return code as FileStorageErrorCode;
+function* chain(cause: unknown): Generator<unknown> {
+  let current = cause;
+  for (let depth = 0; depth < 5 && current && typeof current === 'object'; depth++) {
+    yield current;
+    current = field(current, 'inner') ?? field(current, 'cause');
   }
-  return isQuota(cause) ? 'FILE_QUOTA_EXCEEDED' : null;
+}
+
+const isCode = (code: unknown): code is FileStorageErrorCode =>
+  typeof code === 'string' && (FILE_STORAGE_ERROR_CODES as readonly string[]).includes(code);
+
+/** El código de adjuntos del fallo (o de uno que envuelve), o `null` si no es uno de ellos. */
+export function fileStorageErrorCode(cause: unknown): FileStorageErrorCode | null {
+  for (const error of chain(cause)) {
+    const code = field(error, 'code');
+    if (isCode(code)) return code;
+    if (field(error, 'name') === 'QuotaExceededError') return 'FILE_QUOTA_EXCEEDED';
+  }
+  return null;
 }
 
 /** El error de adjuntos (código y texto para el usuario), o `null` si el fallo no es de adjuntos. */
