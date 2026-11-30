@@ -1,3 +1,4 @@
+import { remapUuids } from './native-sections';
 import type {
   LegacyTrace,
   PortableAgenda,
@@ -88,5 +89,78 @@ export function mergePendingPayload(
     agenda: pending.agenda,
     history: pending.history,
     ...(pending.legacy ? { legacy: pending.legacy } : {}),
+  };
+}
+
+/** ¿Lleva el payload algo que guardar (reservas, agenda, bitácora, portada o traza legacy)? */
+export function pendingHasContent(p: PendingTripPayload): boolean {
+  return (
+    p.booking.items.length > 0 ||
+    p.booking.payments.length > 0 ||
+    p.booking.fund.contributions.length > 0 ||
+    p.booking.subgroups.length > 0 ||
+    p.booking.checklist.length > 0 ||
+    p.booking.approved ||
+    p.booking.routeApproved ||
+    p.booking.budgetApproved ||
+    p.booking.membersConfirmed ||
+    p.booking.fund.closed ||
+    p.agenda.entries.length > 0 ||
+    Object.keys(p.agenda.meta).length > 0 ||
+    p.history.length > 0 ||
+    p.coverImage !== '' ||
+    p.legacy !== undefined
+  );
+}
+
+/**
+ * Payload pendiente de la copia de un viaje (`DuplicateTrip`, deuda de S05). Lleva lo que ninguna
+ * feature ha consumido todavía y nada de lo consumido, que la copia ya tiene en sus tablas:
+ * - reservas: sin aprobaciones, partidas ni checklist si la copia ya tiene puerta (`parts.booking`);
+ * - agenda: vacía si el original ya la consumió (`parts.agenda`); si no, entera, y la copia la
+ *   consumirá con su propio `MigrationRecord` al abrir Agenda;
+ * - pagos, fondo y subgrupos, siempre y en bruto (los consume finance en S06); la portada legacy, tal
+ *   cual. La bitácora no: la copia empieza la suya.
+ *
+ * Los ids que la copia renueva (`ids`: viaje, paradas, integrantes, orígenes y grupos) se reescriben en
+ * todo el payload, también en las claves de `agenda.meta` y de la traza `legacy.idMap`, para que las
+ * features resuelvan las referencias contra la copia. La traza no conserva el id legacy del viaje: la
+ * copia es otro viaje y no debe casar con el original al importar.
+ */
+export function copyPendingPayload(
+  payload: PendingTripPayload,
+  to: string,
+  ids: ReadonlyMap<string, string>,
+  parts: { readonly booking: boolean; readonly agenda: boolean },
+): PendingTripPayload {
+  const known = new Map([...ids].map(([from, next]) => [from.toLowerCase(), next]));
+  const remap = <T>(value: T): T =>
+    remapUuids(
+      value,
+      known,
+      () => {
+        throw new Error('copyPendingPayload no genera ids');
+      },
+      new Set(),
+    );
+  const booking: PortableBooking = parts.booking
+    ? {
+        ...payload.booking,
+        approved: false,
+        routeApproved: false,
+        budgetApproved: false,
+        membersConfirmed: false,
+        items: [],
+        checklist: [],
+      }
+    : payload.booking;
+  return {
+    tripId: to,
+    payloadVersion: PENDING_PAYLOAD_VERSION,
+    booking: remap(booking),
+    agenda: parts.agenda ? { entries: [], meta: {} } : remap(payload.agenda),
+    history: [],
+    coverImage: payload.coverImage,
+    ...(payload.legacy ? { legacy: { id: '', idMap: remap(payload.legacy.idMap) } } : {}),
   };
 }

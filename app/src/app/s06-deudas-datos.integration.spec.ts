@@ -347,3 +347,147 @@ describe('M2: la portada de V1 en el respaldo v6 (patrón de D-46)', () => {
     ).not.toBeNull();
   });
 });
+
+async function consumeBookings(env: Env, tripId: TripId) {
+  const r = await env.setGateCheck.execute({ tripId, check: 'membersConfirmed', value: true });
+  if (!r.ok) throw new Error(r.error.code);
+}
+
+async function duplicate(env: Env, tripId: TripId): Promise<TripId> {
+  const r = await env.duplicate.execute(tripId);
+  if (!r.ok) throw new Error(r.error.code);
+  return r.value.id;
+}
+
+const visible = async (env: Env, tripId: TripId) =>
+  (await env.gateway.exportAll({ activity: 'visible' })).find((t) => t.id === tripId)!;
+
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/gi;
+
+describe('DuplicateTrip copia el payload legacy pendiente (deuda de S05)', () => {
+  useBlobSafeStructuredClone();
+
+  it('sin nada consumido: la copia conserva agenda, pagos, fondo y subgrupos, con sus propios ids', async () => {
+    const env = setup();
+    const tripId = await seeded(env);
+    const original = await visible(env, tripId);
+    const copyId = await duplicate(env, tripId);
+    const copy = await visible(env, copyId);
+
+    // Reservas: DuplicateTrip ya las materializa en la copia (con su puerta); no se duplican.
+    expect(countTrip(copy).bookingItems).toBe(countTrip(original).bookingItems);
+    expect(copy.booking.items).toEqual([]);
+    // Agenda sin consumir y lo que consumirá finance (en bruto).
+    expect(copy.agenda.entries).toHaveLength(original.agenda.entries.length);
+    expect(Object.keys(copy.agenda.meta)).toHaveLength(Object.keys(original.agenda.meta).length);
+    expect(copy.booking.payments).toHaveLength(original.booking.payments.length);
+    expect(copy.booking.fund).toEqual(
+      expect.objectContaining({ closed: original.booking.fund.closed }),
+    );
+    expect(copy.booking.fund.contributions).toHaveLength(
+      original.booking.fund.contributions.length,
+    );
+    expect(copy.booking.subgroups).toHaveLength(original.booking.subgroups.length);
+
+    // Ningún id del viaje original (integrantes, paradas, el propio viaje) queda en el payload de la
+    // copia: todo apunta a la copia.
+    const originalIds = new Set([
+      original.id,
+      ...original.tripMeta.travelers.map((t) => t.id),
+      ...original.routes.flatMap((r) => r.pinnedCities.map((s) => s.id)),
+    ]);
+    const payload = JSON.stringify({
+      booking: copy.booking,
+      agenda: copy.agenda,
+      legacy: copy.legacy,
+    });
+    expect((payload.match(UUID) ?? []).filter((id) => originalIds.has(id))).toEqual([]);
+    const copyMembers = new Set(copy.tripMeta.travelers.map((t) => t.id));
+    for (const p of copy.booking.payments) {
+      for (const ref of [p.fromId, p.toId]) {
+        if (ref !== '' && ref !== '__fund__') expect(copyMembers.has(ref)).toBe(true);
+      }
+    }
+  });
+
+  it('abrir la Agenda de la copia consume su agenda una vez, igual que el original', async () => {
+    const env = setup();
+    const tripId = await seeded(env);
+    const copyId = await duplicate(env, tripId);
+
+    const fromCopy = await env.consumeAgenda.execute(copyId);
+    const fromOriginal = await env.consumeAgenda.execute(tripId);
+    expect(fromCopy.ok && fromCopy.value.status).toBe('consumed');
+    expect(fromOriginal.ok && fromOriginal.value.status).toBe('consumed');
+    const counts = (r: typeof fromCopy) =>
+      r.ok && r.value.status === 'consumed' ? r.value.counts : null;
+    expect(counts(fromCopy)!['entries']).toBe(counts(fromOriginal)!['entries']);
+    expect(counts(fromCopy)!['experiences']).toBe(counts(fromOriginal)!['experiences']);
+    // Límite conocido: las claves `bk_<partida legacy>` no casan en la copia, porque CopyTripBookings no
+    // hereda el `legacyId` de las partidas. Quedan sin resolver (el payload se conserva, nada se pierde).
+    expect(counts(fromCopy)!['unresolved']).toBeGreaterThanOrEqual(
+      counts(fromOriginal)!['unresolved']!,
+    );
+    expect(await env.db.agendaEntries.where('tripId').equals(copyId).count()).toBe(
+      counts(fromOriginal)!['entries'],
+    );
+    const again = await env.consumeAgenda.execute(copyId);
+    expect(again.ok && again.value.status).toBe('already');
+  });
+
+  it('payload a medio consumir (reservas y agenda sí, pagos no): la copia no duplica lo consumido', async () => {
+    const env = setup();
+    const tripId = await seeded(env);
+    await consumeBookings(env, tripId);
+    await env.consumeAgenda.execute(tripId);
+    const original = await visible(env, tripId);
+    const entries = await env.db.agendaEntries.where('tripId').equals(tripId).count();
+
+    const copyId = await duplicate(env, tripId);
+    const copy = await visible(env, copyId);
+    expect(copy.agenda).toEqual({ entries: [], meta: {} });
+    expect(copy.booking.items).toEqual([]);
+    expect(copy.booking.payments).toHaveLength(original.booking.payments.length);
+    expect(countTrip(copy).agendaEntries).toBe(countTrip(original).agendaEntries);
+    expect(countTrip(copy).bookingItems).toBe(countTrip(original).bookingItems);
+
+    // La copia no tiene registro de consumo ni nada que consumir: abrir Agenda no duplica.
+    const opened = await env.consumeAgenda.execute(copyId);
+    expect(opened.ok && opened.value.status).toBe('none');
+    expect(await env.db.agendaEntries.where('tripId').equals(copyId).count()).toBe(entries);
+    await consumeBookings(env, copyId);
+    expect(await env.db.bookingItems.where('tripId').equals(copyId).count()).toBe(
+      countTrip(original).bookingItems,
+    );
+  });
+
+  it('borrar el original no toca el payload de la copia; un viaje sin payload se copia sin él', async () => {
+    const env = setup();
+    const tripId = await seeded(env);
+    const copyId = await duplicate(env, tripId);
+    const before = await visible(env, copyId);
+    await env.gateway.apply({ put: [], delete: [tripId] });
+    expect(await visible(env, copyId)).toEqual(before);
+    expect(await env.db.legacyPayloads.count()).toBe(1);
+
+    const copyOfCopy = await duplicate(env, copyId);
+    expect(await env.db.legacyPayloads.count()).toBe(2);
+    await env.gateway.apply({ put: [], delete: [copyId] });
+    await env.db.legacyPayloads.clear();
+    await duplicate(env, copyOfCopy);
+    expect(await env.db.legacyPayloads.count()).toBe(0);
+  });
+
+  it('el respaldo de la copia no la confunde con el viaje legacy original (sin id de traza)', async () => {
+    const env = setup();
+    const tripId = await seeded(env);
+    const copyId = await duplicate(env, tripId);
+    const original = await visible(env, tripId);
+    const copy = await visible(env, copyId);
+    expect(original.legacy?.id).toBeTruthy();
+    expect(copy.legacy?.id ?? '').toBe('');
+    expect(Object.values(copy.legacy?.idMap ?? {}).sort()).toEqual(
+      Object.values(original.legacy!.idMap).sort(),
+    );
+  });
+});

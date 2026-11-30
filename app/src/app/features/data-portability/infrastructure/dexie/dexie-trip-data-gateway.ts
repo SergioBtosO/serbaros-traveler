@@ -32,7 +32,7 @@ import type {
   NativeFileRef,
   NativeSections,
 } from '../../domain/native-sections';
-import type { PendingTripPayload } from '../../domain/pending-trip-payload';
+import { pendingHasContent, type PendingTripPayload } from '../../domain/pending-trip-payload';
 import type { ConsumedLegacy, PortableTrip } from '../../domain/portable-trip';
 import { blobToDataUrl, dataUrlToBlob } from '../file/data-url';
 import { fromDomain, toDomain } from '../trips/portable-trip-mapper';
@@ -42,24 +42,6 @@ import { fromPayloadRecord, toPayloadRecord } from './dexie-pending-trip-payload
 export class TripReplaceError extends Error {
   override readonly name = 'TripReplaceError';
 }
-
-/** ¿Lleva el payload algo que guardar (reservas, agenda, bitácora, portada o traza legacy)? */
-const hasContent = (p: PendingTripPayload): boolean =>
-  p.booking.items.length > 0 ||
-  p.booking.payments.length > 0 ||
-  p.booking.fund.contributions.length > 0 ||
-  p.booking.subgroups.length > 0 ||
-  p.booking.checklist.length > 0 ||
-  p.booking.approved ||
-  p.booking.routeApproved ||
-  p.booking.budgetApproved ||
-  p.booking.membersConfirmed ||
-  p.booking.fund.closed ||
-  p.agenda.entries.length > 0 ||
-  Object.keys(p.agenda.meta).length > 0 ||
-  p.history.length > 0 ||
-  p.coverImage !== '' ||
-  p.legacy !== undefined;
 
 type Warn = (code: ImportWarning['code'], detail: string) => void;
 
@@ -362,7 +344,7 @@ export class DexieTripDataGateway extends TripDataGateway {
             consumedParts(v1),
           ),
         };
-        if (hasContent(pending)) {
+        if (pendingHasContent(pending)) {
           await this.tables.legacyPayloads.put(toPayloadRecord(pending, at));
         }
         if (v1?.bookings) await this.restoreBookings.execute(d.trip.id, v1.bookings);

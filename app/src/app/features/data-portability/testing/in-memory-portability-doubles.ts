@@ -11,6 +11,8 @@ import {
   type LegacyStorageSnapshot,
 } from '../application/legacy-storage-reader';
 import { MigrationLog, type MigrationRecord } from '../application/migration-log';
+import { PayloadConsumptionMarks } from '../application/payload-consumption-marks';
+import { PendingTripPayloadStore } from '../application/pending-trip-payload-store';
 import { ProfileGateway } from '../application/profile-gateway';
 import {
   TripDataGateway,
@@ -19,6 +21,7 @@ import {
   type TripChanges,
 } from '../application/trip-data-gateway';
 import { traceId, type ExistingTripSummary } from '../domain/import-plan';
+import type { PendingTripPayload } from '../domain/pending-trip-payload';
 import { omitKey, type PortableProfile, type PortableTrip } from '../domain/portable-trip';
 
 const clone = <T>(v: T): T => structuredClone(v);
@@ -202,5 +205,38 @@ export class InMemoryLocalDataEraser extends LocalDataEraser {
   async eraseAll(): Promise<void> {
     this.calls++;
     this.onErase();
+  }
+}
+
+/** Payloads pendientes en memoria, por `tripId`. */
+export class InMemoryPendingTripPayloadStore extends PendingTripPayloadStore {
+  constructor(readonly rows = new Map<string, PendingTripPayload>()) {
+    super();
+  }
+  async get(tripId: string) {
+    return this.rows.get(tripId) ?? null;
+  }
+  async list() {
+    return [...this.rows.values()];
+  }
+  async put(payload: PendingTripPayload) {
+    if (this.rows.has(payload.tripId)) throw new Error('El viaje ya tiene payload pendiente');
+    this.rows.set(payload.tripId, payload);
+  }
+}
+
+/** Marcas de consumo fijas por viaje (puertas de reservas y registros de agenda). */
+export class FixedConsumptionMarks extends PayloadConsumptionMarks {
+  constructor(
+    readonly gates = new Set<string>(),
+    readonly agendas = new Set<string>(),
+  ) {
+    super();
+  }
+  async hasBookingGate(tripId: string) {
+    return this.gates.has(tripId);
+  }
+  async agendaConsumed(tripId: string) {
+    return this.agendas.has(tripId);
   }
 }
