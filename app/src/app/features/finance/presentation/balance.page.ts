@@ -1,21 +1,176 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { ZardEmptyComponent } from '@/shared/components/empty';
+import { DOCUMENT } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideDownload, lucidePlus, lucideSlidersHorizontal } from '@ng-icons/lucide';
+import { map } from 'rxjs';
+import { ZardButtonComponent } from '@/shared/components/button';
+import { ZardDialogImports } from '@/shared/components/dialog/dialog.imports';
+import type { TripId } from '@/shared/kernel/domain/ids';
+import type { Money } from '@/shared/kernel/domain/money';
+import { formatAmount } from '@/shared/kernel/domain/money-format';
+import { ConfirmDialogComponent } from '@/shared/ui/confirm-dialog.component';
+import { ObjectUrls } from '@/shared/ui/lightbox/object-urls';
+import type { Payment } from '../domain/payment';
+import { formatEurInDisplay } from './balance-labels';
+import { BalanceStore, type BalanceTab } from './balance.store';
+import { ExchangeRatesDialogComponent } from './exchange-rates-dialog.component';
+import { ExpenseControlPanelComponent } from './expense-control-panel.component';
+import { PaymentDialogComponent, type PaymentDraft } from './payment-dialog.component';
+import { SettlePanelComponent } from './settle-panel.component';
+
+interface ReceiptPreview {
+  readonly name: string;
+  readonly url: string;
+  readonly isImage: boolean;
+}
 
 /**
- * Fase «Balance» del viaje (`viajes/:tripId/balance`). Esqueleto del arranque de S06: gastos, saldos,
- * pagos y liquidación (TV1-035) y fondo común y grupos (TV1-036) llegan en la fase 2.
+ * Fase «Balance» del viaje (`viajes/:tripId/balance`, P25, P26, M05, D-48, D-50).
+ * Composición: `Liquidar`, `Control de gastos`, y las pestañas `Fondo común` y `Grupos` (TV1-036).
  */
 @Component({
   selector: 'tr-balance-page',
-  imports: [ZardEmptyComponent],
+  imports: [
+    ...ZardDialogImports,
+    ConfirmDialogComponent,
+    ExchangeRatesDialogComponent,
+    ExpenseControlPanelComponent,
+    NgIcon,
+    PaymentDialogComponent,
+    SettlePanelComponent,
+    ZardButtonComponent,
+  ],
+  viewProviders: [provideIcons({ lucideDownload, lucidePlus, lucideSlidersHorizontal })],
+  providers: [BalanceStore, ObjectUrls],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <div class="mx-auto max-w-3xl p-4 md:p-6">
-      <z-empty
-        zTitle="Aún no hay gastos"
-        zDescription="Cuando haya reservas pagadas o gastos, aquí verás quién debe a quién."
-      />
-    </div>
-  `,
+  templateUrl: './balance.page.html',
 })
-export class BalancePage {}
+export class BalancePage {
+  protected readonly store = inject(BalanceStore);
+  private readonly urls = inject(ObjectUrls);
+  private readonly document = inject(DOCUMENT);
+  private readonly route = inject(ActivatedRoute);
+
+  protected readonly tabs: readonly { id: BalanceTab; label: string }[] = [
+    { id: 'settle', label: 'Liquidar' },
+    { id: 'control', label: 'Control de gastos' },
+    { id: 'fund', label: 'Fondo común' },
+    { id: 'subgroups', label: 'Grupos' },
+  ];
+
+  protected readonly paymentOpen = signal(false);
+  protected readonly paymentDraft = signal<PaymentDraft>({});
+  protected readonly ratesOpen = signal(false);
+  protected readonly toDeletePayment = signal<Payment | null>(null);
+  protected readonly deleteOpen = signal(false);
+  protected readonly receiptPreview = signal<ReceiptPreview | null>(null);
+
+  protected readonly tripId = toSignal(
+    this.route.paramMap.pipe(
+      map(
+        () =>
+          this.route.pathFromRoot.map((r) => r.snapshot.paramMap.get('tripId')).find(Boolean) ??
+          null,
+      ),
+    ),
+    { initialValue: null },
+  );
+
+  protected readonly deleteDescription = computed(() => {
+    const p = this.toDeletePayment();
+    if (!p) return '';
+    return `Se eliminará el pago de ${this.store.memberName(p.from)} a ${this.store.memberName(p.to)} (${formatAmount(p.amount)}) del historial.`;
+  });
+
+  constructor() {
+    effect(() => {
+      const id = this.tripId();
+      if (id) void this.store.open(id as TripId);
+    });
+  }
+
+  protected formatEur(money: Money): string {
+    const b = this.store.balance();
+    if (!b) return formatAmount(money);
+    return formatEurInDisplay(money, b.displayCurrency, b.table);
+  }
+
+  protected partialCount(): number {
+    return this.store.balance()?.payments.filter((p) => p.type === 'partial').length ?? 0;
+  }
+
+  protected selectTab(tab: BalanceTab): void {
+    this.store.tab.set(tab);
+  }
+
+  protected onTabKey(event: KeyboardEvent, index: number): void {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const tabs = (event.currentTarget as HTMLElement).parentElement?.querySelectorAll<HTMLElement>(
+      '[role=tab]',
+    );
+    if (!tabs?.length) return;
+    const next = tabs[(index + step + tabs.length) % tabs.length]!;
+    next.focus();
+    next.click();
+  }
+
+  protected openPayment(draft: PaymentDraft = {}): void {
+    this.paymentDraft.set(draft);
+    this.paymentOpen.set(true);
+  }
+
+  protected askDeletePayment(payment: Payment): void {
+    this.toDeletePayment.set(payment);
+    this.deleteOpen.set(true);
+  }
+
+  protected async confirmDeletePayment(): Promise<void> {
+    const payment = this.toDeletePayment();
+    this.toDeletePayment.set(null);
+    if (!payment) return;
+    await this.store.deletePayment(payment.id);
+  }
+
+  protected async openReceipt(payment: Payment): Promise<void> {
+    if (!payment.receipt) return;
+    const blob = await this.store.loadReceiptBlob(payment.receipt.fileId);
+    if (!blob) {
+      this.store.error.set('No se encontró el archivo del comprobante en este navegador.');
+      return;
+    }
+    this.closeReceipt();
+    const url = this.urls.create(blob);
+    this.receiptPreview.set({
+      name: payment.receiptName || 'comprobante',
+      url,
+      isImage: payment.receipt.mimeType.startsWith('image/'),
+    });
+  }
+
+  protected closeReceipt(): void {
+    const current = this.receiptPreview();
+    if (current) this.urls.revoke(current.url);
+    this.receiptPreview.set(null);
+  }
+
+  protected downloadReceipt(): void {
+    const current = this.receiptPreview();
+    if (!current) return;
+    const a = this.document.createElement('a');
+    a.href = current.url;
+    a.download = current.name;
+    a.rel = 'noopener';
+    a.click();
+  }
+}

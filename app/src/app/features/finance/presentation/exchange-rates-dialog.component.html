@@ -1,0 +1,62 @@
+<z-dialog
+  [zVisible]="visible()"
+  (zVisibleChange)="visible.set($event)"
+  zWidth="min(28rem, calc(100vw - 2rem))"
+>
+  <z-dialog-header>
+    <z-dialog-title zTitle="Tasas de cambio del viaje" />
+    <z-dialog-description
+      zDescription="Solo se aplican a los movimientos nuevos. Lo ya registrado conserva su tasa."
+    />
+  </z-dialog-header>
+
+  <form id="rates-form" class="flex flex-col gap-3 px-1" novalidate (submit)="submit($event)">
+    <div class="flex flex-col gap-1">
+      <label for="rate-usd" class="text-sm">1 EUR en USD (dólares)</label>
+      <input
+        z-input
+        id="rate-usd"
+        type="text"
+        inputmode="decimal"
+        required
+        [value]="usd()"
+        (input)="usd.set($any($event.target).value)"
+      />
+    </div>
+
+    <div class="flex flex-col gap-1">
+      <label for="rate-cop" class="text-sm">1 EUR en COP (pesos colombianos)</label>
+      <input
+        z-input
+        id="rate-cop"
+        type="text"
+        inputmode="decimal"
+        required
+        [value]="cop()"
+        (input)="cop.set($any($event.target).value)"
+      />
+    </div>
+
+    @if (formError(); as err) {
+      <p role="alert" class="text-destructive text-sm">{{ err }}</p>
+    }
+  </form>
+
+  <z-dialog-footer>
+    @if (isCustom()) {
+      <button z-button type="button" zType="ghost" [zDisabled]="store.busy()" (click)="reset()">
+        Usar legacy-2026-11
+      </button>
+    }
+    <button z-button type="button" zType="outline" (click)="visible.set(false)">Cancelar</button>
+    <button
+      z-button
+      type="submit"
+      form="rates-form"
+      data-testid="rates-submit"
+      [zDisabled]="store.busy()"
+    >
+      Guardar tasas
+    </button>
+  </z-dialog-footer>
+</z-dialog>

@@ -1,0 +1,218 @@
+<div class="mx-auto flex w-full max-w-5xl min-w-0 flex-col gap-4 p-4 md:p-6">
+  <section aria-labelledby="balance-title" class="flex flex-col gap-3">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h2 id="balance-title" class="font-display text-lg font-bold">Balance</h2>
+        @if (store.balance(); as bal) {
+          <p class="text-muted-foreground text-sm" data-testid="balance-subtitle">
+            {{ bal.members.length }} integrantes • {{ bal.expenses.length }} gastos • Moneda:
+            {{ bal.displayCurrency }} · Tasas: {{ bal.table.version }}
+          </p>
+        }
+      </div>
+
+      @if (store.balance(); as bal) {
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            z-button
+            type="button"
+            zType="outline"
+            zSize="sm"
+            data-testid="balance-rates-btn"
+            (click)="ratesOpen.set(true)"
+          >
+            <ng-icon name="lucideSlidersHorizontal" aria-hidden="true" /> Tasas
+          </button>
+          <button
+            z-button
+            type="button"
+            zSize="sm"
+            data-testid="balance-register-payment-btn"
+            [zDisabled]="!bal.canRegisterPayment"
+            (click)="openPayment()"
+          >
+            <ng-icon name="lucidePlus" aria-hidden="true" /> Registrar pago
+          </button>
+        </div>
+      }
+    </div>
+
+    <p role="status" class="text-muted-foreground min-h-5 text-sm" data-testid="balance-status">
+      {{ store.announcement() }}
+    </p>
+    @if (store.error(); as error) {
+      <p role="alert" class="text-destructive text-sm" data-testid="balance-error">{{ error }}</p>
+    }
+  </section>
+
+  @switch (store.state()) {
+    @case ('loading') {
+      <p class="text-muted-foreground text-sm">Cargando balance…</p>
+    }
+    @case ('missing') {
+      <p role="alert" class="text-sm">Este viaje ya no existe en el dispositivo.</p>
+    }
+    @case ('error') {
+      <p role="alert" class="text-sm">No se pudo cargar el balance de este viaje.</p>
+    }
+    @default {
+      @if (store.balance(); as bal) {
+        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div class="bg-card rounded-xl border p-3.5">
+            <p class="text-muted-foreground text-xs uppercase">Gasto real</p>
+            <p class="mt-1 text-lg font-bold" data-testid="bal-kpi-actual">
+              {{ formatEur(bal.totals.actual) }}
+            </p>
+            <p class="text-muted-foreground text-xs">
+              Previsto: {{ formatEur(bal.totals.planned) }}
+            </p>
+          </div>
+
+          <div class="bg-card rounded-xl border p-3.5">
+            <p class="text-muted-foreground text-xs uppercase">Pendiente liquidar</p>
+            <p class="mt-1 text-lg font-bold" data-testid="bal-kpi-pending">
+              {{ formatEur(bal.settlement.pending) }}
+            </p>
+            <p class="text-muted-foreground text-xs">
+              {{ bal.settlement.simplified.length }}
+              {{
+                bal.settlement.simplified.length === 1
+                  ? 'transferencia sugerida'
+                  : 'transferencias sugeridas'
+              }}
+            </p>
+          </div>
+
+          <div class="bg-card rounded-xl border p-3.5">
+            <p class="text-muted-foreground text-xs uppercase">Pagos registrados</p>
+            <p class="mt-1 text-lg font-bold" data-testid="bal-kpi-payments-count">
+              {{ bal.payments.length }} {{ bal.payments.length === 1 ? 'pago' : 'pagos' }}
+            </p>
+            <p class="text-muted-foreground text-xs">
+              Liquidado: {{ formatEur(bal.paymentsEur) }}
+              @if (partialCount() > 0) {
+                ({{ partialCount() }} parc.)
+              }
+            </p>
+          </div>
+
+          <div class="bg-card rounded-xl border p-3.5">
+            <p class="text-muted-foreground text-xs uppercase">Fondo común</p>
+            <p class="mt-1 text-lg font-bold" data-testid="bal-kpi-fund">
+              {{ formatEur(bal.fund.availableEur) }}
+            </p>
+            <p class="text-muted-foreground text-xs">
+              {{ bal.fund.closed ? 'Cerrado' : 'Activo' }}
+              @if (bal.fund.deficit) {
+                · En déficit
+              }
+            </p>
+          </div>
+        </div>
+
+        <div
+          role="tablist"
+          aria-label="Secciones de Balance"
+          class="flex w-0 min-w-full gap-1 overflow-x-auto border-b"
+        >
+          @for (t of tabs; track t.id; let i = $index) {
+            <button
+              type="button"
+              role="tab"
+              class="focus-visible:ring-ring/50 shrink-0 border-b-2 px-3 py-2 text-sm font-medium outline-none focus-visible:ring-3"
+              [class.border-primary]="store.tab() === t.id"
+              [class.border-transparent]="store.tab() !== t.id"
+              [attr.aria-selected]="store.tab() === t.id"
+              [attr.aria-controls]="'balance-panel'"
+              [attr.tabindex]="store.tab() === t.id ? 0 : -1"
+              [attr.data-tab]="t.id"
+              (click)="selectTab(t.id)"
+              (keydown)="onTabKey($event, i)"
+            >
+              {{ t.label }}
+            </button>
+          }
+        </div>
+
+        <div id="balance-panel" role="tabpanel" class="flex flex-col gap-4">
+          @switch (store.tab()) {
+            @case ('settle') {
+              <tr-settle-panel
+                (registerPayment)="openPayment($event)"
+                (deletePayment)="askDeletePayment($event)"
+                (openReceipt)="openReceipt($event)"
+              />
+            }
+            @case ('control') {
+              <tr-expense-control-panel />
+            }
+            @case ('fund') {
+              <!-- finance-fondo: insertar aquí la vista del fondo común (P27) -->
+              <p
+                class="text-muted-foreground rounded-xl border border-dashed p-6 text-center text-sm"
+              >
+                El panel del fondo común se activa al integrar TV1-036.
+              </p>
+            }
+            @case ('subgroups') {
+              <!-- finance-fondo: insertar aquí la vista de grupos en Balance (P28) -->
+              <p
+                class="text-muted-foreground rounded-xl border border-dashed p-6 text-center text-sm"
+              >
+                El panel de grupos de Balance se activa al integrar TV1-036.
+              </p>
+            }
+          }
+        </div>
+
+        <tr-payment-dialog
+          [(visible)]="paymentOpen"
+          [members]="bal.members"
+          [displayCurrency]="bal.displayCurrency"
+          [table]="bal.table"
+          [draft]="paymentDraft()"
+        />
+
+        <tr-exchange-rates-dialog [(visible)]="ratesOpen" [table]="bal.table" />
+      }
+    }
+  }
+
+  <tr-confirm-dialog
+    [(visible)]="deleteOpen"
+    title="Eliminar pago"
+    [description]="deleteDescription()"
+    confirmLabel="Eliminar pago"
+    (confirmed)="confirmDeletePayment()"
+  />
+
+  <z-dialog
+    [zVisible]="receiptPreview() !== null"
+    (zVisibleChange)="!$event && closeReceipt()"
+    zWidth="min(36rem, calc(100vw - 2rem))"
+  >
+    @if (receiptPreview(); as receipt) {
+      <z-dialog-header>
+        <z-dialog-title [zTitle]="receipt.name" />
+        <z-dialog-description zDescription="Comprobante adjunto al pago." />
+      </z-dialog-header>
+      <div class="flex flex-col items-center gap-3 py-2">
+        @if (receipt.isImage) {
+          <img
+            [src]="receipt.url"
+            [alt]="receipt.name"
+            class="max-h-[60vh] rounded-lg border object-contain"
+          />
+        } @else {
+          <p class="text-muted-foreground text-sm">Archivo PDF adjunto listo para descargar.</p>
+        }
+      </div>
+      <z-dialog-footer>
+        <button z-button type="button" zType="outline" (click)="closeReceipt()">Cerrar</button>
+        <button z-button type="button" (click)="downloadReceipt()">
+          <ng-icon name="lucideDownload" aria-hidden="true" /> Descargar
+        </button>
+      </z-dialog-footer>
+    }
+  </z-dialog>
+</div>

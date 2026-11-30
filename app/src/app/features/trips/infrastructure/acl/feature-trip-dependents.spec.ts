@@ -1,6 +1,7 @@
 import { Injector } from '@angular/core';
 import { CopyTripAgenda, RemoveTripAgenda } from '@/features/agenda/public-api';
 import { CopyTripBookings, RemoveTripBookings } from '@/features/bookings/public-api';
+import { CopyTripFinance } from '@/features/finance/public-api';
 import { CopyTripPlan, RemoveTripPlan } from '@/features/planning/public-api';
 import type { BookingItemId, StopId, TripId } from '@/shared/kernel/domain/ids';
 import type { Instant } from '@/shared/kernel/domain/time';
@@ -51,17 +52,26 @@ function setup() {
         provide: RemoveTripAgenda,
         useValue: { execute: async () => void calls.push('remove agenda') },
       },
+      {
+        provide: CopyTripFinance,
+        useValue: { execute: async () => void calls.push('copy finance') },
+      },
       { provide: FeatureTripDependents, useClass: FeatureTripDependents },
     ],
   }).get(FeatureTripDependents);
   return { deps, calls, stops, items, agendaCopies };
 }
 
-describe('FeatureTripDependents (cascadas por viaje, S05)', () => {
-  it('copia plan, reservas y agenda en orden y pasa los mapas de ids', async () => {
+describe('FeatureTripDependents (cascadas por viaje, S05/S06)', () => {
+  it('copia plan, reservas, agenda y finanzas en orden y pasa los mapas de ids', async () => {
     const { deps, calls, stops, items, agendaCopies } = setup();
     expect(await deps.copy(from, to, at)).toBe(stops);
-    expect(calls).toEqual(['copy plan', 'copy bookings con paradas', 'copy agenda']);
+    expect(calls).toEqual([
+      'copy plan',
+      'copy bookings con paradas',
+      'copy agenda',
+      'copy finance',
+    ]);
     expect(agendaCopies).toEqual([{ stops, bookingItems: items }]);
   });
 

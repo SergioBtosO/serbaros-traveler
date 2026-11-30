@@ -1,0 +1,251 @@
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import { of } from 'rxjs';
+import { ActivityLog } from '@/shared/kernel/application/activity-log';
+import { Clock } from '@/shared/kernel/application/clock';
+import { ExchangeRateProvider } from '@/shared/kernel/application/exchange-rate-provider';
+import { FileStorage } from '@/shared/kernel/application/file-storage';
+import { IdGenerator } from '@/shared/kernel/application/id-generator';
+import { TransactionRunner } from '@/shared/kernel/application/transaction-runner';
+import { LEGACY_2026_11 } from '@/shared/kernel/domain/exchange-rates';
+import type { BookingItemId, MemberId, TripId } from '@/shared/kernel/domain/ids';
+import type { Money } from '@/shared/kernel/domain/money';
+import { FixedClock } from '@/shared/kernel/testing/fixed-clock';
+import { ImmediateTransactionRunner } from '@/shared/kernel/testing/immediate-transaction-runner';
+import { InMemoryFileStorage } from '@/shared/kernel/testing/in-memory-file-storage';
+import { RecordingActivityLog } from '@/shared/kernel/testing/recording-activity-log';
+import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-generator';
+import {
+  ResetTripExchangeRates,
+  SetTripExchangeRates,
+} from '../application/exchange-rate.use-cases';
+import { ExpenseSource } from '../application/expense-source';
+import { FinanceTripReader } from '../application/finance-ports';
+import { FundBalanceSource } from '../application/fund-balance-source';
+import { GetTripBalanceQuery } from '../application/get-trip-balance.query';
+import {
+  DeletePayment,
+  GetPaymentReceipt,
+  RegisterPayment,
+} from '../application/payment.use-cases';
+import { PaymentsWorkspace } from '../application/payments-workspace';
+import { rateBetween } from '../domain/exchange';
+import {
+  InMemoryExchangeRateProvider,
+  InMemoryExpenseSource,
+  InMemoryFinanceTripReader,
+  InMemoryLegacyFinancePayloadReader,
+  InMemoryPaymentRepository,
+  InMemoryPaymentsMigrationLog,
+  InMemoryTripExchangeRatesRepository,
+  StubFundBalanceSource,
+} from '../testing/in-memory-saldos';
+import { BalancePage } from './balance.page';
+
+const TRIP_1 = '00000000-0000-4000-8000-000000000101' as TripId;
+const ANA = '00000000-0000-4000-8000-000000000201' as MemberId;
+const LUIS = '00000000-0000-4000-8000-000000000202' as MemberId;
+const ITEM_1 = '00000000-0000-4000-8000-000000000301' as BookingItemId;
+const ITEM_2 = '00000000-0000-4000-8000-000000000302' as BookingItemId;
+const eur = (amountMinor: number): Money => ({ amountMinor, currency: 'EUR' });
+
+async function renderBalance() {
+  const clock = new FixedClock('2026-11-30T10:00:00.000Z');
+  const ids = new SequentialIdGenerator();
+  const tx = new ImmediateTransactionRunner();
+  const activity = new RecordingActivityLog();
+  const files = new InMemoryFileStorage();
+  const trips = new InMemoryFinanceTripReader();
+  const expenses = new InMemoryExpenseSource();
+  const paymentsRepo = new InMemoryPaymentRepository();
+  const ratesRepo = new InMemoryTripExchangeRatesRepository();
+  const rates = new InMemoryExchangeRateProvider(ratesRepo);
+  const migrations = new InMemoryPaymentsMigrationLog();
+  const legacy = new InMemoryLegacyFinancePayloadReader();
+  const fund = new StubFundBalanceSource();
+
+  trips.trips.set(TRIP_1, {
+    tripId: TRIP_1,
+    displayCurrency: 'EUR',
+    members: [
+      { id: ANA, name: 'Ana', status: 'confirmed', color: '#38bdf8' },
+      { id: LUIS, name: 'Luis', status: 'confirmed', color: '#f59e0b' },
+    ],
+  });
+  expenses.sets.set(TRIP_1, {
+    headcount: 2,
+    expenses: [
+      {
+        itemId: ITEM_1,
+        title: 'Hotel Centro',
+        category: 'lodging',
+        amount: eur(10_000),
+        appliedRate: rateBetween(LEGACY_2026_11, 'EUR', 'EUR'),
+        payer: { kind: 'member', memberId: ANA },
+        participants: [ANA, LUIS],
+        kind: 'actual',
+        legacyId: null,
+      },
+      {
+        itemId: ITEM_2,
+        title: 'Cena pendiente',
+        category: 'food',
+        amount: eur(4_000),
+        appliedRate: rateBetween(LEGACY_2026_11, 'EUR', 'EUR'),
+        payer: { kind: 'none' },
+        participants: [ANA, LUIS],
+        kind: 'planned',
+        legacyId: null,
+      },
+    ],
+  });
+
+  const workspace = new PaymentsWorkspace(paymentsRepo, legacy, migrations, files, ids, tx, clock);
+  const balanceQuery = new GetTripBalanceQuery(trips, expenses, workspace, rates, fund);
+
+  await TestBed.configureTestingModule({
+    imports: [BalancePage],
+    providers: [
+      provideRouter([]),
+      {
+        provide: ActivatedRoute,
+        useValue: {
+          paramMap: of(convertToParamMap({ tripId: TRIP_1 })),
+          pathFromRoot: [{ snapshot: { paramMap: convertToParamMap({ tripId: TRIP_1 }) } }],
+        },
+      },
+      { provide: Clock, useValue: clock },
+      { provide: IdGenerator, useValue: ids },
+      { provide: TransactionRunner, useValue: tx },
+      { provide: ActivityLog, useValue: activity },
+      { provide: FileStorage, useValue: files },
+      { provide: FinanceTripReader, useValue: trips },
+      { provide: ExpenseSource, useValue: expenses },
+      { provide: ExchangeRateProvider, useValue: rates },
+      { provide: FundBalanceSource, useValue: fund },
+      { provide: GetTripBalanceQuery, useValue: balanceQuery },
+      {
+        provide: RegisterPayment,
+        useValue: new RegisterPayment(
+          trips,
+          workspace,
+          paymentsRepo,
+          rates,
+          files,
+          ids,
+          tx,
+          clock,
+          activity,
+        ),
+      },
+      {
+        provide: DeletePayment,
+        useValue: new DeletePayment(workspace, paymentsRepo, files, tx, activity),
+      },
+      { provide: GetPaymentReceipt, useValue: new GetPaymentReceipt(files) },
+      {
+        provide: SetTripExchangeRates,
+        useValue: new SetTripExchangeRates(trips, ratesRepo, clock, activity),
+      },
+      {
+        provide: ResetTripExchangeRates,
+        useValue: new ResetTripExchangeRates(ratesRepo, activity),
+      },
+    ],
+  }).compileComponents();
+
+  const fixture = TestBed.createComponent(BalancePage);
+  const settle = async () => {
+    for (let i = 0; i < 8; i++) {
+      fixture.detectChanges();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await fixture.whenStable();
+    }
+  };
+  await settle();
+  return { fixture, settle };
+}
+
+describe('BalancePage (P25, P26, M05, D-48, D-50)', () => {
+  afterEach(() =>
+    document
+      .querySelectorAll('z-dialog-container, .cdk-overlay-container')
+      .forEach((n) => n.remove()),
+  );
+
+  it('muestra saldos, liquida con M05 pre-rellenado y elimina pago tras confirmación D-21', async () => {
+    const { fixture, settle } = await renderBalance();
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.querySelector('[data-testid="bal-kpi-actual"]')?.textContent).toContain('100,00');
+    expect(el.querySelector('[data-testid="bal-kpi-pending"]')?.textContent).toContain('50,00');
+    expect(el.querySelector('[data-testid="transfer-card"]')?.textContent).toContain('Luis');
+
+    // Abrir M05 desde la transferencia sugerida: pre-rellena 50.00.
+    (el.querySelector('[data-testid="transfer-register-payment"]') as HTMLButtonElement).click();
+    await settle();
+
+    const amountInput = document.querySelector('#payment-amount') as HTMLInputElement;
+    expect(amountInput.value).toBe('50.00');
+    (document.querySelector('[data-testid="payment-submit"]') as HTMLButtonElement).click();
+    await settle();
+
+    expect(el.querySelector('[data-testid="settled-banner"]')?.textContent).toContain(
+      '¡Cuentas saldadas!',
+    );
+    expect(el.querySelectorAll('[data-testid="payment-row"]')).toHaveLength(1);
+
+    // Eliminar pago pide confirmación (D-21, RN-63).
+    (el.querySelector('[data-testid="payment-delete-btn"]') as HTMLButtonElement).click();
+    await settle();
+
+    const okBtn = document.querySelector('[data-testid="confirm-dialog-ok"]') as HTMLButtonElement;
+    expect(okBtn).not.toBeNull();
+    okBtn.click();
+    await settle();
+
+    expect(el.querySelectorAll('[data-testid="payment-row"]')).toHaveLength(0);
+    expect(el.querySelector('[data-testid="settled-banner"]')).toBeNull();
+  });
+
+  it('muestra Control de gastos (P26) con real vs previsto y filtro por categoría', async () => {
+    const { fixture, settle } = await renderBalance();
+    const el = fixture.nativeElement as HTMLElement;
+
+    (el.querySelector('[data-tab="control"]') as HTMLButtonElement).click();
+    await settle();
+
+    expect(el.querySelector('[data-testid="control-actual-total"]')?.textContent).toContain(
+      '100,00',
+    );
+    expect(el.querySelector('[data-testid="control-planned-total"]')?.textContent).toContain(
+      '40,00',
+    );
+    expect(el.querySelectorAll('[data-testid="expense-row"]')).toHaveLength(2);
+
+    const catSelect = el.querySelector('#control-filter-category') as HTMLSelectElement;
+    catSelect.value = 'lodging';
+    catSelect.dispatchEvent(new Event('change'));
+    await settle();
+    expect(el.querySelectorAll('[data-testid="expense-row"]')).toHaveLength(1);
+  });
+
+  it('permite fijar tasas propias del viaje (D-48)', async () => {
+    const { fixture, settle } = await renderBalance();
+    const el = fixture.nativeElement as HTMLElement;
+
+    (el.querySelector('[data-testid="balance-rates-btn"]') as HTMLButtonElement).click();
+    await settle();
+
+    const usdInput = document.querySelector('#rate-usd') as HTMLInputElement;
+    usdInput.value = '1.25';
+    usdInput.dispatchEvent(new Event('input'));
+    await settle();
+
+    (document.querySelector('[data-testid="rates-submit"]') as HTMLButtonElement).click();
+    await settle();
+
+    expect(el.querySelector('[data-testid="balance-subtitle"]')?.textContent).toContain('trip-1');
+  });
+});

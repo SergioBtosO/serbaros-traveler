@@ -9,7 +9,7 @@ import {
   sampleTrip,
 } from '../testing/booking-fixtures';
 import type { BookingItemInput } from '../domain/booking-item';
-import { SaveBookingItem } from './booking.use-cases';
+import { CycleBookingStatus, SaveBookingItem } from './booking.use-cases';
 import { WorkspaceListTripExpensesQuery } from './trip-expenses.query';
 
 const input = (patch: Partial<BookingItemInput>): BookingItemInput => ({
@@ -75,6 +75,36 @@ describe('WorkspaceListTripExpensesQuery (ACL BookingItem → Expense, C3)', () 
     expect(saved.ok).toBe(true);
     const result = await query(h).execute(TRIP);
     expect(result.expenses[0]!.participants).toEqual([ANA, BEA]);
+  });
+
+  it('D-48: expone la tasa guardada al guardar y al ciclar; sin proveedor, ninguna', async () => {
+    const h = bookingsHarness();
+    const rates = {
+      forTrip: async () => ({
+        version: 'viaje-v1',
+        rates: {
+          EUR: { numerator: 1n, denominator: 1n },
+          USD: { numerator: 11n, denominator: 10n },
+          COP: { numerator: 4000n, denominator: 1n },
+        },
+      }),
+    };
+    const save = new SaveBookingItem(h.workspace, h.trips, h.ids, h.clock, rates);
+    const saved = await save.execute({
+      tripId: TRIP,
+      itemId: null,
+      item: input({ cost: { amountMinor: 400_000, currency: 'COP' }, status: 'pending' }),
+    });
+    expect(saved.ok && saved.value.appliedRate?.rate).toBe('1/4000');
+    const plain = new SaveBookingItem(h.workspace, h.trips, h.ids, h.clock);
+    await plain.execute({ tripId: TRIP, itemId: null, item: input({ title: 'Sin tasa' }) });
+    const result = await query(h).execute(TRIP);
+    expect(result.expenses.map((e) => e.appliedRate?.rate ?? null)).toEqual(['1/4000', null]);
+
+    const cycle = new CycleBookingStatus(h.workspace, rates);
+    const sinTasa = result.expenses[1]!.id;
+    const cycled = await cycle.execute({ tripId: TRIP, itemId: sinTasa });
+    expect(cycled.ok && cycled.value.appliedRate?.tableVersion).toBe('viaje-v1');
   });
 
   it('viaje sin integrantes ni plan: una persona y sin gastos', async () => {

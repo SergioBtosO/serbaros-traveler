@@ -1,0 +1,175 @@
+<z-dialog
+  [zVisible]="visible()"
+  (zVisibleChange)="visible.set($event)"
+  zWidth="min(36rem, calc(100vw - 2rem))"
+>
+  <z-dialog-header>
+    <z-dialog-title zTitle="Registrar pago" />
+    <z-dialog-description
+      zDescription="Registra una transferencia entre integrantes para liquidar saldos."
+    />
+  </z-dialog-header>
+
+  <form
+    id="payment-form"
+    class="grid max-h-[65vh] gap-3 overflow-y-auto px-1 sm:grid-cols-2"
+    novalidate
+    (submit)="submit($event)"
+  >
+    @let f = form();
+
+    <label class="flex flex-col gap-1 text-sm">
+      <span>Quién paga</span>
+      <select
+        id="payment-from"
+        class="border-input bg-background h-9 rounded-md border px-2"
+        (change)="patch({ from: $any($event.target).value })"
+      >
+        @for (m of members(); track m.id) {
+          <option [value]="m.id" [selected]="f.from === m.id">
+            {{ m.name }}{{ m.status === 'inactive' ? ' (baja)' : '' }}
+          </option>
+        }
+      </select>
+    </label>
+
+    <label class="flex flex-col gap-1 text-sm">
+      <span>Quién recibe</span>
+      <select
+        id="payment-to"
+        class="border-input bg-background h-9 rounded-md border px-2"
+        (change)="patch({ to: $any($event.target).value })"
+      >
+        @for (m of members(); track m.id) {
+          <option [value]="m.id" [selected]="f.to === m.id">
+            {{ m.name }}{{ m.status === 'inactive' ? ' (baja)' : '' }}
+          </option>
+        }
+      </select>
+    </label>
+
+    <div class="flex flex-col gap-1 sm:col-span-2">
+      <span class="text-sm">Tipo de pago</span>
+      <div class="grid grid-cols-2 gap-2">
+        <button
+          z-button
+          type="button"
+          [zType]="f.type === 'full' ? 'default' : 'outline'"
+          zSize="sm"
+          (click)="selectType('full')"
+        >
+          Pago total
+        </button>
+        <button
+          z-button
+          type="button"
+          [zType]="f.type === 'partial' ? 'default' : 'outline'"
+          zSize="sm"
+          (click)="selectType('partial')"
+        >
+          Pago parcial
+        </button>
+      </div>
+    </div>
+
+    <div class="flex flex-col gap-1">
+      <label for="payment-amount" class="text-sm">Importe</label>
+      <input
+        z-input
+        id="payment-amount"
+        type="number"
+        step="0.01"
+        min="0.01"
+        required
+        [value]="f.amount"
+        (input)="patch({ amount: $any($event.target).value })"
+      />
+    </div>
+
+    <label class="flex flex-col gap-1 text-sm">
+      <span>Moneda</span>
+      <select
+        id="payment-currency"
+        class="border-input bg-background h-9 rounded-md border px-2"
+        (change)="patch({ currency: $any($event.target).value })"
+      >
+        @for (c of currencies; track c) {
+          <option [value]="c" [selected]="f.currency === c">{{ c }}</option>
+        }
+      </select>
+    </label>
+
+    <div class="flex flex-col gap-1">
+      <label for="payment-date" class="text-sm">Fecha</label>
+      <input
+        z-input
+        id="payment-date"
+        type="date"
+        [value]="f.date"
+        (input)="patch({ date: $any($event.target).value })"
+      />
+    </div>
+
+    <label class="flex flex-col gap-1 text-sm">
+      <span>Medio de pago</span>
+      <select
+        id="payment-method"
+        class="border-input bg-background h-9 rounded-md border px-2"
+        (change)="patch({ method: $any($event.target).value })"
+      >
+        @for (m of methods; track m) {
+          <option [value]="m" [selected]="f.method === m">{{ m }}</option>
+        }
+      </select>
+    </label>
+
+    <div class="flex flex-col gap-1 sm:col-span-2">
+      <label for="payment-notes" class="text-sm">Notas (opcional)</label>
+      <input
+        z-input
+        id="payment-notes"
+        type="text"
+        maxlength="2000"
+        autocomplete="off"
+        placeholder="Referencia de Bizum o transferencia"
+        [value]="f.notes"
+        (input)="patch({ notes: $any($event.target).value })"
+      />
+    </div>
+
+    <div class="flex flex-col gap-1 sm:col-span-2">
+      <label for="payment-receipt" class="text-sm">Comprobante (imagen o PDF, máx. 5 MB)</label>
+      <div class="flex flex-wrap items-center gap-2">
+        <input
+          id="payment-receipt"
+          type="file"
+          class="text-muted-foreground file:bg-secondary file:text-secondary-foreground text-xs file:mr-2 file:rounded-md file:border-0 file:px-3 file:py-1.5 file:text-xs file:font-medium"
+          [accept]="receiptAccept"
+          (change)="onReceiptSelected($event)"
+        />
+        @if (f.receiptName) {
+          <button z-button type="button" zType="ghost" zSize="sm" (click)="clearReceipt()">
+            Quitar ({{ f.receiptName }})
+          </button>
+        }
+      </div>
+    </div>
+
+    @if (formError(); as err) {
+      <p role="alert" class="text-destructive text-sm sm:col-span-2">{{ err }}</p>
+    }
+  </form>
+
+  <z-dialog-footer>
+    <button z-button type="button" zType="outline" (click)="visible.set(false)">Cancelar</button>
+    <button
+      z-button
+      type="submit"
+      form="payment-form"
+      data-testid="payment-submit"
+      [zDisabled]="store.busy() || !validSummary()"
+    >
+      Guardar pago
+    </button>
+  </z-dialog-footer>
+</z-dialog>

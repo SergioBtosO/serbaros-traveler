@@ -1,0 +1,55 @@
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import type { MemberId } from '@/shared/kernel/domain/ids';
+import type { Money } from '@/shared/kernel/domain/money';
+import { formatAmount } from '@/shared/kernel/domain/money-format';
+import type { Expense } from '../domain/expense';
+import { EXPENSE_CATEGORIES, type ExpenseCategory } from '../domain/finance-vocabulary';
+import { EXPENSE_CATEGORY_COPY, formatEurInDisplay } from './balance-labels';
+import { BalanceStore } from './balance.store';
+
+/**
+ * Pestaña «Control de gastos» de Balance (P26, D-03, D-13 R5, D-14, RN-55): distribución del
+ * gasto real por categoría, resumen real vs. previsto y listado filtrable de partidas.
+ */
+@Component({
+  selector: 'tr-expense-control-panel',
+  imports: [RouterLink],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './expense-control-panel.component.html',
+})
+export class ExpenseControlPanelComponent {
+  protected readonly store = inject(BalanceStore);
+  protected readonly categories = EXPENSE_CATEGORIES;
+  protected readonly categoryCopy = EXPENSE_CATEGORY_COPY;
+
+  protected formatEur(money: Money): string {
+    const b = this.store.balance();
+    if (!b) return formatAmount(money);
+    return formatEurInDisplay(money, b.displayCurrency, b.table);
+  }
+
+  protected formatOriginal(money: Money): string {
+    return formatAmount(money);
+  }
+
+  protected countForCategory(cat: ExpenseCategory): number {
+    const b = this.store.balance();
+    if (!b) return 0;
+    return b.expenses.filter((e) => e.category === cat && e.kind === 'actual').length;
+  }
+
+  protected payerLabel(e: Expense): string {
+    if (e.payer.kind === 'fund') return 'Fondo común';
+    if (e.payer.kind === 'none') return 'Sin pagador';
+    return `Pagó: ${this.store.memberName(e.payer.memberId)}`;
+  }
+
+  protected onCategoryChange(value: string): void {
+    this.store.categoryFilter.set(value === 'all' ? 'all' : (value as ExpenseCategory));
+  }
+
+  protected onPayerChange(value: string): void {
+    this.store.payerFilter.set(value as 'all' | '__fund__' | MemberId);
+  }
+}

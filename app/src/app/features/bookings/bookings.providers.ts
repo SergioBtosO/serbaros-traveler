@@ -7,6 +7,7 @@ import {
 import { GetTripPresenceQuery, GetTripQuery } from '@/features/trips/public-api';
 import { ActivityLog } from '@/shared/kernel/application/activity-log';
 import { Clock } from '@/shared/kernel/application/clock';
+import { ExchangeRateProvider } from '@/shared/kernel/application/exchange-rate-provider';
 import { IdGenerator } from '@/shared/kernel/application/id-generator';
 import { TransactionRunner } from '@/shared/kernel/application/transaction-runner';
 import {
@@ -130,14 +131,25 @@ export function provideBookingsFeature(): EnvironmentProviders {
     },
     {
       provide: SaveBookingItem,
-      useFactory: (w: W, t: BookingTripReader, ids: IdGenerator, c: Clock) =>
-        new SaveBookingItem(w, t, ids, c),
-      deps: [BookingsWorkspace, BookingTripReader, IdGenerator, Clock],
+      useFactory: (
+        w: W,
+        t: BookingTripReader,
+        ids: IdGenerator,
+        c: Clock,
+        r: ExchangeRateProvider | null,
+      ) => new SaveBookingItem(w, t, ids, c, r),
+      deps: [
+        BookingsWorkspace,
+        BookingTripReader,
+        IdGenerator,
+        Clock,
+        [new Optional(), ExchangeRateProvider],
+      ],
     },
     {
       provide: CycleBookingStatus,
-      useFactory: (w: W) => new CycleBookingStatus(w),
-      deps: [BookingsWorkspace],
+      useFactory: (w: W, r: ExchangeRateProvider | null) => new CycleBookingStatus(w, r),
+      deps: [BookingsWorkspace, [new Optional(), ExchangeRateProvider]],
     },
     {
       provide: DeleteBookingItem,
