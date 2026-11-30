@@ -1,19 +1,20 @@
 <div class="relative flex flex-col items-end gap-1">
-  <z-dropdown-menu>
-    <button
-      dropdown-trigger
-      z-button
-      zType="outline"
-      zSize="sm"
-      type="button"
-      [class]="onCover() ? 'bg-background text-foreground hover:bg-muted' : ''"
-      [attr.aria-busy]="busy() || null"
-      data-testid="trip-export-trigger"
-    >
-      <ng-icon name="lucideDownload" aria-hidden="true" />
-      Exportar
-      <ng-icon name="lucideChevronDown" aria-hidden="true" />
-    </button>
+  <button
+    z-button
+    zType="outline"
+    zSize="sm"
+    type="button"
+    zDropdown
+    [zDropdownMenu]="exportMenu"
+    [class]="onCover() ? 'bg-background text-foreground hover:bg-muted' : ''"
+    [attr.aria-busy]="busy() || null"
+    data-testid="trip-export-trigger"
+  >
+    <ng-icon name="lucideDownload" aria-hidden="true" />
+    Exportar
+    <ng-icon name="lucideChevronDown" aria-hidden="true" />
+  </button>
+  <z-dropdown-menu-content #exportMenu="zDropdownMenuContent" zAlign="end">
     <z-dropdown-menu-label>Informe del viaje</z-dropdown-menu-label>
     <z-dropdown-menu-item (click)="exportDocument('doc')" [zDisabled]="busy()">
       <ng-icon name="lucideFileText" aria-hidden="true" />
@@ -32,7 +33,7 @@
       <ng-icon name="lucideImage" aria-hidden="true" />
       Mapa (PNG)
     </z-dropdown-menu-item>
-  </z-dropdown-menu>
+  </z-dropdown-menu-content>
   <p
     role="status"
     class="min-h-4 max-w-64 text-end text-xs"
