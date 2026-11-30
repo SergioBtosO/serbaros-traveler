@@ -1,45 +1,62 @@
 import type { TripId } from '@/shared/kernel/domain/ids';
 import type {
-  ReportDocument,
+  RenderedReport,
+  ReportFinanceSection,
   ReportFormat,
-  ReportRoute,
+  ReportMap,
+  ReportPlanData,
   ReportTripHeader,
   TripReportModel,
 } from './trip-report-model';
 
-/**
- * Puertos de salida de los informes (TV1-037, hexagonal §8.5). Los adaptadores del arranque de S06
- * (`infrastructure/null/`) responden vacío; la fase 2 (sesión reporting) escribe los ACL y los
- * renderizadores reales.
- */
+/** Puertos de salida de los informes (TV1-037, hexagonal §8.5). */
 
-/** Cabecera e integrantes (ACL sobre `GetTripQuery` de trips y el plan de planning). Sin PII. */
+/** Cabecera e integrantes (ACL sobre `GetTripQuery` de trips). Sin PII (D-07). */
 export abstract class ReportTripReader {
   abstract read(tripId: TripId): Promise<ReportTripHeader | null>;
 }
 
 /**
- * Ruta del informe: **siempre la ruta de agenda** (D-49, la de Reservas, Agenda y Balance), no la ruta
- * en edición del legacy. ACL sobre `GetAgendaRoutePlanQuery` de planning.
+ * Plan del informe: **siempre la ruta de agenda** (D-49, la de Reservas, Agenda y Balance), no la ruta
+ * en edición del legacy. ACL sobre `GetReportPlanQuery` de planning. `null` si el viaje no tiene plan.
  */
-export abstract class ReportRouteReader {
-  abstract read(tripId: TripId): Promise<ReportRoute | null>;
+export abstract class ReportPlanReader {
+  abstract read(tripId: TripId): Promise<ReportPlanData | null>;
+}
+
+/**
+ * Finanzas reales del viaje. D-49 las deja fuera del informe: hasta que se fusione finance-saldos y
+ * lo confirme el PO, el adaptador provisional responde `null` y la sección no se pinta.
+ */
+export abstract class ReportFinanceSource {
+  abstract read(tripId: TripId): Promise<ReportFinanceSection | null>;
 }
 
 /**
  * MapImageRenderer: PNG del mapa del viaje (legacy `captureMapAsDataUrl`, L11878-11947). Lo implementa
- * `reporting/infrastructure/map-image/` (única carpeta de reporting donde se permite D3, DR del
- * motor del mapa, ADR-004). `null` si no se pudo generar.
+ * `reporting/infrastructure/map-image/` (única carpeta de reporting donde se permite D3, ADR-004).
+ * `null` si no se pudo generar.
  */
 export abstract class MapImageRenderer {
-  abstract renderPng(tripId: TripId): Promise<Blob | null>;
+  abstract renderPng(map: ReportMap): Promise<Blob | null>;
 }
 
 /**
  * TripReportRenderer: Word (.doc HTML, paridad) y HTML a partir del modelo (D-49). Lo implementa
- * `SafeHtmlReportRenderer` (ADR-016): escapa siempre y solo acepta imágenes `blob:`/`data:image`
- * generadas internamente.
+ * `SafeHtmlReportRenderer` (ADR-016): escapa siempre y solo incrusta imágenes generadas internamente.
  */
 export abstract class TripReportRenderer {
-  abstract render(model: TripReportModel, format: ReportFormat): Promise<ReportDocument>;
+  abstract render(model: TripReportModel, format: ReportFormat): Promise<RenderedReport>;
+}
+
+/** Archivo listo para guardar. */
+export interface ReportFile {
+  readonly name: string;
+  readonly mimeType: string;
+  readonly content: string | Blob;
+}
+
+/** Guarda un archivo generado (en la web, una descarga). */
+export abstract class ReportFileSaver {
+  abstract save(file: ReportFile): Promise<void>;
 }

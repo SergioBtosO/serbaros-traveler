@@ -1,0 +1,198 @@
+<div class="mx-auto flex max-w-4xl flex-col gap-4 p-4 md:p-6">
+  <div class="tr-report-actions flex flex-wrap items-center gap-2">
+    <a
+      class="hover:bg-muted inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm"
+      [routerLink]="['/viajes', tripId()]"
+    >
+      <ng-icon name="lucideArrowLeft" aria-hidden="true" /> Volver al viaje
+    </a>
+    @if (model()) {
+      <button
+        z-button
+        type="button"
+        class="ms-auto"
+        (click)="print()"
+        data-testid="report-print-button"
+      >
+        <ng-icon name="lucidePrinter" aria-hidden="true" />
+        Imprimir o guardar en PDF
+      </button>
+    }
+  </div>
+
+  @switch (state().kind) {
+    @case ('loading') {
+      <p class="text-muted-foreground py-8 text-center text-sm" role="status">
+        Preparando el informe…
+      </p>
+    }
+    @case ('missing') {
+      <z-empty
+        zTitle="Este viaje no existe"
+        zDescription="Puede que se haya eliminado en este dispositivo."
+      />
+    }
+    @case ('error') {
+      <div role="alert" class="rounded-xl border border-dashed p-6 text-center text-sm">
+        No se pudo preparar el informe. Vuelve a intentarlo.
+      </div>
+    }
+  }
+
+  @if (model(); as m) {
+    <article class="tr-report" data-testid="trip-report" aria-label="Informe del viaje">
+      <header class="tr-report-header">
+        <div class="tr-report-brand">Traveler by Serbaros</div>
+        <h1 class="tr-report-title">{{ m.header.title }}</h1>
+        <div class="tr-report-subtitle">{{ subtitle(m.header) }}</div>
+        <div class="tr-report-meta">
+          <strong>Fecha:</strong> {{ longDate(m.generatedOn) }}
+          @if (m.plan; as plan) {
+            • <strong>Estilo:</strong> {{ plan.budgetTier }}
+          }
+          • <strong>Moneda:</strong> {{ m.plan?.currency ?? m.header.baseCurrency }}
+        </div>
+      </header>
+
+      @if (m.cover) {
+        <div class="tr-report-cover">
+          <tr-blob-image [blob]="m.cover" alt="Portada del viaje" />
+        </div>
+      }
+
+      @if (kpis().length > 0) {
+        <div class="tr-report-kpis" data-testid="report-kpis">
+          @for (k of kpis(); track k.label) {
+            <div class="tr-report-kpi" [class.tr-report-kpi-total]="k.highlight">
+              <div class="tr-report-kpi-label">{{ k.label }}</div>
+              <div class="tr-report-kpi-value">{{ k.value }}</div>
+              <div class="tr-report-kpi-sub">{{ k.detail }}</div>
+            </div>
+          }
+        </div>
+      }
+
+      @if (m.mapImage) {
+        <section class="tr-report-section">
+          <h2>Mapa de países y ruta trazada</h2>
+          <div class="tr-report-map" data-testid="report-map">
+            <tr-blob-image
+              [blob]="m.mapImage"
+              [alt]="
+                'Mapa del viaje: ' + (m.plan?.paintedCountries?.length ?? 0) + ' países pintados'
+              "
+            />
+          </div>
+        </section>
+      }
+
+      <section class="tr-report-section">
+        @if (m.plan?.route; as route) {
+          <h2>Itinerario y presupuesto desglosado por persona · {{ route.routeName }}</h2>
+          <table class="tr-report-table" data-testid="report-itinerary">
+            <thead>
+              <tr>
+                <th class="center" scope="col">#</th>
+                <th scope="col">Ciudad / País</th>
+                <th scope="col">Transporte desde parada anterior</th>
+                <th class="center" scope="col">Noches</th>
+                <th class="num" scope="col">Hospedaje</th>
+                <th class="num" scope="col">Comida</th>
+                <th class="num" scope="col">Subtotal</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (s of route.stops; track $index) {
+                <tr>
+                  <td class="center">
+                    <strong>{{ $index + 1 }}</strong>
+                  </td>
+                  <td>
+                    <strong>{{ s.name }}</strong>
+                    <div class="rate">{{ s.country }}</div>
+                  </td>
+                  <td>{{ transportText(s.transport) }}</td>
+                  <td class="center">{{ s.nights }}</td>
+                  <td class="num">
+                    {{ amount(s.lodging) }}
+                    @if (s.lodgingPerNight; as rate) {
+                      <div class="rate">({{ amount(rate) }}/n)</div>
+                    }
+                  </td>
+                  <td class="num">
+                    {{ amount(s.food) }}
+                    @if (s.foodPerDay; as rate) {
+                      <div class="rate">({{ amount(rate) }}/d)</div>
+                    }
+                  </td>
+                  <td class="num">
+                    <strong>{{ amount(s.subtotal) }}</strong>
+                  </td>
+                </tr>
+              }
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colspan="3">
+                  {{ itineraryFooterLabel(route.connectedLegs, route.transportTotal) }}
+                </td>
+                <td class="center">{{ route.nights }}</td>
+                <td class="num">{{ amount(route.lodgingTotal) }}</td>
+                <td class="num">{{ amount(route.foodTotal) }}</td>
+                <td class="num">{{ amount(route.totalPerPerson) }}</td>
+              </tr>
+            </tfoot>
+          </table>
+        } @else {
+          <h2>Itinerario y presupuesto desglosado por persona</h2>
+          <p class="muted">No hay paradas registradas en el itinerario.</p>
+        }
+      </section>
+
+      @if (m.header.members.length > 0) {
+        <section class="tr-report-section">
+          <h2>Viajeros del viaje ({{ m.header.members.length }})</h2>
+          <ul class="tr-report-chips" data-testid="report-members">
+            @for (member of m.header.members; track $index) {
+              <li class="chip">
+                <strong>{{ member.name }}</strong> · {{ member.role }} ·
+                {{ statusText[member.status] }}
+              </li>
+            }
+          </ul>
+        </section>
+      }
+
+      <section class="tr-report-section">
+        <h2>Países pintados ({{ m.plan?.paintedCountries?.length ?? 0 }})</h2>
+        @if (m.plan?.paintedCountries?.length) {
+          <ul class="tr-report-chips">
+            @for (c of m.plan!.paintedCountries; track c.name) {
+              <li class="chip">
+                <span class="dot" [style.background]="safeColor(c.color)"></span>{{ c.name }} ·
+                {{ c.category }}
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="muted">No hay países pintados seleccionados.</p>
+        }
+      </section>
+
+      @if (m.finance; as f) {
+        <section class="tr-report-section">
+          <h2>Finanzas del viaje</h2>
+          <p>
+            Gasto real: <strong>{{ amount(f.actualSpent) }}</strong> • Pendiente de liquidar:
+            <strong>{{ amount(f.pendingToSettle) }}</strong> • Pagos registrados: {{ f.payments }}
+          </p>
+        </section>
+      }
+
+      <footer class="tr-report-footer">
+        Generado con <strong>Traveler by Serbaros</strong> · Serbaros Developing Technology ·
+        {{ tariffsNote(m) }}
+      </footer>
+    </article>
+  }
+</div>

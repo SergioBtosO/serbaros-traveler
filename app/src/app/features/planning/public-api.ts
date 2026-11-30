@@ -8,6 +8,9 @@
  * - bookings y agenda (S05): el evento AgendaRouteChanged (ADR-020), al que se suscriben en su
  *   composición, y GetAgendaRoutePlanQuery: la ruta de agenda con noches, tramos y estimación por
  *   persona de cada parada (generar partidas y montar el calendario).
+ * - reporting (S06, TV1-037): GetReportPlanQuery, la ruta de agenda con su estimación, los países
+ *   pintados y el color de la ruta, para el informe y el PNG del mapa (D-49). Se compone en
+ *   `reporting.providers.ts` con GetTripPlanQuery y GetAgendaRoutePlanQuery.
  */
 export type { TripPlan } from './domain/trip-plan';
 export { AGENDA_ROUTE_CHANGED, type AgendaRouteChanged } from './domain/trip-plan';
@@ -16,6 +19,12 @@ export {
   type AgendaRoutePlan,
   type AgendaRoutePlanStop,
 } from './application/agenda-route-plan.query';
+export {
+  GetReportPlanQuery,
+  type ReportPlan,
+  type ReportPlanCountry,
+  type ReportPlanStop,
+} from './application/report-plan.query';
 export {
   CopyTripPlan,
   GetAgendaStopsQuery,

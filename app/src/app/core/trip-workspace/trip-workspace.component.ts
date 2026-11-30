@@ -10,6 +10,7 @@ import {
   lucideScale,
   lucideTicket,
 } from '@ng-icons/lucide';
+import { TripExportMenuComponent } from '@/features/reporting/ui';
 import { GetTripCoverQuery, GetTripQuery } from '@/features/trips/public-api';
 import { BlobImageComponent } from '@/shared/ui/lightbox/blob-image.component';
 import type { TripId } from '@/shared/kernel/domain/ids';
@@ -23,10 +24,18 @@ type TripHeader = { kind: 'loading' } | { kind: 'missing' } | { kind: 'ready'; t
  * «Editar viaje» (modal M02), o un aviso si el viaje ya no existe. Las fases llegan en S04–S06.
  * Con portada (RN-07), la cabecera es un banner con la imagen de fondo, como los «hero» del legacy
  * (l. 8321, 9676). Solo se vuelve a leer el binario si cambia el `fileId` de la portada.
+ * El menú «Exportar» (TV1-037) va junto a «Editar viaje», como el legacy (`workspace-only`).
  */
 @Component({
   selector: 'tr-trip-workspace',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, NgIcon, BlobImageComponent],
+  imports: [
+    RouterOutlet,
+    RouterLink,
+    RouterLinkActive,
+    NgIcon,
+    BlobImageComponent,
+    TripExportMenuComponent,
+  ],
   viewProviders: [
     provideIcons({ lucideArrowLeft, lucideMap, lucideTicket, lucideCalendarDays, lucideScale }),
   ],
