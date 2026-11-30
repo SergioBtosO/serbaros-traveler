@@ -1,8 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import {
-  FinanceDbTables,
-  type CommonFundRecord,
-} from '@/shared/infrastructure/db/finance-tables';
+import { FinanceDbTables, type CommonFundRecord } from '@/shared/infrastructure/db/finance-tables';
 import { ConcurrencyConflictError } from '@/shared/kernel/application/concurrency-conflict';
 import { isCurrency } from '@/shared/kernel/domain/currency';
 import { isUuid } from '@/shared/kernel/domain/id';

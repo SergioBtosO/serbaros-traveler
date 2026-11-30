@@ -1,0 +1,342 @@
+<section aria-labelledby="fund-title" class="flex flex-col gap-5">
+  <p role="status" class="text-muted-foreground min-h-5 text-sm" data-testid="fund-status">
+    {{ store.announcement() }}
+  </p>
+  @if (store.error(); as error) {
+    <p role="alert" class="text-destructive text-sm" data-testid="fund-error">{{ error }}</p>
+  }
+
+  @switch (store.state()) {
+    @case ('loading') {
+      <p class="text-muted-foreground text-sm">Cargando fondo común…</p>
+    }
+    @case ('missing') {
+      <p role="alert" class="text-sm">Este viaje ya no existe en el dispositivo.</p>
+    }
+    @case ('error') {
+      <p role="alert" class="text-sm">No se pudo cargar el fondo común.</p>
+    }
+    @default {
+      @if (store.overview(); as view) {
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <h3 id="fund-title" class="text-base font-semibold">Fondo común</h3>
+            <span
+              class="rounded-full border px-2 py-0.5 text-[11px] font-semibold"
+              [class.border-emerald-500/40]="!view.statement.closed"
+              [class.text-emerald-700]="!view.statement.closed"
+              [class.dark:text-emerald-300]="!view.statement.closed"
+              [class.text-muted-foreground]="view.statement.closed"
+              data-testid="fund-status-badge"
+            >
+              {{ view.statement.closed ? 'Cerrado' : 'Activo' }}
+            </span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              z-button
+              type="button"
+              zType="outline"
+              zSize="sm"
+              data-testid="fund-toggle-close-btn"
+              [zDisabled]="store.busy()"
+              (click)="store.toggleClosed(!view.statement.closed)"
+            >
+              <ng-icon
+                [name]="view.statement.closed ? 'lucideLockOpen' : 'lucideLock'"
+                aria-hidden="true"
+              />
+              {{ view.statement.closed ? 'Reabrir fondo' : 'Cerrar fondo' }}
+            </button>
+            <button
+              z-button
+              type="button"
+              zSize="sm"
+              data-testid="fund-contribute-btn"
+              [zDisabled]="view.contributors.length === 0 || store.busy()"
+              (click)="contributeOpen.set(true)"
+            >
+              <ng-icon name="lucidePlus" aria-hidden="true" /> Aportar al fondo
+            </button>
+          </div>
+        </div>
+
+        <div class="grid gap-3 sm:grid-cols-3">
+          <div class="bg-card rounded-xl border p-4">
+            <p class="text-muted-foreground text-xs uppercase">Disponible</p>
+            <p
+              class="mt-1 text-lg font-bold"
+              [class.text-rose-700]="view.deficit"
+              [class.dark:text-rose-300]="view.deficit"
+              data-testid="fund-available"
+            >
+              {{ format(view.statement.balance) }}
+            </p>
+          </div>
+          <div class="bg-card rounded-xl border p-4">
+            <p class="text-muted-foreground text-xs uppercase">Aportado</p>
+            <p class="mt-1 text-lg font-bold" data-testid="fund-contributed">
+              {{ format(view.statement.contributed) }}
+            </p>
+            @if (view.statement.pending.amountMinor > 0) {
+              <p class="text-muted-foreground text-xs" data-testid="fund-pending">
+                Pendiente de reintegro: {{ format(view.statement.pending) }}
+              </p>
+            }
+          </div>
+          <div class="bg-card rounded-xl border p-4">
+            <p class="text-muted-foreground text-xs uppercase">Gastado por el fondo</p>
+            <p class="mt-1 text-lg font-bold" data-testid="fund-spent">
+              {{ format(view.statement.spent) }}
+            </p>
+          </div>
+        </div>
+
+        @if (view.deficit) {
+          <div
+            class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-xs text-amber-900 dark:text-amber-200"
+            data-testid="fund-deficit-banner"
+          >
+            <div class="flex items-start gap-2">
+              <ng-icon
+                name="lucideAlertTriangle"
+                class="mt-0.5 shrink-0 text-base"
+                aria-hidden="true"
+              />
+              <div>
+                <p class="font-semibold">
+                  El fondo común está en déficit ({{ format(view.statement.balance) }}).
+                </p>
+                <p class="opacity-90">
+                  @if (view.statement.unallocatedDeficit.amountMinor > 0) {
+                    No hay aportes previos: registra quién adelantó el dinero («cubre déficit»).
+                  } @else {
+                    Se imputa proporcionalmente en los saldos (D-15). Puedes registrar el reintegro.
+                  }
+                </p>
+              </div>
+            </div>
+
+            <button
+              z-button
+              type="button"
+              zType="outline"
+              zSize="sm"
+              data-testid="fund-settle-deficit-btn"
+              [zDisabled]="view.members.length === 0 || store.busy()"
+              (click)="deficitOpen.set(true)"
+            >
+              Registrar reintegro
+            </button>
+          </div>
+        }
+
+        @if (view.refundVisible) {
+          <div
+            class="flex flex-col gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-4 text-xs"
+            data-testid="fund-refund-box"
+          >
+            <p class="font-semibold text-emerald-800 dark:text-emerald-200">
+              Devolución proporcional del sobrante (fondo cerrado)
+            </p>
+            <div class="grid gap-2 sm:grid-cols-2">
+              @for (p of view.positions; track p.member.id) {
+                <div
+                  class="bg-background/80 flex items-center justify-between rounded-lg border px-3 py-2"
+                >
+                  <span>
+                    <span class="font-semibold">{{ p.member.name }}</span>
+                    <span class="text-muted-foreground ml-1">({{ p.percent }}%)</span>
+                  </span>
+                  <span class="font-bold text-emerald-700 dark:text-emerald-300">
+                    +{{ format(p.refundShare) }}
+                  </span>
+                </div>
+              }
+            </div>
+          </div>
+        }
+
+        @if (view.positions.length > 0) {
+          <section aria-labelledby="fund-positions-heading" class="flex flex-col gap-2">
+            <h4 id="fund-positions-heading" class="text-sm font-semibold">
+              Aportantes (imputado a Balance)
+            </h4>
+            <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              @for (p of view.positions; track p.member.id) {
+                <div
+                  class="bg-card flex items-center justify-between gap-2 rounded-xl border p-3 text-xs"
+                >
+                  <div>
+                    <p class="font-semibold">
+                      {{ p.member.name }}
+                      @if (p.member.inactive) {
+                        <span class="text-muted-foreground font-normal">(baja)</span>
+                      }
+                    </p>
+                    <p class="text-muted-foreground">
+                      Aportado: {{ format(p.contributed) }} ({{ p.percent }}%)
+                    </p>
+                  </div>
+                  <div class="text-right">
+                    <p class="text-muted-foreground text-[10px] uppercase">Imputado</p>
+                    <p class="font-bold">{{ format(p.imputed) }}</p>
+                  </div>
+                </div>
+              }
+            </div>
+          </section>
+        }
+
+        <div class="grid gap-4 lg:grid-cols-2">
+          <section aria-labelledby="fund-contribs-heading" class="flex flex-col gap-2">
+            <div class="flex items-center justify-between">
+              <h4 id="fund-contribs-heading" class="text-sm font-semibold">Aportes</h4>
+              <span class="text-muted-foreground text-xs" data-testid="fund-contribs-count">
+                {{ view.contributions.length }}
+                {{ view.contributions.length === 1 ? 'aporte' : 'aportes' }}
+              </span>
+            </div>
+
+            @if (view.contributions.length === 0) {
+              <p
+                class="text-muted-foreground rounded-xl border border-dashed p-5 text-center text-xs"
+              >
+                Sin aportes al fondo todavía.
+              </p>
+            } @else {
+              <div class="divide-y rounded-xl border">
+                @for (item of view.contributions; track item.contribution.id) {
+                  @let c = item.contribution;
+                  <div
+                    class="flex items-center justify-between gap-2 px-3 py-2.5 text-xs"
+                    data-testid="fund-contribution-row"
+                  >
+                    <div class="min-w-0 flex-1">
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="font-semibold">{{ item.member.name }}</span>
+                        @if (c.origin !== 'manual') {
+                          <span
+                            class="rounded-full border px-2 py-0.5 text-[10px] font-semibold"
+                            [class.border-cyan-500/40]="c.origin === 'deficit-advance'"
+                            [class.text-cyan-700]="c.origin === 'deficit-advance'"
+                            [class.dark:text-cyan-300]="c.origin === 'deficit-advance'"
+                            data-testid="fund-contribution-origin"
+                          >
+                            {{ originLabels[c.origin] }}
+                          </span>
+                        }
+                        @if (c.status === 'pending') {
+                          <span
+                            class="rounded-full border border-amber-500/40 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300"
+                            data-testid="fund-contribution-pending"
+                          >
+                            Pendiente
+                          </span>
+                        }
+                      </div>
+                      <p class="text-muted-foreground mt-0.5">
+                        {{ c.date }} • {{ c.method }}
+                        @if (c.notes) {
+                          <span> • {{ c.notes }}</span>
+                        }
+                      </p>
+                    </div>
+
+                    <div class="flex shrink-0 items-center gap-1.5">
+                      <span class="font-bold text-cyan-700 dark:text-cyan-300">
+                        +{{ format(c.amount) }}
+                      </span>
+                      @if (c.status === 'pending') {
+                        <button
+                          z-button
+                          type="button"
+                          zType="outline"
+                          zSize="sm"
+                          data-testid="fund-confirm-contrib-btn"
+                          [zDisabled]="store.busy()"
+                          (click)="store.confirmContribution(c.id)"
+                        >
+                          <ng-icon name="lucideCheck" aria-hidden="true" /> Confirmar
+                        </button>
+                      }
+                      <button
+                        z-button
+                        type="button"
+                        zType="ghost"
+                        zSize="sm"
+                        aria-label="Eliminar aporte"
+                        data-testid="fund-delete-contrib-btn"
+                        [zDisabled]="store.busy()"
+                        (click)="askDelete(item)"
+                      >
+                        <ng-icon name="lucideTrash2" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+          </section>
+
+          <section aria-labelledby="fund-expenses-heading" class="flex flex-col gap-2">
+            <div class="flex items-center justify-between">
+              <h4 id="fund-expenses-heading" class="text-sm font-semibold">
+                Gastos pagados por el fondo
+              </h4>
+              <span class="text-muted-foreground text-xs" data-testid="fund-expenses-count">
+                {{ view.expenses.length }} {{ view.expenses.length === 1 ? 'gasto' : 'gastos' }}
+              </span>
+            </div>
+
+            @if (view.expenses.length === 0) {
+              <p
+                class="text-muted-foreground rounded-xl border border-dashed p-5 text-center text-xs"
+              >
+                Aún no hay gastos reales pagados desde el fondo común.
+              </p>
+            } @else {
+              <div class="divide-y rounded-xl border">
+                @for (e of view.expenses; track e.itemId) {
+                  <div
+                    class="flex items-center justify-between gap-2 px-3 py-2.5 text-xs"
+                    data-testid="fund-expense-row"
+                  >
+                    <div class="min-w-0">
+                      <p class="truncate font-semibold">{{ e.title }}</p>
+                      <p class="text-muted-foreground">{{ categoryLabels[e.category] }}</p>
+                    </div>
+                    <span class="shrink-0 font-bold text-amber-700 dark:text-amber-300">
+                      −{{ format(e.amountEur) }}
+                    </span>
+                  </div>
+                }
+              </div>
+            }
+          </section>
+        </div>
+
+        <tr-fund-contribution-dialog
+          [(visible)]="contributeOpen"
+          [contributors]="view.contributors"
+        />
+
+        <tr-fund-deficit-dialog
+          [(visible)]="deficitOpen"
+          [deficitEur]="view.statement.balance"
+          [positions]="view.positions"
+          [members]="view.members"
+        />
+      }
+    }
+  }
+
+  <tr-confirm-dialog
+    [(visible)]="deleteOpen"
+    title="Eliminar aporte"
+    [description]="deleteDescription()"
+    confirmLabel="Eliminar aporte"
+    (confirmed)="confirmDelete()"
+  />
+</section>
