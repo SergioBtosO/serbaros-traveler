@@ -74,7 +74,12 @@ Las rutas son relativas a `app/src/app/`. Las firmas de los puertos `FileStorage
 
 ### Respaldo
 - El export V1 sale sin adjuntos por defecto (`cover: null` / `coverImage: ''`, D-27).
-- **Pendiente:** la casilla «incluir adjuntos» (`data-portability`).
+- Casilla «Incluir portadas, fotos y recibos» (S05-export, PR #50, D-46; detalle en la adenda S05 de ADR-005):
+  - Las fotos de las experiencias de V1 van incrustadas como data URL (`photoData`) en el respaldo nativo v6.
+  - Al importar pasan por `FileStorage` con los topes de D-27. Una foto que no los cumple se omite con `ATTACHMENT_DROPPED` y el resto se importa.
+  - Los snapshots locales llevan solo la referencia; al restaurarlos se vuelve a guardar el blob del dispositivo.
+  - /respaldo avisa del tamaño con la casilla marcada y alerta si el archivo pasa de los 50 MB que admite la importación.
+- **Pendiente:** la portada de V1 (`Trip.cover`) sigue sin salir en el respaldo, ni con la casilla; restaurar o reemplazar un viaje la pierde.
 
 ### Evidencia
 - Unitarios y de contrato:
@@ -88,5 +93,5 @@ Las rutas son relativas a `app/src/app/`. Las firmas de los puertos `FileStorage
 ### Pendiente
 - Que la agenda use `shared/ui/lightbox` en lugar de su `PhotoViewerComponent` (M11).
 - Los recibos de finance (S06, RN-64).
-- La casilla «incluir adjuntos» del respaldo.
+- La portada de V1 en el respaldo con «Incluir portadas, fotos y recibos» (las fotos de la agenda ya salen, D-46).
 - Una vista para revisar los adjuntos grandes cuando falta cuota.
