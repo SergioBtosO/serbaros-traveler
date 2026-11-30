@@ -40,43 +40,53 @@ type Sample =
   /** Cabecera PNG válida (100×100) y el resto basura. */
   | { readonly kind: 'broken' };
 
-/** Elige un archivo en el campo de portada del modal abierto. Devuelve su tamaño en bytes. */
-async function chooseCover(page: Page, sample: Sample): Promise<number> {
-  await expect(page.locator('#trip-cover-file')).toBeAttached();
-  return page.evaluate(async (s) => {
-    let file: File;
-    if (s.kind === 'png') {
-      const canvas = document.createElement('canvas');
-      canvas.width = s.width;
-      canvas.height = s.height;
-      const context = canvas.getContext('2d')!;
-      const gradient = context.createLinearGradient(0, 0, s.width, s.height);
-      gradient.addColorStop(0, '#0ea5e9');
-      gradient.addColorStop(1, '#f97316');
-      context.fillStyle = gradient;
-      context.fillRect(s.width / 2, 0, s.width / 2, s.height);
-      const blob = await new Promise<Blob>((resolve) =>
-        canvas.toBlob((b) => resolve(b!), 'image/png'),
-      );
-      file = new File([blob], 'portada.png', { type: 'image/png' });
-    } else if (s.kind === 'text') {
-      file = new File(['esto no es una imagen'], 'falsa.jpg', { type: 'image/jpeg' });
-    } else {
-      const bytes = new Uint8Array(208).fill(7);
-      // Firma e IHDR de 100×100 válidos (pasa el tope de píxeles); los datos, basura.
-      bytes.set([
-        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52,
-      ]);
-      bytes.set([0, 0, 0, 100, 0, 0, 0, 100], 16);
-      file = new File([bytes], 'rota.png', { type: 'image/png' });
-    }
-    const input = document.querySelector<HTMLInputElement>('#trip-cover-file')!;
-    const transfer = new DataTransfer();
-    transfer.items.add(file);
-    input.files = transfer.files;
-    input.dispatchEvent(new Event('change', { bubbles: true }));
-    return file.size;
-  }, sample);
+/**
+ * Elige un archivo en un campo de archivo (por defecto, el de portada del modal abierto). Devuelve su
+ * tamaño en bytes.
+ */
+async function chooseCover(
+  page: Page,
+  sample: Sample,
+  selector = '#trip-cover-file',
+): Promise<number> {
+  await expect(page.locator(selector)).toBeAttached();
+  return page.evaluate(
+    async ([s, sel]) => {
+      let file: File;
+      if (s.kind === 'png') {
+        const canvas = document.createElement('canvas');
+        canvas.width = s.width;
+        canvas.height = s.height;
+        const context = canvas.getContext('2d')!;
+        const gradient = context.createLinearGradient(0, 0, s.width, s.height);
+        gradient.addColorStop(0, '#0ea5e9');
+        gradient.addColorStop(1, '#f97316');
+        context.fillStyle = gradient;
+        context.fillRect(s.width / 2, 0, s.width / 2, s.height);
+        const blob = await new Promise<Blob>((resolve) =>
+          canvas.toBlob((b) => resolve(b!), 'image/png'),
+        );
+        file = new File([blob], 'portada.png', { type: 'image/png' });
+      } else if (s.kind === 'text') {
+        file = new File(['esto no es una imagen'], 'falsa.jpg', { type: 'image/jpeg' });
+      } else {
+        const bytes = new Uint8Array(208).fill(7);
+        // Firma e IHDR de 100×100 válidos (pasa el tope de píxeles); los datos, basura.
+        bytes.set([
+          0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52,
+        ]);
+        bytes.set([0, 0, 0, 100, 0, 0, 0, 100], 16);
+        file = new File([bytes], 'rota.png', { type: 'image/png' });
+      }
+      const input = document.querySelector<HTMLInputElement>(sel)!;
+      const transfer = new DataTransfer();
+      transfer.items.add(file);
+      input.files = transfer.files;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      return file.size;
+    },
+    [sample, selector] as const,
+  );
 }
 
 /** Registros de la tabla `files` (sin el binario), leídos directamente de IndexedDB. */
@@ -331,5 +341,103 @@ test('CSP: un <img> con una URL blob: dañada falla sin violar connect-src (ADR-
   expect(outcome).toBe('error');
   // Margen para que llegue un posible aviso de CSP tras el fallo de la imagen.
   await page.waitForTimeout(500);
+  expect(problems).toEqual([]);
+});
+
+/** Viaje con Madrid (2 noches) y Valencia en la ruta; devuelve la URL de su Agenda. */
+async function tripWithAgenda(page: Page, title: string): Promise<string> {
+  await openNewTrip(page, title);
+  await modal(page).getByRole('button', { name: 'Iniciar viaje' }).click();
+  await expect(page).toHaveURL(/\/viajes\/[0-9a-f-]{36}\/planificador$/);
+  const status = page.getByTestId('planner-status');
+  for (const [query, name] of [
+    ['madr', 'Madrid'],
+    ['valen', 'Valencia'],
+  ]) {
+    await page.getByLabel('Buscar ciudad').fill(query);
+    await page
+      .getByTestId('city-results')
+      .getByRole('button', { name: new RegExp(name) })
+      .first()
+      .click();
+    await expect(status).toContainText(`${name} añadida`);
+  }
+  return page.url().replace(/\/planificador$/, '/agenda');
+}
+
+const rateDialog = (page: Page) =>
+  page.getByRole('dialog', { name: /Calificar: Alojamiento en Madrid/ });
+
+test('agenda: la foto de la experiencia avisa si no es imagen, se guarda y se ve en el lightbox compartido (M3, m4)', async ({
+  page,
+}) => {
+  const problems = await watch(page);
+  await startAs(page, 'Viajera E2E');
+  await page.goto(await tripWithAgenda(page, 'Fotos de agenda'));
+  await expect(page.getByTestId('agenda-day-items')).toContainText('Alojamiento en Madrid');
+
+  await page.getByRole('button', { name: 'Calificar Alojamiento en Madrid' }).first().click();
+  await expect(rateDialog(page)).toBeVisible();
+
+  // M3: los magic bytes delatan el texto con nombre .jpg; mensaje propio, nada guardado.
+  await chooseCover(page, { kind: 'text' }, '#experience-photo');
+  await expect(rateDialog(page).getByRole('alert')).toHaveText(
+    'La foto tiene que ser una imagen JPEG, PNG o WebP.',
+  );
+  expect(await storedFiles(page)).toEqual([]);
+
+  // Una imagen buena se reduce y se guarda como Blob JPEG.
+  await chooseCover(page, { kind: 'png', width: 2000, height: 1500 }, '#experience-photo');
+  await expect(rateDialog(page).getByRole('status')).toHaveText('Foto guardada.');
+  const files = await storedFiles(page);
+  expect(files).toHaveLength(1);
+  expect(files[0]).toMatchObject({ mimeType: 'image/jpeg', isBlob: true });
+  await rateDialog(page).getByRole('button', { name: 'Cancelar' }).click();
+  await expect(rateDialog(page)).toHaveCount(0);
+
+  // m4: el lightbox compartido se abre con el teclado, pinta un blob: con alt, Esc lo cierra,
+  // el foco vuelve al botón y la URL queda revocada.
+  const open = page.getByRole('button', { name: 'Ver foto de Alojamiento en Madrid' }).first();
+  await open.focus();
+  await page.keyboard.press('Enter');
+  const viewer = page.getByRole('dialog', { name: 'Fotos de la agenda' });
+  const image = viewer.getByTestId('lightbox-image');
+  await expect(image).toHaveAttribute('alt', 'Foto: Alojamiento en Madrid');
+  await expect(image).toHaveAttribute('src', /^blob:/);
+  const src = (await image.getAttribute('src'))!;
+  expect(await image.evaluate((img: HTMLImageElement) => img.decode().then(() => true))).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(viewer).toHaveCount(0);
+  await expect(open).toBeFocused();
+  expect(problems).toEqual([]);
+  // La URL revocada ya no se puede leer (y el navegador lo anota en consola: va después de comprobar).
+  const alive = await page.evaluate(
+    (url) =>
+      fetch(url).then(
+        () => true,
+        () => false,
+      ),
+    src,
+  );
+  expect(alive).toBe(false);
+});
+
+test('agenda: sin cuota la foto avisa (D1c-1) y no borra nada (M3)', async ({ page }) => {
+  const problems = await watch(page);
+  await startAs(page, 'Viajera E2E');
+  const agendaUrl = await tripWithAgenda(page, 'Agenda sin sitio');
+  // A partir de aquí el navegador dice que queda 1 kB libre.
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator.storage, 'estimate', {
+      value: async () => ({ usage: 50_000_000, quota: 50_001_000 }),
+    });
+  });
+  await page.goto(agendaUrl);
+  await page.getByRole('button', { name: 'Calificar Alojamiento en Madrid' }).first().click();
+  await chooseCover(page, { kind: 'png', width: 800, height: 500 }, '#experience-photo');
+  const alert = rateDialog(page).getByRole('alert');
+  await expect(alert).toContainText('No queda espacio en este navegador para la foto.');
+  await expect(alert).toContainText('No se ha borrado nada');
+  expect(await storedFiles(page)).toEqual([]);
   expect(problems).toEqual([]);
 });
