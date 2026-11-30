@@ -43,6 +43,11 @@ import {
   DexieAgendaEntryRepository,
   DexieExperienceRepository,
 } from './infrastructure/dexie/dexie-agenda-repositories';
+import { ExportTripAgenda, RestoreTripAgenda } from './application/trip-agenda-portability';
+import {
+  RepositoryExportTripAgenda,
+  RepositoryRestoreTripAgenda,
+} from './infrastructure/dexie/dexie-trip-agenda-portability';
 
 /**
  * Composición DI de agenda (hexagonal §6, TV1-033). Va en el inyector diferido del shell (ADR-023).
@@ -54,6 +59,8 @@ export function provideAgendaFeature(): EnvironmentProviders {
     { provide: AgendaEntryRepository, useClass: DexieAgendaEntryRepository },
     { provide: ExperienceRepository, useClass: DexieExperienceRepository },
     { provide: AgendaMigrationLog, useClass: DexieAgendaMigrationLog },
+    { provide: ExportTripAgenda, useClass: RepositoryExportTripAgenda },
+    { provide: RestoreTripAgenda, useClass: RepositoryRestoreTripAgenda },
     { provide: AgendaTripReader, useClass: TripsAgendaTripReader },
     { provide: AgendaRouteReader, useClass: PlanningAgendaRouteReader },
     { provide: BookingItemsReader, useClass: BookingsBookingItemsReader },
