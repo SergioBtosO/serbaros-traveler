@@ -1,7 +1,8 @@
 import type { Table } from 'dexie';
+import type { MigrationRecord } from './data-portability-tables';
 import type { RootRecordMeta } from './record-meta';
 
-export type { RootRecordMeta };
+export type { MigrationRecord, RootRecordMeta };
 
 /**
  * Pago entre integrantes (`Payment`, raíz simple, RN-60). Total o parcial es un campo (`data.type`), no
@@ -35,9 +36,14 @@ export interface TripExchangeRatesRecord extends RootRecordMeta {
   readonly data: Readonly<Record<string, unknown>>;
 }
 
-/** Tablas de Dexie accesibles desde `finance` (DR-13c, m11). Los gastos no están aquí: son `bookingItems` (C3). */
+/**
+ * Tablas de Dexie accesibles desde `finance` (DR-13c, m11). Los gastos no están aquí: son
+ * `bookingItems` (C3). `migrations` es compartida: finance solo escribe y lee su `MigrationRecord`
+ * (`sourceKey: 'localStorage#finance-payments-v1'`, B1).
+ */
 export abstract class FinanceDbTables {
   abstract readonly payments: Table<PaymentRecord, string>;
   abstract readonly commonFunds: Table<CommonFundRecord, string>;
   abstract readonly tripExchangeRates: Table<TripExchangeRatesRecord, string>;
+  abstract readonly migrations: Table<MigrationRecord, string>;
 }

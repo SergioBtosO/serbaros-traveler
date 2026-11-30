@@ -1,6 +1,8 @@
 import type { Clock } from '@/shared/kernel/application/clock';
+import type { ExchangeRateProvider } from '@/shared/kernel/application/exchange-rate-provider';
 import type { IdGenerator } from '@/shared/kernel/application/id-generator';
 import type { ActivityNote } from '@/shared/kernel/domain/activity';
+import type { ExchangeRateTable } from '@/shared/kernel/domain/exchange-rates';
 import type { DomainError } from '@/shared/kernel/domain/domain-error';
 import { formatMoney } from '@/shared/kernel/domain/money-format';
 import type { BookingItemId, TripId } from '@/shared/kernel/domain/ids';
@@ -17,6 +19,7 @@ import {
 import {
   createBookingItem,
   cycleBookingStatus,
+  stampAppliedRate,
   updateBookingItem,
   type BookingItem,
   type BookingItemInput,
@@ -226,6 +229,8 @@ export class SaveBookingItem {
     private readonly trips: BookingTripReader,
     private readonly ids: IdGenerator,
     private readonly clock: Clock,
+    /** D-48: sin él (tests antiguos), la partida no guarda tasa y finance usa `legacy-2026-11`. */
+    private readonly rates: ExchangeRateProvider | null = null,
   ) {}
 
   async execute(input: {
@@ -235,6 +240,7 @@ export class SaveBookingItem {
   }): Promise<Result<BookingItem, DomainError>> {
     const trip = await this.trips.read(input.tripId, []);
     if (!trip) return err(BOOKING_ERRORS.tripNotFound());
+    const table = await tripTable(this.rates, input.tripId);
     const inactive = new Set(trip.members.filter((m) => m.status === 'inactive').map((m) => m.id));
     const result = await this.workspace.edit(
       input.tripId,
@@ -251,7 +257,9 @@ export class SaveBookingItem {
               input.item,
               this.clock.now(),
             );
-        return saved.ok ? ok({ save: [saved.value], value: saved.value }) : saved;
+        if (!saved.ok) return saved;
+        const stamped = table ? stampAppliedRate(saved.value, before ?? null, table) : saved.value;
+        return ok({ save: [stamped], value: stamped });
       },
       (_, change) =>
         note(
@@ -264,20 +272,34 @@ export class SaveBookingItem {
   }
 }
 
+/** Tabla de tasas del viaje (D-48), leída fuera de la transacción. `null` si no hay proveedor. */
+function tripTable(
+  rates: ExchangeRateProvider | null,
+  tripId: TripId,
+): Promise<ExchangeRateTable | null> {
+  return rates ? rates.forTrip(tripId) : Promise.resolve(null);
+}
+
 /** Comando CycleBookingStatus: pendiente → reservado → pagado → pendiente (legacy l. 9889). */
 export class CycleBookingStatus {
-  constructor(private readonly workspace: BookingsWorkspace) {}
+  constructor(
+    private readonly workspace: BookingsWorkspace,
+    /** D-48: al pasar a reservada o pagada, la partida sin tasa toma la del viaje. */
+    private readonly rates: ExchangeRateProvider | null = null,
+  ) {}
 
   async execute(input: {
     tripId: TripId;
     itemId: BookingItemId;
   }): Promise<Result<BookingItem, DomainError>> {
+    const table = await tripTable(this.rates, input.tripId);
     const result = await this.workspace.edit(
       input.tripId,
       ({ items }) => {
         const item = items.find((i) => i.id === input.itemId);
         if (!item) return err(BOOKING_ERRORS.itemNotFound());
-        const next = cycleBookingStatus(item);
+        const cycled = cycleBookingStatus(item);
+        const next = table ? stampAppliedRate(cycled, item, table) : cycled;
         return ok({ save: [next], value: next });
       },
       (_, change) =>

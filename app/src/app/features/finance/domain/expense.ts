@@ -1,3 +1,4 @@
+import type { AppliedExchangeRate } from '@/shared/kernel/domain/exchange-rates';
 import type { BookingItemId, MemberId } from '@/shared/kernel/domain/ids';
 import type { Money } from '@/shared/kernel/domain/money';
 import type { ExpenseCategory } from './finance-vocabulary';
@@ -20,6 +21,8 @@ export interface Expense {
   readonly title: string;
   readonly category: ExpenseCategory;
   readonly amount: Money;
+  /** **D-48**: tasa a EUR guardada con la partida; `null` si es anterior a S06 (`legacy-2026-11`). */
+  readonly appliedRate: AppliedExchangeRate | null;
   readonly payer: ExpensePayer;
   /** Ya resueltos por bookings (`ParticipantResolver`, D-16/D-18). */
   readonly participants: readonly MemberId[];
