@@ -19,3 +19,9 @@ Son las preguntas abiertas de Reservas y Agenda (TV1-031..034) en la matriz de p
 | Regla | Supuesto de trabajo | Estado |
 |---|---|---|
 | RN-45 · Las partidas de comida y otros no salen en las pestañas de Reservas | Se mantiene la paridad: comida y otros cuentan en el resumen y el balance, pero no tienen pestaña | **Asumida, pendiente de validación del PO.** No es una decisión cerrada |
+
+## Ronda 8: cierre de S05 (30-nov-2026)
+
+| ID | Pregunta | Decisión del PO | Cambia respecto al legacy | Afecta a |
+|---|---|---|---|---|
+| D-46 | D-27, adenda S05 de ADR-005 · ¿Qué hace la casilla «Incluir adjuntos» de /respaldo con las fotos de agenda de V1 (blobs en `files`)? | **Opción A: van incrustadas.** Con la casilla marcada, cada foto de V1 va en el archivo como data URL. Al importar pasa por `FileStorage` con los topes de D-27 (15 MB, MIME por magic bytes); una foto que no cumple se omite con aviso (`ATTACHMENT_DROPPED`) sin abortar el resto. Los respaldos locales (snapshots) llevan solo la referencia. Sin la casilla, no van (D-27). /respaldo avisa del tamaño del archivo cuando la casilla está marcada | Sí: el legacy no tenía fotos fuera del JSON (las guardaba como data URL en `agenda.meta`) | `data-portability` (`ExportBackup`, `DexieTripDataGateway`, `backup.page`) |
