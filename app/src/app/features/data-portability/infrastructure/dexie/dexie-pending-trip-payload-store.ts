@@ -1,4 +1,5 @@
 import { Injectable, inject } from '@angular/core';
+import { Clock } from '@/shared/kernel/application/clock';
 import {
   DataPortabilityDbTables,
   type LegacyPayloadRecord,
@@ -34,6 +35,7 @@ export function fromPayloadRecord(record: LegacyPayloadRecord): PendingTripPaylo
 @Injectable()
 export class DexiePendingTripPayloadStore extends PendingTripPayloadStore {
   private readonly tables = inject(DataPortabilityDbTables);
+  private readonly clock = inject(Clock);
 
   async get(tripId: string): Promise<PendingTripPayload | null> {
     const record = await this.tables.legacyPayloads.get(tripId);
@@ -43,5 +45,12 @@ export class DexiePendingTripPayloadStore extends PendingTripPayloadStore {
   async list(): Promise<readonly PendingTripPayload[]> {
     const records = await this.tables.legacyPayloads.toArray();
     return records.map(fromPayloadRecord).filter((p): p is PendingTripPayload => p !== null);
+  }
+
+  async put(payload: PendingTripPayload): Promise<void> {
+    if (await this.tables.legacyPayloads.get(payload.tripId)) {
+      throw new Error('El viaje ya tiene payload pendiente');
+    }
+    await this.tables.legacyPayloads.add(toPayloadRecord(payload, this.clock.now()));
   }
 }

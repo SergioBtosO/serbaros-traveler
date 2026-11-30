@@ -11,7 +11,8 @@ import { FileStorage } from '@/shared/kernel/application/file-storage';
 import { IdGenerator } from '@/shared/kernel/application/id-generator';
 import { TransactionRunner } from '@/shared/kernel/application/transaction-runner';
 import { ACTIVITY_LIMIT } from '@/shared/kernel/domain/activity';
-import type { FileMimeType } from '@/shared/kernel/domain/file-ref';
+import type { FileMimeType, FileRef } from '@/shared/kernel/domain/file-ref';
+import { isUuid } from '@/shared/kernel/domain/id';
 import type { FileId, TripId } from '@/shared/kernel/domain/ids';
 import {
   TripDataGateway,
@@ -23,14 +24,15 @@ import {
 } from '../../application/trip-data-gateway';
 import { consumedParts, joinConsumed, splitConsumed } from '../../domain/consumed-legacy';
 import type { ExistingTripSummary, ImportWarning } from '../../domain/import-plan';
-import { inspectDataUrl } from '../../domain/import-limits';
+import { IMAGE_MIME, inspectDataUrl } from '../../domain/import-limits';
 import type {
   NativeAgenda,
   NativeBookings,
   NativeExperience,
+  NativeFileRef,
   NativeSections,
 } from '../../domain/native-sections';
-import type { PendingTripPayload } from '../../domain/pending-trip-payload';
+import { pendingHasContent, type PendingTripPayload } from '../../domain/pending-trip-payload';
 import type { ConsumedLegacy, PortableTrip } from '../../domain/portable-trip';
 import { blobToDataUrl, dataUrlToBlob } from '../file/data-url';
 import { fromDomain, toDomain } from '../trips/portable-trip-mapper';
@@ -41,25 +43,16 @@ export class TripReplaceError extends Error {
   override readonly name = 'TripReplaceError';
 }
 
-/** ¿Lleva el payload algo que guardar (reservas, agenda, bitácora, portada o traza legacy)? */
-const hasContent = (p: PendingTripPayload): boolean =>
-  p.booking.items.length > 0 ||
-  p.booking.payments.length > 0 ||
-  p.booking.fund.contributions.length > 0 ||
-  p.booking.subgroups.length > 0 ||
-  p.booking.checklist.length > 0 ||
-  p.booking.approved ||
-  p.booking.routeApproved ||
-  p.booking.budgetApproved ||
-  p.booking.membersConfirmed ||
-  p.booking.fund.closed ||
-  p.agenda.entries.length > 0 ||
-  Object.keys(p.agenda.meta).length > 0 ||
-  p.history.length > 0 ||
-  p.coverImage !== '' ||
-  p.legacy !== undefined;
-
 type Warn = (code: ImportWarning['code'], detail: string) => void;
+
+interface FileToRestore {
+  readonly fileId: FileId;
+  readonly mimeType: FileMimeType;
+  readonly blob: Blob;
+}
+
+/** Portada de la sección nativa ya conformada (M2): referencia y, si venía incrustada, la imagen. */
+type NativeCover = Pick<NativeSections, 'cover' | 'coverData'>;
 
 interface PhotoToStore {
   readonly itemKey: string;
@@ -112,23 +105,44 @@ export class DexieTripDataGateway extends TripDataGateway {
       const plan = await this.getPlan.execute(trip.id);
       const record = await this.tables.legacyPayloads.get(trip.id);
       const portable = fromDomain(trip, plan, record ? fromPayloadRecord(record) : null);
-      const native = await this.exportNative(trip.id, options.attachments ?? 'reference');
+      const native = await this.exportNative(
+        trip.id,
+        trip.definition.cover,
+        options.attachments ?? 'reference',
+      );
       out.push(await this.withRecordedActivity(withNative(portable, native, activity), activity));
     }
     return out;
   }
 
-  /** Secciones nativas del viaje (adenda S05 de ADR-005); `null` si ninguna feature tiene datos. */
+  /**
+   * Secciones nativas del viaje (adenda S05 de ADR-005) y su portada de V1 (M2); `null` si no hay nada.
+   * Con `embedded`, la portada y las fotos cuyo blob está en el dispositivo van como data URL (D-46).
+   */
   private async exportNative(
     tripId: TripId,
+    coverRef: FileRef | null,
     attachments: ExportedAttachments,
   ): Promise<NativeSections | null> {
     const [bookings, agenda] = await Promise.all([
       this.exportBookings.execute(tripId),
       this.exportAgenda.execute(tripId),
     ]);
-    if (!bookings && !agenda) return null;
-    if (!agenda || attachments === 'reference') return { bookings, agenda };
+    if (!bookings && !agenda && !coverRef) return null;
+    const cover: NativeCover = coverRef
+      ? {
+          cover: {
+            fileId: coverRef.fileId,
+            mimeType: coverRef.mimeType,
+            sizeBytes: coverRef.sizeBytes,
+          },
+        }
+      : {};
+    if (coverRef && attachments === 'embedded') {
+      const blob = await this.files.get(coverRef.fileId);
+      if (blob) Object.assign(cover, { coverData: await blobToDataUrl(blob, coverRef.mimeType) });
+    }
+    if (!agenda || attachments === 'reference') return { bookings, agenda, ...cover };
     // D-46: con «incluir adjuntos», cada foto cuyo blob está en el dispositivo va como data URL.
     const experiences: NativeExperience[] = [];
     for (const e of agenda.experiences) {
@@ -137,7 +151,7 @@ export class DexieTripDataGateway extends TripDataGateway {
         blob && e.photo ? { ...e, photoData: await blobToDataUrl(blob, e.photo.mimeType) } : e,
       );
     }
-    return { bookings, agenda: { ...agenda, experiences } };
+    return { bookings, agenda: { ...agenda, experiences }, ...cover };
   }
 
   /**
@@ -215,7 +229,42 @@ export class DexieTripDataGateway extends TripDataGateway {
         agenda = { ...r.data, experiences };
       }
     }
-    return bookings || agenda ? { bookings, agenda } : null;
+    const cover = await this.conformCover(v1, warn);
+    return bookings || agenda || cover.cover ? { bookings, agenda, ...cover } : null;
+  }
+
+  /**
+   * Portada de V1 (M2), con el mismo criterio que las fotos (D-27, D-46): incrustada y válida → se
+   * guardará con un `fileId` UUID; referencia cuyo blob está en el dispositivo (restaurar) → se conserva;
+   * si no, se quita con `ATTACHMENT_DROPPED`. Nunca aborta el resto del viaje.
+   */
+  private async conformCover(v1: NativeSections, warn: Warn): Promise<NativeCover> {
+    const fileId = (ref: NativeFileRef | null | undefined) =>
+      ref && isUuid(ref.fileId) ? ref.fileId : this.ids.next();
+    if (v1.coverData !== undefined) {
+      const info = inspectDataUrl(v1.coverData, 'image');
+      if (info.ok) {
+        return {
+          cover: {
+            fileId: fileId(v1.cover),
+            mimeType: info.value.mime,
+            sizeBytes: info.value.bytes,
+          },
+          coverData: v1.coverData,
+        };
+      }
+      warn('ATTACHMENT_DROPPED', `v1.cover:${info.error}`);
+      return {};
+    }
+    const ref = v1.cover;
+    if (!ref) return {};
+    const usable =
+      isUuid(ref.fileId) &&
+      (IMAGE_MIME as readonly string[]).includes(ref.mimeType) &&
+      (await this.files.get(ref.fileId as FileId)) !== null;
+    if (usable) return { cover: ref };
+    warn('ATTACHMENT_DROPPED', 'v1.cover:FILE_NOT_ON_DEVICE');
+    return {};
   }
 
   private async conformPhoto(
@@ -251,7 +300,12 @@ export class DexieTripDataGateway extends TripDataGateway {
     const putIds = new Set(domains.map((d) => d.trip.id as string));
     // Los blobs se leen antes de abrir la transacción y antes de que DeleteTrip borre `files`.
     const photos = new Map<string, readonly PhotoToStore[]>();
-    for (const d of domains) photos.set(d.trip.id, await this.photosOf(d.portable));
+    const covers = new Map<string, FileToRestore>();
+    for (const d of domains) {
+      photos.set(d.trip.id, await this.photosOf(d.portable));
+      const cover = await this.coverOf(d.portable);
+      if (cover) covers.set(d.trip.id, cover);
+    }
     const restoredMigrations = new Set(
       domains.flatMap((d) => {
         const id = d.portable.v1?.agenda?.legacyImport?.id;
@@ -271,7 +325,13 @@ export class DexieTripDataGateway extends TripDataGateway {
         if (!deleted.ok) throw new TripReplaceError(deleted.error.code);
       }
       for (const d of domains) {
-        await this.importTrip.execute(d.trip);
+        // La portada (M2) se guarda después de los borrados (que vacían `files` del viaje) y antes del
+        // viaje, que guarda su `FileRef`.
+        const coverFile = covers.get(d.trip.id);
+        const cover = coverFile ? await this.files.put({ ...coverFile, tripId: d.trip.id }) : null;
+        await this.importTrip.execute(
+          cover ? { ...d.trip, definition: { ...d.trip.definition, cover } } : d.trip,
+        );
         await this.importPlan.execute(d.plan);
         const v1 = d.portable.v1;
         // Lo consumido vuelve al payload solo con su marca (adenda S05 de ADR-005): nunca se reconsume.
@@ -284,7 +344,7 @@ export class DexieTripDataGateway extends TripDataGateway {
             consumedParts(v1),
           ),
         };
-        if (hasContent(pending)) {
+        if (pendingHasContent(pending)) {
           await this.tables.legacyPayloads.put(toPayloadRecord(pending, at));
         }
         if (v1?.bookings) await this.restoreBookings.execute(d.trip.id, v1.bookings);
@@ -299,6 +359,20 @@ export class DexieTripDataGateway extends TripDataGateway {
       if (revoke.length) await this.tables.migrations.bulkDelete(revoke);
       if (changes.restoreProfile) await this.restoreProfile.execute(changes.restoreProfile);
     });
+  }
+
+  /** Blob de la portada (M2): incrustado (D-46) o el del dispositivo (restaurar). */
+  private async coverOf(trip: PortableTrip): Promise<FileToRestore | null> {
+    const ref = trip.v1?.cover;
+    if (!ref) return null;
+    const mimeType = ref.mimeType as FileMimeType;
+    const fileId = ref.fileId as FileId;
+    const data = trip.v1?.coverData;
+    const blob = data ? dataUrlToBlob(data, mimeType) : await this.files.get(fileId);
+    // `conform` ya comprobó que se puede leer: si ahora no, se aborta antes de escribir nada, en vez de
+    // importar sin portada y fallar después en la verificación.
+    if (!blob) throw new Error('La portada conformada ya no se puede leer');
+    return { fileId, mimeType, blob };
   }
 
   /** Blobs de las fotos de la sección nativa: incrustados (D-46) o los del dispositivo (restaurar). */

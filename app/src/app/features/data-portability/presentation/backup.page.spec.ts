@@ -18,7 +18,7 @@ import { portabilityHarness } from '../testing/portability-harness';
 import { FIXTURES } from '../testing/legacy-fixtures';
 import { StubLegacyFormatReader } from '../testing/stub-legacy-format-reader';
 import { BackupPage } from './backup.page';
-import { WARNING_TEXT } from './portability-messages';
+import { QUOTA_WITHOUT_ATTACHMENTS, WARNING_TEXT } from './portability-messages';
 import { PortabilityStore } from './portability.store';
 
 function setup(
@@ -164,6 +164,56 @@ describe('BackupPage (TV1-024, D-26, D-30)', () => {
       li.textContent?.trim(),
     );
     expect(items).toEqual([WARNING_TEXT.AMOUNT_ROUNDED, WARNING_TEXT.STOP_NOT_FOUND]);
+  });
+
+  it('m8: si falta cuota para los adjuntos, ofrece «Importar sin adjuntos» y lo importa sin ellos', async () => {
+    const base = structuredClone(FIXTURES.multitripV4.trips[0]) as unknown as PortableTrip;
+    const trip: PortableTrip = {
+      ...base,
+      tripMeta: { ...base.tripMeta, coverImage: 'data:image/jpeg;base64,/9j/4AAQ' },
+    };
+    const reader = new StubLegacyFormatReader(
+      ok({ format: 'native-v6', trips: [trip], activeTripId: null, profile: null, warnings: [] }),
+    );
+    const { fixture, el, h, store } = setup({}, reader);
+    await settle(fixture);
+    await store.preview({ sizeBytes: 10, text: async () => '{}' });
+    await settle(fixture);
+    expect(el.querySelector('[data-testid=import-without-attachments]')).toBeNull();
+
+    h.gateway.nextApplyError = Object.assign(new Error('q'), { name: 'QuotaExceededError' });
+    button(el, 'Importar').click();
+    await settle(fixture);
+    expect(el.querySelector('[role=alert]')?.textContent).toContain('No queda espacio');
+    expect(h.gateway.trips.size).toBe(0);
+    const retry = el.querySelector<HTMLButtonElement>('[data-testid=import-without-attachments]');
+    expect(retry?.textContent).toContain('Importar sin adjuntos');
+
+    retry!.click();
+    await settle(fixture);
+    expect(el.textContent).toContain('Importación completada');
+    expect(el.textContent?.replace(/\s+/g, ' ')).toMatch(/Se importó sin \d+ adjuntos? \(portadas/);
+    expect(el.querySelector('[data-testid=import-without-attachments]')).toBeNull();
+    const [saved] = h.gateway.trips.values();
+    expect(saved!.tripMeta.coverImage).toBe('');
+  });
+
+  it('m8: sin adjuntos que quitar, la falta de cuota no ofrece «Importar sin adjuntos»', async () => {
+    const base = structuredClone(FIXTURES.multitripV4.trips[0]) as unknown as PortableTrip;
+    const { stripTrip } = await import('../domain/backup-format');
+    const trip = stripTrip(base, { includePersonalData: true, includeAttachments: false }).trip;
+    const reader = new StubLegacyFormatReader(
+      ok({ format: 'native-v6', trips: [trip], activeTripId: null, profile: null, warnings: [] }),
+    );
+    const { fixture, el, h, store } = setup({}, reader);
+    await settle(fixture);
+    await store.preview({ sizeBytes: 10, text: async () => '{}' });
+    await settle(fixture);
+    h.gateway.nextApplyError = Object.assign(new Error('q'), { name: 'QuotaExceededError' });
+    button(el, 'Importar').click();
+    await settle(fixture);
+    expect(el.querySelector('[role=alert]')?.textContent).toContain(QUOTA_WITHOUT_ATTACHMENTS);
+    expect(el.querySelector('[data-testid=import-without-attachments]')).toBeNull();
   });
 
   it('avisa de la retención de respaldos (m8)', async () => {

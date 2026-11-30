@@ -1,3 +1,4 @@
+import type { ImportWarning } from '../domain/import-plan';
 import type { Clock } from '@/shared/kernel/application/clock';
 import type { IdGenerator } from '@/shared/kernel/application/id-generator';
 import { domainError, type DomainError } from '@/shared/kernel/domain/domain-error';
@@ -20,6 +21,11 @@ export interface RestoreSummary {
   readonly revokedMigrations: number;
   /** Snapshot del estado justo antes de restaurar: la restauración también se puede deshacer. */
   readonly preRestoreBackupId: string;
+  /**
+   * Lo que se ajustó al restaurar, p. ej. una portada o una foto cuyo blob ya no está en el dispositivo
+   * (`ATTACHMENT_DROPPED`): /respaldo lo enseña, como tras importar.
+   */
+  readonly warnings: readonly ImportWarning[];
 }
 
 /**
@@ -87,7 +93,7 @@ export class RestoreBackup {
 
     const profile = parsed.value.profile;
     try {
-      const { trips } = await this.gateway.conform(parsed.value.trips);
+      const { trips, warnings } = await this.gateway.conform(parsed.value.trips);
       const keep = new Set(trips.map((t) => t.id));
       const changes: TripChanges = {
         put: trips,
@@ -105,6 +111,7 @@ export class RestoreBackup {
         profileRestored: profile !== null,
         revokedMigrations: revoke.length,
         preRestoreBackupId,
+        warnings,
       });
     } catch (cause) {
       return err(PORTABILITY_ERRORS.writeFailed(cause));

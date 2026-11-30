@@ -149,8 +149,18 @@ export function parseNativeSections(
       legacyImport: legacyImport ?? null,
     };
   } else if (a !== null && a !== undefined) skip();
+  // Portada de V1 (M2): la referencia y, con «incluir adjuntos», la imagen. Se valida al conformar.
+  const cover = photoOf(raw['cover']);
+  if (cover === undefined) skip();
+  const coverData = str(raw['coverData']) ? raw['coverData'] : undefined;
   if (skipped > 0) {
     warnings.push({ code: 'INVALID_RECORD_SKIPPED', tripId, detail: `v1:${skipped}` });
   }
-  return bookings || agenda ? { bookings, agenda } : undefined;
+  if (!bookings && !agenda && !cover && coverData === undefined) return undefined;
+  return {
+    bookings,
+    agenda,
+    ...(cover ? { cover } : {}),
+    ...(coverData !== undefined ? { coverData } : {}),
+  };
 }

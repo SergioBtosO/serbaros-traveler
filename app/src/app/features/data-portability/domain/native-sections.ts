@@ -69,6 +69,12 @@ export interface NativeAgenda {
 export interface NativeSections {
   readonly bookings: NativeBookings | null;
   readonly agenda: NativeAgenda | null;
+  /**
+   * Portada de V1 (`Trip.definition.cover`, M2): la referencia al blob de `FileStorage`. Ausente en los
+   * v6 anteriores a S06. Con «incluir adjuntos», además la imagen incrustada en `coverData` (D-46).
+   */
+  readonly cover?: NativeFileRef | null;
+  readonly coverData?: string;
 }
 
 /** Recuentos de la sección nativa (se suman a los del viaje en `countTrip`). */
@@ -78,7 +84,9 @@ export function countNative(v1: NativeSections | undefined) {
     bookingItems: v1?.bookings?.items.length ?? 0,
     agendaEntries: v1?.agenda?.entries.length ?? 0,
     experiences: experiences.length,
-    attachments: experiences.filter((e) => e.photo !== null || !!e.photoData).length,
+    attachments:
+      experiences.filter((e) => e.photo !== null || !!e.photoData).length +
+      (v1?.cover || v1?.coverData ? 1 : 0),
   };
 }
 
@@ -91,31 +99,40 @@ export function stripNative(
   let attachments = 0;
   const bookings = v1.bookings;
   const agenda = v1.agenda;
+  const strippedBookings =
+    bookings && !options.includePersonalData
+      ? {
+          ...bookings,
+          items: bookings.items.map((i) => {
+            if (i.code !== '') codes++;
+            return { ...i, code: '' };
+          }),
+        }
+      : bookings;
+  const strippedAgenda =
+    agenda && !options.includeAttachments
+      ? {
+          ...agenda,
+          experiences: agenda.experiences.map((e) => {
+            if (e.photo !== null || e.photoData) attachments++;
+            const { photoData: _drop, ...rest } = e;
+            void _drop;
+            return { ...rest, photo: null };
+          }),
+        }
+      : agenda;
+  // La portada sigue a la casilla de adjuntos, como las fotos (M2, D-27, D-46).
+  const { cover, coverData, ...sections } = v1;
+  let keptCover: Pick<NativeSections, 'cover' | 'coverData'> = {
+    ...(cover !== undefined ? { cover } : {}),
+    ...(coverData !== undefined ? { coverData } : {}),
+  };
+  if (!options.includeAttachments) {
+    if (cover || coverData) attachments++;
+    keptCover = cover !== undefined ? { cover: null } : {};
+  }
   return {
-    v1: {
-      bookings:
-        bookings && !options.includePersonalData
-          ? {
-              ...bookings,
-              items: bookings.items.map((i) => {
-                if (i.code !== '') codes++;
-                return { ...i, code: '' };
-              }),
-            }
-          : bookings,
-      agenda:
-        agenda && !options.includeAttachments
-          ? {
-              ...agenda,
-              experiences: agenda.experiences.map((e) => {
-                if (e.photo !== null || e.photoData) attachments++;
-                const { photoData: _drop, ...rest } = e;
-                void _drop;
-                return { ...rest, photo: null };
-              }),
-            }
-          : agenda,
-    },
+    v1: { ...sections, bookings: strippedBookings, agenda: strippedAgenda, ...keptCover },
     codes,
     attachments,
   };
@@ -138,6 +155,7 @@ export function nativeIds(
     ...(v1?.bookings?.items.map((i) => i.id) ?? []),
     ...(v1?.agenda?.entries.map((e) => e.id) ?? []),
     ...(v1?.agenda?.experiences.flatMap((e) => (e.photo ? [e.photo.fileId] : [])) ?? []),
+    ...(v1?.cover ? [v1.cover.fileId] : []),
     ...(v1?.agenda?.legacyImport ? [v1.agenda.legacyImport.id] : []),
     ...(consumed?.booking?.items.map((i) => i.id) ?? []),
     ...(consumed?.agenda?.entries.map((e) => e.id) ?? []),

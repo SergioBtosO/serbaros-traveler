@@ -15,6 +15,9 @@ const ERRORS: Readonly<Record<string, string>> = {
   IMPORT_NOT_A_CONFLICT: 'Ese viaje no coincide con ninguno guardado.',
   IMPORT_UNKNOWN_TRIP: 'Ese viaje no está en el archivo.',
   IMPORT_NOT_PERSISTED: 'No se pudieron guardar los datos. No se ha cambiado nada.',
+  IMPORT_QUOTA_EXCEEDED:
+    'No queda espacio en este navegador para importar el archivo con sus portadas, fotos y ' +
+    'recibos. No se ha cambiado nada.',
   IMPORT_VERIFICATION_FAILED: 'La comprobación posterior falló. Restaura el respaldo previo.',
   BACKUP_NOT_SAVED: 'No se pudo guardar el respaldo previo, así que no se ha cambiado nada.',
   BACKUP_NOT_FOUND: 'Ese respaldo ya no existe.',
@@ -31,6 +34,14 @@ const ERRORS: Readonly<Record<string, string>> = {
   ERASE_FAILED: 'No se pudieron borrar los datos.',
   PORTABILITY_STORAGE_UNAVAILABLE: 'El almacenamiento del navegador no está disponible.',
 };
+
+/**
+ * m8: falta cuota y no hay adjuntos que quitar (el archivo no trae, o ya se intentó sin ellos): el texto
+ * no ofrece una salida que no existe.
+ */
+export const QUOTA_WITHOUT_ATTACHMENTS =
+  'No queda espacio en este navegador para importar el archivo. No se ha cambiado nada: libera ' +
+  'espacio (exporta un respaldo y borra viajes o adjuntos que no necesites) y vuelve a intentarlo.';
 
 export function portabilityErrorMessage(error: DomainError): string {
   return ERRORS[error.code] ?? 'Algo ha fallado. No se ha cambiado nada.';

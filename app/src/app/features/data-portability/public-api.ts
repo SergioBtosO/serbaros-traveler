@@ -3,8 +3,10 @@
  * infrastructure o sus *.providers.ts (adaptadores ACL).
  * - bookings y agenda (S05), finance (S06): GetPendingTripPayloadQuery, el payload legacy pendiente
  *   de cada viaje (B1, ADR-005).
+ * - trips (S06): CopyPendingTripPayload, la copia de ese payload al duplicar un viaje.
  */
 export { GetPendingTripPayloadQuery } from './application/pending-trip-payload.query';
+export { CopyPendingTripPayload } from './application/copy-pending-trip-payload.use-case';
 export type { PendingTripPayload } from './domain/pending-trip-payload';
 export type {
   LegacyTrace,
