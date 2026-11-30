@@ -161,3 +161,40 @@ describe('Secciones nativas', () => {
     expect(out.bookings!.items[0]!.id).toBe('nuevo');
   });
 });
+
+describe('Portada de V1 en la sección nativa (M2)', () => {
+  const U3 = '33333333-3333-4333-8333-333333333333';
+  const withCover: NativeSections = {
+    bookings: null,
+    agenda: null,
+    cover: { fileId: U3, mimeType: 'image/jpeg', sizeBytes: 10 },
+    coverData: 'data:image/jpeg;base64,/9j/',
+  };
+
+  it('cuenta como adjunto y su fileId es un id propio (una copia lo renueva)', () => {
+    expect(countNative(withCover).attachments).toBe(1);
+    expect(countNative({ ...withCover, coverData: undefined }).attachments).toBe(1);
+    expect(nativeIds(withCover).has(U3)).toBe(true);
+    const known = new Map<string, string>();
+    const remapped = remapUuids(withCover, known, () => U1, nativeIds(withCover));
+    expect(remapped.cover?.fileId).toBe(U1);
+  });
+
+  it('sin «incluir adjuntos» se quita referencia e imagen y se cuenta (D-27)', () => {
+    const r = stripNative(withCover, { includePersonalData: true, includeAttachments: false });
+    expect(r.v1.cover).toBeNull();
+    expect(r.v1.coverData).toBeUndefined();
+    expect(r.attachments).toBe(1);
+    expect(countNative(r.v1).attachments).toBe(0);
+  });
+
+  it('con «incluir adjuntos» se conserva (D-46); un v6 sin portada sigue sin la clave', () => {
+    const r = stripNative(withCover, { includePersonalData: false, includeAttachments: true });
+    expect(r.v1).toEqual(withCover);
+    const old = stripNative(native({ gate: true }), {
+      includePersonalData: true,
+      includeAttachments: false,
+    });
+    expect('cover' in old.v1).toBe(false);
+  });
+});
