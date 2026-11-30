@@ -35,8 +35,9 @@
       </label>
       @if (includeAttachments()) {
         <p class="text-muted-foreground text-sm" role="note" data-testid="attachments-size-note">
-          Las fotos van dentro del archivo: puede ocupar muchos megas y tardar en descargarse. Solo
-          se pueden importar archivos de hasta 50 MB, y se omiten las fotos de más de 15 MB.
+          Las portadas y las fotos van dentro del archivo: puede ocupar muchos megas y tardar en
+          descargarse. Solo se pueden importar archivos de hasta 50 MB, y se omiten las fotos de más
+          de 15 MB.
         </p>
       }
       <button
@@ -153,6 +154,23 @@
               Cancelar
             </button>
           </div>
+          @if (store.quotaRetry()) {
+            <p class="text-sm" data-testid="quota-retry-note">
+              Puedes importarlo sin portadas, fotos ni recibos: el resto del viaje cabe y no se
+              pierde nada de lo que ya tienes.
+            </p>
+            <button
+              z-button
+              type="button"
+              zType="secondary"
+              class="self-start"
+              data-testid="import-without-attachments"
+              [disabled]="store.busy()"
+              (click)="store.retryWithoutAttachments()"
+            >
+              Importar sin adjuntos
+            </button>
+          }
         </div>
       }
       @if (store.lastImport(); as imported) {
@@ -161,6 +179,11 @@
           {{ imported.written.length === 1 ? 'viaje' : 'viajes' }}.
           @if (imported.backupId) {
             Se guardó un respaldo previo que puedes restaurar abajo.
+          }
+          @if (imported.attachmentsOmitted > 0) {
+            Se importó sin {{ imported.attachmentsOmitted }}
+            {{ imported.attachmentsOmitted === 1 ? 'adjunto' : 'adjuntos' }} (portadas, fotos y
+            recibos).
           }
         </p>
         @if (importWarnings().length) {
@@ -221,6 +244,17 @@
           Respaldo restaurado: {{ restored.restoredTrips }}
           {{ restored.restoredTrips === 1 ? 'viaje' : 'viajes' }}.
         </p>
+        @if (restoreWarnings().length) {
+          <ul
+            class="text-muted-foreground list-disc pl-5 text-sm"
+            aria-label="Avisos de la restauración"
+            data-testid="restore-warnings"
+          >
+            @for (w of restoreWarnings(); track w) {
+              <li>{{ warningText[w] }}</li>
+            }
+          </ul>
+        }
       }
     </z-card-content>
   </z-card>

@@ -21,7 +21,7 @@ export const NATIVE_READABLE_VERSIONS: readonly number[] = [5, 6];
 export interface ExportOptions {
   /** Datos personales de los integrantes y localizadores de reservas (ADR-007, D-07: **no** por defecto). */
   readonly includePersonalData: boolean;
-  /** Portadas, fotos y recibos (D-27: **no** por defecto; D-46: las fotos de V1, incrustadas). */
+  /** Portadas, fotos y recibos (D-27: **no** por defecto; D-46: la portada y las fotos de V1, incrustadas). */
   readonly includeAttachments: boolean;
 }
 
