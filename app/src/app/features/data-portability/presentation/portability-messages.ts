@@ -50,7 +50,8 @@ export const WARNING_TEXT: Readonly<Record<ImportWarningCode, string>> = {
   AMOUNT_ROUNDED: 'Algunos importes se han redondeado a céntimos.',
   STOP_NOT_FOUND: 'Algunas ciudades de unión o separación no están en la ruta de agenda.',
   ATTACHMENT_DROPPED:
-    'Algunas imágenes o recibos no son válidos o superan el límite y no se importan.',
+    'Algunas imágenes o recibos no son válidos, superan el límite o no están en este dispositivo, y no se importan.',
+  INVALID_RECORD_SKIPPED: 'Algunas reservas o entradas de agenda no eran válidas y se han omitido.',
   URL_DROPPED: 'Algunos enlaces no eran http(s) y se han quitado.',
   INVALID_TRIP_SKIPPED: 'Algún viaje no tenía un formato válido y se ha omitido.',
   STOP_WITHOUT_COORDINATES: 'Algunas paradas no tenían coordenadas y se han omitido.',
@@ -75,5 +76,6 @@ export const FORMAT_TEXT: Readonly<Record<SourceFormat, string>> = {
   'unified-export-v4': 'Respaldo JSON de la versión anterior',
   'single-trip-v3': 'Respaldo de un viaje',
   'native-v5': 'Respaldo de Traveler',
+  'native-v6': 'Respaldo de Traveler',
   'legacy-dump': 'Datos exportados de la versión anterior',
 };

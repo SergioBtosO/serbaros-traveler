@@ -49,6 +49,11 @@ import {
   DexieBookingItemRepository,
 } from './infrastructure/dexie/dexie-booking-repositories';
 import { subscribeBookingsToAgendaRouteChanged } from './infrastructure/events/agenda-route-changed.subscriber';
+import { ExportTripBookings, RestoreTripBookings } from './application/trip-bookings-portability';
+import {
+  RepositoryExportTripBookings,
+  RepositoryRestoreTripBookings,
+} from './infrastructure/dexie/dexie-trip-bookings-portability';
 
 type W = BookingsWorkspace;
 
@@ -167,6 +172,8 @@ export function provideBookingsFeature(): EnvironmentProviders {
       useFactory: (w: W) => new WorkspaceInvalidateRouteApproval(w),
       deps: [BookingsWorkspace],
     },
+    { provide: ExportTripBookings, useClass: RepositoryExportTripBookings },
+    { provide: RestoreTripBookings, useClass: RepositoryRestoreTripBookings },
     provideEnvironmentInitializer(subscribeBookingsToAgendaRouteChanged),
   ]);
 }

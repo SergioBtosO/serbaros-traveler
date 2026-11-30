@@ -33,6 +33,12 @@
         />
         Incluir portadas, fotos y recibos
       </label>
+      @if (includeAttachments()) {
+        <p class="text-muted-foreground text-sm" role="note" data-testid="attachments-size-note">
+          Las fotos van dentro del archivo: puede ocupar muchos megas y tardar en descargarse. Solo
+          se pueden importar archivos de hasta 50 MB, y se omiten las fotos de más de 15 MB.
+        </p>
+      }
       <button
         z-button
         type="button"
@@ -49,6 +55,12 @@
             No incluye datos personales ni adjuntos: no restaura el viaje completo.
           }
         </p>
+        @if (exported.exceedsImportLimit) {
+          <p class="text-destructive text-sm" role="alert" data-testid="export-too-large">
+            El archivo supera los 50 MB y no se podrá volver a importar. Descárgalo sin adjuntos
+            para tener un respaldo que se pueda importar.
+          </p>
+        }
       }
     </z-card-content>
   </z-card>

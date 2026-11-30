@@ -66,6 +66,34 @@ describe('BackupPage (TV1-024, D-26, D-30)', () => {
     expect(boxes.every((b) => !b.checked)).toBe(true);
   });
 
+  it('D-46: al marcar «incluir adjuntos» avisa del tamaño del archivo', async () => {
+    const { fixture, el } = setup();
+    await settle(fixture);
+    expect(el.querySelector('[data-testid=attachments-size-note]')).toBeNull();
+    const boxes = el.querySelectorAll<HTMLInputElement>('input[type=checkbox]');
+    boxes[1]!.click();
+    await settle(fixture);
+    expect(el.querySelector('[data-testid=attachments-size-note]')?.textContent).toContain(
+      'puede ocupar muchos megas',
+    );
+  });
+
+  it('D-46: si el archivo exportado supera los 50 MB, avisa de que no se podrá importar', async () => {
+    const { fixture, el, store } = setup();
+    await settle(fixture);
+    store.lastExport.set({
+      fileName: 'traveler-respaldo.json',
+      checksum: 'x',
+      trips: 1,
+      sizeBytes: MAX_IMPORT_BYTES + 1,
+      exceedsImportLimit: true,
+      options: { includePersonalData: false, includeAttachments: true },
+      excluded: { personalDataFields: 0, bookingCodes: 0, attachments: 0 },
+    });
+    await settle(fixture);
+    expect(el.querySelector('[data-testid=export-too-large]')?.textContent).toContain('50 MB');
+  });
+
   it('exporta sin PII por defecto y lo confirma con un mensaje', async () => {
     const { fixture, el, h } = setup();
     await settle(fixture);

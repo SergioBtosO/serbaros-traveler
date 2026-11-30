@@ -1,3 +1,5 @@
+import { countNative, type NativeSections } from './native-sections';
+
 /**
  * Modelo portable de un viaje: la forma **normalizada** del viaje v4 del legacy (`normalizeTripObject`,
  * legacy l. 5603–5679), tipada y sin el campo derivado `pinnedCities` (domain-model §7).
@@ -283,6 +285,28 @@ export interface PortableTrip {
   readonly history: readonly PortableHistoryEntry[];
   /** Solo en viajes que vienen del legacy (migración o importación) o de un respaldo que la traía. */
   readonly legacy?: LegacyTrace;
+  /**
+   * Respaldo v6 (adenda S05 de ADR-005): registros nativos de reservas y agenda. Ausente = la fuente
+   * no los trae (v5, legacy) y cada feature consume el payload como siempre.
+   */
+  readonly v1?: NativeSections;
+  /** Solo en respaldos locales completos: lo ya consumido del payload, inerte. */
+  readonly legacyConsumed?: ConsumedLegacy;
+}
+
+/** Parte de reservas del payload que consume bookings (la puerta es su marca). */
+export type ConsumedBooking = Pick<
+  PortableBooking,
+  'approved' | 'routeApproved' | 'budgetApproved' | 'membersConfirmed' | 'items' | 'checklist'
+>;
+
+/**
+ * Original legacy ya consumido (inerte): solo va en los respaldos locales completos, para que
+ * restaurar devuelva el payload sin pérdida. Nunca se cuenta ni se vuelve a consumir.
+ */
+export interface ConsumedLegacy {
+  readonly booking?: ConsumedBooking;
+  readonly agenda?: PortableAgenda;
 }
 
 /** Perfil del Viajero en formato portable (C1: sin PII). */
@@ -318,18 +342,19 @@ export interface TripCounts {
 export function countTrip(trip: PortableTrip): TripCounts {
   const photos = Object.values(trip.agenda.meta).filter((m) => m.photo !== '').length;
   const receipts = trip.booking.payments.filter((p) => p.receiptDataUrl !== '').length;
+  const native = countNative(trip.v1);
   return {
     routes: trip.routes.length,
     stops: trip.routes.reduce((n, r) => n + r.pinnedCities.length, 0),
     members: trip.tripMeta.travelers.length,
     origins: trip.tripMeta.origins.length,
-    bookingItems: trip.booking.items.length,
+    bookingItems: trip.booking.items.length + native.bookingItems,
     payments: trip.booking.payments.length,
     contributions: trip.booking.fund.contributions.length,
-    agendaEntries: trip.agenda.entries.length,
-    experiences: Object.keys(trip.agenda.meta).length,
+    agendaEntries: trip.agenda.entries.length + native.agendaEntries,
+    experiences: Object.keys(trip.agenda.meta).length + native.experiences,
     history: trip.history.length,
-    attachments: (trip.tripMeta.coverImage !== '' ? 1 : 0) + photos + receipts,
+    attachments: (trip.tripMeta.coverImage !== '' ? 1 : 0) + photos + receipts + native.attachments,
   };
 }
 

@@ -9,6 +9,7 @@ import {
 import { backupsToPrune } from '../domain/backup-retention';
 import { collectIdKeys, remapTrip, uuidFromDigest, type IdKey } from '../domain/id-remap';
 import type { ImportWarning } from '../domain/import-plan';
+import { nativeIds, remapUuids } from '../domain/native-sections';
 import type { PortableProfile, PortableTrip } from '../domain/portable-trip';
 import type { BackupReason, BackupStore } from './backup-store';
 import type { Hasher } from './hasher';
@@ -76,11 +77,52 @@ export async function prepareTrips(
       ids.set(key, mode.ids.next());
     }
     const result = remapTrip(trip, ids, viajeroIds);
-    out.push(result.trip);
+    out.push(withRemappedNative(trip, result.trip, result.idMap, mode.ids));
     Object.assign(idMap, result.idMap);
     warnings.push(...result.warnings);
   }
   return { trips: out, idMap, warnings };
+}
+
+/**
+ * Secciones nativas (`v1`) y original consumido de una copia (adenda S05 de ADR-005): los ids que ya
+ * remapeó `remapTrip` (rutas, paradas, integrantes, el propio viaje) se reutilizan; los que solo existen
+ * aquí (partidas, entradas, archivos, registros) reciben UUID nuevos. El mismo id siempre da el mismo.
+ * Un UUID que no identifica nada del viaje (en una URL o una nota) no se toca.
+ */
+function withRemappedNative(
+  source: PortableTrip,
+  remapped: PortableTrip,
+  idMap: Readonly<Record<string, string>>,
+  ids: IdGenerator,
+): PortableTrip {
+  if (!source.v1 && !source.legacyConsumed) return remapped;
+  const known = new Map<string, string>();
+  for (const [next, original] of Object.entries(idMap)) {
+    if (isUuid(original)) known.set(original.toLowerCase(), next);
+  }
+  const before = new Set(known.keys());
+  const fresh = () => ids.next();
+  // Ids propios de la sección y los de la traza legacy (también identifican algo del viaje).
+  const own = nativeIds(source.v1, source.legacyConsumed);
+  for (const id of Object.keys(source.legacy?.idMap ?? {})) own.add(id.toLowerCase());
+  const v1 = source.v1 ? remapUuids(source.v1, known, fresh, own) : undefined;
+  const legacyConsumed = source.legacyConsumed
+    ? remapUuids(source.legacyConsumed, known, fresh, own)
+    : undefined;
+  // La traza legacy también sigue a los ids nuevos de lo consumido (`legacyId` de partidas y entradas).
+  const prior = source.legacy?.idMap ?? {};
+  const traced: Record<string, string> = { ...(remapped.legacy?.idMap ?? {}) };
+  for (const [original, next] of known) {
+    const legacyId = prior[original];
+    if (!before.has(original) && legacyId !== undefined) traced[next] = legacyId;
+  }
+  return {
+    ...remapped,
+    ...(remapped.legacy ? { legacy: { ...remapped.legacy, idMap: traced } } : {}),
+    ...(v1 ? { v1 } : {}),
+    ...(legacyConsumed ? { legacyConsumed } : {}),
+  };
 }
 
 /** Viaje que conserva el id V1 de otro (estrategia «reemplazar coincidentes», ADR-014 (b)). */

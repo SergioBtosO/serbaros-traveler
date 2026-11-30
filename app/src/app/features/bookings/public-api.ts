@@ -5,6 +5,8 @@
  * - trips: HasMemberBookingsQuery (MemberReferences, D-16), CopyTripBookings y RemoveTripBookings
  *   (TripDependents, en las cascadas de DuplicateTrip y DeleteTrip).
  * - notifications y planning: GetBookingSummariesQuery (reservas pendientes, RN-66; ¿hay trabajo?, D-43).
+ * - data-portability: ExportTripBookings y RestoreTripBookings (respaldo nativo v6, adenda S05 de
+ *   ADR-005).
  * - finance (S06): ExpenseSource se añadirá aquí.
  */
 export type { BookingCategory, BookingStatus } from './domain/booking-vocabulary';
@@ -18,3 +20,12 @@ export {
 } from './application/schedule-booking-items.query';
 export { HasMemberBookingsQuery } from './application/member-booking-references.query';
 export { CopyTripBookings, RemoveTripBookings } from './application/trip-bookings.use-cases';
+export {
+  ExportTripBookings,
+  InvalidPortableBookingsError,
+  PORTABLE_BOOKINGS_SCHEMA,
+  RestoreTripBookings,
+  type PortableBookingGateRecord,
+  type PortableBookingItemRecord,
+  type PortableTripBookings,
+} from './application/trip-bookings-portability';
