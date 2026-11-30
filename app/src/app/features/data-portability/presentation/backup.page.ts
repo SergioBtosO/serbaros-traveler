@@ -63,6 +63,10 @@ export class BackupPage {
   protected readonly importWarnings = computed<ImportWarningCode[]>(() => [
     ...new Set((this.store.lastImport()?.warnings ?? []).map((w) => w.code)),
   ]);
+  /** MA-2 (S06): lo que se ajustó al restaurar (p. ej. una portada sin su blob), sin repetir. */
+  protected readonly restoreWarnings = computed<ImportWarningCode[]>(() => [
+    ...new Set((this.store.lastRestore()?.warnings ?? []).map((w) => w.code)),
+  ]);
   /** m8: el respaldo de cada tipo que se borrará al crear el siguiente de ese tipo. */
   protected readonly pruneNext = computed(() => {
     const backups = this.store.backups();

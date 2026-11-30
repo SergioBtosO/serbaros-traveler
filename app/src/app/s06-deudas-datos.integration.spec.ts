@@ -279,7 +279,44 @@ describe('M2: la portada de V1 en el respaldo v6 (patrón de D-46)', () => {
     const backupId = await env.snapshot();
     await addCover(env, tripId, 1024); // SetTripCover borra el blob anterior
     const restored = await env.restore.execute(backupId, { confirmed: true });
+    expect(restored.ok && restored.value.warnings).toContainEqual(
+      expect.objectContaining({
+        code: 'ATTACHMENT_DROPPED',
+        detail: 'v1.cover:FILE_NOT_ON_DEVICE',
+      }),
+    );
+    expect((await env.getTrip.execute(tripId))!.definition.cover).toBeNull();
+  });
+
+  it('«reemplazar coincidentes» con un respaldo con adjuntos conserva la portada del mismo viaje', async () => {
+    const env = setup();
+    const tripId = await seeded(env);
+    const bytes = await addCover(env, tripId);
+    const text = await exported(env, ALL);
+    const plan = await env.preview.execute({ text, sizeBytes: text.length });
+    if (!plan.ok) throw new Error(plan.error.code);
+    const sourceIds = plan.value.candidates.map((c) => c.sourceId);
+    const r = await env.apply.execute(plan.value, { kind: 'replace-matching', sourceIds });
+    if (!r.ok) throw new Error(r.error.code);
+    expect(r.value.written).toEqual([tripId]);
+    expect(await coverBytes(env, tripId)).toEqual(bytes);
+    expect(await env.db.files.where('tripId').equals(tripId).count()).toBe(1);
+  });
+
+  it('límite (MA-1): el snapshot previo a reemplazar solo lleva la referencia; restaurarlo avisa de la portada perdida', async () => {
+    const env = setup();
+    const tripId = await seeded(env);
+    await addCover(env, tripId);
+    // Un archivo sin adjuntos: reemplazar borra el viaje con su blob (DeleteTrip) y lo importa sin portada.
+    const text = await exported(env, NO_ATTACHMENTS);
+    const { applied } = await importText(env, text, { kind: 'replace-all', confirmed: true });
+    expect(applied.backupId).not.toBeNull();
+    const restored = await env.restore.execute(applied.backupId!, { confirmed: true });
     expect(restored.ok).toBe(true);
+    // D-46: los snapshots no incrustan adjuntos; el blob ya no existe y se avisa, sin abortar.
+    expect(restored.ok && restored.value.warnings.map((w) => w.detail)).toContain(
+      'v1.cover:FILE_NOT_ON_DEVICE',
+    );
     expect((await env.getTrip.execute(tripId))!.definition.cover).toBeNull();
   });
 
@@ -415,6 +452,10 @@ describe('DuplicateTrip copia el payload legacy pendiente (deuda de S05)', () =>
     const tripId = await seeded(env);
     const copyId = await duplicate(env, tripId);
 
+    const bkKeys = Object.keys((await visible(env, copyId)).agenda.meta).filter((k) =>
+      k.startsWith('bk_'),
+    ).length;
+    expect(bkKeys).toBeGreaterThan(0);
     const fromCopy = await env.consumeAgenda.execute(copyId);
     const fromOriginal = await env.consumeAgenda.execute(tripId);
     expect(fromCopy.ok && fromCopy.value.status).toBe('consumed');
@@ -423,11 +464,10 @@ describe('DuplicateTrip copia el payload legacy pendiente (deuda de S05)', () =>
       r.ok && r.value.status === 'consumed' ? r.value.counts : null;
     expect(counts(fromCopy)!['entries']).toBe(counts(fromOriginal)!['entries']);
     expect(counts(fromCopy)!['experiences']).toBe(counts(fromOriginal)!['experiences']);
-    // Límite conocido: las claves `bk_<partida legacy>` no casan en la copia, porque CopyTripBookings no
-    // hereda el `legacyId` de las partidas. Quedan sin resolver (el payload se conserva, nada se pierde).
-    expect(counts(fromCopy)!['unresolved']).toBeGreaterThanOrEqual(
-      counts(fromOriginal)!['unresolved']!,
-    );
+    // Límite conocido (deuda de bookings/agenda, adenda S06 de ADR-005): las claves `bk_<partida legacy>`
+    // no casan en la copia, porque CopyTripBookings no hereda el `legacyId` de las partidas. En el
+    // original todas casan; en la copia, ninguna: exactamente esas quedan sin resolver.
+    expect(counts(fromCopy)!['unresolved']! - counts(fromOriginal)!['unresolved']!).toBe(bkKeys);
     expect(await env.db.agendaEntries.where('tripId').equals(copyId).count()).toBe(
       counts(fromOriginal)!['entries'],
     );
@@ -478,17 +518,41 @@ describe('DuplicateTrip copia el payload legacy pendiente (deuda de S05)', () =>
     expect(await env.db.legacyPayloads.count()).toBe(0);
   });
 
-  it('el respaldo de la copia no la confunde con el viaje legacy original (sin id de traza)', async () => {
+  it('la traza de la copia lleva su id: no casa con el original y sí consigo misma al reimportar', async () => {
     const env = setup();
     const tripId = await seeded(env);
     const copyId = await duplicate(env, tripId);
     const original = await visible(env, tripId);
     const copy = await visible(env, copyId);
     expect(original.legacy?.id).toBeTruthy();
-    expect(copy.legacy?.id ?? '').toBe('');
+    expect(copy.legacy?.id).toBe(copyId);
     expect(Object.values(copy.legacy?.idMap ?? {}).sort()).toEqual(
       Object.values(original.legacy!.idMap).sort(),
     );
+
+    const text = await exported(env, ALL);
+    const plan = await env.preview.execute({ text, sizeBytes: text.length });
+    if (!plan.ok) throw new Error(plan.error.code);
+    const conflicts = new Map(plan.value.candidates.map((c) => [c.sourceId, c.conflict]));
+    expect(conflicts.get(copyId)).toMatchObject({ existingTripId: copyId });
+    expect(conflicts.get(tripId)).toBeTruthy();
+  });
+
+  it('original y copia no comparten ids propios del payload (pagos, aportes, subgrupos, entradas)', async () => {
+    const env = setup();
+    const tripId = await seeded(env);
+    const copyId = await duplicate(env, tripId);
+    const own = (t: PortableTrip) => [
+      ...t.booking.payments.map((p) => p.id),
+      ...t.booking.fund.contributions.map((c) => c.id),
+      ...t.booking.subgroups.map((g) => g.id),
+      ...t.agenda.entries.map((e) => e.id),
+    ];
+    const a = own(await visible(env, tripId));
+    const b = own(await visible(env, copyId));
+    expect(a.length).toBeGreaterThan(0);
+    expect(b).toHaveLength(a.length);
+    expect(b.filter((id) => a.includes(id))).toEqual([]);
   });
 });
 
@@ -529,7 +593,7 @@ describe('m8: sin cuota para los adjuntos incrustados, se puede importar sin adj
     expect(await env.db.files.count()).toBe(0);
   });
 
-  it('la cuota que llega al confirmar la transacción (QuotaExceededError en `inner`) también es IMPORT_QUOTA_EXCEEDED', async () => {
+  it('un QuotaExceededError envuelto por Dexie (`inner`, como al confirmar) también es IMPORT_QUOTA_EXCEEDED', async () => {
     const env = setup();
     const tripId = await seeded(env);
     await addCover(env, tripId);

@@ -35,6 +35,14 @@ const ERRORS: Readonly<Record<string, string>> = {
   PORTABILITY_STORAGE_UNAVAILABLE: 'El almacenamiento del navegador no está disponible.',
 };
 
+/**
+ * m8: falta cuota y no hay adjuntos que quitar (el archivo no trae, o ya se intentó sin ellos): el texto
+ * no ofrece una salida que no existe.
+ */
+export const QUOTA_WITHOUT_ATTACHMENTS =
+  'No queda espacio en este navegador para importar el archivo. No se ha cambiado nada: libera ' +
+  'espacio (exporta un respaldo y borra viajes o adjuntos que no necesites) y vuelve a intentarlo.';
+
 export function portabilityErrorMessage(error: DomainError): string {
   return ERRORS[error.code] ?? 'Algo ha fallado. No se ha cambiado nada.';
 }

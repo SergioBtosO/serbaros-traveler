@@ -244,6 +244,17 @@
           Respaldo restaurado: {{ restored.restoredTrips }}
           {{ restored.restoredTrips === 1 ? 'viaje' : 'viajes' }}.
         </p>
+        @if (restoreWarnings().length) {
+          <ul
+            class="text-muted-foreground list-disc pl-5 text-sm"
+            aria-label="Avisos de la restauración"
+            data-testid="restore-warnings"
+          >
+            @for (w of restoreWarnings(); track w) {
+              <li>{{ warningText[w] }}</li>
+            }
+          </ul>
+        }
       }
     </z-card-content>
   </z-card>

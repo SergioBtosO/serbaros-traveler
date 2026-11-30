@@ -77,10 +77,6 @@ export interface NativeSections {
   readonly coverData?: string;
 }
 
-/** ¿Hay algo en la sección nativa? (Una portada sola también cuenta.) */
-export const hasNative = (v1: NativeSections): boolean =>
-  v1.bookings !== null || v1.agenda !== null || !!v1.cover || !!v1.coverData;
-
 /** Recuentos de la sección nativa (se suman a los del viaje en `countTrip`). */
 export function countNative(v1: NativeSections | undefined) {
   const experiences = v1?.agenda?.experiences ?? [];

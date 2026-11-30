@@ -1,3 +1,4 @@
+import type { IdGenerator } from '@/shared/kernel/application/id-generator';
 import { copyPendingPayload, pendingHasContent } from '../domain/pending-trip-payload';
 import type { PayloadConsumptionMarks } from './payload-consumption-marks';
 import type { PendingTripPayloadStore } from './pending-trip-payload-store';
@@ -14,6 +15,7 @@ export class CopyPendingTripPayload {
   constructor(
     private readonly store: PendingTripPayloadStore,
     private readonly marks: PayloadConsumptionMarks,
+    private readonly ids: IdGenerator,
   ) {}
 
   async execute(from: string, to: string, ids: ReadonlyMap<string, string>): Promise<void> {
@@ -23,7 +25,7 @@ export class CopyPendingTripPayload {
       this.marks.hasBookingGate(to),
       this.marks.agendaConsumed(from),
     ]);
-    const copy = copyPendingPayload(payload, to, ids, { booking, agenda });
+    const copy = copyPendingPayload(payload, to, ids, { booking, agenda }, () => this.ids.next());
     if (pendingHasContent(copy)) await this.store.put(copy);
   }
 }

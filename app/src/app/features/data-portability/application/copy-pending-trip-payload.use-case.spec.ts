@@ -4,6 +4,7 @@ import {
   FixedConsumptionMarks,
   InMemoryPendingTripPayloadStore,
 } from '../testing/in-memory-portability-doubles';
+import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-generator';
 import { CopyPendingTripPayload } from './copy-pending-trip-payload.use-case';
 
 const TRIP = '10000000-0000-4000-8000-000000000001';
@@ -13,6 +14,7 @@ const ANA2 = '20000000-0000-4000-8000-0000000000a1';
 const STOP = '10000000-0000-4000-8000-0000000000b1';
 const STOP2 = '20000000-0000-4000-8000-0000000000b1';
 const ITEM = '10000000-0000-4000-8000-0000000000c1';
+const PAY = '10000000-0000-4000-8000-0000000000d1';
 const NOTE_UUID = '90000000-0000-4000-8000-000000000009';
 
 const payload: PendingTripPayload = {
@@ -26,7 +28,7 @@ const payload: PendingTripPayload = {
     items: [{ id: ITEM, routeStopId: STOP, payerId: ANA } as PortableBooking['items'][number]],
     payments: [
       {
-        id: 'pay_1',
+        id: PAY,
         fromId: ANA,
         toId: '__fund__',
         notes: `ref ${NOTE_UUID}`,
@@ -41,7 +43,10 @@ const payload: PendingTripPayload = {
   },
   agenda: {
     entries: [{ id: 'ag_1' } as PendingTripPayload['agenda']['entries'][number]],
-    meta: { [`leg_${STOP}`]: { done: true, rating: 5, review: '', photo: '' } },
+    meta: {
+      [`leg_${STOP}`]: { done: true, rating: 5, review: '', photo: '' },
+      [`bk_${ITEM}`]: { done: true, rating: 4, review: '', photo: '' },
+    },
   },
   history: [{ id: 'h1', ts: '2027-01-01T00:00:00.000Z', category: 'x', message: 'y' }],
   coverImage: 'data:image/jpeg;base64,/9j/',
@@ -56,16 +61,21 @@ const ids = new Map([
 
 function setup(marks = new FixedConsumptionMarks()) {
   const store = new InMemoryPendingTripPayloadStore(new Map([[TRIP, payload]]));
-  return { store, copy: new CopyPendingTripPayload(store, marks) };
+  return { store, copy: new CopyPendingTripPayload(store, marks, new SequentialIdGenerator()) };
 }
 
 describe('CopyPendingTripPayload (DuplicateTrip, deuda de S05)', () => {
-  it('sin nada consumido copia todo con los ids de la copia, sin bitácora ni id de traza', async () => {
+  it('sin nada consumido copia todo con los ids de la copia y la traza con el id de la copia', async () => {
     const { store, copy } = setup();
     await copy.execute(TRIP, COPY, ids);
     const out = store.rows.get(COPY)!;
     expect(out.tripId).toBe(COPY);
-    expect(out.booking.items[0]).toMatchObject({ id: ITEM, routeStopId: STOP2, payerId: ANA2 });
+    // Los ids propios del payload se renuevan (finance no chocará entre original y copia), de forma
+    // coherente en el contenido, en las claves de agenda.meta y en la traza.
+    const item = out.booking.items[0]!;
+    expect(item).toMatchObject({ routeStopId: STOP2, payerId: ANA2 });
+    expect(item.id).not.toBe(ITEM);
+    expect(out.booking.payments[0]!.id).not.toBe(PAY);
     expect(out.booking.approved).toBe(true);
     expect(out.booking.payments[0]).toMatchObject({ fromId: ANA2, toId: '__fund__' });
     // Un UUID que no identifica nada del viaje (en una nota) no se toca.
@@ -75,10 +85,10 @@ describe('CopyPendingTripPayload (DuplicateTrip, deuda de S05)', () => {
       contributions: [{ id: 'fc_1', memberId: ANA2 }],
     });
     expect(out.booking.subgroups[0]!.memberIds).toEqual([ANA2]);
-    expect(Object.keys(out.agenda.meta)).toEqual([`leg_${STOP2}`]);
+    expect(Object.keys(out.agenda.meta)).toEqual([`leg_${STOP2}`, `bk_${item.id}`]);
     expect(out.legacy).toEqual({
-      id: '',
-      idMap: { [STOP2]: 'stop_1', [ANA2]: 'trv_1', [ITEM]: 'bk_1' },
+      id: COPY,
+      idMap: { [STOP2]: 'stop_1', [ANA2]: 'trv_1', [item.id]: 'bk_1' },
     });
     expect(out.history).toEqual([]);
     expect(out.coverImage).toBe(payload.coverImage);
@@ -102,7 +112,11 @@ describe('CopyPendingTripPayload (DuplicateTrip, deuda de S05)', () => {
 
   it('sin payload en el original no escribe nada', async () => {
     const store = new InMemoryPendingTripPayloadStore();
-    await new CopyPendingTripPayload(store, new FixedConsumptionMarks()).execute(TRIP, COPY, ids);
+    await new CopyPendingTripPayload(
+      store,
+      new FixedConsumptionMarks(),
+      new SequentialIdGenerator(),
+    ).execute(TRIP, COPY, ids);
     expect(store.rows.size).toBe(0);
   });
 });

@@ -124,25 +124,32 @@ export function pendingHasContent(p: PendingTripPayload): boolean {
  *
  * Los ids que la copia renueva (`ids`: viaje, paradas, integrantes, orígenes y grupos) se reescriben en
  * todo el payload, también en las claves de `agenda.meta` y de la traza `legacy.idMap`, para que las
- * features resuelvan las referencias contra la copia. La traza no conserva el id legacy del viaje: la
- * copia es otro viaje y no debe casar con el original al importar.
+ * features resuelvan las referencias contra la copia. Los ids propios del payload (partidas, pagos,
+ * aportes, subgrupos, checklist y entradas) reciben UUID nuevos de `fresh`, siempre el mismo para el
+ * mismo id: así ninguna feature que los use como clave (finance en S06) choca entre original y copia.
+ * La traza lleva como id el de la copia: no casa con el viaje legacy original al importar, pero sí
+ * consigo misma, como cualquier viaje de V1 sin traza.
  */
 export function copyPendingPayload(
   payload: PendingTripPayload,
   to: string,
   ids: ReadonlyMap<string, string>,
   parts: { readonly booking: boolean; readonly agenda: boolean },
+  fresh: () => string,
 ): PendingTripPayload {
   const known = new Map([...ids].map(([from, next]) => [from.toLowerCase(), next]));
-  const remap = <T>(value: T): T =>
-    remapUuids(
-      value,
-      known,
-      () => {
-        throw new Error('copyPendingPayload no genera ids');
-      },
-      new Set(),
-    );
+  const b = payload.booking;
+  const own = new Set(
+    [
+      ...b.items.map((i) => i.id),
+      ...b.payments.map((p) => p.id),
+      ...b.fund.contributions.map((c) => c.id),
+      ...b.subgroups.map((g) => g.id),
+      ...b.checklist.map((c) => c.id),
+      ...payload.agenda.entries.map((e) => e.id),
+    ].map((id) => id.toLowerCase()),
+  );
+  const remap = <T>(value: T): T => remapUuids(value, known, fresh, own);
   const booking: PortableBooking = parts.booking
     ? {
         ...payload.booking,
@@ -161,6 +168,6 @@ export function copyPendingPayload(
     agenda: parts.agenda ? { entries: [], meta: {} } : remap(payload.agenda),
     history: [],
     coverImage: payload.coverImage,
-    ...(payload.legacy ? { legacy: { id: '', idMap: remap(payload.legacy.idMap) } } : {}),
+    ...(payload.legacy ? { legacy: { id: to, idMap: remap(payload.legacy.idMap) } } : {}),
   };
 }

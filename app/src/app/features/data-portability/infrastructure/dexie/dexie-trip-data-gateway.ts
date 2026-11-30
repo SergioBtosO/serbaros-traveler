@@ -369,7 +369,10 @@ export class DexieTripDataGateway extends TripDataGateway {
     const fileId = ref.fileId as FileId;
     const data = trip.v1?.coverData;
     const blob = data ? dataUrlToBlob(data, mimeType) : await this.files.get(fileId);
-    return blob ? { fileId, mimeType, blob } : null;
+    // `conform` ya comprobó que se puede leer: si ahora no, se aborta antes de escribir nada, en vez de
+    // importar sin portada y fallar después en la verificación.
+    if (!blob) throw new Error('La portada conformada ya no se puede leer');
+    return { fileId, mimeType, blob };
   }
 
   /** Blobs de las fotos de la sección nativa: incrustados (D-46) o los del dispositivo (restaurar). */

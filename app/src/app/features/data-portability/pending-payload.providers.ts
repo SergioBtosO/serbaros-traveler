@@ -1,3 +1,4 @@
+import { IdGenerator } from '@/shared/kernel/application/id-generator';
 import { type EnvironmentProviders, makeEnvironmentProviders } from '@angular/core';
 import { CopyPendingTripPayload } from './application/copy-pending-trip-payload.use-case';
 import { PayloadConsumptionMarks } from './application/payload-consumption-marks';
@@ -23,9 +24,9 @@ export function providePendingTripPayloads(): EnvironmentProviders {
     { provide: PayloadConsumptionMarks, useClass: FeaturePayloadConsumptionMarks },
     {
       provide: CopyPendingTripPayload,
-      useFactory: (s: PendingTripPayloadStore, m: PayloadConsumptionMarks) =>
-        new CopyPendingTripPayload(s, m),
-      deps: [PendingTripPayloadStore, PayloadConsumptionMarks],
+      useFactory: (s: PendingTripPayloadStore, m: PayloadConsumptionMarks, i: IdGenerator) =>
+        new CopyPendingTripPayload(s, m, i),
+      deps: [PendingTripPayloadStore, PayloadConsumptionMarks, IdGenerator],
     },
   ]);
 }

@@ -19,7 +19,7 @@ import { RestoreBackup, type RestoreSummary } from '../application/restore-backu
 import type { ExportOptions } from '../domain/backup-format';
 import { MAX_IMPORT_BYTES } from '../domain/import-limits';
 import type { ImportPlan, ImportStrategy } from '../domain/import-plan';
-import { portabilityErrorMessage } from './portability-messages';
+import { portabilityErrorMessage, QUOTA_WITHOUT_ATTACHMENTS } from './portability-messages';
 
 /** Estado de UI de la página de respaldo. Solo invoca casos de uso (hexagonal §1, presentation). */
 @Injectable()
@@ -118,11 +118,12 @@ export class PortabilityStore {
     await this.run(async () => {
       const result = await this.applyImport.execute(plan, strategy, options);
       if (!result.ok) {
-        this.error.set(portabilityErrorMessage(result.error));
         const canOmit = options.attachments !== 'omit' && plan.totals.attachments > 0;
-        if (result.error.code === 'IMPORT_QUOTA_EXCEEDED' && canOmit) {
-          this.quotaRetry.set(strategy);
-        }
+        const quota = result.error.code === 'IMPORT_QUOTA_EXCEEDED';
+        this.error.set(
+          quota && !canOmit ? QUOTA_WITHOUT_ATTACHMENTS : portabilityErrorMessage(result.error),
+        );
+        if (quota && canOmit) this.quotaRetry.set(strategy);
         return;
       }
       this.lastImport.set(result.value);
