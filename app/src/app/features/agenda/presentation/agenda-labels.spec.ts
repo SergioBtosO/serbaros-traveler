@@ -11,6 +11,13 @@ describe('agendaErrorMessage: fallos de la foto (M3, ADR-017, D1c-1)', () => {
     expect(message).not.toContain(code);
   });
 
+  it('cada código tiene un texto distinto', () => {
+    const messages = PHOTO_FILE_ERROR_CODES.map((code) =>
+      agendaErrorMessage(domainError(code, '')),
+    );
+    expect(new Set(messages).size).toBe(PHOTO_FILE_ERROR_CODES.length);
+  });
+
   it('la cuota avisa de que no se ha borrado nada y de cómo liberar espacio', () => {
     const message = agendaErrorMessage(domainError('FILE_QUOTA_EXCEEDED', ''));
     expect(message).toContain('No se ha borrado nada');

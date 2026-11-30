@@ -422,22 +422,32 @@ test('agenda: la foto de la experiencia avisa si no es imagen, se guarda y se ve
   expect(alive).toBe(false);
 });
 
-test('agenda: sin cuota la foto avisa (D1c-1) y no borra nada (M3)', async ({ page }) => {
+test('agenda: sin cuota la foto avisa (D1c-1) y conserva la foto que había (M3)', async ({
+  page,
+}) => {
   const problems = await watch(page);
   await startAs(page, 'Viajera E2E');
-  const agendaUrl = await tripWithAgenda(page, 'Agenda sin sitio');
+  await page.goto(await tripWithAgenda(page, 'Agenda sin sitio'));
+  await page.getByRole('button', { name: 'Calificar Alojamiento en Madrid' }).first().click();
+  await chooseCover(page, { kind: 'png', width: 800, height: 500 }, '#experience-photo');
+  await expect(rateDialog(page).getByRole('status')).toHaveText('Foto guardada.');
+  const before = await storedFiles(page);
+  expect(before).toHaveLength(1);
+
   // A partir de aquí el navegador dice que queda 1 kB libre.
   await page.addInitScript(() => {
     Object.defineProperty(navigator.storage, 'estimate', {
       value: async () => ({ usage: 50_000_000, quota: 50_001_000 }),
     });
   });
-  await page.goto(agendaUrl);
+  await page.reload();
   await page.getByRole('button', { name: 'Calificar Alojamiento en Madrid' }).first().click();
-  await chooseCover(page, { kind: 'png', width: 800, height: 500 }, '#experience-photo');
+  await chooseCover(page, { kind: 'png', width: 640, height: 400 }, '#experience-photo');
   const alert = rateDialog(page).getByRole('alert');
   await expect(alert).toContainText('No queda espacio en este navegador para la foto.');
   await expect(alert).toContainText('No se ha borrado nada');
-  expect(await storedFiles(page)).toEqual([]);
+  // La foto anterior sigue guardada y se puede ver.
+  expect(await storedFiles(page)).toEqual(before);
+  await expect(rateDialog(page).getByRole('button', { name: 'Ver foto' })).toBeVisible();
   expect(problems).toEqual([]);
 });
