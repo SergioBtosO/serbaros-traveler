@@ -1,0 +1,120 @@
+<z-dialog
+  [zVisible]="visible()"
+  (zVisibleChange)="visible.set($event)"
+  zWidth="min(32rem, calc(100vw - 2rem))"
+>
+  <z-dialog-header>
+    <z-dialog-title [zTitle]="heading()" />
+    <z-dialog-description
+      zDescription="Marca si ya lo hiciste, ponle nota y escribe qué tal fue."
+    />
+  </z-dialog-header>
+
+  <form id="agenda-experience-form" class="flex flex-col gap-4" (submit)="submit($event)">
+    <label class="flex items-center gap-2 text-sm font-medium">
+      <input
+        type="checkbox"
+        class="accent-primary size-5"
+        data-testid="experience-done"
+        [checked]="done()"
+        (change)="done.set($any($event.target).checked)"
+      />
+      Hecho
+    </label>
+
+    <fieldset class="flex flex-col gap-1.5">
+      <legend class="mb-1 text-sm font-medium">Nota</legend>
+      <div class="flex flex-wrap gap-1.5">
+        <label
+          class="flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-1 text-xs"
+        >
+          <input
+            type="radio"
+            name="experience-rating"
+            class="accent-primary"
+            [checked]="rating() === null"
+            (change)="rating.set(null)"
+          />
+          Sin nota
+        </label>
+        @for (s of stars; track s) {
+          <label
+            class="flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-1 text-xs"
+          >
+            <input
+              type="radio"
+              name="experience-rating"
+              class="accent-primary"
+              [attr.data-testid]="'experience-rating-' + s"
+              [checked]="rating() === s"
+              (change)="rating.set(s)"
+            />
+            {{ s }} {{ s === 1 ? 'estrella' : 'estrellas' }}
+          </label>
+        }
+      </div>
+    </fieldset>
+
+    <div class="flex flex-col gap-1.5">
+      <label for="experience-review" class="text-sm font-medium">Reseña</label>
+      <textarea
+        id="experience-review"
+        rows="3"
+        class="border-input focus-visible:border-ring focus-visible:ring-ring/50 w-full rounded-lg border bg-transparent px-2.5 py-1.5 text-sm outline-none focus-visible:ring-3"
+        [value]="review()"
+        (input)="review.set($any($event.target).value)"
+      ></textarea>
+    </div>
+
+    <div class="flex flex-col gap-1.5">
+      <label for="experience-photo" class="text-sm font-medium">Foto</label>
+      <input
+        id="experience-photo"
+        type="file"
+        class="text-sm"
+        aria-describedby="experience-photo-help"
+        data-testid="experience-photo"
+        [accept]="accept"
+        [disabled]="busy()"
+        (change)="pickPhoto($event)"
+      />
+      <p id="experience-photo-help" class="text-muted-foreground text-xs">
+        JPEG, PNG o WebP de hasta 15 MB. Se reduce a 960 px para ocupar poco.
+      </p>
+      @if (experience()?.photo && item(); as current) {
+        <div class="flex gap-1">
+          <button
+            z-button
+            type="button"
+            zType="outline"
+            zSize="sm"
+            (click)="viewPhoto.emit(current)"
+          >
+            Ver foto
+          </button>
+          <button z-button type="button" zType="ghost" zSize="sm" (click)="removePhoto()">
+            Quitar foto
+          </button>
+        </div>
+      }
+      <p role="status" class="text-muted-foreground min-h-4 text-xs">{{ status() }}</p>
+    </div>
+
+    @if (error(); as message) {
+      <p role="alert" class="text-destructive text-sm">{{ message }}</p>
+    }
+  </form>
+
+  <z-dialog-footer>
+    <button z-button zType="outline" type="button" (click)="visible.set(false)">Cancelar</button>
+    <button
+      z-button
+      type="submit"
+      form="agenda-experience-form"
+      data-testid="experience-save"
+      [disabled]="busy()"
+    >
+      Guardar calificación
+    </button>
+  </z-dialog-footer>
+</z-dialog>

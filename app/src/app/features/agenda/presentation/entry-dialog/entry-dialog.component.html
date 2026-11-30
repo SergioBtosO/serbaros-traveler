@@ -1,0 +1,104 @@
+<z-dialog
+  [zVisible]="visible()"
+  (zVisibleChange)="visible.set($event)"
+  zWidth="min(32rem, calc(100vw - 2rem))"
+>
+  <z-dialog-header>
+    <z-dialog-title [zTitle]="entry() ? 'Editar actividad' : 'Nueva actividad del día'" />
+    <z-dialog-description zDescription="La fecha y el título son obligatorios." />
+  </z-dialog-header>
+
+  <form id="agenda-entry-form" class="flex flex-col gap-3" (submit)="submit($event)">
+    <div class="grid grid-cols-2 gap-3">
+      <div class="flex flex-col gap-1.5">
+        <label for="entry-date" class="text-sm font-medium">Fecha</label>
+        <input
+          z-input
+          id="entry-date"
+          type="date"
+          required
+          [value]="form().date"
+          (input)="set('date', $any($event.target).value)"
+        />
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <label for="entry-time" class="text-sm font-medium">Hora</label>
+        <input
+          z-input
+          id="entry-time"
+          type="time"
+          [value]="form().time"
+          (input)="set('time', $any($event.target).value)"
+        />
+      </div>
+    </div>
+
+    <div class="flex flex-col gap-1.5">
+      <span class="text-sm font-medium">Tipo</span>
+      <z-select
+        zLabel="Tipo"
+        data-testid="entry-type"
+        [zValue]="form().type"
+        (zValueChange)="set('type', $any($event))"
+      >
+        @for (type of types; track type.value) {
+          <z-select-item [zValue]="type.value">{{ type.label }}</z-select-item>
+        }
+      </z-select>
+    </div>
+
+    <div class="flex flex-col gap-1.5">
+      <label for="entry-title" class="text-sm font-medium">Título</label>
+      <input
+        z-input
+        id="entry-title"
+        type="text"
+        required
+        autocomplete="off"
+        placeholder="Ej. Visita al Oceanário"
+        [value]="form().title"
+        (input)="set('title', $any($event.target).value)"
+      />
+    </div>
+
+    <div class="flex flex-col gap-1.5">
+      <label for="entry-location" class="text-sm font-medium">Lugar</label>
+      <input
+        z-input
+        id="entry-location"
+        type="text"
+        autocomplete="off"
+        [value]="form().location"
+        (input)="set('location', $any($event.target).value)"
+      />
+    </div>
+
+    <div class="flex flex-col gap-1.5">
+      <label for="entry-notes" class="text-sm font-medium">Notas</label>
+      <textarea
+        id="entry-notes"
+        rows="3"
+        class="border-input focus-visible:border-ring focus-visible:ring-ring/50 w-full rounded-lg border bg-transparent px-2.5 py-1.5 text-sm outline-none focus-visible:ring-3"
+        [value]="form().notes"
+        (input)="set('notes', $any($event.target).value)"
+      ></textarea>
+    </div>
+
+    @if (error(); as message) {
+      <p role="alert" class="text-destructive text-sm">{{ message }}</p>
+    }
+  </form>
+
+  <z-dialog-footer>
+    <button z-button zType="outline" type="button" (click)="visible.set(false)">Cancelar</button>
+    <button
+      z-button
+      type="submit"
+      form="agenda-entry-form"
+      data-testid="entry-save"
+      [disabled]="busy()"
+    >
+      Guardar actividad
+    </button>
+  </z-dialog-footer>
+</z-dialog>
