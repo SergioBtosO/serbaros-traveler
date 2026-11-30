@@ -1,7 +1,7 @@
 import type { PendingTripPayload } from '../domain/pending-trip-payload';
 
 /**
- * Puerto de **lectura** del payload pendiente de cada viaje (B1, opción A). La escritura no va por
+ * Puerto del payload pendiente de cada viaje (B1, opción A). Importar y restaurar no escriben por
  * aquí: el adaptador de `TripDataGateway.apply` separa cada viaje con `splitPendingPayload` y guarda
  * `Trip`, `TripPlan`, este payload y el `MigrationRecord` en la misma transacción; `exportAll` los
  * vuelve a unir con `mergePendingPayload`, de modo que `verifyApplied` cuenta todo y no hay pérdida.
@@ -13,4 +13,9 @@ import type { PendingTripPayload } from '../domain/pending-trip-payload';
 export abstract class PendingTripPayloadStore {
   abstract get(tripId: string): Promise<PendingTripPayload | null>;
   abstract list(): Promise<readonly PendingTripPayload[]>;
+  /**
+   * Guarda el payload de un viaje nuevo: solo lo usa `CopyPendingTripPayload` (`DuplicateTrip`), dentro
+   * de la transacción del duplicado. Nunca reescribe el de un viaje que ya lo tiene.
+   */
+  abstract put(payload: PendingTripPayload): Promise<void>;
 }

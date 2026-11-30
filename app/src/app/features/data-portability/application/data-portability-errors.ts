@@ -18,6 +18,11 @@ export const PORTABILITY_ERRORS = {
     ),
   backupFailed: (cause: unknown) =>
     domainError('BACKUP_NOT_SAVED', `No se pudo guardar el respaldo previo: ${describe(cause)}`),
+  quotaExceeded: () =>
+    domainError(
+      'IMPORT_QUOTA_EXCEEDED',
+      'No queda espacio en el navegador para los datos importados; no se ha cambiado nada',
+    ),
   writeFailed: (cause: unknown) =>
     domainError('IMPORT_NOT_PERSISTED', `No se pudieron guardar los datos: ${describe(cause)}`),
   verificationFailed: (detail: string) =>

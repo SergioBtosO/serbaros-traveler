@@ -1,3 +1,7 @@
+import {
+  FILE_STORAGE_ERROR_CODES,
+  fileStorageErrorMessage,
+} from '@/shared/kernel/application/file-storage-errors';
 import type { DomainError } from '@/shared/kernel/domain/domain-error';
 import type { LocalDate } from '@/shared/kernel/domain/time';
 import type { TransportMode } from '@/shared/kernel/domain/transport-mode';
@@ -115,16 +119,10 @@ const ERRORS: Record<string, string> = {
   AGENDA_NOT_PERSISTED: 'No se pudo guardar en el dispositivo.',
   EXPERIENCE_RATING_INVALID: 'La nota va de 1 a 5 estrellas.',
   PHOTO_NOT_STORED: 'No se pudo guardar la foto en el dispositivo. No se ha borrado nada.',
-  // Fallos de adjuntos (ADR-017). Todos recuperables: lo que ya estaba guardado sigue intacto.
-  FILE_MIME_NOT_ALLOWED: 'La foto tiene que ser una imagen JPEG, PNG o WebP.',
-  FILE_MIME_MISMATCH: 'El archivo no es la imagen que dice ser. Prueba con otra.',
-  FILE_TOO_LARGE: 'La foto pesa más de 15 MB. Elige una más ligera.',
-  FILE_QUOTA_EXCEEDED:
-    'No queda espacio en este navegador para la foto. No se ha borrado nada: exporta un respaldo ' +
-    'o quita fotos grandes y vuelve a intentarlo.',
-  FILE_STORAGE_UNAVAILABLE: 'No se pudo guardar la foto en este navegador. No se ha borrado nada.',
-  IMAGE_DECODE_FAILED: 'No se pudo leer la imagen. Prueba con otra foto.',
-  IMAGE_TOO_MANY_PIXELS: 'La imagen es demasiado grande (más de 50 megapíxeles). Prueba con otra.',
+  // Fallos de adjuntos (ADR-017): el texto es el del kernel, común a portadas, fotos y recibos.
+  ...Object.fromEntries(
+    FILE_STORAGE_ERROR_CODES.map((code) => [code, fileStorageErrorMessage(code, 'photo')]),
+  ),
 };
 
 export const agendaErrorMessage = (error: DomainError): string =>
