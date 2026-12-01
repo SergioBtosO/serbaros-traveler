@@ -1,0 +1,109 @@
+<section aria-labelledby="groups-bal-title" class="flex flex-col gap-4">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <div>
+      <h3 id="groups-bal-title" class="text-base font-semibold">Balance por grupos</h3>
+      <p class="text-muted-foreground text-xs">
+        Suma de pagado, cuota y saldo de los integrantes de cada grupo (solo vista).
+      </p>
+    </div>
+
+    <a
+      [routerLink]="['..', 'planificador', 'grupos']"
+      class="text-primary text-xs font-medium underline-offset-2 hover:underline"
+    >
+      Gestionar en Planificador
+    </a>
+  </div>
+
+  @if (hasLegacy()) {
+    <p
+      class="text-muted-foreground rounded-lg border px-3 py-2 text-xs"
+      data-testid="groups-legacy-note"
+    >
+      Los grupos marcados como «Importado» provienen de la versión anterior en modo lectura.
+    </p>
+  }
+
+  @switch (state()) {
+    @case ('loading') {
+      <p class="text-muted-foreground text-sm">Cargando grupos…</p>
+    }
+    @case ('missing') {
+      <p role="alert" class="text-sm">Este viaje ya no existe en el dispositivo.</p>
+    }
+    @case ('error') {
+      <p role="alert" class="text-sm">No se pudieron cargar los grupos.</p>
+    }
+    @default {
+      @if (groups().length === 0) {
+        <p
+          class="text-muted-foreground rounded-xl border border-dashed p-6 text-center text-sm"
+          data-testid="groups-empty"
+        >
+          No hay grupos creados todavía. Créalos en Planificador → Grupos para ver su balance
+          consolidado.
+        </p>
+      } @else {
+        <div class="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+          @for (g of groups(); track g.id) {
+            @let tot = totalsOf(g);
+            <article
+              class="bg-card flex flex-col gap-3 rounded-xl border p-4 text-xs"
+              data-testid="balance-group-card"
+            >
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <h4 class="truncate text-sm font-semibold">{{ g.name }}</h4>
+                    @for (type of g.types; track type) {
+                      <span class="rounded-full border px-2 py-0.5 text-[10px] font-medium">
+                        {{ type }}
+                      </span>
+                    }
+                    @if (g.source === 'legacy') {
+                      <span
+                        class="text-muted-foreground rounded-full border px-2 py-0.5 text-[10px]"
+                      >
+                        Importado
+                      </span>
+                    }
+                  </div>
+
+                  <div class="mt-2 flex flex-wrap gap-1">
+                    @for (m of g.members; track m.id) {
+                      <span
+                        class="bg-muted inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px]"
+                      >
+                        <span class="size-2 rounded-full" [style.background-color]="m.color"></span>
+                        {{ m.name }}
+                      </span>
+                    }
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex items-center justify-between gap-2 border-t pt-2.5">
+                <span class="text-muted-foreground">
+                  Pagó <strong>{{ format(tot.paid) }}</strong> • Cuota
+                  <strong>{{ format(tot.share) }}</strong>
+                </span>
+                <span
+                  class="shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold"
+                  [class.border-emerald-500/40]="tot.standing === 'owed'"
+                  [class.text-emerald-700]="tot.standing === 'owed'"
+                  [class.dark:text-emerald-300]="tot.standing === 'owed'"
+                  [class.border-rose-500/40]="tot.standing === 'owes'"
+                  [class.text-rose-700]="tot.standing === 'owes'"
+                  [class.dark:text-rose-300]="tot.standing === 'owes'"
+                  data-testid="group-standing-pill"
+                >
+                  {{ standingLabel(tot) }}
+                </span>
+              </div>
+            </article>
+          }
+        </div>
+      }
+    }
+  }
+</section>
