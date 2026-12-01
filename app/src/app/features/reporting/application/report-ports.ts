@@ -25,8 +25,8 @@ export abstract class ReportPlanReader {
 }
 
 /**
- * Finanzas reales del viaje. D-49 las deja fuera del informe: hasta que se fusione finance-saldos y
- * lo confirme el PO, el adaptador provisional responde `null` y la sección no se pinta.
+ * Finanzas reales del viaje (ACL sobre la consulta de Balance de finance). `null` si aún no hay
+ * gasto real ni pagos: la sección no se pinta.
  */
 export abstract class ReportFinanceSource {
   abstract read(tripId: TripId): Promise<ReportFinanceSection | null>;

@@ -20,8 +20,8 @@ export interface TripReportModel {
   /** Plan del viaje; `null` si aún no tiene (sin paradas ni países). */
   readonly plan: ReportPlanSection | null;
   /**
-   * Finanzas reales. **D-49** las deja fuera del informe: el adaptador provisional responde `null` y
-   * la sección no se pinta. Se conecta cuando se fusione finance-saldos y lo confirme el PO.
+   * Finanzas reales (gasto real, pendiente de liquidar y pagos, en EUR con las tasas del viaje,
+   * D-48), o `null` si aún no hay. Amplía el contenido legacy (D-49 no las incluía).
    */
   readonly finance: ReportFinanceSection | null;
   /** Portada (RN-07) o `null`. Se incrusta como `data:image` generado internamente (ADR-016). */
@@ -111,7 +111,7 @@ export interface ReportRoute {
   readonly totalPerPerson: Money;
 }
 
-/** Finanzas reales del viaje (fuera del informe por D-49 mientras el PO no diga otra cosa). */
+/** Finanzas reales del viaje, de la consulta de Balance (TV1-035). Importes en EUR. */
 export interface ReportFinanceSection {
   readonly actualSpent: Money;
   readonly pendingToSettle: Money;

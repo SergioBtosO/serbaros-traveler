@@ -139,7 +139,7 @@
 
 | Código | Comportamiento del legacy | Tratamiento en Traveler V1 | Sprint | Estado |
 |---|---|---|---|---|
-| `INF-1` | Informe Word: HTML con BOM como `serbaros-tracker-informe-<fecha>.doc` (L12175-12183) | **Paridad** (`D-49`: sin DOCX real), con `SafeHtmlReportRenderer` (`ADR-016`) | S06 (`TV1-037`) | Hecho (`TV1-037`: `SafeHtmlReportRenderer` + `ExportTripReport` + fecha local) |
+| `INF-1` | Informe Word: HTML con BOM como `serbaros-tracker-informe-<fecha>.doc` (L12175-12183) | **Paridad** (`D-49`: sin DOCX real), con `SafeHtmlReportRenderer` (`ADR-016`) | S06 (`TV1-037`) | Hecho (`TV1-037`: `SafeHtmlReportRenderer` + `ExportTripReport` + fecha local; nombre `serbaros-traveler-informe-<fecha>.doc`, el prefijo del producto actual. Sección de finanzas reales (gasto, pendiente y pagos) vía `FinanceReportFinanceSource`, fuera del contenido legacy) |
 | `INF-2` | Informe PDF: `window.open` + `document.write` + `print()` (L12152-12171) | **Corregido** (`D-49`, `ADR-016`): impresión del navegador de `imprimir/viajes/:tripId` | S06 (`TV1-037`) | Hecho (`TV1-037`: `TripReportPrintPage` con `@media print` A4 y `e2e/report.spec.ts`) |
 | `INF-3` | Informe HTML: `serbaros-tracker-informe-<fecha>.html` (L12184-12193) | **Paridad**, con renderizado seguro | S06 (`TV1-037`) | Hecho (`TV1-037`: `SafeHtmlReportRenderer` + `BrowserReportFileSaver`) |
 | `INF-4` | PNG del mapa: SVG → canvas ×2 con marca de texto (L11878-11947) | **Paridad**, `MapImageRenderer` en `reporting/infrastructure/map-image` (iconos como `<path>`) | S06 (`TV1-037`) | Hecho (`TV1-037`: `D3MapImageRenderer` diferido con `buildMapSvg` 1600×900 y `transport-icons.ts`) |

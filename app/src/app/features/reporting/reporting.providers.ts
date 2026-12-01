@@ -28,7 +28,7 @@ import { ProfileTravelerNameSource } from './infrastructure/profile-traveler-nam
 import { TripsCatalog } from './infrastructure/trips-catalog';
 import { TripsCoverSource } from './infrastructure/trips-cover-source';
 import { TripsMetricsSource } from './infrastructure/trips-metrics-source';
-import { PendingReportFinanceSource } from './infrastructure/acl/pending-report-finance-source';
+import { FinanceReportFinanceSource } from './infrastructure/acl/report-finance-source';
 import { PlanningReportPlanReader } from './infrastructure/acl/report-plan-reader';
 import { TripsReportTripReader } from './infrastructure/acl/report-trip-reader';
 import { BrowserReportFileSaver } from './infrastructure/browser-report-file-saver';
@@ -65,7 +65,7 @@ export function provideReportingFeature(): EnvironmentProviders {
       deps: [TripCatalog],
     },
     // Informes (TV1-037): ACL sobre trips (sin PII, D-07) y planning (ruta de agenda, D-49). Los
-    // renderizadores se cargan en diferido (ADR-023). Finanzas: adaptador provisional (D-49).
+    // renderizadores se cargan en diferido (ADR-023). Finanzas: ACL sobre la consulta real de Balance.
     {
       provide: GetReportPlanQuery,
       useFactory: (plans: GetTripPlanQuery, agenda: GetAgendaRoutePlanQuery) =>
@@ -74,7 +74,7 @@ export function provideReportingFeature(): EnvironmentProviders {
     },
     { provide: ReportTripReader, useClass: TripsReportTripReader },
     { provide: ReportPlanReader, useClass: PlanningReportPlanReader },
-    { provide: ReportFinanceSource, useClass: PendingReportFinanceSource },
+    { provide: ReportFinanceSource, useClass: FinanceReportFinanceSource },
     { provide: MapImageRenderer, useClass: LazyMapImageRenderer },
     { provide: TripReportRenderer, useClass: LazyTripReportRenderer },
     { provide: ReportFileSaver, useClass: BrowserReportFileSaver },
