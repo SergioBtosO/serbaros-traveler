@@ -123,6 +123,33 @@ function setup() {
 }
 
 describe('Casos de uso de finance-saldos (TV1-035)', () => {
+  it('LIM-03 y RN-60: sin 2 integrantes o con alguien ajeno al viaje no se registra el pago', async () => {
+    const s = setup();
+    const payment = {
+      from: LUIS,
+      to: ANA,
+      amount: eur(1_000),
+      type: 'partial' as const,
+      date: '2026-11-30' as LocalDate,
+      method: 'Efectivo',
+      notes: '',
+    };
+    const stranger = '00000000-0000-4000-8000-000000000299' as MemberId;
+    const unknown = await s.registerPayment.execute({
+      tripId: TRIP_1,
+      payment: { ...payment, to: stranger },
+      receipt: null,
+    });
+    expect(unknown.ok ? null : unknown.error.code).toBe('PAYMENT_UNKNOWN_MEMBER');
+
+    const trip = (await s.trips.read(TRIP_1))!;
+    s.trips.trips.set(TRIP_1, { ...trip, members: trip.members.slice(0, 1) });
+    const alone = await s.registerPayment.execute({ tripId: TRIP_1, payment, receipt: null });
+    expect(alone.ok ? null : alone.error.code).toBe('PAYMENT_NEEDS_TWO_MEMBERS');
+    expect((await s.balance.execute(TRIP_1))?.canRegisterPayment).toBe(false);
+    expect(await s.paymentsRepo.listByTrip(TRIP_1)).toHaveLength(0);
+  });
+
   it('registra un pago con recibo, lo refleja en Balance, borra con su archivo y anota en bitácora', async () => {
     const s = setup();
     s.expenses.sets.set(TRIP_1, {
