@@ -24,6 +24,7 @@ import {
   settleDeficit,
   type CommonFund,
   type DeficitSettlement,
+  type LegacyFundOrphans,
 } from '../domain/common-fund';
 import { toCalculationCurrency } from '../domain/exchange';
 import { createContribution, type Contribution, type ContributionId } from '../domain/contribution';
@@ -64,6 +65,10 @@ const note = (text: string): ActivityNote => ({ category: 'balance', text });
 
 // ─────────────────────────────── Workspace ───────────────────────────────
 
+/** D-55: solo hay aviso si algún aporte quedó fuera. */
+const orphansOf = (orphans: LegacyFundOrphans | undefined): LegacyFundOrphans | null =>
+  orphans && orphans.count > 0 ? orphans : null;
+
 /** Fondo de un viaje tal como se lee. */
 export interface FundState {
   readonly fund: CommonFund;
@@ -71,8 +76,8 @@ export interface FundState {
   readonly stored: boolean;
   /** El fondo sale del payload legacy (B1), todavía sin consumir. */
   readonly fromLegacy: boolean;
-  /** Aportes legacy que no se pudieron leer (`importLegacyFund`). */
-  readonly skipped: number;
+  /** D-55: aportes legacy de personas que ya no están en el viaje, o `null` si no hay. */
+  readonly orphans: LegacyFundOrphans | null;
 }
 
 /**
@@ -92,17 +97,29 @@ export class FundWorkspace {
 
   async read(tripId: TripId): Promise<FundState> {
     const fund = await this.funds.get(tripId);
-    if (fund) return { fund, stored: true, fromLegacy: false, skipped: 0 };
+    if (fund) {
+      return {
+        fund,
+        stored: true,
+        fromLegacy: false,
+        orphans: orphansOf(fund.legacyImport?.orphans),
+      };
+    }
     const payload = await this.legacy.read(tripId).catch(() => null);
     if (payload && (payload.fund.contributions.length > 0 || payload.fund.closed)) {
       const imported = importLegacyFund(payload, this.clock.now(), this.clock.today());
-      return { fund: imported.fund, stored: false, fromLegacy: true, skipped: imported.skipped };
+      return {
+        fund: imported.fund,
+        stored: false,
+        fromLegacy: true,
+        orphans: orphansOf(imported.orphans),
+      };
     }
     return {
       fund: newCommonFund(tripId, this.clock.now()),
       stored: false,
       fromLegacy: false,
-      skipped: 0,
+      orphans: null,
     };
   }
 
@@ -398,7 +415,8 @@ export interface FundOverview {
   /** Todos los integrantes en orden de alta (quién adelantó el déficit, D-51). */
   readonly members: readonly FundTripMember[];
   readonly fromLegacy: boolean;
-  readonly skipped: number;
+  /** D-55: aportes legacy no importados (aviso en P27). */
+  readonly legacyOrphans: LegacyFundOrphans | null;
 }
 
 function personOf(trip: FundTripContext, id: MemberId): FundPersonView {
@@ -452,7 +470,7 @@ export class GetFundOverviewQuery {
       contributors: trip.members.filter((m) => m.status !== 'inactive'),
       members: trip.members,
       fromLegacy: state.fromLegacy,
-      skipped: state.skipped,
+      legacyOrphans: state.orphans,
     };
   }
 }
@@ -486,12 +504,16 @@ export class WorkspaceFundMemberReferences extends FundMemberReferences {
 }
 
 /**
- * Parte del fondo de `CopyTripFinance` (DuplicateTrip): copia el fondo con ids de aporte nuevos y los
- * mismos integrantes (`DuplicateTrip` los conserva). Solo copia un fondo ya guardado: si el original aún
+ * Parte del fondo de `CopyTripFinance` (DuplicateTrip): copia el fondo con ids de aporte nuevos. Solo copia un fondo ya guardado: si el original aún
  * no estaba consumido, `DuplicateTrip` ya copia el payload legacy (`fund`, con ids nuevos, #53) y la
  * copia lo leerá y consumirá por su cuenta. Copiarlo aquí también lo duplicaría. Si el original ya lo
  * consumió, la copia conserva su traza `legacyImport` (`localStorage#finance-fund-v1`) y, al estar
  * guardada, no vuelve a leer el payload bruto que `DuplicateTrip` copia siempre.
+ *
+ * TODO(S06, bloqueante, fix de finance-saldos tras el #56): `copyTrip` da ids nuevos a los integrantes
+ * y `DuplicateTrip` llama a esta copia antes, sin mapa de integrantes. Hoy los aportes de la copia
+ * apuntan a los integrantes del original. El fix pasa el mapa por `CopyTripFinance` → `CopyTripFund`
+ * y remapea `memberId`.
  */
 export class WorkspaceCopyTripFund extends CopyTripFund {
   constructor(

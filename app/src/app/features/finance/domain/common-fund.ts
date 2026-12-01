@@ -1,6 +1,7 @@
 import { domainError, type DomainError } from '@/shared/kernel/domain/domain-error';
 import { newMetadata, type EntityMetadata } from '@/shared/kernel/domain/entity-metadata';
 import type { MemberId, TripId } from '@/shared/kernel/domain/ids';
+import type { Money } from '@/shared/kernel/domain/money';
 import { err, ok, type Result } from '@/shared/kernel/domain/result';
 import type { Instant, LocalDate } from '@/shared/kernel/domain/time';
 import { createContribution, type Contribution, type ContributionId } from './contribution';
@@ -16,6 +17,18 @@ export interface FundLegacyImport {
   readonly checksum: string;
   readonly contributions: number;
   readonly at: Instant;
+  /**
+   * **D-55**: aportes legacy de personas que ya no están en el viaje (fuera del `idMap`). No se
+   * importan; se guardan aquí para seguir avisando después de consumir el fondo. Opcional: los
+   * registros anteriores a D-55 no lo llevan.
+   */
+  readonly orphans?: LegacyFundOrphans;
+}
+
+/** D-55: cuántos aportes legacy no se importaron y cuánto sumaban, en EUR. */
+export interface LegacyFundOrphans {
+  readonly count: number;
+  readonly amountEur: Money;
 }
 
 /**

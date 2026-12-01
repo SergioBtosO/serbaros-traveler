@@ -221,7 +221,11 @@ describe('Fondo legacy (B1, localStorage#finance-fund-v1)', () => {
     const s = setup();
     s.legacy.payloads.set(tripId, legacyPayload({ closed: true }));
     const before = await s.workspace.read(tripId);
-    expect(before).toMatchObject({ stored: false, fromLegacy: true, skipped: 1 });
+    expect(before).toMatchObject({
+      stored: false,
+      fromLegacy: true,
+      orphans: { count: 1, amountEur: { amountMinor: 2000, currency: 'EUR' } },
+    });
     expect(before.fund.closed).toBe(true);
     expect(
       before.fund.contributions.map((c) => [c.memberId, c.amountEur.amountMinor, c.status]),
@@ -244,6 +248,34 @@ describe('Fondo legacy (B1, localStorage#finance-fund-v1)', () => {
     // El payload no se toca.
     expect(s.legacy.payloads.get(tripId)!.fund.contributions).toHaveLength(3);
     expect((await s.workspace.read(tripId)).fromLegacy).toBe(false);
+  });
+
+  it('D-55: los aportes de personas fuera del viaje no se importan y el aviso sigue tras consumir', async () => {
+    const s = setup();
+    s.legacy.payloads.set(tripId, legacyPayload());
+    const before = (await s.overview.execute(tripId))!;
+    expect(before.legacyOrphans).toEqual({ count: 1, amountEur: eur(20) });
+    // 100 € de A + 54 US$ de B (50 €); el huérfano de 20 € no suma.
+    expect(before.statement.contributed).toEqual(eur(150));
+    await s.setClosed.execute({ tripId, closed: true });
+    expect(s.funds.store.get(tripId)!.legacyImport?.orphans).toEqual({
+      count: 1,
+      amountEur: eur(20),
+    });
+    const after = (await s.overview.execute(tripId))!;
+    expect(after.fromLegacy).toBe(false);
+    expect(after.legacyOrphans).toEqual({ count: 1, amountEur: eur(20) });
+  });
+
+  it('D-55: sin huérfanos no hay aviso', async () => {
+    const s = setup();
+    s.legacy.payloads.set(tripId, {
+      ...legacyPayload(),
+      idMap: { [A.id]: 'trv_a', [B.id]: 'trv_b', [C.id]: 'trv_borrado' },
+    });
+    expect((await s.overview.execute(tripId))!.legacyOrphans).toBeNull();
+    await give(s, A, 5);
+    expect((await s.overview.execute(tripId))!.legacyOrphans).toBeNull();
   });
 
   it('un fondo legacy vacío y abierto no cuenta como fondo', async () => {
@@ -420,7 +452,13 @@ describe('Contratos con saldos y trips', () => {
     expect(copy.meta).toEqual({ createdAt: at, updatedAt: at, version: 1 });
     expect(copy.contributions).toHaveLength(1);
     expect(copy.contributions[0]!.id).not.toBe(id);
-    expect(copy.contributions[0]!.memberId).toBe(A.id);
+  });
+
+  // Bloqueante del sprint, lo arregla finance-saldos en un PR aparte tras el #56: `DuplicateTrip` da
+  // ids nuevos a los integrantes y la copia del fondo aún no los remapea (ver TODO en
+  // `WorkspaceCopyTripFund`). Al arreglarlo, esperar el id del integrante de la copia.
+  it.skip('CopyTripFund remapea los aportes a los integrantes de la copia', () => {
+    // Pendiente del fix: CopyTripFinance/CopyTripFund recibirán el mapa de integrantes.
   });
 
   it('CopyTripFund con el fondo legacy ya consumido: la copia lleva la traza y no reconsume el payload bruto', async () => {

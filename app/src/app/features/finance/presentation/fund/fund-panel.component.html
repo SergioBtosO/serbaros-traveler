@@ -132,6 +132,24 @@
           </div>
         }
 
+        @if (view.legacyOrphans; as orphans) {
+          <div
+            class="flex items-start gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-xs text-amber-900 dark:text-amber-200"
+            role="status"
+            data-testid="fund-legacy-orphans"
+          >
+            <ng-icon
+              name="lucideAlertTriangle"
+              class="mt-0.5 shrink-0 text-base"
+              aria-hidden="true"
+            />
+            <p>
+              {{ orphans.count }} {{ orphans.count === 1 ? 'aporte' : 'aportes' }} de personas que
+              ya no están en el viaje no se han importado ({{ format(orphans.amountEur) }}).
+            </p>
+          </div>
+        }
+
         @if (view.refundVisible) {
           <div
             class="flex flex-col gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-4 text-xs"

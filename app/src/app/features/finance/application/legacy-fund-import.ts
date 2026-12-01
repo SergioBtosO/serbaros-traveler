@@ -1,11 +1,11 @@
 import { parseCurrency } from '@/shared/kernel/domain/currency';
 import { newMetadata } from '@/shared/kernel/domain/entity-metadata';
-import { LEGACY_2026_11 } from '@/shared/kernel/domain/exchange-rates';
+import { convertMoney, LEGACY_2026_11 } from '@/shared/kernel/domain/exchange-rates';
 import { isUuid } from '@/shared/kernel/domain/id';
 import type { MemberId, TripId } from '@/shared/kernel/domain/ids';
 import { moneyFromDecimal } from '@/shared/kernel/domain/money';
 import { parseLocalDate, type Instant, type LocalDate } from '@/shared/kernel/domain/time';
-import type { CommonFund } from '../domain/common-fund';
+import type { CommonFund, LegacyFundOrphans } from '../domain/common-fund';
 import {
   CONTRIBUTION_METHOD_MAX,
   CONTRIBUTION_NOTES_MAX,
@@ -48,8 +48,8 @@ export function legacyContributionId(tripId: TripId, legacyId: string): Contribu
 
 export interface LegacyFundImport {
   readonly fund: CommonFund;
-  /** Aportes que no se pudieron leer: integrante que ya no está en el `idMap` o importe ≤ 0. */
-  readonly skipped: number;
+  /** D-55: aportes de personas que ya no están en el viaje (también en `fund.legacyImport.orphans`). */
+  readonly orphans: LegacyFundOrphans;
 }
 
 /**
@@ -57,9 +57,10 @@ export interface LegacyFundImport {
  * legacy no tienen estado: son `paid` (D-51). Moneda desconocida → EUR, como el legacy (L10214). Importes half-even a céntimos (ADR-018) y convertidos con `legacy-2026-11`, la tabla
  * con que se entiende todo lo registrado antes de S06 (D-48). Fecha ilegible → `fallbackDate`.
  *
- * Un aporte de un integrante que ya no está en el `idMap` (el legacy lo pinta como «Integrante») se
- * deja fuera y se cuenta en `skipped`: no hay a quién imputarlo. El payload no se toca (sigue en
- * `legacyPayloads`), así que no se pierde.
+ * **D-55**: un aporte de una persona que ya no está en el `idMap` (el legacy lo pinta como
+ * «Integrante» y lo suma) no se importa: no hay a quién imputarlo. Se cuentan su número y su importe
+ * en EUR (`orphans`, también en la traza) para que P27 avise. Un importe ilegible o ≤ 0 (el legacy no
+ * lo permitía) se ignora. El payload no se toca (sigue en `legacyPayloads`), así que no se pierde.
  */
 export function importLegacyFund(
   payload: LegacyFinancePayload,
@@ -70,7 +71,8 @@ export function importLegacyFund(
   const legacyToNew = new Map(Object.entries(payload.idMap).map(([id, legacy]) => [legacy, id]));
   const seen = new Set<string>();
   const contributions: Contribution[] = [];
-  let skipped = 0;
+  let orphanCount = 0;
+  let orphanMinor = 0;
   payload.fund.contributions.forEach((raw, index) => {
     let key = raw.id || `fc_${index}`;
     while (seen.has(key)) key = `${key}#${index}`;
@@ -78,8 +80,10 @@ export function importLegacyFund(
     const memberId = legacyToNew.get(raw.memberId);
     const currency = parseCurrency(raw.currency ?? '') ?? 'EUR';
     const amount = moneyFromDecimal(Number(raw.amount) || 0, currency);
-    if (!memberId || !isUuid(memberId) || !amount.ok) {
-      skipped++;
+    if (!amount.ok || amount.value.amountMinor <= 0) return;
+    if (!memberId || !isUuid(memberId)) {
+      orphanCount++;
+      orphanMinor += convertMoney(amount.value, 'EUR', LEGACY_2026_11).amountMinor;
       return;
     }
     const made = createContribution(
@@ -97,9 +101,12 @@ export function importLegacyFund(
       LEGACY_2026_11,
     );
     if (made.ok) contributions.push(made.value);
-    else skipped++;
   });
   const checksum = checksumOf(JSON.stringify(payload.fund));
+  const orphans: LegacyFundOrphans = {
+    count: orphanCount,
+    amountEur: { amountMinor: orphanMinor, currency: 'EUR' },
+  };
   return {
     fund: {
       tripId,
@@ -110,9 +117,10 @@ export function importLegacyFund(
         checksum,
         contributions: contributions.length,
         at,
+        orphans,
       },
       meta: newMetadata(at),
     },
-    skipped,
+    orphans,
   };
 }
