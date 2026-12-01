@@ -82,11 +82,19 @@ function setup() {
   const hasMemberRefs = new WorkspaceHasMemberFinanceReferencesQuery(workspace, {
     hasContributions: async (_t, m) => fundContributions.includes(m),
   });
-  const copyFinance = new WorkspaceCopyTripFinance(paymentsRepo, ratesRepo, files, ids, {
-    execute: async (from, to) => {
-      fundCopied.push([from, to]);
+  const copyFinance = new WorkspaceCopyTripFinance(
+    paymentsRepo,
+    ratesRepo,
+    migrations,
+    files,
+    ids,
+    clock,
+    {
+      execute: async (from, to) => {
+        fundCopied.push([from, to]);
+      },
     },
-  });
+  );
   const summaries = new WorkspaceGetFinanceSummariesQuery(balance);
 
   return {
@@ -322,5 +330,22 @@ describe('Casos de uso de finance-saldos (TV1-035)', () => {
     await s.copyFinance.execute(TRIP_1, TRIP_2, '2026-11-30T11:00:00.000Z' as never);
     expect(await s.paymentsRepo.listByTrip(TRIP_2)).toHaveLength(1);
     expect(s.fundCopied).toEqual([[TRIP_1, TRIP_2]]);
+
+    // DuplicateTrip copia además el payload legacy en bruto, con ids renovados. Como el origen ya lo
+    // había consumido (y su resultado se acaba de copiar), la copia no debe volver a consumirlo.
+    const original = (await s.legacy.read(TRIP_1))!;
+    s.legacy.payloads.set(TRIP_2, {
+      ...original,
+      tripId: TRIP_2,
+      payments: original.payments.map((p) => ({ ...p, id: 'pay_copia' })),
+    });
+    expect(await s.migrations.find(TRIP_2)).not.toBeNull();
+    expect(await s.workspace.list(TRIP_2)).toHaveLength(1);
+  });
+
+  it('al duplicar un viaje con pagos legacy sin consumir, la copia los consumirá por su cuenta', async () => {
+    const s = setup();
+    await s.copyFinance.execute(TRIP_1, TRIP_2, '2026-11-30T11:00:00.000Z' as never);
+    expect(await s.migrations.find(TRIP_2)).toBeNull();
   });
 });
