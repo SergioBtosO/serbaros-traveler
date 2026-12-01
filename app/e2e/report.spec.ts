@@ -168,3 +168,41 @@ test('TV1-037: exportar Word, HTML, PNG y abrir PDF usando la ruta de agenda (D-
 
   expect(errors).toEqual([]);
 });
+
+test('P04: Dashboard · Finanzas con estimación del grupo, gasto real y moneda (D-50)', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(`console: ${msg.text()}`);
+  });
+
+  await startAs(page, 'Viajera Finanzas');
+  await page.goto('/finanzas');
+  await expect(page.getByText('Aún no hay presupuestos')).toBeVisible();
+
+  await newTrip(page, 'Finanzas 2027');
+  await page.getByLabel('Buscar ciudad').fill('madr');
+  await page
+    .getByTestId('city-results')
+    .getByRole('button', { name: /Madrid/ })
+    .first()
+    .click();
+  await expect(page.getByTestId('planner-status')).toContainText('Madrid añadida');
+
+  await page.goto('/finanzas');
+  const row = page.getByTestId('finances-table').getByRole('row', { name: /Finanzas 2027/ });
+  await expect(row).toBeVisible();
+  // Forma compacta de D-50: «… €» sin decimales; sin gasto real todavía.
+  await expect(row).toContainText(/\d+\u00a0€/);
+  await expect(page.getByTestId('finances-kpis')).toContainText('Gasto real');
+
+  await page.getByTestId('finances-currency').selectOption('USD');
+  await expect(row).toContainText('US$');
+
+  await row.getByRole('link', { name: 'Presupuesto de Finanzas 2027' }).click();
+  await expect(page).toHaveURL(/\/viajes\/[0-9a-f-]{36}\/planificador\/presupuesto$/);
+
+  expect(errors).toEqual([]);
+});

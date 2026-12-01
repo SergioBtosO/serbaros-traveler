@@ -1,0 +1,106 @@
+<div class="mx-auto flex max-w-6xl flex-col gap-6 p-4 md:p-6">
+  <section
+    class="flex flex-col gap-3 md:flex-row md:items-end md:justify-between"
+    aria-labelledby="finances-title"
+  >
+    <div>
+      <h2 id="finances-title" class="font-display text-2xl font-bold">Finanzas globales</h2>
+      <p class="text-muted-foreground text-sm">
+        Estimación por persona y del grupo de cada viaje, y el gasto real registrado en Balance.
+      </p>
+    </div>
+    <label class="flex items-center gap-2 text-sm">
+      Moneda
+      <select
+        class="bg-background h-9 rounded-md border px-2 text-sm"
+        [value]="currency()"
+        (change)="selectCurrency($any($event.target).value)"
+        data-testid="finances-currency"
+      >
+        @for (c of currencies; track c) {
+          <option [value]="c">{{ c }}</option>
+        }
+      </select>
+    </label>
+  </section>
+
+  <tr-load-state [state]="store.state()" (retry)="store.load()">
+    @let s = summary();
+    @if (s.rows.length === 0) {
+      <z-empty
+        zTitle="Aún no hay presupuestos"
+        zDescription="Cuando crees un viaje, aquí verás hospedaje, comida, transporte y el total grupal."
+      />
+    } @else {
+      <section aria-label="Totales de tus viajes">
+        <dl class="grid gap-3 sm:grid-cols-3" data-testid="finances-kpis">
+          <div class="bg-card rounded-xl border p-4">
+            <dt class="text-muted-foreground text-sm">Total grupal estimado</dt>
+            <dd class="font-display text-2xl font-bold">{{ money(s.groupTotalEurCents) }}</dd>
+            <dd class="text-muted-foreground text-xs">
+              Por persona: {{ money(s.perPersonEurCents) }}
+            </dd>
+          </div>
+          <div class="bg-card rounded-xl border p-4">
+            <dt class="text-muted-foreground text-sm">Gasto real</dt>
+            <dd class="font-display text-2xl font-bold">{{ money(s.actualSpentEurCents) }}</dd>
+            <dd class="text-muted-foreground text-xs">Registrado en Balance</dd>
+          </div>
+          <div class="bg-card rounded-xl border p-4">
+            <dt class="text-muted-foreground text-sm">Viajes</dt>
+            <dd class="font-display text-2xl font-bold">{{ s.rows.length }}</dd>
+            <dd class="text-muted-foreground text-xs">Tarifas estimadas y tasas de referencia</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="bg-card overflow-x-auto rounded-xl border" aria-label="Finanzas por viaje">
+        <table class="w-full text-sm" data-testid="finances-table">
+          <thead class="text-muted-foreground border-b text-left text-xs uppercase">
+            <tr>
+              <th scope="col" class="px-4 py-2">Viaje</th>
+              <th scope="col" class="px-3 py-2 text-center">Personas</th>
+              <th scope="col" class="px-3 py-2 text-right">Por persona</th>
+              <th scope="col" class="px-3 py-2 text-right">Total grupo</th>
+              <th scope="col" class="px-3 py-2 text-right">Gasto real</th>
+              <th scope="col" class="px-4 py-2 text-right">
+                <span class="sr-only">Acciones</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody class="divide-y">
+            @for (row of s.rows; track row.id) {
+              <tr>
+                <th scope="row" class="px-4 py-2.5 text-left font-semibold">{{ row.title }}</th>
+                <td class="px-3 py-2.5 text-center">{{ row.effectivePeople }} pers.</td>
+                <td class="px-3 py-2.5 text-right whitespace-nowrap">
+                  {{ money(row.perPersonEurCents) }}
+                </td>
+                <td class="px-3 py-2.5 text-right font-semibold whitespace-nowrap">
+                  {{ money(row.groupTotalEurCents) }}
+                </td>
+                <td class="px-3 py-2.5 text-right whitespace-nowrap">
+                  {{ money(row.actualSpentEurCents) }}
+                </td>
+                <td class="px-4 py-2.5 text-right whitespace-nowrap">
+                  <a
+                    class="hover:bg-muted rounded-md border px-2.5 py-1 text-xs font-semibold"
+                    [routerLink]="['/viajes', row.id, 'planificador', 'presupuesto']"
+                    [attr.aria-label]="'Presupuesto de ' + row.title"
+                    >Presupuesto</a
+                  >
+                  <a
+                    class="hover:bg-muted ms-1 rounded-md border px-2.5 py-1 text-xs font-semibold"
+                    [routerLink]="['/viajes', row.id, 'balance']"
+                    [attr.aria-label]="'Balance de ' + row.title"
+                    >Balance</a
+                  >
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </section>
+    }
+  </tr-load-state>
+</div>

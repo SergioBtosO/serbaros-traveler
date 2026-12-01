@@ -23,15 +23,10 @@ export const DASHBOARD_ROUTES: Routes = [
       },
       {
         path: 'finanzas',
+        pathMatch: 'full',
         title: 'Finanzas · Traveler',
-        data: {
-          heading: 'Finanzas',
-          emptyTitle: 'Aún no hay presupuestos',
-          emptyText:
-            'Cuando crees un viaje, aquí verás hospedaje, comida, transporte y el total grupal.',
-        },
-        loadComponent: () =>
-          import('./presentation/pending-module.page').then((m) => m.PendingModulePage),
+        data: { heading: 'Finanzas' },
+        loadComponent: () => import('./presentation/finances.page').then((m) => m.FinancesPage),
       },
       {
         path: 'estadisticas',

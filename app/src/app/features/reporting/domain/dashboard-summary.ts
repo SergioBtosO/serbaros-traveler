@@ -111,3 +111,44 @@ function fold(text: string): string {
     .replace(/\p{Diacritic}/gu, '')
     .toLocaleLowerCase('es');
 }
+
+/** Fila de Dashboard · Finanzas (P04): un viaje con su estimación y su gasto real, en céntimos de euro. */
+export interface TripFinanceRow {
+  readonly id: string;
+  readonly title: string;
+  readonly effectivePeople: number;
+  readonly perPersonEurCents: number;
+  readonly groupTotalEurCents: number;
+  readonly actualSpentEurCents: number;
+}
+
+/** Dashboard · Finanzas (P04, legacy «Finanzas globales», L9369-9403). */
+export interface FinancesSummary {
+  /** Suma de las estimaciones por persona de todos los viajes (legacy «Por persona»). */
+  readonly perPersonEurCents: number;
+  /** Suma de los totales de grupo estimados (D-01: personas efectivas). */
+  readonly groupTotalEurCents: number;
+  /** Gasto real registrado en Balance (D-03/D-14, tasas del viaje D-48). Nuevo en V1. */
+  readonly actualSpentEurCents: number;
+  readonly rows: readonly TripFinanceRow[];
+}
+
+/** Suma estimaciones y gasto real de todos los viajes, en el orden recibido. */
+export function summarizeFinances(trips: readonly TripMetrics[]): FinancesSummary {
+  const rows = trips.map((t) => ({
+    id: t.id,
+    title: t.title,
+    effectivePeople: t.effectivePeople,
+    perPersonEurCents: t.perPersonEurCents,
+    groupTotalEurCents: t.groupTotalEurCents,
+    actualSpentEurCents: t.actualSpentEurCents,
+  }));
+  const sum = (pick: (row: TripFinanceRow) => number) =>
+    rows.reduce((total, row) => total + pick(row), 0);
+  return {
+    perPersonEurCents: sum((r) => r.perPersonEurCents),
+    groupTotalEurCents: sum((r) => r.groupTotalEurCents),
+    actualSpentEurCents: sum((r) => r.actualSpentEurCents),
+    rows,
+  };
+}
