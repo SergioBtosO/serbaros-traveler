@@ -444,21 +444,34 @@ describe('Contratos con saldos y trips', () => {
     const s = setup();
     const to = fundUuid(2) as TripId;
     const at = '2026-12-01T10:00:00.000Z' as Instant;
-    await s.copy.execute(tripId, to, at);
+    await s.copy.execute(tripId, to, new Map(), at);
     expect(s.funds.store.has(to)).toBe(false);
     const id = await give(s, A, 10);
-    await s.copy.execute(tripId, to, at);
+    await s.copy.execute(tripId, to, new Map(), at);
     const copy = s.funds.store.get(to)!;
     expect(copy.meta).toEqual({ createdAt: at, updatedAt: at, version: 1 });
     expect(copy.contributions).toHaveLength(1);
     expect(copy.contributions[0]!.id).not.toBe(id);
   });
 
-  // Bloqueante del sprint, lo arregla finance-saldos en un PR aparte tras el #56: `DuplicateTrip` da
-  // ids nuevos a los integrantes y la copia del fondo aún no los remapea (ver TODO en
-  // `WorkspaceCopyTripFund`). Al arreglarlo, esperar el id del integrante de la copia.
-  it.skip('CopyTripFund remapea los aportes a los integrantes de la copia', () => {
-    // Pendiente del fix: CopyTripFinance/CopyTripFund recibirán el mapa de integrantes.
+  it('CopyTripFund remapea los aportes a los integrantes de la copia', async () => {
+    const s = setup();
+    const to = fundUuid(2) as TripId;
+    const newA = fundMember(201, 'Ana (Copia)').id;
+    const newB = fundMember(202, 'Bea (Copia)').id;
+    await give(s, A, 100);
+    await give(s, B, 50);
+    await s.copy.execute(
+      tripId,
+      to,
+      new Map([
+        [A.id, newA],
+        [B.id, newB],
+      ]),
+      '2026-12-01T10:00:00.000Z' as Instant,
+    );
+    const copied = s.funds.store.get(to)!;
+    expect(copied.contributions.map((c) => c.memberId)).toEqual([newA, newB]);
   });
 
   it('CopyTripFund con el fondo legacy ya consumido: la copia lleva la traza y no reconsume el payload bruto', async () => {
@@ -469,7 +482,7 @@ describe('Contratos con saldos y trips', () => {
     const to = fundUuid(2) as TripId;
     // DuplicateTrip (#53) copia siempre el payload bruto del fondo a la copia.
     s.legacy.payloads.set(to, { ...legacyPayload(), tripId: to });
-    await s.copy.execute(tripId, to, '2026-12-01T10:00:00.000Z' as Instant);
+    await s.copy.execute(tripId, to, new Map(), '2026-12-01T10:00:00.000Z' as Instant);
     expect(s.funds.store.get(to)!.legacyImport).toMatchObject({
       sourceKey: 'localStorage#finance-fund-v1',
     });
@@ -489,8 +502,8 @@ describe('Contratos con saldos y trips', () => {
     const second = fundUuid(3) as TripId;
     s.legacy.payloads.set(first, { ...legacyPayload(), tripId: first });
     s.legacy.payloads.set(second, { ...legacyPayload(), tripId: second });
-    await s.copy.execute(tripId, first, '2026-12-01T10:00:00.000Z' as Instant);
-    await s.copy.execute(first, second, '2026-12-01T11:00:00.000Z' as Instant);
+    await s.copy.execute(tripId, first, new Map(), '2026-12-01T10:00:00.000Z' as Instant);
+    await s.copy.execute(first, second, new Map(), '2026-12-01T11:00:00.000Z' as Instant);
     const copy = await s.workspace.read(second);
     expect(copy).toMatchObject({ stored: true, fromLegacy: false });
     expect(copy.fund.contributions).toHaveLength(2);
@@ -501,7 +514,7 @@ describe('Contratos con saldos y trips', () => {
     const s = setup();
     s.legacy.payloads.set(tripId, legacyPayload());
     const to = fundUuid(2) as TripId;
-    await s.copy.execute(tripId, to, '2026-12-01T10:00:00.000Z' as Instant);
+    await s.copy.execute(tripId, to, new Map(), '2026-12-01T10:00:00.000Z' as Instant);
     expect(s.funds.store.has(to)).toBe(false);
     // La copia consume una sola vez el payload bruto que le dejó DuplicateTrip.
     s.legacy.payloads.set(to, { ...legacyPayload(), tripId: to });

@@ -3,7 +3,7 @@ import { CopyTripAgenda, RemoveTripAgenda } from '@/features/agenda/public-api';
 import { CopyTripBookings, RemoveTripBookings } from '@/features/bookings/public-api';
 import { CopyTripFinance } from '@/features/finance/public-api';
 import { CopyTripPlan, RemoveTripPlan } from '@/features/planning/public-api';
-import type { StopId, TripId } from '@/shared/kernel/domain/ids';
+import type { MemberId, StopId, TripId } from '@/shared/kernel/domain/ids';
 import type { Instant } from '@/shared/kernel/domain/time';
 import { TripDependents } from '../../application/trip-dependents';
 
@@ -23,11 +23,16 @@ export class FeatureTripDependents extends TripDependents {
   private readonly removeAgenda = inject(RemoveTripAgenda);
   private readonly copyFinance = inject(CopyTripFinance);
 
-  async copy(from: TripId, to: TripId, at: Instant): Promise<ReadonlyMap<StopId, StopId>> {
+  async copy(
+    from: TripId,
+    to: TripId,
+    at: Instant,
+    memberIds: ReadonlyMap<MemberId, MemberId>,
+  ): Promise<ReadonlyMap<StopId, StopId>> {
     const stops = await this.copyPlan.execute(from, to, at);
-    const bookingItems = await this.copyBookings.execute(from, to, stops, at);
+    const bookingItems = await this.copyBookings.execute(from, to, stops, memberIds, at);
     await this.copyAgenda.execute(from, to, { stops, bookingItems }, at);
-    await this.copyFinance.execute(from, to, at);
+    await this.copyFinance.execute(from, to, memberIds, at);
     return stops;
   }
 

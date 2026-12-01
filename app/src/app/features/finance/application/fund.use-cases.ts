@@ -504,16 +504,13 @@ export class WorkspaceFundMemberReferences extends FundMemberReferences {
 }
 
 /**
- * Parte del fondo de `CopyTripFinance` (DuplicateTrip): copia el fondo con ids de aporte nuevos. Solo copia un fondo ya guardado: si el original aún
- * no estaba consumido, `DuplicateTrip` ya copia el payload legacy (`fund`, con ids nuevos, #53) y la
- * copia lo leerá y consumirá por su cuenta. Copiarlo aquí también lo duplicaría. Si el original ya lo
- * consumió, la copia conserva su traza `legacyImport` (`localStorage#finance-fund-v1`) y, al estar
- * guardada, no vuelve a leer el payload bruto que `DuplicateTrip` copia siempre.
- *
- * TODO(S06, bloqueante, fix de finance-saldos tras el #56): `copyTrip` da ids nuevos a los integrantes
- * y `DuplicateTrip` llama a esta copia antes, sin mapa de integrantes. Hoy los aportes de la copia
- * apuntan a los integrantes del original. El fix pasa el mapa por `CopyTripFinance` → `CopyTripFund`
- * y remapea `memberId`.
+ * Parte del fondo de `CopyTripFinance` (DuplicateTrip): copia el fondo con ids de aporte nuevos y
+ * `memberId` remapeado a los integrantes de la copia (`memberIds`). Solo copia un fondo ya guardado:
+ * si el original aún no estaba consumido, `DuplicateTrip` ya copia el payload legacy (`fund`, con
+ * ids nuevos, #53) y la copia lo leerá y consumirá por su cuenta. Copiarlo aquí también lo
+ * duplicaría. Si el original ya lo consumió, la copia conserva su traza `legacyImport`
+ * (`localStorage#finance-fund-v1`) y, al estar guardada, no vuelve a leer el payload bruto que
+ * `DuplicateTrip` copia siempre.
  */
 export class WorkspaceCopyTripFund extends CopyTripFund {
   constructor(
@@ -523,7 +520,12 @@ export class WorkspaceCopyTripFund extends CopyTripFund {
     super();
   }
 
-  async execute(from: TripId, to: TripId, at: Instant): Promise<void> {
+  async execute(
+    from: TripId,
+    to: TripId,
+    memberIds: ReadonlyMap<MemberId, MemberId>,
+    at: Instant,
+  ): Promise<void> {
     const fund = await this.funds.get(from);
     if (!fund) return;
     await this.funds.save({
@@ -532,6 +534,7 @@ export class WorkspaceCopyTripFund extends CopyTripFund {
       contributions: fund.contributions.map((c) => ({
         ...c,
         id: this.ids.next() as ContributionId,
+        memberId: memberIds.get(c.memberId) ?? c.memberId,
       })),
       meta: newMetadata(at),
     });

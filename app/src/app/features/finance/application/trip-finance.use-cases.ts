@@ -45,8 +45,9 @@ export class WorkspaceHasMemberFinanceReferencesQuery extends HasMemberFinanceRe
 
 /**
  * CopyTripFinance real (DuplicateTrip): copia tasas propias, los pagos ya guardados con sus recibos
- * en `FileStorage`, la marca de pagos legacy consumidos y el fondo común (`CopyTripFund`), dentro de
- * la transacción de `DuplicateTrip`. Lo legacy sin consumir no se copia aquí: va en el payload. Los ids de integrante los conserva `DuplicateTrip`.
+ * en `FileStorage` y el mapa de integrantes `memberIds` (`from`/`to`), la marca de pagos legacy
+ * consumidos y el fondo común (`CopyTripFund`), dentro de la transacción de `DuplicateTrip`. Lo
+ * legacy sin consumir no se copia aquí: va en el payload que copia `DuplicateTrip` (B1).
  */
 export class WorkspaceCopyTripFinance extends CopyTripFinance {
   constructor(
@@ -61,7 +62,12 @@ export class WorkspaceCopyTripFinance extends CopyTripFinance {
     super();
   }
 
-  async execute(from: TripId, to: TripId, at: Instant): Promise<void> {
+  async execute(
+    from: TripId,
+    to: TripId,
+    memberIds: ReadonlyMap<MemberId, MemberId>,
+    at: Instant,
+  ): Promise<void> {
     const [sourcePayments, sourceRates] = await Promise.all([
       this.payments.listByTrip(from),
       this.rates.get(from),
@@ -95,6 +101,8 @@ export class WorkspaceCopyTripFinance extends CopyTripFinance {
         ...source,
         id: this.ids.next() as PaymentId,
         tripId: to,
+        from: memberIds.get(source.from) ?? source.from,
+        to: memberIds.get(source.to) ?? source.to,
         receipt,
         receiptName,
         legacyId: undefined,
@@ -118,7 +126,7 @@ export class WorkspaceCopyTripFinance extends CopyTripFinance {
       });
     }
 
-    await this.copyFund.execute(from, to, at);
+    await this.copyFund.execute(from, to, memberIds, at);
   }
 }
 

@@ -55,7 +55,12 @@ describe('DuplicateTrip', () => {
     expect(await trips.get(copy.id)).toEqual(copy);
     expect(await trips.get(original.id)).toEqual(original);
     expect(dependents.copies).toEqual([
-      { from: original.id, to: copy.id, at: '2026-11-26T09:00:00.000Z' },
+      {
+        from: original.id,
+        to: copy.id,
+        at: '2026-11-26T09:00:00.000Z',
+        memberIds: new Map(original.members.map((m, i) => [m.id, copy.members[i]!.id])),
+      },
     ]);
     expect(tx.runs).toBe(1);
   });

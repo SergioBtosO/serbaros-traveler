@@ -78,7 +78,7 @@ function setup() {
   const setRates = new SetTripExchangeRates(trips, ratesRepo, clock, activity);
   const resetRates = new ResetTripExchangeRates(ratesRepo, activity);
   let fundContributions: readonly MemberId[] = [];
-  const fundCopied: [TripId, TripId][] = [];
+  const fundCopied: [TripId, TripId, ReadonlyMap<MemberId, MemberId>][] = [];
   const hasMemberRefs = new WorkspaceHasMemberFinanceReferencesQuery(workspace, {
     hasContributions: async (_t, m) => fundContributions.includes(m),
   });
@@ -90,8 +90,8 @@ function setup() {
     ids,
     clock,
     {
-      execute: async (from, to) => {
-        fundCopied.push([from, to]);
+      execute: async (from, to, memberIds) => {
+        fundCopied.push([from, to, memberIds]);
       },
     },
   );
@@ -354,9 +354,17 @@ describe('Casos de uso de finance-saldos (TV1-035)', () => {
       },
       receipt: null,
     });
-    await s.copyFinance.execute(TRIP_1, TRIP_2, '2026-11-30T11:00:00.000Z' as never);
-    expect(await s.paymentsRepo.listByTrip(TRIP_2)).toHaveLength(1);
-    expect(s.fundCopied).toEqual([[TRIP_1, TRIP_2]]);
+    const newAna = '00000000-0000-4000-8000-000000000901' as MemberId;
+    const newLuis = '00000000-0000-4000-8000-000000000902' as MemberId;
+    const memberMap = new Map([
+      [ANA, newAna],
+      [LUIS, newLuis],
+    ]);
+    await s.copyFinance.execute(TRIP_1, TRIP_2, memberMap, '2026-11-30T11:00:00.000Z' as never);
+    const copiedPayments = await s.paymentsRepo.listByTrip(TRIP_2);
+    expect(copiedPayments).toHaveLength(1);
+    expect([copiedPayments[0]!.from, copiedPayments[0]!.to]).toEqual([newLuis, newAna]);
+    expect(s.fundCopied).toEqual([[TRIP_1, TRIP_2, memberMap]]);
 
     // DuplicateTrip copia además el payload legacy en bruto, con ids renovados. Como el origen ya lo
     // había consumido (y su resultado se acaba de copiar), la copia no debe volver a consumirlo.
@@ -372,7 +380,7 @@ describe('Casos de uso de finance-saldos (TV1-035)', () => {
 
   it('al duplicar un viaje con pagos legacy sin consumir, la copia los consumirá por su cuenta', async () => {
     const s = setup();
-    await s.copyFinance.execute(TRIP_1, TRIP_2, '2026-11-30T11:00:00.000Z' as never);
+    await s.copyFinance.execute(TRIP_1, TRIP_2, new Map(), '2026-11-30T11:00:00.000Z' as never);
     expect(await s.migrations.find(TRIP_2)).toBeNull();
   });
 });
