@@ -1,0 +1,521 @@
+import { EnvironmentInjector, createEnvironmentInjector } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
+import { provideAgendaFeature } from '@/features/agenda/agenda.providers';
+import { ConsumeLegacyAgendaPayload } from '@/features/agenda/application/consume-legacy-agenda.use-case';
+import { SetGateCheck } from '@/features/bookings/application/booking.use-cases';
+import { provideBookingsFeature } from '@/features/bookings/bookings.providers';
+import { ApplyImport } from '@/features/data-portability/application/apply-import.use-case';
+import { ExportBackup } from '@/features/data-portability/application/export-backup.use-case';
+import { PreviewImport } from '@/features/data-portability/application/preview-import.use-case';
+import { RestoreBackup } from '@/features/data-portability/application/restore-backup.use-case';
+import {
+  prepareTrips,
+  snapshotCurrentData,
+} from '@/features/data-portability/application/trip-preparation';
+import {
+  NATIVE_VERSION,
+  type ExportOptions,
+} from '@/features/data-portability/domain/backup-format';
+import { MAX_RECEIPT_BYTES } from '@/features/data-portability/domain/import-limits';
+import type { ImportStrategy } from '@/features/data-portability/domain/import-plan';
+import { countTrip, type PortableTrip } from '@/features/data-portability/domain/portable-trip';
+import { DexieMigrationLog } from '@/features/data-portability/infrastructure/dexie/dexie-migration-log';
+import { DexieTripDataGateway } from '@/features/data-portability/infrastructure/dexie/dexie-trip-data-gateway';
+import { JsonLegacyFormatReader } from '@/features/data-portability/infrastructure/legacy-format/json-legacy-format-reader';
+import { providePendingTripPayloads } from '@/features/data-portability/pending-payload.providers';
+import {
+  InMemoryBackupStore,
+  InMemoryLegacyStorageReader,
+  InMemoryProfileGateway,
+  RecordingFileExporter,
+  TestHasher,
+} from '@/features/data-portability/testing/in-memory-portability-doubles';
+import { FIXTURES, NOW } from '@/features/data-portability/testing/legacy-fixtures';
+import { SetTripExchangeRates } from '@/features/finance/application/exchange-rate.use-cases';
+import {
+  PaymentRepository,
+  PaymentsMigrationLog,
+} from '@/features/finance/application/finance-ports';
+import { CommonFundRepository } from '@/features/finance/application/fund-ports';
+import {
+  Contribute,
+  FundWorkspace,
+  SetFundClosed,
+} from '@/features/finance/application/fund.use-cases';
+import { GetTripBalanceQuery } from '@/features/finance/application/get-trip-balance.query';
+import { RegisterPayment } from '@/features/finance/application/payment.use-cases';
+import { PaymentsWorkspace } from '@/features/finance/application/payments-workspace';
+import { provideFinanceFeature } from '@/features/finance/finance.providers';
+import { ExportTripFinance } from '@/features/finance/public-api';
+import { providePlanningFeature } from '@/features/planning/planning.providers';
+import { provideProfileFeature } from '@/features/profile/profile.providers';
+import { provideTripsFeature } from '@/features/trips/trips.providers';
+import { TravelerDb } from '@/shared/infrastructure/db/traveler-db';
+import { useBlobSafeStructuredClone } from '@/shared/infrastructure/files/testing/blob-safe-clone';
+import { blobBytes, syntheticFile } from '@/shared/infrastructure/files/testing/synthetic-files';
+import { provideSharedInfrastructure } from '@/shared/infrastructure/shared-infrastructure.providers';
+import { Clock } from '@/shared/kernel/application/clock';
+import { FileStorage } from '@/shared/kernel/application/file-storage';
+import type { TripId } from '@/shared/kernel/domain/ids';
+import type { LocalDate } from '@/shared/kernel/domain/time';
+import { FixedClock } from '@/shared/kernel/testing/fixed-clock';
+import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-generator';
+
+/**
+ * Integración B2 de S06 (adenda S06 de ADR-005):
+ * el respaldo v6 exporta pagos (con recibo según D-27/D-46), tasas propias (D-48), fondo común
+ * (aportes, cierre y `legacyImport` D-55) y la marca de consumo `localStorage#finance-payments-v1`
+ * sin duplicar ni perder nada; el eraser limpia la marca al borrar el viaje; los snapshots
+ * `pre-restore` conservan las finanzas y los netos de Balance coinciden antes y después.
+ */
+let n = 0;
+function setup() {
+  const clock = new FixedClock(NOW);
+  const db = new TravelerDb(`s06-b2-finance-${++n}`, {
+    indexedDB: new IDBFactory(),
+    IDBKeyRange,
+  });
+  const injector = createEnvironmentInjector(
+    [
+      provideSharedInfrastructure(),
+      { provide: TravelerDb, useValue: db },
+      { provide: Clock, useValue: clock },
+      provideProfileFeature(),
+      provideTripsFeature(),
+      providePlanningFeature(),
+      provideBookingsFeature(),
+      providePendingTripPayloads(),
+      provideAgendaFeature(),
+      provideFinanceFeature(),
+      DexieTripDataGateway,
+      DexieMigrationLog,
+    ],
+    TestBed.inject(EnvironmentInjector),
+  );
+  const gateway = injector.get(DexieTripDataGateway);
+  const reader = new JsonLegacyFormatReader();
+  const hasher = new TestHasher();
+  const profiles = new InMemoryProfileGateway(null);
+  const backups = new InMemoryBackupStore();
+  const ids = new SequentialIdGenerator();
+  const exporter = new RecordingFileExporter();
+  const storage = new InMemoryLegacyStorageReader({});
+  return {
+    db,
+    ids,
+    injector,
+    gateway,
+    reader,
+    backups,
+    exporter,
+    files: injector.get(FileStorage),
+    setGateCheck: injector.get(SetGateCheck),
+    consumeAgenda: injector.get(ConsumeLegacyAgendaPayload),
+    paymentsWorkspace: injector.get(PaymentsWorkspace),
+    paymentsRepo: injector.get(PaymentRepository),
+    paymentsLog: injector.get(PaymentsMigrationLog),
+    fundWorkspace: injector.get(FundWorkspace),
+    fundsRepo: injector.get(CommonFundRepository),
+    registerPayment: injector.get(RegisterPayment),
+    contribute: injector.get(Contribute),
+    setFundClosed: injector.get(SetFundClosed),
+    setRates: injector.get(SetTripExchangeRates),
+    balanceQuery: injector.get(GetTripBalanceQuery),
+    exportFinance: injector.get(ExportTripFinance),
+    exportBackup: new ExportBackup(gateway, profiles, hasher, exporter, clock),
+    preview: new PreviewImport(reader, gateway, clock),
+    apply: new ApplyImport(gateway, profiles, backups, storage, hasher, ids, clock),
+    restore: new RestoreBackup(
+      backups,
+      reader,
+      gateway,
+      profiles,
+      injector.get(DexieMigrationLog),
+      hasher,
+      ids,
+      clock,
+    ),
+    snapshot: (reason: 'pre-import' | 'pre-restore' | 'manual' = 'pre-import') =>
+      snapshotCurrentData({
+        gateway,
+        profiles,
+        backups,
+        hasher,
+        id: ids.next(),
+        now: NOW,
+        reason,
+      }),
+  };
+}
+type Env = ReturnType<typeof setup>;
+
+const ITALIA = FIXTURES.exportUnificado.trips[0]!;
+const ALL: ExportOptions = { includePersonalData: true, includeAttachments: true };
+const DEFAULT: ExportOptions = { includePersonalData: false, includeAttachments: false };
+
+async function seeded(env: Env): Promise<TripId> {
+  const parsed = env.reader.parseFile(
+    JSON.stringify({ ...FIXTURES.exportUnificado, trips: [ITALIA] }),
+    NOW,
+  );
+  if (!parsed.ok) throw new Error(parsed.error.code);
+  const { trips } = await prepareTrips(
+    parsed.value.trips,
+    { kind: 'fresh', ids: env.ids },
+    () => null,
+  );
+  const { trips: conformed } = await env.gateway.conform(trips);
+  await env.gateway.apply({ put: conformed, delete: [] });
+  return conformed[0]!.id as TripId;
+}
+
+async function consumeBookings(env: Env, tripId: TripId) {
+  const r = await env.setGateCheck.execute({ tripId, check: 'membersConfirmed', value: true });
+  if (!r.ok) throw new Error(r.error.code);
+}
+
+async function exported(env: Env, options: ExportOptions): Promise<string> {
+  const r = await env.exportBackup.execute(options);
+  if (!r.ok) throw new Error(r.error.code);
+  return env.exporter.files.at(-1)!.content;
+}
+
+async function importText(env: Env, text: string, strategy: ImportStrategy = { kind: 'copy' }) {
+  const plan = await env.preview.execute({ text, sizeBytes: text.length });
+  if (!plan.ok) throw new Error(plan.error.code);
+  const applied = await env.apply.execute(plan.value, strategy);
+  if (!applied.ok) throw new Error(applied.error.code);
+  return { plan: plan.value, applied: applied.value };
+}
+
+async function deleteAll(env: Env) {
+  const all = await env.gateway.list();
+  await env.gateway.apply({ put: [], delete: all.map((t) => t.id) });
+}
+
+function canonical(trip: PortableTrip): string {
+  const seen = new Map<string, string>();
+  return JSON.stringify(trip).replace(
+    /[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/gi,
+    (u) => {
+      if (!seen.has(u)) seen.set(u, `#${seen.size}`);
+      return seen.get(u)!;
+    },
+  );
+}
+
+const tripsIn = (text: string): PortableTrip[] =>
+  (JSON.parse(text) as { trips: PortableTrip[] }).trips;
+
+const memberNets = async (env: Env, tripId: TripId) => {
+  const bal = (await env.balanceQuery.execute(tripId))!;
+  return bal.members.map((m, i) => ({
+    name: m.name,
+    net: bal.settlement.balances[i]!.net.amountMinor,
+  }));
+};
+
+describe('S06 · B2: respaldo y restauración de finanzas (ADR-005)', () => {
+  useBlobSafeStructuredClone();
+
+  it('round-trip exportar → borrar → importar → exportar sin duplicados ni pérdidas y netos de Balance iguales', async () => {
+    const env = setup();
+    try {
+      const tripId = await seeded(env);
+      await consumeBookings(env, tripId);
+      const agendaConsumed = await env.consumeAgenda.execute(tripId);
+      if (!agendaConsumed.ok) throw new Error(agendaConsumed.error.code);
+      await env.setRates.execute({
+        tripId,
+        usd: '1.15',
+        cop: '4800',
+      });
+
+      const bal0 = (await env.balanceQuery.execute(tripId))!;
+      const [m1, m2] = bal0.members;
+      const receiptBlob = syntheticFile('application/pdf', 200);
+      const reg = await env.registerPayment.execute({
+        tripId,
+        payment: {
+          from: m2!.id,
+          to: m1!.id,
+          amount: { amountMinor: 2500, currency: 'USD' },
+          type: 'partial',
+          date: '2027-05-22' as LocalDate,
+          method: 'Tarjeta',
+          notes: 'Con recibo PDF',
+        },
+        receipt: { file: receiptBlob, name: 'vuelo.pdf' },
+      });
+      if (!reg.ok) throw new Error(reg.error.code);
+
+      const contrib = await env.contribute.execute({
+        tripId,
+        memberId: m2!.id,
+        amount: { amountMinor: 4000, currency: 'EUR' },
+        date: '2027-05-03' as LocalDate,
+        method: 'Bizum',
+        notes: 'Aporte V1',
+      });
+      if (!contrib.ok) throw new Error(contrib.error.code);
+      await env.setFundClosed.execute({ tripId, closed: true });
+
+      const netsBefore = await memberNets(env, tripId);
+      expect(netsBefore.reduce((s, x) => s + x.net, 0)).toBe(0);
+
+      const first = await exported(env, ALL);
+      expect(JSON.parse(first).version).toBe(NATIVE_VERSION);
+      const [a] = tripsIn(first);
+      expect(a!.v1?.finance?.payments).toHaveLength(3);
+      expect(a!.v1?.finance?.exchangeRates).not.toBeNull();
+      expect(a!.v1?.finance?.commonFund).not.toBeNull();
+      expect(a!.v1?.finance?.paymentsMigration).not.toBeNull();
+      // Lo consumido ya no sale en el payload visible.
+      expect(a!.booking.payments).toEqual([]);
+      expect(a!.booking.fund).toEqual({ closed: false, contributions: [] });
+      expect(countTrip(a!).payments).toBe(3);
+      expect(countTrip(a!).contributions).toBe(3);
+
+      // Borrar el viaje limpia tablas y también la marca localStorage#finance-payments-v1.
+      await deleteAll(env);
+      expect(await env.db.payments.count()).toBe(0);
+      expect(await env.db.commonFunds.count()).toBe(0);
+      expect(await env.db.tripExchangeRates.count()).toBe(0);
+      expect(await env.db.migrations.count()).toBe(0);
+
+      // Importar como copia.
+      await importText(env, first);
+      const second = await exported(env, ALL);
+      const [b] = tripsIn(second);
+      expect(countTrip(b!)).toEqual(countTrip(a!));
+
+      const { legacy: la, history: ha, ...ra } = a!;
+      const { legacy: lb, history: hb, ...rb } = b!;
+      expect(hb).toHaveLength(ha.length);
+      expect(canonical(rb as PortableTrip)).toEqual(canonical(ra as PortableTrip));
+      expect(Object.values(lb!.idMap)).toEqual(expect.arrayContaining(Object.values(la!.idMap)));
+
+      const copyId = (await env.gateway.list())[0]!.id as TripId;
+      // Abrir Balance y Workspace no reconsume el payload ni duplica nada.
+      expect(await env.paymentsWorkspace.list(copyId)).toHaveLength(3);
+      expect((await env.fundWorkspace.read(copyId)).stored).toBe(true);
+      expect(await memberNets(env, copyId)).toEqual(netsBefore);
+
+      // El recibo del pago V1 conserva sus bytes en FileStorage con un nuevo FileId.
+      const copiedPdfPayment = (await env.paymentsRepo.listByTrip(copyId)).find(
+        (p) => p.receiptName === 'vuelo.pdf',
+      )!;
+      expect(copiedPdfPayment.receipt).not.toBeNull();
+      expect(copiedPdfPayment.receipt!.fileId).not.toBe(reg.value.receipt!.fileId);
+      expect(await blobBytes((await env.files.get(copiedPdfPayment.receipt!.fileId))!)).toEqual(
+        await blobBytes(receiptBlob),
+      );
+    } finally {
+      await env.db.delete();
+    }
+  });
+
+  it('payload a medio consumir: solo pagos consumidos o solo fondo consumido', async () => {
+    for (const part of ['payments', 'fund'] as const) {
+      const env = setup();
+      try {
+        const tripId = await seeded(env);
+        await consumeBookings(env, tripId);
+        if (part === 'payments') {
+          await env.paymentsWorkspace.ensureConsumed(tripId);
+        } else {
+          await env.setFundClosed.execute({ tripId, closed: true });
+        }
+        const netsBefore = await memberNets(env, tripId);
+
+        const text = await exported(env, ALL);
+        const [trip] = tripsIn(text);
+        if (part === 'payments') {
+          expect(trip!.booking.payments).toEqual([]);
+          expect(trip!.booking.fund.contributions).toHaveLength(2);
+          expect(trip!.v1?.finance?.paymentsMigration).not.toBeNull();
+          expect(trip!.v1?.finance?.commonFund).toBeNull();
+        } else {
+          expect(trip!.booking.payments).toHaveLength(2);
+          expect(trip!.booking.fund).toEqual({ closed: false, contributions: [] });
+          expect(trip!.v1?.finance?.paymentsMigration).toBeNull();
+          expect(trip!.v1?.finance?.commonFund).not.toBeNull();
+        }
+
+        await deleteAll(env);
+        await importText(env, text);
+        const newId = (await env.gateway.list())[0]!.id as TripId;
+        expect(await memberNets(env, newId)).toEqual(netsBefore);
+        // La parte pendiente sigue pendiente y se consume exactamente una vez cuando toque.
+        if (part === 'payments') {
+          await env.setFundClosed.execute({ tripId: newId, closed: true });
+          expect((await env.fundsRepo.get(newId))?.contributions).toHaveLength(2);
+        } else {
+          await env.paymentsWorkspace.ensureConsumed(newId);
+          expect(await env.paymentsRepo.listByTrip(newId)).toHaveLength(2);
+        }
+        expect(await env.db.payments.count()).toBe(2);
+        expect((await env.fundsRepo.get(newId))?.contributions).toHaveLength(2);
+      } finally {
+        await env.db.delete();
+      }
+    }
+  });
+
+  it('reimportar dos veces (reemplazo y copia) no duplica pagos ni aportes y mantiene netos = 0', async () => {
+    const env = setup();
+    try {
+      const tripId = await seeded(env);
+      await consumeBookings(env, tripId);
+      await env.paymentsWorkspace.ensureConsumed(tripId);
+      await env.setFundClosed.execute({ tripId, closed: false });
+      const netsBefore = await memberNets(env, tripId);
+
+      const text = await exported(env, ALL);
+
+      // Reemplazar todo dos veces.
+      await importText(env, text, { kind: 'replace-all', confirmed: true });
+      await importText(env, text, { kind: 'replace-all', confirmed: true });
+      expect(await env.db.payments.count()).toBe(2);
+      const replacedId = (await env.gateway.list())[0]!.id as TripId;
+      expect((await env.fundsRepo.get(replacedId))?.contributions).toHaveLength(2);
+      expect(await memberNets(env, replacedId)).toEqual(netsBefore);
+
+      // Reemplazar coincidentes dos veces.
+      const replaceMatching = async () => {
+        const plan = await env.preview.execute({ text, sizeBytes: text.length });
+        if (!plan.ok) throw new Error(plan.error.code);
+        const sourceIds = plan.value.candidates.map((c) => c.sourceId);
+        const r = await env.apply.execute(plan.value, { kind: 'replace-matching', sourceIds });
+        if (!r.ok) throw new Error(r.error.code);
+        return (await env.gateway.list())[0]!.id as TripId;
+      };
+      const r1 = await replaceMatching();
+      const r2 = await replaceMatching();
+      expect(r2).toBe(r1);
+      expect(await env.db.payments.count()).toBe(2);
+      expect(await memberNets(env, r2)).toEqual(netsBefore);
+
+      // Importar como copia dos veces → 3 viajes en total, todos con netos = 0 e ids propios.
+      await importText(env, text, { kind: 'copy' });
+      await importText(env, text, { kind: 'copy' });
+      const list = await env.gateway.list();
+      expect(list).toHaveLength(3);
+      expect(await env.db.payments.count()).toBe(6);
+      for (const t of list) {
+        expect(await memberNets(env, t.id as TripId)).toEqual(netsBefore);
+      }
+    } finally {
+      await env.db.delete();
+    }
+  });
+
+  it('sin «incluir adjuntos» excluye los recibos; un recibo > 5 MB se omite con aviso sin abortar', async () => {
+    const env = setup();
+    try {
+      const tripId = await seeded(env);
+      await env.paymentsWorkspace.ensureConsumed(tripId);
+      const r = await env.exportBackup.execute(DEFAULT);
+      if (!r.ok) throw new Error(r.error.code);
+      expect(r.value.excluded.attachments).toBeGreaterThan(0);
+      const [stripped] = tripsIn(env.exporter.files.at(-1)!.content);
+      expect(
+        stripped!.v1!.finance!.payments.every((p) => p.receipt === null && !p.receiptData),
+      ).toBe(true);
+
+      // Con recibo > 5 MB en el JSON: se omite el recibo con ATTACHMENT_DROPPED y el pago entra.
+      const full = JSON.parse(await exported(env, ALL)) as { trips: PortableTrip[] };
+      const trip = full.trips[0]!;
+      const huge = `data:application/pdf;base64,JVBERi0${'A'.repeat(Math.ceil(((MAX_RECEIPT_BYTES + 1024) * 4) / 3))}`;
+      const tampered = JSON.stringify({
+        ...full,
+        trips: [
+          {
+            ...trip,
+            v1: {
+              ...trip.v1,
+              finance: {
+                ...trip.v1!.finance!,
+                payments: trip.v1!.finance!.payments.map((p, i) =>
+                  i === 0 ? { ...p, receiptData: huge } : p,
+                ),
+              },
+            },
+          },
+        ],
+      });
+      await deleteAll(env);
+      const { applied } = await importText(env, tampered);
+      expect(applied.warnings.map((w) => w.code)).toContain('ATTACHMENT_DROPPED');
+      const newId = applied.written[0]! as TripId;
+      expect(await env.paymentsRepo.listByTrip(newId)).toHaveLength(2);
+    } finally {
+      await env.db.delete();
+    }
+  });
+
+  it('snapshot pre-restore conserva las finanzas (pagos, recibos, tasas, fondo y marca) y M3 funciona', async () => {
+    const env = setup();
+    try {
+      const tripId = await seeded(env);
+      await consumeBookings(env, tripId);
+      const beforeSnapId = await env.snapshot('manual');
+
+      // Después del snapshot: consumir pagos y fondo, fijar tasas y registrar pago V1 con recibo.
+      await env.setRates.execute({ tripId, usd: '1.25', cop: '4900' });
+      await env.paymentsWorkspace.ensureConsumed(tripId);
+      await env.setFundClosed.execute({ tripId, closed: true });
+      const withFinanceSnapId = await env.snapshot('manual');
+      const withFinanceExport = await env.gateway.exportAll();
+      const netsWithFinance = await memberNets(env, tripId);
+
+      // Cambiar algo más y restaurar `withFinanceSnapId`: conserva pagos, recibos (blob intacto), tasas, fondo y marca.
+      const bal0 = (await env.balanceQuery.execute(tripId))!;
+      const reg = await env.registerPayment.execute({
+        tripId,
+        payment: {
+          from: bal0.members[1]!.id,
+          to: bal0.members[0]!.id,
+          amount: { amountMinor: 1000, currency: 'EUR' },
+          type: 'partial',
+          date: '2027-05-23' as LocalDate,
+          method: 'Efectivo',
+          notes: 'Extra',
+        },
+        receipt: null,
+      });
+      if (!reg.ok) throw new Error(reg.error.code);
+
+      const restoredWithFinance = await env.restore.execute(withFinanceSnapId, { confirmed: true });
+      if (!restoredWithFinance.ok) throw new Error(restoredWithFinance.error.code);
+      expect(await env.gateway.exportAll()).toEqual(withFinanceExport);
+      expect(await memberNets(env, tripId)).toEqual(netsWithFinance);
+      // El snapshot `pre-restore` creado al restaurar también incluye las finanzas (3 pagos).
+      const undoExtra = await env.restore.execute(restoredWithFinance.value.preRestoreBackupId, {
+        confirmed: true,
+      });
+      if (!undoExtra.ok) throw new Error(undoExtra.error.code);
+      expect(await env.paymentsRepo.listByTrip(tripId)).toHaveLength(3);
+
+      // Restaurar el snapshot previo al consumo: M3 revoca localStorage#finance-payments-v1 y vacía tablas.
+      const restored = await env.restore.execute(beforeSnapId, { confirmed: true });
+      if (!restored.ok) throw new Error(restored.error.code);
+      expect(await env.paymentsRepo.listByTrip(tripId)).toHaveLength(0);
+      expect(await env.fundsRepo.get(tripId)).toBeNull();
+      expect(await env.paymentsLog.find(tripId)).toBeNull();
+
+      // Deshacer con `pre-restore`: recupera pagos, tasas, fondo y marca (el recibo sin blob avisa por D-52).
+      const undo = await env.restore.execute(restored.value.preRestoreBackupId, {
+        confirmed: true,
+      });
+      if (!undo.ok) throw new Error(undo.error.code);
+      expect(undo.value.warnings.map((w) => w.code)).toContain('ATTACHMENT_DROPPED');
+      expect(await env.paymentsRepo.listByTrip(tripId)).toHaveLength(3);
+      expect(await env.paymentsLog.find(tripId)).not.toBeNull();
+      expect((await env.fundsRepo.get(tripId))?.closed).toBe(true);
+    } finally {
+      await env.db.delete();
+    }
+  });
+});

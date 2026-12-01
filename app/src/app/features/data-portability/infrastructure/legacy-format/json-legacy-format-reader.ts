@@ -293,12 +293,19 @@ function parseConsumed(raw: Record<string, unknown>, now: string, index: number)
   if (!isObject(lc)) return undefined;
   const booking = isObject(lc['booking']) ? lc['booking'] : null;
   const agenda = isObject(lc['agenda']) ? lc['agenda'] : null;
-  if (!booking && !agenda) return undefined;
+  const payments = Array.isArray(lc['payments']) ? lc['payments'] : null;
+  const fund = isObject(lc['fund']) ? lc['fund'] : null;
+  if (!booking && !agenda && !payments && !fund) return undefined;
   const rawBooking = isObject(raw['booking']) ? raw['booking'] : {};
   const normalized = normalizeLegacyTrip(
     {
       ...raw,
-      booking: { ...rawBooking, ...(booking ?? {}) },
+      booking: {
+        ...rawBooking,
+        ...(booking ?? {}),
+        ...(payments ? { payments } : {}),
+        ...(fund ? { fund } : {}),
+      },
       agenda: agenda ?? { entries: [], meta: {} },
     },
     { now, index, warnings: [] },
@@ -318,6 +325,8 @@ function parseConsumed(raw: Record<string, unknown>, now: string, index: number)
         }
       : {}),
     ...(agenda ? { agenda: normalized.agenda } : {}),
+    ...(payments && b.payments.length > 0 ? { payments: b.payments } : {}),
+    ...(fund ? { fund: b.fund } : {}),
   };
 }
 

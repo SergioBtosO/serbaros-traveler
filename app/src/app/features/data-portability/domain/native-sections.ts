@@ -65,10 +65,39 @@ export interface NativeAgenda {
   readonly legacyImport: NativeAgendaMigration | null;
 }
 
+export interface NativePayment extends NativeRecordDates {
+  readonly id: string;
+  readonly legacyId: string | null;
+  /** Referencia al blob de `FileStorage` (nunca el blob, D-27). */
+  readonly receipt: NativeFileRef | null;
+  /** D-46: con «incluir adjuntos», el recibo incrustado como data URL. */
+  readonly receiptData?: string;
+  readonly data: Readonly<Record<string, unknown>>;
+}
+
+export interface NativeTripExchangeRates extends NativeRecordDates {
+  readonly data: Readonly<Record<string, unknown>>;
+}
+
+export interface NativeCommonFund extends NativeRecordDates {
+  readonly data: Readonly<Record<string, unknown>>;
+}
+
+export interface NativeFinance {
+  readonly schema: number;
+  readonly payments: readonly NativePayment[];
+  readonly exchangeRates: NativeTripExchangeRates | null;
+  readonly commonFund: NativeCommonFund | null;
+  /** Marca de «pagos legacy consumidos» (`MigrationRecord` `localStorage#finance-payments-v1`). */
+  readonly paymentsMigration: NativeAgendaMigration | null;
+}
+
 /** `null` = la feature no tiene datos nativos en el viaje. */
 export interface NativeSections {
   readonly bookings: NativeBookings | null;
   readonly agenda: NativeAgenda | null;
+  /** Ausente en los v6 anteriores a B2 de S06. */
+  readonly finance?: NativeFinance | null;
   /**
    * Portada de V1 (`Trip.definition.cover`, M2): la referencia al blob de `FileStorage`. Ausente en los
    * v6 anteriores a S06. Con «incluir adjuntos», además la imagen incrustada en `coverData` (D-46).
@@ -80,12 +109,17 @@ export interface NativeSections {
 /** Recuentos de la sección nativa (se suman a los del viaje en `countTrip`). */
 export function countNative(v1: NativeSections | undefined) {
   const experiences = v1?.agenda?.experiences ?? [];
+  const payments = v1?.finance?.payments ?? [];
+  const contributions = v1?.finance?.commonFund?.data?.['contributions'];
   return {
     bookingItems: v1?.bookings?.items.length ?? 0,
+    payments: payments.length,
+    contributions: Array.isArray(contributions) ? contributions.length : 0,
     agendaEntries: v1?.agenda?.entries.length ?? 0,
     experiences: experiences.length,
     attachments:
       experiences.filter((e) => e.photo !== null || !!e.photoData).length +
+      payments.filter((p) => p.receipt !== null || !!p.receiptData).length +
       (v1?.cover || v1?.coverData ? 1 : 0),
   };
 }
@@ -99,6 +133,7 @@ export function stripNative(
   let attachments = 0;
   const bookings = v1.bookings;
   const agenda = v1.agenda;
+  const finance = v1.finance;
   const strippedBookings =
     bookings && !options.includePersonalData
       ? {
@@ -121,8 +156,21 @@ export function stripNative(
           }),
         }
       : agenda;
+  const strippedFinance =
+    finance && !options.includeAttachments
+      ? {
+          ...finance,
+          payments: finance.payments.map((p) => {
+            if (p.receipt !== null || p.receiptData) attachments++;
+            const { receiptData: _drop, ...rest } = p;
+            void _drop;
+            return { ...rest, receipt: null };
+          }),
+        }
+      : finance;
   // La portada sigue a la casilla de adjuntos, como las fotos (M2, D-27, D-46).
-  const { cover, coverData, ...sections } = v1;
+  const { cover, coverData, finance: _droppedFinance, ...sections } = v1;
+  void _droppedFinance;
   let keptCover: Pick<NativeSections, 'cover' | 'coverData'> = {
     ...(cover !== undefined ? { cover } : {}),
     ...(coverData !== undefined ? { coverData } : {}),
@@ -132,7 +180,13 @@ export function stripNative(
     keptCover = cover !== undefined ? { cover: null } : {};
   }
   return {
-    v1: { ...sections, bookings: strippedBookings, agenda: strippedAgenda, ...keptCover },
+    v1: {
+      ...sections,
+      bookings: strippedBookings,
+      agenda: strippedAgenda,
+      ...(strippedFinance !== undefined ? { finance: strippedFinance } : {}),
+      ...keptCover,
+    },
     codes,
     attachments,
   };
@@ -140,25 +194,44 @@ export function stripNative(
 
 const UUID_IN_TEXT = /[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/gi;
 
+function contributionIds(fund: NativeCommonFund | null | undefined): string[] {
+  const raw = fund?.data?.['contributions'];
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((c) => {
+    const id = (c as { id?: unknown } | null)?.id;
+    return typeof id === 'string' ? [id] : [];
+  });
+}
+
 /**
- * Ids propios de las secciones nativas (partidas, entradas, archivos, registro de consumo): los únicos,
- * junto a los del viaje, que `remapUuids` renueva en una copia.
+ * Ids propios de las secciones nativas (partidas, entradas, pagos, aportes, archivos, registros de
+ * consumo): los únicos, junto a los del viaje, que `remapUuids` renueva en una copia.
  */
 export function nativeIds(
   v1: NativeSections | undefined,
   consumed?: {
     readonly booking?: { readonly items: readonly { readonly id: string }[] };
     readonly agenda?: { readonly entries: readonly { readonly id: string }[] };
+    readonly payments?: readonly { readonly id: string }[];
+    readonly fund?: { readonly contributions: readonly { readonly id: string }[] };
   },
 ): Set<string> {
   const ids = [
     ...(v1?.bookings?.items.map((i) => i.id) ?? []),
     ...(v1?.agenda?.entries.map((e) => e.id) ?? []),
     ...(v1?.agenda?.experiences.flatMap((e) => (e.photo ? [e.photo.fileId] : [])) ?? []),
+    ...(v1?.finance?.payments.map((p) => p.id) ?? []),
+    ...(v1?.finance?.payments.flatMap((p) => (p.receipt ? [p.receipt.fileId] : [])) ?? []),
+    ...(v1?.finance?.paymentsMigration
+      ? [v1.finance.paymentsMigration.id, ...Object.keys(v1.finance.paymentsMigration.idMap)]
+      : []),
+    ...contributionIds(v1?.finance?.commonFund),
     ...(v1?.cover ? [v1.cover.fileId] : []),
     ...(v1?.agenda?.legacyImport ? [v1.agenda.legacyImport.id] : []),
     ...(consumed?.booking?.items.map((i) => i.id) ?? []),
     ...(consumed?.agenda?.entries.map((e) => e.id) ?? []),
+    ...(consumed?.payments?.map((p) => p.id) ?? []),
+    ...(consumed?.fund?.contributions.map((c) => c.id) ?? []),
   ];
   return new Set(ids.map((id) => id.toLowerCase()));
 }
