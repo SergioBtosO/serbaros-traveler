@@ -1,4 +1,4 @@
-import type { StopId, TripId } from '@/shared/kernel/domain/ids';
+import type { MemberId, StopId, TripId } from '@/shared/kernel/domain/ids';
 import type { Instant } from '@/shared/kernel/domain/time';
 
 /**
@@ -8,10 +8,15 @@ import type { Instant } from '@/shared/kernel/domain/time';
  */
 export abstract class TripDependents {
   /**
-   * Copia lo que cuelga de `from` en el viaje nuevo `to`, con IDs nuevos (C7). Devuelve la
-   * correspondencia de paradas para remapear el itinerario de los integrantes.
+   * Copia lo que cuelga de `from` en el viaje nuevo `to`, con IDs nuevos (C7) y remapeo de
+   * integrantes (`memberIds`). Devuelve la correspondencia de paradas para el itinerario.
    */
-  abstract copy(from: TripId, to: TripId, at: Instant): Promise<ReadonlyMap<StopId, StopId>>;
+  abstract copy(
+    from: TripId,
+    to: TripId,
+    at: Instant,
+    memberIds: ReadonlyMap<MemberId, MemberId>,
+  ): Promise<ReadonlyMap<StopId, StopId>>;
   /** Borra todo lo que cuelga del viaje. Idempotente. */
   abstract remove(tripId: TripId): Promise<void>;
 }

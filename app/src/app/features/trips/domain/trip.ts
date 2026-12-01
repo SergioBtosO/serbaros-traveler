@@ -530,6 +530,11 @@ export interface CopyTripInput {
   readonly newId: () => string;
   /** Mapa de paradas original → copia que devuelve `copyTripPlan`. */
   readonly stopIdMap: ReadonlyMap<StopId, StopId>;
+  /**
+   * Mapa opcional de integrantes original → copia (cuando `DuplicateTrip` los genera antes para
+   * remapear dependientes: bookings, pagos y fondo común). Si falta, se generan con `newId`.
+   */
+  readonly memberIdMap?: ReadonlyMap<MemberId, MemberId>;
 }
 
 /**
@@ -566,7 +571,7 @@ export function copyTrip(trip: Trip, input: CopyTripInput): Result<Trip, DomainE
 
   const memberIds = new Map<MemberId, MemberId>();
   const members: Member[] = trip.members.map((member) => {
-    const id = input.newId() as MemberId;
+    const id = input.memberIdMap?.get(member.id) ?? (input.newId() as MemberId);
     memberIds.set(member.id, id);
     const copy: Mutable<Member> = {
       ...member,

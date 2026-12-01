@@ -1,4 +1,4 @@
-import type { StopId, TravelerProfileId, TripId } from '@/shared/kernel/domain/ids';
+import type { MemberId, StopId, TravelerProfileId, TripId } from '@/shared/kernel/domain/ids';
 import type { Instant } from '@/shared/kernel/domain/time';
 import {
   CurrentTravelerReader,
@@ -24,14 +24,24 @@ export class FixedCurrentTravelerReader extends CurrentTravelerReader {
 
 /** Doble de TripDependents que registra las llamadas. `failOn` lanza para probar el rollback. */
 export class RecordingTripDependents extends TripDependents {
-  readonly copies: { from: TripId; to: TripId; at: Instant }[] = [];
+  readonly copies: {
+    from: TripId;
+    to: TripId;
+    at: Instant;
+    memberIds: ReadonlyMap<MemberId, MemberId>;
+  }[] = [];
   readonly removed: TripId[] = [];
   failOn: 'copy' | 'remove' | null = null;
   stopIdMap: ReadonlyMap<StopId, StopId> = new Map();
 
-  async copy(from: TripId, to: TripId, at: Instant): Promise<ReadonlyMap<StopId, StopId>> {
+  async copy(
+    from: TripId,
+    to: TripId,
+    at: Instant,
+    memberIds: ReadonlyMap<MemberId, MemberId>,
+  ): Promise<ReadonlyMap<StopId, StopId>> {
     if (this.failOn === 'copy') throw new DOMException('Cuota superada', 'QuotaExceededError');
-    this.copies.push({ from, to, at });
+    this.copies.push({ from, to, at, memberIds });
     return this.stopIdMap;
   }
 

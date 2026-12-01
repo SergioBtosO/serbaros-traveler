@@ -1,4 +1,4 @@
-import type { BookingItemId, StopId } from '@/shared/kernel/domain/ids';
+import type { BookingItemId, MemberId, StopId, TripId } from '@/shared/kernel/domain/ids';
 import { isUuid } from '@/shared/kernel/domain/id';
 import type { BookingItemInput } from '../domain/booking-item';
 import {
@@ -35,7 +35,6 @@ import {
 } from './bookings.queries';
 import { legacyBookingItemId } from './legacy-booking-import';
 import type { Instant } from '@/shared/kernel/domain/time';
-import type { TripId } from '@/shared/kernel/domain/ids';
 
 const manual = (patch: Partial<BookingItemInput> = {}): BookingItemInput => ({
   category: 'activities',
@@ -307,12 +306,26 @@ describe('Payload legacy de reservas (ADR-005, B1)', () => {
 });
 
 describe('Cascadas por viaje', () => {
-  it('copia con ids nuevos y paradas remapeadas; borrar es idempotente', async () => {
+  it('copia con ids nuevos y paradas e integrantes remapeados; borrar es idempotente', async () => {
     const u = useCases();
     await u.approve.execute({ tripId: TRIP });
+    await u.save.execute({
+      tripId: TRIP,
+      itemId: null,
+      item: manual({
+        payer: { kind: 'member', memberId: ANA },
+        participants: { mode: 'manual', ids: [ANA, BEA] },
+      }),
+    });
     const to = '00000000-0000-4000-8000-000000000777' as TripId;
     const newA = '00000000-0000-4000-8000-000000000301' as StopId;
     const newB = '00000000-0000-4000-8000-000000000302' as StopId;
+    const newAna = '00000000-0000-4000-8000-000000000401' as MemberId;
+    const newBea = '00000000-0000-4000-8000-000000000402' as MemberId;
+    const memberMap = new Map([
+      [ANA, newAna],
+      [BEA, newBea],
+    ]);
     const copy = new WorkspaceCopyTripBookings(u.workspace, u.gates, u.items, u.ids);
     const map = await copy.execute(
       TRIP,
@@ -321,13 +334,19 @@ describe('Cascadas por viaje', () => {
         [STOP_A, newA],
         [STOP_B, newB],
       ]),
+      memberMap,
       '2026-11-29T10:00:00.000Z' as Instant,
     );
-    expect(map.size).toBe(3);
+    expect(map.size).toBe(4);
     const copied = await u.items.listByTrip(to);
-    expect(copied.map((i) => i.routeStopRef)).toEqual([newA, newB, newB]);
-    expect(copied[1]?.sourceKey).toBe(`transport_${newA}_${newB}`);
-    expect(copied[1]?.source).toMatchObject({ stopRef: newB, fromStopRef: newA });
+    const generated = copied.filter((i) => i.source !== null);
+    const manualCopy = copied.find((i) => i.title === 'Museo')!;
+    expect(generated.map((i) => i.routeStopRef)).toEqual([newA, newB, newB]);
+    expect(generated[1]?.sourceKey).toBe(`transport_${newA}_${newB}`);
+    expect(generated[1]?.source).toMatchObject({ stopRef: newB, fromStopRef: newA });
+    expect(generated[0]?.participants.ids).toEqual([newAna, newBea]);
+    expect(manualCopy.payer).toEqual({ kind: 'member', memberId: newAna });
+    expect(manualCopy.participants).toEqual({ mode: 'manual', ids: [newAna, newBea] });
     expect(
       [...map.values()].every((id) => copied.some((i) => i.id === (id as BookingItemId))),
     ).toBe(true);
@@ -338,6 +357,6 @@ describe('Cascadas por viaje', () => {
     await remove.execute(to);
     expect(await u.items.listByTrip(to)).toEqual([]);
     expect(await u.gates.get(to)).toBeNull();
-    expect(await u.items.listByTrip(TRIP)).toHaveLength(3);
+    expect(await u.items.listByTrip(TRIP)).toHaveLength(4);
   });
 });

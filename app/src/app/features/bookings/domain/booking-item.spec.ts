@@ -161,6 +161,27 @@ describe('D-48: la partida guarda la tasa con que se convierte a EUR', () => {
     );
   });
 
+  it('lo anterior a S06 en otra moneda conserva legacy-2026-11 si no cambia su coste (I1)', () => {
+    const legacy = created({ cost: { amountMinor: 1080, currency: 'USD' } });
+    const same = updateBookingItem(
+      legacy,
+      input({ cost: { amountMinor: 1080, currency: 'USD' }, title: 'Renombrada' }),
+    );
+    expect(same.ok && stampAppliedRate(same.value, legacy, table).appliedRate).toEqual({
+      tableVersion: 'legacy-2026-11',
+      from: 'USD',
+      to: 'EUR',
+      rate: '100/108',
+    });
+    const changed = updateBookingItem(
+      legacy,
+      input({ cost: { amountMinor: 2000, currency: 'USD' } }),
+    );
+    expect(
+      changed.ok && stampAppliedRate(changed.value, legacy, table).appliedRate?.tableVersion,
+    ).toBe('viaje-v1');
+  });
+
   it('lo anterior a S06 (sin tasa) la recibe al volver a guardarse', () => {
     const legacy = created();
     expect(legacy.appliedRate).toBeUndefined();

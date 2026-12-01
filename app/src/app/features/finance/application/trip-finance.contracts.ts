@@ -17,12 +17,18 @@ export abstract class HasMemberFinanceReferencesQuery {
 }
 
 /**
- * CopyTripFinance: copia pagos, fondo y tasas propias de un viaje a su duplicado, con ids nuevos y los
- * integrantes con el mismo id (los conserva `DuplicateTrip`). Va en la transacción de `DuplicateTrip`
- * (TripDependents). El borrado no necesita contrato: lo hace `TripScopedDataEraser` por `tripId`.
+ * CopyTripFinance: copia pagos, fondo y tasas propias de un viaje a su duplicado, con ids nuevos y
+ * remapeando los ids de integrante según `memberIds` (`DuplicateTrip` renueva todos los ids, C7).
+ * Va en la transacción de `DuplicateTrip` (TripDependents). El borrado no necesita contrato: lo
+ * hace `TripScopedDataEraser` por `tripId`.
  */
 export abstract class CopyTripFinance {
-  abstract execute(from: TripId, to: TripId, at: Instant): Promise<void>;
+  abstract execute(
+    from: TripId,
+    to: TripId,
+    memberIds: ReadonlyMap<MemberId, MemberId>,
+    at: Instant,
+  ): Promise<void>;
 }
 
 /** Resumen financiero de un viaje para reporting (dashboard e informes). */

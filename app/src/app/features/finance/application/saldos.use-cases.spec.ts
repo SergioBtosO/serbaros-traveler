@@ -78,15 +78,23 @@ function setup() {
   const setRates = new SetTripExchangeRates(trips, ratesRepo, clock, activity);
   const resetRates = new ResetTripExchangeRates(ratesRepo, activity);
   let fundContributions: readonly MemberId[] = [];
-  const fundCopied: [TripId, TripId][] = [];
+  const fundCopied: [TripId, TripId, ReadonlyMap<MemberId, MemberId>][] = [];
   const hasMemberRefs = new WorkspaceHasMemberFinanceReferencesQuery(workspace, {
     hasContributions: async (_t, m) => fundContributions.includes(m),
   });
-  const copyFinance = new WorkspaceCopyTripFinance(paymentsRepo, ratesRepo, files, ids, {
-    execute: async (from, to) => {
-      fundCopied.push([from, to]);
+  const copyFinance = new WorkspaceCopyTripFinance(
+    paymentsRepo,
+    ratesRepo,
+    migrations,
+    files,
+    ids,
+    clock,
+    {
+      execute: async (from, to, memberIds) => {
+        fundCopied.push([from, to, memberIds]);
+      },
     },
-  });
+  );
   const summaries = new WorkspaceGetFinanceSummariesQuery(balance);
 
   return {
@@ -115,6 +123,33 @@ function setup() {
 }
 
 describe('Casos de uso de finance-saldos (TV1-035)', () => {
+  it('LIM-03 y RN-60: sin 2 integrantes o con alguien ajeno al viaje no se registra el pago', async () => {
+    const s = setup();
+    const payment = {
+      from: LUIS,
+      to: ANA,
+      amount: eur(1_000),
+      type: 'partial' as const,
+      date: '2026-11-30' as LocalDate,
+      method: 'Efectivo',
+      notes: '',
+    };
+    const stranger = '00000000-0000-4000-8000-000000000299' as MemberId;
+    const unknown = await s.registerPayment.execute({
+      tripId: TRIP_1,
+      payment: { ...payment, to: stranger },
+      receipt: null,
+    });
+    expect(unknown.ok ? null : unknown.error.code).toBe('PAYMENT_UNKNOWN_MEMBER');
+
+    const trip = (await s.trips.read(TRIP_1))!;
+    s.trips.trips.set(TRIP_1, { ...trip, members: trip.members.slice(0, 1) });
+    const alone = await s.registerPayment.execute({ tripId: TRIP_1, payment, receipt: null });
+    expect(alone.ok ? null : alone.error.code).toBe('PAYMENT_NEEDS_TWO_MEMBERS');
+    expect((await s.balance.execute(TRIP_1))?.canRegisterPayment).toBe(false);
+    expect(await s.paymentsRepo.listByTrip(TRIP_1)).toHaveLength(0);
+  });
+
   it('registra un pago con recibo, lo refleja en Balance, borra con su archivo y anota en bitácora', async () => {
     const s = setup();
     s.expenses.sets.set(TRIP_1, {
@@ -319,8 +354,33 @@ describe('Casos de uso de finance-saldos (TV1-035)', () => {
       },
       receipt: null,
     });
-    await s.copyFinance.execute(TRIP_1, TRIP_2, '2026-11-30T11:00:00.000Z' as never);
-    expect(await s.paymentsRepo.listByTrip(TRIP_2)).toHaveLength(1);
-    expect(s.fundCopied).toEqual([[TRIP_1, TRIP_2]]);
+    const newAna = '00000000-0000-4000-8000-000000000901' as MemberId;
+    const newLuis = '00000000-0000-4000-8000-000000000902' as MemberId;
+    const memberMap = new Map([
+      [ANA, newAna],
+      [LUIS, newLuis],
+    ]);
+    await s.copyFinance.execute(TRIP_1, TRIP_2, memberMap, '2026-11-30T11:00:00.000Z' as never);
+    const copiedPayments = await s.paymentsRepo.listByTrip(TRIP_2);
+    expect(copiedPayments).toHaveLength(1);
+    expect([copiedPayments[0]!.from, copiedPayments[0]!.to]).toEqual([newLuis, newAna]);
+    expect(s.fundCopied).toEqual([[TRIP_1, TRIP_2, memberMap]]);
+
+    // DuplicateTrip copia además el payload legacy en bruto, con ids renovados. Como el origen ya lo
+    // había consumido (y su resultado se acaba de copiar), la copia no debe volver a consumirlo.
+    const original = (await s.legacy.read(TRIP_1))!;
+    s.legacy.payloads.set(TRIP_2, {
+      ...original,
+      tripId: TRIP_2,
+      payments: original.payments.map((p) => ({ ...p, id: 'pay_copia' })),
+    });
+    expect(await s.migrations.find(TRIP_2)).not.toBeNull();
+    expect(await s.workspace.list(TRIP_2)).toHaveLength(1);
+  });
+
+  it('al duplicar un viaje con pagos legacy sin consumir, la copia los consumirá por su cuenta', async () => {
+    const s = setup();
+    await s.copyFinance.execute(TRIP_1, TRIP_2, new Map(), '2026-11-30T11:00:00.000Z' as never);
+    expect(await s.migrations.find(TRIP_2)).toBeNull();
   });
 });

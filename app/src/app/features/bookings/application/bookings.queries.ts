@@ -3,7 +3,12 @@ import type { Currency } from '@/shared/kernel/domain/currency';
 import type { Instant } from '@/shared/kernel/domain/time';
 import type { BookingItemId, MemberId, StopId, TripId } from '@/shared/kernel/domain/ids';
 import { newMetadata } from '@/shared/kernel/domain/entity-metadata';
-import { referencesMember, type BookingItem } from '../domain/booking-item';
+import {
+  referencesMember,
+  type BookingItem,
+  type BookingParticipants,
+  type BookingPayer,
+} from '../domain/booking-item';
 import { invalidateRoute } from '../domain/booking-gate';
 import { batchInstant, type BookingRoutePlan } from '../domain/route-to-booking-sync';
 import { ok } from '@/shared/kernel/domain/result';
@@ -167,6 +172,7 @@ export class WorkspaceCopyTripBookings extends CopyTripBookings {
     from: TripId,
     to: TripId,
     stops: ReadonlyMap<StopId, StopId>,
+    memberIds: ReadonlyMap<MemberId, MemberId>,
     at: Instant,
   ): Promise<ReadonlyMap<BookingItemId, BookingItemId>> {
     const state = await this.workspace.read(from);
@@ -179,6 +185,14 @@ export class WorkspaceCopyTripBookings extends CopyTripBookings {
       for (const [old, next] of stops) out = out.split(old).join(next);
       return out as BookingItem['sourceKey'];
     };
+    const remapPayer = (payer: BookingPayer): BookingPayer =>
+      payer.kind === 'member'
+        ? { kind: 'member', memberId: memberIds.get(payer.memberId) ?? payer.memberId }
+        : payer;
+    const remapParticipants = (participants: BookingParticipants): BookingParticipants => ({
+      ...participants,
+      ids: participants.ids.map((m) => memberIds.get(m) ?? m),
+    });
     for (const [index, item] of state.items.entries()) {
       const id = this.ids.next() as BookingItemId;
       map.set(item.id, id);
@@ -188,6 +202,8 @@ export class WorkspaceCopyTripBookings extends CopyTripBookings {
         ...rest,
         id,
         tripId: to,
+        payer: remapPayer(item.payer),
+        participants: remapParticipants(item.participants),
         routeStopRef: remapStop(item.routeStopRef, stops),
         sourceKey: remapKey(item.sourceKey),
         source: item.source

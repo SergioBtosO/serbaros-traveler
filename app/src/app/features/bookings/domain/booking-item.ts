@@ -10,7 +10,11 @@ import type {
   TripId,
 } from '@/shared/kernel/domain/ids';
 import type { Currency } from '@/shared/kernel/domain/currency';
-import type { AppliedExchangeRate, ExchangeRateTable } from '@/shared/kernel/domain/exchange-rates';
+import {
+  LEGACY_2026_11,
+  type AppliedExchangeRate,
+  type ExchangeRateTable,
+} from '@/shared/kernel/domain/exchange-rates';
 import { moneyEquals, type Money } from '@/shared/kernel/domain/money';
 import { err, ok, type Result } from '@/shared/kernel/domain/result';
 import { cleanText } from '@/shared/kernel/domain/text';
@@ -229,7 +233,8 @@ function rateToCalculation(table: ExchangeRateTable, from: Currency): AppliedExc
 
 /**
  * **D-48**: fija la tasa del coste. Si la partida ya tenía tasa y el coste no cambió, la conserva:
- * cambiar después las tasas del viaje no mueve lo ya registrado. Si no, toma la de la tabla del viaje.
+ * cambiar después las tasas del viaje no mueve lo ya registrado. Si no, toma la de la tabla del viaje,
+ * salvo lo anterior a S06 sin cambio de coste, que queda con `legacy-2026-11`.
  */
 export function stampAppliedRate(
   item: BookingItem,
@@ -240,5 +245,11 @@ export function stampAppliedRate(
   if (kept && before && moneyEquals(before.cost, item.cost) && kept.from === item.cost.currency) {
     return { ...item, appliedRate: kept };
   }
-  return { ...item, appliedRate: rateToCalculation(table, item.cost.currency) };
+  // Anterior a S06 (sin tasa) y con el mismo coste: se fija la tasa con que ya se interpretaba,
+  // `legacy-2026-11` (nota de D-48), no la del viaje, para que no se muevan los saldos.
+  const legacy = before && !kept && moneyEquals(before.cost, item.cost);
+  return {
+    ...item,
+    appliedRate: rateToCalculation(legacy ? LEGACY_2026_11 : table, item.cost.currency),
+  };
 }
