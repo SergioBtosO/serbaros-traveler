@@ -413,7 +413,7 @@ Actúa como Tech Lead de Traveler by Serbaros. Usa AGENTS.md, el backlog y la ma
 **Cuándo:** el coordinador anterior se cortó (límite de uso, cambio de herramienta) y hay que seguir con Claude, Gemini o Codex. Necesita:
 
 - `planning/<Sxx>-traspaso.md`: lo mantiene el coordinador en cada hito.
-- `planning/<Sxx>-sesiones/<sesión>.md`: cada sesión de trabajo (saldos, fondo, reporting…) mantiene el suyo después de cada commit, decisión o espera. Recoge el worktree y la rama, los commits, los cambios sin commit, el paso actual y el siguiente, los permisos, el puerto E2E, qué espera, los últimos resultados reales y los riesgos.
+- `planning/<Sxx>-sesiones/<sesión>.md`: el traspaso de cada sesión de trabajo (saldos, fondo, reporting…), que cada sesión actualiza después de cada commit, decisión o espera. Recoge el worktree y la rama, los commits, los cambios sin commit, el paso actual y el siguiente, los permisos, el puerto E2E, qué espera, los últimos resultados reales y los riesgos. Las sesiones de Claude en worktrees aislados no pueden escribir en el checkout principal: lo escriben en su carpeta de notas compartida y el coordinador lo copia a `planning/<Sxx>-sesiones/` en cada hito.
 
 Sustituye `<Sxx>` por el sprint.
 
