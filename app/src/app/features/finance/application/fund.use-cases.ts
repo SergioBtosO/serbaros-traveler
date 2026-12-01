@@ -487,12 +487,14 @@ export class WorkspaceFundMemberReferences extends FundMemberReferences {
 
 /**
  * Parte del fondo de `CopyTripFinance` (DuplicateTrip): copia el fondo con ids de aporte nuevos y los
- * mismos integrantes (`DuplicateTrip` los conserva). Si el original aún no estaba consumido, copia lo
- * convertido y la traza `legacyImport`, para que la copia no vuelva a leer el payload.
+ * mismos integrantes (`DuplicateTrip` los conserva). Solo copia un fondo ya guardado: si el original aún
+ * no estaba consumido, `DuplicateTrip` ya copia el payload legacy (`fund`, con ids nuevos, #53) y la
+ * copia lo leerá y consumirá por su cuenta. Copiarlo aquí también lo duplicaría. Si el original ya lo
+ * consumió, la copia conserva su traza `legacyImport` (`localStorage#finance-fund-v1`) y, al estar
+ * guardada, no vuelve a leer el payload bruto que `DuplicateTrip` copia siempre.
  */
 export class WorkspaceCopyTripFund extends CopyTripFund {
   constructor(
-    private readonly workspace: FundWorkspace,
     private readonly funds: CommonFundRepository,
     private readonly ids: IdGenerator,
   ) {
@@ -500,8 +502,8 @@ export class WorkspaceCopyTripFund extends CopyTripFund {
   }
 
   async execute(from: TripId, to: TripId, at: Instant): Promise<void> {
-    const { fund, stored, fromLegacy } = await this.workspace.read(from);
-    if (!stored && !fromLegacy) return;
+    const fund = await this.funds.get(from);
+    if (!fund) return;
     await this.funds.save({
       ...fund,
       tripId: to,

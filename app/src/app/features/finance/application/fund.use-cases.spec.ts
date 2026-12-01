@@ -72,7 +72,7 @@ function setup() {
     overview: new GetFundOverviewQuery(workspace, trips, spending),
     balance: new WorkspaceFundBalanceQuery(workspace),
     references: new WorkspaceFundMemberReferences(workspace),
-    copy: new WorkspaceCopyTripFund(workspace, funds, ids),
+    copy: new WorkspaceCopyTripFund(funds, ids),
     groups: new GetTripGroupsQuery(trips, legacy),
   };
 }
@@ -421,6 +421,56 @@ describe('Contratos con saldos y trips', () => {
     expect(copy.contributions).toHaveLength(1);
     expect(copy.contributions[0]!.id).not.toBe(id);
     expect(copy.contributions[0]!.memberId).toBe(A.id);
+  });
+
+  it('CopyTripFund con el fondo legacy ya consumido: la copia lleva la traza y no reconsume el payload bruto', async () => {
+    const s = setup();
+    s.legacy.payloads.set(tripId, legacyPayload());
+    // Consumir el fondo legacy del origen con un comando cualquiera.
+    await s.setClosed.execute({ tripId, closed: true });
+    const to = fundUuid(2) as TripId;
+    // DuplicateTrip (#53) copia siempre el payload bruto del fondo a la copia.
+    s.legacy.payloads.set(to, { ...legacyPayload(), tripId: to });
+    await s.copy.execute(tripId, to, '2026-12-01T10:00:00.000Z' as Instant);
+    expect(s.funds.store.get(to)!.legacyImport).toMatchObject({
+      sourceKey: 'localStorage#finance-fund-v1',
+    });
+    const copy = await s.workspace.read(to);
+    expect(copy).toMatchObject({ stored: true, fromLegacy: false });
+    expect(copy.fund.contributions).toHaveLength(2);
+    // Un comando en la copia no añade los aportes del payload bruto.
+    await s.setClosed.execute({ tripId: to, closed: false });
+    expect(s.funds.store.get(to)!.contributions).toHaveLength(2);
+  });
+
+  it('CopyTripFund duplicando dos veces (copia de la copia) no multiplica los aportes', async () => {
+    const s = setup();
+    s.legacy.payloads.set(tripId, legacyPayload());
+    await s.setClosed.execute({ tripId, closed: true });
+    const first = fundUuid(2) as TripId;
+    const second = fundUuid(3) as TripId;
+    s.legacy.payloads.set(first, { ...legacyPayload(), tripId: first });
+    s.legacy.payloads.set(second, { ...legacyPayload(), tripId: second });
+    await s.copy.execute(tripId, first, '2026-12-01T10:00:00.000Z' as Instant);
+    await s.copy.execute(first, second, '2026-12-01T11:00:00.000Z' as Instant);
+    const copy = await s.workspace.read(second);
+    expect(copy).toMatchObject({ stored: true, fromLegacy: false });
+    expect(copy.fund.contributions).toHaveLength(2);
+    expect(copy.fund.legacyImport?.sourceKey).toBe('localStorage#finance-fund-v1');
+  });
+
+  it('CopyTripFund no copia un fondo legacy sin consumir: lo hace DuplicateTrip con el payload', async () => {
+    const s = setup();
+    s.legacy.payloads.set(tripId, legacyPayload());
+    const to = fundUuid(2) as TripId;
+    await s.copy.execute(tripId, to, '2026-12-01T10:00:00.000Z' as Instant);
+    expect(s.funds.store.has(to)).toBe(false);
+    // La copia consume una sola vez el payload bruto que le dejó DuplicateTrip.
+    s.legacy.payloads.set(to, { ...legacyPayload(), tripId: to });
+    await s.setClosed.execute({ tripId: to, closed: true });
+    expect(s.funds.store.get(to)!.contributions).toHaveLength(2);
+    await s.setClosed.execute({ tripId: to, closed: false });
+    expect(s.funds.store.get(to)!.contributions).toHaveLength(2);
   });
 });
 

@@ -113,8 +113,7 @@ export const FINANCE_FUND_PROVIDERS: Provider[] = [
   },
   {
     provide: CopyTripFund,
-    useFactory: (w: W, f: CommonFundRepository, ids: IdGenerator) =>
-      new WorkspaceCopyTripFund(w, f, ids),
-    deps: [FundWorkspace, CommonFundRepository, IdGenerator],
+    useFactory: (f: CommonFundRepository, ids: IdGenerator) => new WorkspaceCopyTripFund(f, ids),
+    deps: [CommonFundRepository, IdGenerator],
   },
 ];
