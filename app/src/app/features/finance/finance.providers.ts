@@ -27,6 +27,7 @@ import {
   GetFinanceSummariesQuery,
   HasMemberFinanceReferencesQuery,
 } from './application/trip-finance.contracts';
+import { ExportTripFinance, RestoreTripFinance } from './application/trip-finance-portability';
 import {
   WorkspaceCopyTripFinance,
   WorkspaceGetFinanceSummariesQuery,
@@ -42,6 +43,10 @@ import {
 } from './infrastructure/dexie/dexie-exchange-rate-provider';
 import { DexiePaymentRepository } from './infrastructure/dexie/dexie-payment-repository';
 import { DexiePaymentsMigrationLog } from './infrastructure/dexie/dexie-payments-migration-log';
+import {
+  RepositoryExportTripFinance,
+  RepositoryRestoreTripFinance,
+} from './infrastructure/dexie/dexie-trip-finance-portability';
 
 /**
  * Composición DI de finance (S06 fase 2). Va en el inyector diferido del shell (ADR-023).
@@ -185,5 +190,7 @@ export function provideFinanceFeature(): EnvironmentProviders {
       useFactory: (q: GetTripBalanceQuery) => new WorkspaceGetFinanceSummariesQuery(q),
       deps: [GetTripBalanceQuery],
     },
+    { provide: ExportTripFinance, useClass: RepositoryExportTripFinance },
+    { provide: RestoreTripFinance, useClass: RepositoryRestoreTripFinance },
   ]);
 }

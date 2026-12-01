@@ -589,7 +589,7 @@ export class GetTripGroupsQuery {
     const legacy: GroupView[] = payload.subgroups
       .map((s, index) => {
         const ids = s.memberIds
-          .map((l) => legacyToNew.get(l))
+          .map((l) => (Object.hasOwn(payload.idMap, l) ? l : legacyToNew.get(l)))
           .filter((id): id is string => !!id) as MemberId[];
         return {
           id: `legacy:${s.id || index}` as GroupId,

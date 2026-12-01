@@ -124,7 +124,16 @@ function stripConsumed(consumed: ConsumedLegacy, options: ExportOptions): Consum
           ),
         }
       : consumed.agenda;
-  return { ...(booking ? { booking } : {}), ...(agenda ? { agenda } : {}) };
+  const payments =
+    consumed.payments && !options.includeAttachments
+      ? consumed.payments.map((p) => ({ ...p, receiptDataUrl: '' }))
+      : consumed.payments;
+  return {
+    ...(booking ? { booking } : {}),
+    ...(agenda ? { agenda } : {}),
+    ...(payments ? { payments } : {}),
+    ...(consumed.fund ? { fund: consumed.fund } : {}),
+  };
 }
 
 export function buildNativeBackup(input: {

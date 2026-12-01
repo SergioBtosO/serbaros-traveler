@@ -200,7 +200,18 @@ Cierra lo que la segunda opinión de cierre de S05 difirió a S06 (`docs/second-
 - /respaldo enseña el error y, si el archivo trae adjuntos, el botón «Importar sin adjuntos», que repite la estrategia elegida sin ellos. Al terminar dice cuántos adjuntos no se importaron.
 
 ### 4. Mensajes de `FileStorageError` en el kernel
-`shared/kernel/application/file-storage-errors.ts` reúne los códigos, la detección de cuota (en la cadena `inner`/`cause`) y el texto por tipo de adjunto (`cover`, `photo` y `receipt`, con los topes de D-27). Lo usan `SetTripCover`, la agenda (`photo-errors.ts`, `agenda-labels.ts`) y `ApplyImport`. Finance lo usará para los recibos.
+`shared/kernel/application/file-storage-errors.ts` reúne los códigos, la detección de cuota (en la cadena `inner`/`cause`) y el texto por tipo de adjunto (`cover`, `photo` y `receipt`, con los topes de D-27). Lo usan `SetTripCover`, la agenda (`photo-errors.ts`, `agenda-labels.ts`) y `ApplyImport`. Finance lo usa para los recibos.
+
+### 5. Respaldo de finanzas (B2 de S06)
+Completa el respaldo nativo v6 con `v1.finance` (`NativeFinance`: pagos con referencia `FileRef` del recibo, tasas propias del viaje `tripExchangeRates` según D-48, fondo común `CommonFund` con aportes, cierre y `legacyImport` D-55, y marca de consumo de pagos `paymentsMigration`).
+- **Contratos** en `features/finance/public-api.ts` (`application/trip-finance-portability.ts`): `ExportTripFinance` y `RestoreTripFinance` (`conform` + `execute` con `version: 1` y validación con los mappers de registro).
+- **Marcas de consumo (`consumedParts`)**:
+  - **Pagos**: existe `MigrationRecord` `localStorage#finance-payments-v1` en `migrations` (`paymentsMigration`). Cuando está presente, `splitConsumed` separa `booking.payments` a `legacyConsumed.payments`.
+  - **Fondo común**: existe el agregado `CommonFund` en `commonFunds` (`v1.finance.commonFund`). Tras el #56, la traza `legacyImport` (`localStorage#finance-fund-v1`) vive dentro del propio `CommonFund` (DR-13c), no en `migrations`; cuando `commonFund` está presente, `splitConsumed` separa `booking.fund` a `legacyConsumed.fund`.
+- **Recibos (D-27, D-46, D-52)**: con «Incluir portadas, fotos y recibos», cada recibo cuyo blob está en `FileStorage` se incrusta en `receiptData` y al importar se valida con `inspectDataUrl(..., 'receipt')` (tope 5 MB, imagen o PDF). Sin la casilla, `stripNative` y `stripConsumed` quitan la referencia y el contenido. Si falta o no es válido, se descarta con `ATTACHMENT_DROPPED` (`v1.finance.receipt:…`) sin abortar. Los snapshots locales (`pre-import`, `pre-restore`) llevan solo la referencia y, si el viaje se sustituyó, `RestoreBackup` avisa de los recibos perdidos (D-52).
+- **Borrado (`DexieTripScopedDataEraser`)**: borra `payments`, `commonFunds` (con su `legacyImport` del fondo), `tripExchangeRates` y la marca `localStorage#finance-payments-v1` en `migrations` por rango `[sourceKey+checksum]` con prefijo `${tripId}:`.
+- **Resolución de integrantes legacy**: `importLegacyPayments`, `importLegacyFund` y `GetTripGroupsQuery` resuelven tanto ids legacy (`trv_…`) como UUID ya remapeados que sean clave en `payload.legacy.idMap` (los que deja `prepareTrips` al importar un respaldo/volcado).
+- **Pruebas**: `src/app/s06-b2-respaldo-finanzas.integration.spec.ts`, `dexie-trip-finance-portability.spec.ts`, `native-sections.spec.ts`, `parse-native-sections.spec.ts`, `dexie-trip-scoped-data-eraser.spec.ts` y `e2e/s06-finance-backup.spec.ts`.
 
 ### Pruebas
 - `src/app/s06-deudas-datos.integration.spec.ts`, sobre fake-indexeddb con los adaptadores reales:

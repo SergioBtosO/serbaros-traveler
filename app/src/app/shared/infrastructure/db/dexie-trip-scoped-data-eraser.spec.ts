@@ -84,10 +84,40 @@ describe('DexieTripScopedDataEraser', () => {
     ]);
     await db.commonFunds.bulkPut([root('t1'), root('t2')]);
     await db.tripExchangeRates.bulkPut([root('t1'), root('t2')]);
+    await db.migrations.bulkPut([
+      {
+        id: 'm-pay-t1',
+        sourceKey: 'localStorage#finance-payments-v1',
+        checksum: 't1:fnv1a64:00000001',
+        appliedAt: '2026-11-30T10:00:00.000Z',
+        backupId: '',
+        counts: { payments: 1 },
+        idMap: {},
+      },
+      {
+        id: 'm-pay-t2',
+        sourceKey: 'localStorage#finance-payments-v1',
+        checksum: 't2:fnv1a64:00000002',
+        appliedAt: '2026-11-30T10:00:00.000Z',
+        backupId: '',
+        counts: { payments: 1 },
+        idMap: {},
+      },
+      {
+        id: 'm-ag-t1',
+        sourceKey: 'localStorage#agenda-v1',
+        checksum: 't1:fnv1a64:00000003',
+        appliedAt: '2026-11-30T10:00:00.000Z',
+        backupId: '',
+        counts: { entries: 1 },
+        idMap: {},
+      },
+    ]);
     await eraser.eraseTrip('t1');
     expect((await db.payments.toArray()).map((r) => r.id)).toEqual(['p2']);
     expect((await db.commonFunds.toArray()).map((r) => r.tripId)).toEqual(['t2']);
     expect((await db.tripExchangeRates.toArray()).map((r) => r.tripId)).toEqual(['t2']);
+    expect((await db.migrations.toArray()).map((r) => r.id)).toEqual(['m-ag-t1', 'm-pay-t2']);
   });
 
   it('dentro de una transacción que falla no borra nada', async () => {

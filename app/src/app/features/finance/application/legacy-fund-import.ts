@@ -77,7 +77,9 @@ export function importLegacyFund(
     let key = raw.id || `fc_${index}`;
     while (seen.has(key)) key = `${key}#${index}`;
     seen.add(key);
-    const memberId = legacyToNew.get(raw.memberId);
+    const memberId = Object.hasOwn(payload.idMap, raw.memberId)
+      ? raw.memberId
+      : legacyToNew.get(raw.memberId);
     const currency = parseCurrency(raw.currency ?? '') ?? 'EUR';
     const amount = moneyFromDecimal(Number(raw.amount) || 0, currency);
     if (!amount.ok || amount.value.amountMinor <= 0) return;

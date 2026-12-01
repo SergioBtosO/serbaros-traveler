@@ -105,8 +105,10 @@ export function importLegacyPayments(
     while (seen.has(key)) key = `${key}#${index}`;
     seen.add(key);
 
-    const fromId = legacyToNew.get(raw.fromId);
-    const toId = legacyToNew.get(raw.toId);
+    const fromId = Object.hasOwn(payload.idMap, raw.fromId)
+      ? raw.fromId
+      : legacyToNew.get(raw.fromId);
+    const toId = Object.hasOwn(payload.idMap, raw.toId) ? raw.toId : legacyToNew.get(raw.toId);
     const currency = parseCurrency(raw.currency ?? '') ?? 'EUR';
     const amount = moneyFromDecimal(Number(raw.amount) || 0, currency);
     if (!fromId || !toId || !isUuid(fromId) || !isUuid(toId) || !amount.ok) {
