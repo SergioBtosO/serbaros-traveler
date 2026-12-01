@@ -1,0 +1,183 @@
+import { computed, inject, Injectable, signal } from '@angular/core';
+import type { DomainError } from '@/shared/kernel/domain/domain-error';
+import type { FileId, MemberId, TripId } from '@/shared/kernel/domain/ids';
+import type { Result } from '@/shared/kernel/domain/result';
+import {
+  ResetTripExchangeRates,
+  SetTripExchangeRates,
+} from '../application/exchange-rate.use-cases';
+import type { FinanceMember } from '../application/finance-ports';
+import { GetTripBalanceQuery, type TripBalance } from '../application/get-trip-balance.query';
+import {
+  DeletePayment,
+  GetPaymentReceipt,
+  RegisterPayment,
+} from '../application/payment.use-cases';
+import type { ExpenseCategory, SettlementMode } from '../domain/finance-vocabulary';
+import type { PaymentId, PaymentInput } from '../domain/payment';
+import { financeErrorMessage } from './balance-labels';
+
+export type BalanceLoadState = 'loading' | 'ready' | 'missing' | 'error';
+export type BalanceTab = 'settle' | 'control' | 'fund' | 'subgroups';
+
+/**
+ * Estado reactivo de la pantalla Balance (P25, P26, M05 y tasas D-48). Solo invoca casos de uso y
+ * encadena las escrituras para evitar colisiones de concurrencia optimista (O2).
+ */
+@Injectable()
+export class BalanceStore {
+  private readonly query = inject(GetTripBalanceQuery);
+  private readonly registerPay = inject(RegisterPayment);
+  private readonly deletePay = inject(DeletePayment);
+  private readonly getReceipt = inject(GetPaymentReceipt);
+  private readonly setRatesUc = inject(SetTripExchangeRates);
+  private readonly resetRatesUc = inject(ResetTripExchangeRates);
+
+  private tripId: TripId | null = null;
+  private queue: Promise<unknown> = Promise.resolve();
+
+  readonly state = signal<BalanceLoadState>('loading');
+  readonly balance = signal<TripBalance | null>(null);
+  readonly busy = signal(false);
+  readonly error = signal<string | null>(null);
+  readonly announcement = signal('');
+
+  readonly tab = signal<BalanceTab>('settle');
+  readonly settleMode = signal<SettlementMode>('simplified');
+  readonly pairwiseMemberId = signal<'all' | MemberId>('all');
+  readonly categoryFilter = signal<'all' | ExpenseCategory>('all');
+  readonly payerFilter = signal<'all' | '__fund__' | MemberId>('all');
+
+  readonly members = computed(() => this.balance()?.members ?? []);
+  readonly activeMembers = computed(() => this.members().filter((m) => m.status !== 'inactive'));
+  readonly isSettledBannerVisible = computed(() => {
+    const b = this.balance();
+    return Boolean(
+      b && b.members.length > 0 && b.totals.actual.amountMinor > 0 && b.settlement.settled,
+    );
+  });
+
+  readonly filteredTransfers = computed(() => {
+    const b = this.balance();
+    if (!b) return [];
+    const list = this.settleMode() === 'pairwise' ? b.settlement.pairwise : b.settlement.simplified;
+    const member = this.pairwiseMemberId();
+    if (this.settleMode() === 'pairwise' && member !== 'all') {
+      return list.filter((t) => t.from === member || t.to === member);
+    }
+    return list;
+  });
+
+  readonly filteredExpenses = computed(() => {
+    const b = this.balance();
+    if (!b) return [];
+    const cat = this.categoryFilter();
+    const payer = this.payerFilter();
+    return b.expenses.filter((e) => {
+      if (cat !== 'all' && e.category !== cat) return false;
+      if (payer === '__fund__') return e.payer.kind === 'fund';
+      if (payer !== 'all') return e.payer.kind === 'member' && e.payer.memberId === payer;
+      return true;
+    });
+  });
+
+  async open(tripId: TripId): Promise<void> {
+    this.tripId = tripId;
+    this.state.set('loading');
+    this.error.set(null);
+    try {
+      const data = await this.query.execute(tripId);
+      if (this.tripId !== tripId) return;
+      if (!data) {
+        this.balance.set(null);
+        this.state.set('missing');
+        return;
+      }
+      this.balance.set(data);
+      this.state.set('ready');
+    } catch {
+      if (this.tripId === tripId) this.state.set('error');
+    }
+  }
+
+  async reload(): Promise<void> {
+    if (!this.tripId) return;
+    try {
+      const data = await this.query.execute(this.tripId);
+      if (data) this.balance.set(data);
+      else this.state.set('missing');
+    } catch {
+      this.error.set('No se pudo recargar el balance.');
+    }
+  }
+
+  memberOf(id: MemberId): FinanceMember | null {
+    return this.members().find((m) => m.id === id) ?? null;
+  }
+
+  memberName(id: MemberId): string {
+    return this.memberOf(id)?.name ?? 'Integrante';
+  }
+
+  registerPayment(
+    payment: PaymentInput,
+    receipt: { readonly file: Blob; readonly name: string } | null,
+  ): Promise<string | null> {
+    return this.run(
+      (tripId) => this.registerPay.execute({ tripId, payment, receipt }),
+      () => (payment.type === 'partial' ? 'Pago parcial registrado' : 'Pago registrado con éxito'),
+    );
+  }
+
+  deletePayment(id: PaymentId): Promise<string | null> {
+    return this.run(
+      (tripId) => this.deletePay.execute(tripId, id),
+      () => 'Pago eliminado del historial',
+    );
+  }
+
+  setExchangeRates(usd: string, cop: string): Promise<string | null> {
+    return this.run(
+      (tripId) => this.setRatesUc.execute({ tripId, usd, cop }),
+      () => 'Tasas del viaje actualizadas (sin cambiar lo ya registrado)',
+    );
+  }
+
+  resetExchangeRates(): Promise<string | null> {
+    return this.run(
+      (tripId) => this.resetRatesUc.execute(tripId),
+      () => 'Tasas restablecidas a la tabla de referencia (legacy-2026-11)',
+    );
+  }
+
+  loadReceiptBlob(fileId: FileId): Promise<Blob | null> {
+    return this.getReceipt.execute(fileId);
+  }
+
+  private run<T>(
+    op: (tripId: TripId) => Promise<Result<T, DomainError>>,
+    message: (value: T) => string,
+  ): Promise<string | null> {
+    const tripId = this.tripId;
+    if (!tripId) return Promise.resolve('No hay ningún viaje activo.');
+    const task = this.queue.then(async (): Promise<string | null> => {
+      this.busy.set(true);
+      this.error.set(null);
+      try {
+        const result = await op(tripId);
+        if (!result.ok) {
+          const msg = financeErrorMessage(result.error);
+          this.error.set(msg);
+          return msg;
+        }
+        await this.reload();
+        this.announcement.set(message(result.value));
+        return null;
+      } finally {
+        this.busy.set(false);
+      }
+    });
+    this.queue = task.catch(() => null);
+    return task;
+  }
+}

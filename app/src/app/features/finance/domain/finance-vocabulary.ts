@@ -19,6 +19,7 @@ export const PAYMENT_METHODS = [
   'Tarjeta',
   'Otro',
 ] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
 /**
  * Estado de un aporte al fondo. El legacy no lo tiene (todos son `paid`). **D-51**: el reintegro de un

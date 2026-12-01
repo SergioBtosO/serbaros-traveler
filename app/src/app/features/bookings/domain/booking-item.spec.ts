@@ -6,6 +6,7 @@ import {
   isRecalculable,
   MANUAL_DEFAULT_STATUS,
   referencesMember,
+  stampAppliedRate,
   updateBookingItem,
   type BookingItem,
   type BookingItemInput,
@@ -106,5 +107,63 @@ describe('BookingItem', () => {
     const item = created({ payer: { kind: 'fund' }, participants: { mode: 'manual', ids: [B] } });
     expect(referencesMember(item, B)).toBe(true);
     expect(referencesMember(item, A)).toBe(false);
+  });
+});
+
+describe('D-48: la partida guarda la tasa con que se convierte a EUR', () => {
+  const table = {
+    version: 'viaje-v1',
+    rates: {
+      EUR: { numerator: 1n, denominator: 1n },
+      USD: { numerator: 11n, denominator: 10n },
+      COP: { numerator: 4000n, denominator: 1n },
+    },
+  };
+
+  it('el alta toma la tasa de la tabla del viaje', () => {
+    const item = stampAppliedRate(
+      created({ cost: { amountMinor: 1000, currency: 'COP' } }),
+      null,
+      table,
+    );
+    expect(item.appliedRate).toEqual({
+      tableVersion: 'viaje-v1',
+      from: 'COP',
+      to: 'EUR',
+      rate: '1/4000',
+    });
+  });
+
+  it('editar sin cambiar el coste conserva la tasa; cambiar el coste la renueva', () => {
+    const before = stampAppliedRate(
+      created({ cost: { amountMinor: 1000, currency: 'USD' } }),
+      null,
+      table,
+    );
+    const other = {
+      ...table,
+      version: 'viaje-v2',
+      rates: { ...table.rates, USD: { numerator: 12n, denominator: 10n } },
+    };
+    const same = updateBookingItem(
+      before,
+      input({ cost: { amountMinor: 1000, currency: 'USD' }, title: 'Otro' }),
+    );
+    expect(same.ok && stampAppliedRate(same.value, before, other).appliedRate).toEqual(
+      before.appliedRate,
+    );
+    const changed = updateBookingItem(
+      before,
+      input({ cost: { amountMinor: 2000, currency: 'USD' } }),
+    );
+    expect(changed.ok && stampAppliedRate(changed.value, before, other).appliedRate?.rate).toBe(
+      '10/12',
+    );
+  });
+
+  it('lo anterior a S06 (sin tasa) la recibe al volver a guardarse', () => {
+    const legacy = created();
+    expect(legacy.appliedRate).toBeUndefined();
+    expect(stampAppliedRate(legacy, legacy, table).appliedRate?.rate).toBe('1/1');
   });
 });

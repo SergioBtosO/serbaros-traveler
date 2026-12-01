@@ -1,0 +1,341 @@
+@if (store.balance(); as bal) {
+  <div class="flex flex-col gap-6">
+    @if (store.isSettledBannerVisible()) {
+      <div
+        class="flex items-center gap-3 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-4 text-sm text-emerald-800 dark:text-emerald-200"
+        data-testid="settled-banner"
+      >
+        <ng-icon name="lucideCircleCheck" class="shrink-0 text-lg" aria-hidden="true" />
+        <div>
+          <p class="font-semibold">¡Cuentas saldadas!</p>
+          <p class="text-xs opacity-90">
+            No quedan transferencias pendientes por encima del umbral de 0,50 €.
+          </p>
+        </div>
+      </div>
+    }
+
+    @if (bal.fund.unallocatedDeficitEur.amountMinor > 0) {
+      <div
+        class="flex items-center justify-between gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-900 dark:text-amber-200"
+        data-testid="unallocated-deficit-warning"
+      >
+        <span>
+          El fondo común ha gastado {{ formatEur(bal.fund.unallocatedDeficitEur) }} sin aportes
+          registrados todavía.
+        </span>
+      </div>
+    }
+
+    <section aria-labelledby="saldos-heading" class="flex flex-col gap-3">
+      <div class="flex items-center justify-between gap-2">
+        <h3 id="saldos-heading" class="text-base font-semibold">Saldos por integrante</h3>
+        <span class="text-muted-foreground text-xs">
+          {{ bal.members.length }} {{ bal.members.length === 1 ? 'persona' : 'personas' }}
+        </span>
+      </div>
+
+      @if (bal.members.length === 0) {
+        <p class="text-muted-foreground rounded-xl border border-dashed p-6 text-center text-sm">
+          Añade integrantes en el Planificador para calcular saldos y liquidaciones.
+        </p>
+      } @else {
+        <div class="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+          @for (m of bal.settlement.balances; track m.memberId) {
+            @let st = standing(m);
+            @let adj = netPaymentsOf(m);
+            <article
+              class="bg-card flex flex-col gap-3 rounded-xl border p-4 text-xs"
+              [attr.data-testid]="'member-balance-card'"
+            >
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex min-w-0 items-center gap-2.5">
+                  <span
+                    class="flex size-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-slate-950"
+                    [style.background-color]="colorOf(m.memberId)"
+                  >
+                    {{ initials(m.memberId) }}
+                  </span>
+                  <div class="min-w-0">
+                    <p class="truncate font-semibold">
+                      {{ store.memberName(m.memberId) }}
+                      @if (isInactive(m.memberId)) {
+                        <span class="text-muted-foreground font-normal">(baja)</span>
+                      }
+                    </p>
+                  </div>
+                </div>
+
+                <span
+                  class="shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold"
+                  [class.border-emerald-500/40]="st === 'owed'"
+                  [class.bg-emerald-500/10]="st === 'owed'"
+                  [class.text-emerald-700]="st === 'owed'"
+                  [class.dark:text-emerald-300]="st === 'owed'"
+                  [class.border-rose-500/40]="st === 'owes'"
+                  [class.bg-rose-500/10]="st === 'owes'"
+                  [class.text-rose-700]="st === 'owes'"
+                  [class.dark:text-rose-300]="st === 'owes'"
+                  [class.text-muted-foreground]="st === 'settled'"
+                  data-testid="member-standing-pill"
+                >
+                  {{ standingLabel(m) }}
+                </span>
+              </div>
+
+              <div class="grid grid-cols-3 gap-1.5 border-t pt-2.5 text-center">
+                <div class="bg-muted/40 rounded-lg p-1.5">
+                  <p class="text-muted-foreground text-[10px] uppercase">Pagó</p>
+                  <p class="mt-0.5 font-semibold">{{ formatEur(m.paid) }}</p>
+                  @if (m.imputedContribution.amountMinor !== 0) {
+                    <p class="text-muted-foreground text-[10px]">
+                      + Fondo {{ formatEur(m.imputedContribution) }}
+                    </p>
+                  }
+                </div>
+                <div class="bg-muted/40 rounded-lg p-1.5">
+                  <p class="text-muted-foreground text-[10px] uppercase">Cuota</p>
+                  <p class="mt-0.5 font-semibold">{{ formatEur(m.share) }}</p>
+                </div>
+                <div class="bg-muted/40 rounded-lg p-1.5">
+                  <p class="text-muted-foreground text-[10px] uppercase">Pagos</p>
+                  <p class="mt-0.5 font-semibold">
+                    {{ adj.amountMinor > 0 ? '+' : '' }}{{ formatEur(adj) }}
+                  </p>
+                </div>
+              </div>
+            </article>
+          }
+        </div>
+      }
+    </section>
+
+    <section aria-labelledby="transfers-heading" class="flex flex-col gap-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 id="transfers-heading" class="flex items-center gap-1.5 text-base font-semibold">
+            <ng-icon name="lucideArrowLeftRight" aria-hidden="true" />
+            <span>
+              {{ store.settleMode() === 'pairwise' ? 'Pagos uno a uno' : 'Quién paga a quién' }}
+            </span>
+          </h3>
+          <p class="text-muted-foreground text-xs">
+            {{
+              store.settleMode() === 'pairwise'
+                ? 'Deudas directas entre cada par de integrantes según los gastos compartidos.'
+                : 'El menor número de transferencias para dejar las cuentas a cero.'
+            }}
+          </p>
+        </div>
+
+        <div
+          class="flex items-center gap-1 rounded-lg border p-0.5"
+          role="group"
+          aria-label="Modo de liquidación"
+        >
+          <button
+            z-button
+            type="button"
+            [zType]="store.settleMode() === 'simplified' ? 'default' : 'ghost'"
+            zSize="sm"
+            (click)="store.settleMode.set('simplified')"
+          >
+            Simplificado
+          </button>
+          <button
+            z-button
+            type="button"
+            [zType]="store.settleMode() === 'pairwise' ? 'default' : 'ghost'"
+            zSize="sm"
+            (click)="store.settleMode.set('pairwise')"
+          >
+            Uno a uno
+          </button>
+        </div>
+      </div>
+
+      @if (store.settleMode() === 'pairwise' && bal.members.length > 0) {
+        <div class="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar por integrante">
+          <button
+            z-button
+            type="button"
+            [zType]="store.pairwiseMemberId() === 'all' ? 'default' : 'outline'"
+            zSize="sm"
+            (click)="store.pairwiseMemberId.set('all')"
+          >
+            Todos
+          </button>
+          @for (m of bal.members; track m.id) {
+            <button
+              z-button
+              type="button"
+              [zType]="store.pairwiseMemberId() === m.id ? 'default' : 'outline'"
+              zSize="sm"
+              (click)="store.pairwiseMemberId.set(m.id)"
+            >
+              {{ m.name }}
+            </button>
+          }
+        </div>
+      }
+
+      @let transfers = store.filteredTransfers();
+      @if (transfers.length === 0) {
+        <p
+          class="text-muted-foreground rounded-xl border p-6 text-center text-sm"
+          data-testid="no-transfers"
+        >
+          Sin transferencias pendientes.
+        </p>
+      } @else {
+        <div class="grid gap-3 md:grid-cols-2">
+          @for (tr of transfers; track tr.from + '|' + tr.to) {
+            @let pct = transferPercent(tr);
+            <article
+              class="bg-card flex flex-col gap-3 rounded-xl border p-4 text-xs"
+              data-testid="transfer-card"
+            >
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <p class="text-sm font-semibold">
+                    <span>{{ store.memberName(tr.from) }}</span>
+                    <span class="text-muted-foreground mx-1 font-normal">paga a</span>
+                    <span>{{ store.memberName(tr.to) }}</span>
+                  </p>
+                  <p class="text-muted-foreground text-[11px]">
+                    {{
+                      tr.alreadyPaid.amountMinor > 0
+                        ? 'Pago parcial registrado (' + pct + '%)'
+                        : 'Pendiente de liquidar'
+                    }}
+                  </p>
+                </div>
+
+                <button
+                  z-button
+                  type="button"
+                  zSize="sm"
+                  [zDisabled]="!bal.canRegisterPayment"
+                  data-testid="transfer-register-payment"
+                  (click)="
+                    registerPayment.emit({
+                      fromId: tr.from,
+                      toId: tr.to,
+                      pendingEur: tr.amount,
+                    })
+                  "
+                >
+                  Registrar pago
+                </button>
+              </div>
+
+              <div class="grid grid-cols-3 gap-2">
+                <div>
+                  <p class="text-muted-foreground text-[10px] uppercase">Total</p>
+                  <p class="font-semibold">{{ formatEur(transferTotal(tr)) }}</p>
+                </div>
+                <div>
+                  <p class="text-muted-foreground text-[10px] uppercase">Pagado</p>
+                  <p class="font-semibold text-emerald-700 dark:text-emerald-300">
+                    {{ formatEur(tr.alreadyPaid) }}
+                  </p>
+                </div>
+                <div class="text-right">
+                  <p class="text-muted-foreground text-[10px] uppercase">Pendiente</p>
+                  <p
+                    class="font-bold text-amber-700 dark:text-amber-300"
+                    data-testid="transfer-pending"
+                  >
+                    {{ formatEur(tr.amount) }}
+                  </p>
+                </div>
+              </div>
+
+              <div class="bg-muted h-1.5 w-full overflow-hidden rounded-full">
+                <div class="h-full bg-emerald-500 transition-all" [style.width.%]="pct"></div>
+              </div>
+            </article>
+          }
+        </div>
+      }
+    </section>
+
+    <section aria-labelledby="history-heading" class="flex flex-col gap-3">
+      <div class="flex items-center justify-between gap-2">
+        <h3 id="history-heading" class="text-base font-semibold">Historial de pagos</h3>
+        <span class="text-muted-foreground text-xs" data-testid="payments-history-count">
+          {{ bal.payments.length }} {{ bal.payments.length === 1 ? 'registro' : 'registros' }}
+        </span>
+      </div>
+
+      @if (bal.payments.length === 0) {
+        <p class="text-muted-foreground rounded-xl border border-dashed p-5 text-center text-sm">
+          Aún no se han registrado pagos de liquidación.
+        </p>
+      } @else {
+        <div class="divide-y rounded-xl border">
+          @for (p of bal.payments; track p.id) {
+            <div
+              class="flex items-center justify-between gap-3 px-4 py-3 text-xs"
+              data-testid="payment-row"
+            >
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-semibold">
+                    {{ store.memberName(p.from) }} → {{ store.memberName(p.to) }}
+                  </span>
+                  <span
+                    class="rounded-full border px-2 py-0.5 text-[11px] font-semibold"
+                    [class.border-amber-500/40]="p.type === 'partial'"
+                    [class.text-amber-700]="p.type === 'partial'"
+                    [class.dark:text-amber-300]="p.type === 'partial'"
+                    [class.border-emerald-500/40]="p.type === 'full'"
+                    [class.text-emerald-700]="p.type === 'full'"
+                    [class.dark:text-emerald-300]="p.type === 'full'"
+                  >
+                    {{ p.type === 'partial' ? 'Pago parcial' : 'Pago total' }}
+                  </span>
+                </div>
+                <div class="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span>{{ p.date }}</span>
+                  <span>• {{ p.method }}</span>
+                  @if (p.notes) {
+                    <span>• {{ p.notes }}</span>
+                  }
+                  @if (p.receipt) {
+                    <button
+                      type="button"
+                      class="inline-flex items-center gap-1 text-cyan-700 underline-offset-2 hover:underline dark:text-cyan-300"
+                      data-testid="payment-receipt-btn"
+                      (click)="openReceipt.emit(p)"
+                    >
+                      <ng-icon name="lucidePaperclip" aria-hidden="true" />
+                      <span>{{ p.receiptName || 'Ver comprobante' }}</span>
+                    </button>
+                  }
+                </div>
+              </div>
+
+              <div class="flex shrink-0 items-center gap-2">
+                <span class="font-bold text-emerald-700 dark:text-emerald-300">
+                  {{ formatOriginal(p.amount) }}
+                </span>
+                <button
+                  z-button
+                  type="button"
+                  zType="ghost"
+                  zSize="sm"
+                  aria-label="Eliminar pago"
+                  data-testid="payment-delete-btn"
+                  (click)="deletePayment.emit(p)"
+                >
+                  <ng-icon name="lucideTrash2" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </section>
+  </div>
+}

@@ -9,6 +9,8 @@ import type {
   StopId,
   TripId,
 } from '@/shared/kernel/domain/ids';
+import type { Currency } from '@/shared/kernel/domain/currency';
+import type { AppliedExchangeRate, ExchangeRateTable } from '@/shared/kernel/domain/exchange-rates';
 import { moneyEquals, type Money } from '@/shared/kernel/domain/money';
 import { err, ok, type Result } from '@/shared/kernel/domain/result';
 import { cleanText } from '@/shared/kernel/domain/text';
@@ -68,6 +70,12 @@ export interface BookingItem {
   readonly routeStopRef: StopId | null;
   /** **D-45**: el usuario cambió coste o reparto de una partida generada; ya no se recalcula. */
   readonly manuallyEdited: boolean;
+  /**
+   * **D-48**: tasa con que el coste se convierte a EUR (la moneda de cálculo de finance). La pone el
+   * caso de uso al guardar (`stampAppliedRate`). Sin ella (lo registrado antes de S06), finance usa
+   * `legacy-2026-11`.
+   */
+  readonly appliedRate?: AppliedExchangeRate;
   readonly legacyId?: LegacyId;
   readonly meta: EntityMetadata;
 }
@@ -203,3 +211,34 @@ export const isRecalculable = (item: BookingItem): boolean =>
 export const referencesMember = (item: BookingItem, memberId: MemberId): boolean =>
   (item.payer.kind === 'member' && item.payer.memberId === memberId) ||
   item.participants.ids.includes(memberId);
+
+/** Moneda en que finance calcula saldos (ADR-018). */
+const CALCULATION_CURRENCY: Currency = 'EUR';
+
+/** Tasa de `from` a EUR según la tabla, como fracción exacta en texto (D-48). */
+function rateToCalculation(table: ExchangeRateTable, from: Currency): AppliedExchangeRate {
+  const f = table.rates[from];
+  const t = table.rates[CALCULATION_CURRENCY];
+  return {
+    tableVersion: table.version,
+    from,
+    to: CALCULATION_CURRENCY,
+    rate: `${t.numerator * f.denominator}/${t.denominator * f.numerator}`,
+  };
+}
+
+/**
+ * **D-48**: fija la tasa del coste. Si la partida ya tenía tasa y el coste no cambió, la conserva:
+ * cambiar después las tasas del viaje no mueve lo ya registrado. Si no, toma la de la tabla del viaje.
+ */
+export function stampAppliedRate(
+  item: BookingItem,
+  before: BookingItem | null,
+  table: ExchangeRateTable,
+): BookingItem {
+  const kept = before?.appliedRate;
+  if (kept && before && moneyEquals(before.cost, item.cost) && kept.from === item.cost.currency) {
+    return { ...item, appliedRate: kept };
+  }
+  return { ...item, appliedRate: rateToCalculation(table, item.cost.currency) };
+}

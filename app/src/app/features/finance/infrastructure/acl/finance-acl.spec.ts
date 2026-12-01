@@ -10,6 +10,7 @@ import { PendingPayloadFinanceReader } from './pending-payload-finance-reader';
 
 const TRIP = 't1' as TripId;
 const ANA = 'm1' as MemberId;
+const RATE = { tableVersion: 'legacy-2026-11', from: 'EUR', to: 'EUR', rate: '1/1' } as const;
 
 function inject<T>(token: Type<T>, providers: StaticProvider[]): T {
   return Injector.create({
@@ -29,6 +30,7 @@ describe('ACL de finance', () => {
           title: 'Cena',
           status: 'paid',
           amount: { amountMinor: 9_000, currency: 'EUR' },
+          appliedRate: RATE,
           payer: { kind: 'fund' },
           participants: [ANA],
           kind: 'actual',
@@ -47,6 +49,7 @@ describe('ACL de finance', () => {
           title: 'Cena',
           category: 'food',
           amount: { amountMinor: 9_000, currency: 'EUR' },
+          appliedRate: RATE,
           payer: { kind: 'fund' },
           participants: [ANA],
           kind: 'actual',

@@ -1,0 +1,71 @@
+import type { Currency } from '@/shared/kernel/domain/currency';
+import type { DomainError } from '@/shared/kernel/domain/domain-error';
+import { convertMoney, type ExchangeRateTable } from '@/shared/kernel/domain/exchange-rates';
+import { toDecimal, type Money } from '@/shared/kernel/domain/money';
+import { formatAmount } from '@/shared/kernel/domain/money-format';
+import { CALCULATION_CURRENCY } from '../domain/exchange';
+import type { ExpenseCategory } from '../domain/finance-vocabulary';
+
+export interface CategoryCopy {
+  readonly label: string;
+  readonly barClass: string;
+}
+
+export const EXPENSE_CATEGORY_COPY: Readonly<Record<ExpenseCategory, CategoryCopy>> = {
+  lodging: { label: 'Alojamiento', barClass: 'bg-amber-500' },
+  transport: { label: 'Transporte', barClass: 'bg-sky-500' },
+  activities: { label: 'Actividades', barClass: 'bg-cyan-500' },
+  food: { label: 'Comida', barClass: 'bg-orange-500' },
+  other: { label: 'Otros', barClass: 'bg-slate-400' },
+};
+
+const ERROR_MESSAGES: Readonly<Record<string, string>> = {
+  FINANCE_TRIP_NOT_FOUND: 'Este viaje ya no existe en el dispositivo.',
+  PAYMENT_NEEDS_TWO_MEMBERS: 'Necesitas al menos 2 integrantes para registrar pagos.',
+  PAYMENT_UNKNOWN_MEMBER: 'Quien paga o quien recibe debe pertenecer al viaje.',
+  PAYMENT_SAME_MEMBER: 'Quien paga y quien recibe deben ser personas distintas.',
+  PAYMENT_AMOUNT_NOT_POSITIVE: 'El importe debe ser mayor que 0.',
+  PAYMENT_METHOD_INVALID: 'El medio de pago no es válido.',
+  PAYMENT_NOTES_TOO_LONG: 'Las notas superan el máximo permitido.',
+  PAYMENT_NOT_FOUND: 'Ese pago ya no existe: se ha recargado el balance.',
+  RATES_INVALID: 'Cada tasa debe ser un número mayor que 0 con hasta 6 decimales.',
+  FINANCE_CONFLICT: 'Otra pestaña cambió estos datos. Se han recargado.',
+  FINANCE_NOT_SAVED: 'No se pudieron guardar los cambios en el dispositivo.',
+  RECEIPT_NOT_STORED: 'No se pudo guardar el comprobante en este navegador.',
+};
+
+export function financeErrorMessage(error: DomainError): string {
+  return ERROR_MESSAGES[error.code] ?? error.message;
+}
+
+export function formatEurInDisplay(
+  eurMoney: Money,
+  displayCurrency: Currency,
+  table: ExchangeRateTable,
+): string {
+  const shown =
+    displayCurrency === CALCULATION_CURRENCY
+      ? eurMoney
+      : convertMoney(eurMoney, displayCurrency, table);
+  return formatAmount(shown);
+}
+
+export function displayDecimalFromEur(
+  eurMoney: Money,
+  displayCurrency: Currency,
+  table: ExchangeRateTable,
+): string {
+  const converted =
+    displayCurrency === CALCULATION_CURRENCY
+      ? eurMoney
+      : convertMoney(eurMoney, displayCurrency, table);
+  const decimals = displayCurrency === 'COP' ? 0 : 2;
+  return toDecimal(converted).toFixed(decimals);
+}
+
+export function memberInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
+  return `${parts[0]![0]!}${parts[1]![0]!}`.toUpperCase();
+}

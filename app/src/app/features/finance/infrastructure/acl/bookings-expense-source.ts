@@ -22,6 +22,7 @@ export class BookingsExpenseSource extends ExpenseSource {
         title: e.title,
         category: e.category,
         amount: e.amount,
+        appliedRate: e.appliedRate,
         payer: e.payer,
         participants: e.participants,
         kind: e.kind,

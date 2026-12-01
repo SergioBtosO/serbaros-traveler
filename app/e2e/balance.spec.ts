@@ -1,0 +1,126 @@
+import { expect, test, type Page } from '@playwright/test';
+
+/**
+ * E2E de Balance (TV1-035, P25, P26, M05, D-21, D-48, D-50):
+ * - saldos con gasto real vs. previsto (D-03, D-14)
+ * - Control de gastos y filtro por categoría (P26)
+ * - Registrar pago desde transferencia sugerida con pre-rellenado exacto y comprobante PDF (M05, D-13 R7, ADR-017)
+ * - banner «¡Cuentas saldadas!», persistencia tras recargar, vista del comprobante y borrado con confirmación (D-21, RN-63)
+ * - tasas propias del viaje sin mover lo ya registrado (D-48)
+ */
+
+async function startAs(page: Page, name: string) {
+  await page.goto('/');
+  await page.getByPlaceholder('¿Cómo te llamas?').first().fill(name);
+  await page.getByRole('button', { name: 'Comienza a planificar' }).first().click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Inicio' })).toBeVisible();
+}
+
+async function newTrip(page: Page, title: string) {
+  await page.goto('/viajes');
+  await page.getByRole('main').getByRole('button', { name: 'Nuevo viaje', exact: true }).click();
+  const modal = page.getByRole('dialog').filter({ hasText: 'Cuéntanos lo esencial para comenzar' });
+  await modal.getByLabel('Título del viaje').fill(title);
+  await modal.getByRole('button', { name: 'Iniciar viaje' }).click();
+  await expect(page).toHaveURL(/\/viajes\/[0-9a-f-]{36}\/planificador$/);
+}
+
+test('TV1-035: Balance, Control de gastos, M05 con recibo, confirmación D-21 y tasas D-48', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+
+  await startAs(page, 'Viajero Balance');
+  await newTrip(page, 'Balance de prueba');
+  const plannerUrl = page.url();
+  const membersUrl = plannerUrl.replace(/\/planificador$/, '/planificador/integrantes');
+  const bookingsUrl = plannerUrl.replace(/\/planificador$/, '/reservas');
+  const balanceUrl = plannerUrl.replace(/\/planificador$/, '/balance');
+
+  // Añadir una segunda integrante.
+  await page.goto(membersUrl);
+  await page.getByRole('button', { name: 'Añadir', exact: true }).click();
+  const memberDialog = page.getByRole('dialog').filter({ hasText: 'Añadir integrante' });
+  await memberDialog.getByLabel('Nombre (obligatorio)').fill('Ana Viajera');
+  await memberDialog.getByRole('button', { name: 'Guardar integrante' }).click();
+  await expect(page.getByTestId('members-status')).toContainText('Ana Viajera añadido al viaje');
+
+  // Aprobar Reservas y añadir una partida pagada por Viajero Balance (100 €).
+  await page.goto(bookingsUrl);
+  const gate = page.getByTestId('booking-gate');
+  await gate.getByRole('button', { name: 'Aprobar y empezar a reservar' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Aprobar igualmente' }).click();
+  await expect(page.getByTestId('bookings-pill')).toContainText('Reservas en curso');
+
+  await page.getByRole('button', { name: 'Nueva reserva' }).click();
+  const bookingDialog = page.getByRole('dialog').filter({ hasText: 'Reserva de alojamiento' });
+  await bookingDialog.getByLabel('Nombre / Proveedor (obligatorio)').fill('Hotel Centro');
+  await bookingDialog.getByLabel('Costo real total').fill('100');
+  await bookingDialog.locator('#booking-payer').selectOption({ label: 'Viajero Balance' });
+  await bookingDialog.getByRole('button', { name: 'Guardar reserva' }).click();
+  await expect(page.getByTestId('bookings-status')).toContainText('Reserva añadida');
+
+  // Abrir Balance: 100,00 € real, 50,00 € pendiente (Ana Viajera paga a Viajero Balance).
+  await page.goto(balanceUrl);
+  await expect(page.getByTestId('bal-kpi-actual')).toContainText('100,00');
+  await expect(page.getByTestId('bal-kpi-pending')).toContainText('50,00');
+  const transferCard = page.getByTestId('transfer-card');
+  await expect(transferCard).toContainText('Ana Viajera');
+  await expect(transferCard).toContainText('Viajero Balance');
+
+  // P26: Control de gastos.
+  await page.getByRole('tab', { name: 'Control de gastos' }).click();
+  await expect(page.getByTestId('control-actual-total')).toContainText('100,00');
+  await expect(page.getByTestId('expense-row').filter({ hasText: 'Hotel Centro' })).toHaveCount(1);
+
+  // Volver a Liquidar y abrir M05 desde la transferencia sugerida.
+  await page.getByRole('tab', { name: 'Liquidar' }).click();
+  await page.getByTestId('transfer-register-payment').click();
+  const payDialog = page.getByRole('dialog').filter({ hasText: 'Registrar pago' });
+  await expect(payDialog.locator('#payment-amount')).toHaveValue('50.00');
+
+  await payDialog.locator('#payment-receipt').evaluate((el) => {
+    const input = el as HTMLInputElement;
+    const file = new File(
+      ['%PDF-1.7\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n'],
+      'comprobante.pdf',
+      { type: 'application/pdf' },
+    );
+    const transfer = new DataTransfer();
+    transfer.items.add(file);
+    input.files = transfer.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await payDialog.getByTestId('payment-submit').click();
+
+  await expect(page.getByTestId('settled-banner')).toContainText('¡Cuentas saldadas!');
+  await expect(page.getByTestId('payment-row')).toHaveCount(1);
+
+  // Persistencia tras recargar y vista del comprobante.
+  await page.reload();
+  await expect(page.getByTestId('settled-banner')).toContainText('¡Cuentas saldadas!');
+  await page.getByTestId('payment-receipt-btn').click();
+  const receiptDialog = page.getByRole('dialog').filter({ hasText: 'comprobante.pdf' });
+  await expect(receiptDialog).toBeVisible();
+  await receiptDialog.getByRole('button', { name: 'Cerrar' }).click();
+
+  // D-21 / RN-63: eliminar pago pide confirmación; cancelar conserva y confirmar borra.
+  await page.getByTestId('payment-delete-btn').click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Cancelar' }).click();
+  await expect(page.getByTestId('payment-row')).toHaveCount(1);
+
+  await page.getByTestId('payment-delete-btn').click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Eliminar pago' }).click();
+  await expect(page.getByTestId('payment-row')).toHaveCount(0);
+  await expect(page.getByTestId('bal-kpi-pending')).toContainText('50,00');
+
+  // D-48: fijar tasas propias del viaje.
+  await page.getByTestId('balance-rates-btn').click();
+  const ratesDialog = page.getByRole('dialog').filter({ hasText: 'Tasas de cambio del viaje' });
+  await ratesDialog.locator('#rate-usd').fill('1.25');
+  await ratesDialog.getByTestId('rates-submit').click();
+  await expect(page.getByTestId('balance-subtitle')).toContainText('Tasas: trip-1');
+
+  expect(errors).toEqual([]);
+});
