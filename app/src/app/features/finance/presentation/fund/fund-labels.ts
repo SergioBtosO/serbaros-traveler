@@ -26,9 +26,10 @@ const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   FUND_NOT_PERSISTED: 'No se pudo guardar el fondo en este navegador.',
   CONTRIBUTION_AMOUNT_NOT_POSITIVE: 'El importe debe ser mayor que 0.',
   CONTRIBUTION_NOT_FOUND: 'Ese aporte ya no existe.',
-  CONTRIBUTION_ALREADY_PAID: 'Ese aporte ya figuraba como pagado.',
+  CONTRIBUTION_NOT_PENDING: 'Ese aporte ya figuraba como pagado.',
   FUND_NO_DEFICIT: 'El fondo no tiene déficit que reintegrar.',
-  FUND_NO_CONTRIBUTORS: 'No hay aportantes para repartir el déficit.',
+  FUND_DEFICIT_NO_CONTRIBUTORS:
+    'Nadie ha aportado: indica quién adelantó el dinero para cubrir el déficit.',
 };
 
 export function fundErrorMessage(error: DomainError): string {

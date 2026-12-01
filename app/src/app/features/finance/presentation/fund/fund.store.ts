@@ -129,6 +129,8 @@ export class FundStore {
         const result = await op(tripId);
         if (!result.ok) {
           const msg = fundErrorMessage(result.error);
+          // O2: otra pestaña cambió el fondo. Se recarga para enseñar lo guardado (el texto lo dice).
+          if (result.error.code === 'FUND_CHANGED_ELSEWHERE') await this.reload();
           this.error.set(msg);
           return msg;
         }
