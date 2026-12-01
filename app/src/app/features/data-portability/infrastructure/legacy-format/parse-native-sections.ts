@@ -8,6 +8,8 @@ import type {
   NativeBookings,
   NativeExperience,
   NativeFileRef,
+  NativeFinance,
+  NativePayment,
   NativeSections,
 } from '../../domain/native-sections';
 import { isUnsafeKey } from '../../domain/portable-trip';
@@ -93,6 +95,23 @@ function experienceOf(v: unknown): NativeExperience | null {
   };
 }
 
+function paymentOf(v: unknown): NativePayment | null {
+  if (!isObject(v) || !str(v['id'])) return null;
+  const d = dates(v);
+  const data = safeData(v['data']);
+  const legacyId = strOrNull(v['legacyId']);
+  const receipt = photoOf(v['receipt']);
+  if (!d || !data || legacyId === undefined || receipt === undefined) return null;
+  return {
+    id: v['id'],
+    legacyId,
+    receipt,
+    ...(str(v['receiptData']) ? { receiptData: v['receiptData'] } : {}),
+    ...d,
+    data,
+  };
+}
+
 function migrationOf(v: unknown): NativeAgendaMigration | null | undefined {
   if (v === null || v === undefined) return null;
   if (!isObject(v) || !str(v['id']) || !str(v['appliedAt']) || !str(v['checksum'])) {
@@ -149,6 +168,27 @@ export function parseNativeSections(
       legacyImport: legacyImport ?? null,
     };
   } else if (a !== null && a !== undefined) skip();
+  let finance: NativeFinance | null = null;
+  const f = raw['finance'];
+  if (isObject(f) && typeof f['schema'] === 'number') {
+    const exchangeRates =
+      f['exchangeRates'] === null || f['exchangeRates'] === undefined
+        ? null
+        : gateOf(f['exchangeRates']);
+    if (f['exchangeRates'] && !exchangeRates) skip();
+    const commonFund =
+      f['commonFund'] === null || f['commonFund'] === undefined ? null : gateOf(f['commonFund']);
+    if (f['commonFund'] && !commonFund) skip();
+    const paymentsMigration = migrationOf(f['paymentsMigration']);
+    if (paymentsMigration === undefined) skip();
+    finance = {
+      schema: f['schema'],
+      payments: list(f['payments'], paymentOf, skip),
+      exchangeRates,
+      commonFund,
+      paymentsMigration: paymentsMigration ?? null,
+    };
+  } else if (f !== null && f !== undefined) skip();
   // Portada de V1 (M2): la referencia y, con «incluir adjuntos», la imagen. Se valida al conformar.
   const cover = photoOf(raw['cover']);
   if (cover === undefined) skip();
@@ -156,10 +196,11 @@ export function parseNativeSections(
   if (skipped > 0) {
     warnings.push({ code: 'INVALID_RECORD_SKIPPED', tripId, detail: `v1:${skipped}` });
   }
-  if (!bookings && !agenda && !cover && coverData === undefined) return undefined;
+  if (!bookings && !agenda && !finance && !cover && coverData === undefined) return undefined;
   return {
     bookings,
     agenda,
+    ...(finance ? { finance } : {}),
     ...(cover ? { cover } : {}),
     ...(coverData !== undefined ? { coverData } : {}),
   };

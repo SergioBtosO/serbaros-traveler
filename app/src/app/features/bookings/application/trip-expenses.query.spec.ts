@@ -104,7 +104,8 @@ describe('WorkspaceListTripExpensesQuery (ACL BookingItem → Expense, C3)', () 
     const cycle = new CycleBookingStatus(h.workspace, rates);
     const sinTasa = result.expenses[1]!.id;
     const cycled = await cycle.execute({ tripId: TRIP, itemId: sinTasa });
-    expect(cycled.ok && cycled.value.appliedRate?.tableVersion).toBe('viaje-v1');
+    // Sin tasa y sin cambio de coste: se fija con la que ya se interpretaba (nota de D-48).
+    expect(cycled.ok && cycled.value.appliedRate?.tableVersion).toBe('legacy-2026-11');
   });
 
   it('viaje sin integrantes ni plan: una persona y sin gastos', async () => {

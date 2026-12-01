@@ -24,6 +24,8 @@ import { formatEurInDisplay } from './balance-labels';
 import { BalanceStore, type BalanceTab } from './balance.store';
 import { ExchangeRatesDialogComponent } from './exchange-rates-dialog.component';
 import { ExpenseControlPanelComponent } from './expense-control-panel.component';
+import { FundPanelComponent } from './fund/fund-panel.component';
+import { GroupsPanelComponent } from './groups/groups-panel.component';
 import { PaymentDialogComponent, type PaymentDraft } from './payment-dialog.component';
 import { SettlePanelComponent } from './settle-panel.component';
 
@@ -34,8 +36,8 @@ interface ReceiptPreview {
 }
 
 /**
- * Fase «Balance» del viaje (`viajes/:tripId/balance`, P25, P26, M05, D-48, D-50).
- * Composición: `Liquidar`, `Control de gastos`, y las pestañas `Fondo común` y `Grupos` (TV1-036).
+ * Fase «Balance» del viaje (`viajes/:tripId/balance`, P25, P26, P27, P28, M05, M06, D-48, D-50, D-51, D-53).
+ * Composición: `Liquidar`, `Control de gastos`, `Fondo común` y `Grupos`.
  */
 @Component({
   selector: 'tr-balance-page',
@@ -44,6 +46,8 @@ interface ReceiptPreview {
     ConfirmDialogComponent,
     ExchangeRatesDialogComponent,
     ExpenseControlPanelComponent,
+    FundPanelComponent,
+    GroupsPanelComponent,
     NgIcon,
     PaymentDialogComponent,
     SettlePanelComponent,

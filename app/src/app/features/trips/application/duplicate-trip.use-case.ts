@@ -5,7 +5,7 @@ import type { TransactionRunner } from '@/shared/kernel/application/transaction-
 import type { DomainError } from '@/shared/kernel/domain/domain-error';
 import { newMetadata } from '@/shared/kernel/domain/entity-metadata';
 import type { FileRef } from '@/shared/kernel/domain/file-ref';
-import type { FileId, TripId } from '@/shared/kernel/domain/ids';
+import type { FileId, MemberId, TripId } from '@/shared/kernel/domain/ids';
 import { err, ok, type Result } from '@/shared/kernel/domain/result';
 import { copyTrip, type Trip } from '../domain/trip';
 import type { LegacyPayloadCopier } from './legacy-payload-copier';
@@ -53,13 +53,17 @@ export class DuplicateTrip {
       const copy = await this.tx.run(async () => {
         const original = await this.trips.get(tripId);
         if (!original) return null;
-        const stopIdMap = await this.dependents.copy(tripId, newId, at);
+        const memberIdMap = new Map<MemberId, MemberId>(
+          original.members.map((m) => [m.id, this.ids.next() as MemberId]),
+        );
+        const stopIdMap = await this.dependents.copy(tripId, newId, at, memberIdMap);
         const copied = copyTrip(original, {
           id: newId,
           title: `${original.definition.title || 'Viaje'}${COPY_SUFFIX}`,
           meta: newMetadata(at),
           newId: () => this.ids.next(),
           stopIdMap,
+          memberIdMap,
         });
         if (!copied.ok) throw new CopyRejected(copied.error);
         const cover = await this.copyCover(original.definition.cover, newId);

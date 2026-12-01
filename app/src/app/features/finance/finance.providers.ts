@@ -27,6 +27,7 @@ import {
   GetFinanceSummariesQuery,
   HasMemberFinanceReferencesQuery,
 } from './application/trip-finance.contracts';
+import { ExportTripFinance, RestoreTripFinance } from './application/trip-finance-portability';
 import {
   WorkspaceCopyTripFinance,
   WorkspaceGetFinanceSummariesQuery,
@@ -42,12 +43,14 @@ import {
 } from './infrastructure/dexie/dexie-exchange-rate-provider';
 import { DexiePaymentRepository } from './infrastructure/dexie/dexie-payment-repository';
 import { DexiePaymentsMigrationLog } from './infrastructure/dexie/dexie-payments-migration-log';
-import { NullFundBalanceSource } from './infrastructure/null/null-fund-balance-source';
+import {
+  RepositoryExportTripFinance,
+  RepositoryRestoreTripFinance,
+} from './infrastructure/dexie/dexie-trip-finance-portability';
 
 /**
  * Composición DI de finance (S06 fase 2). Va en el inyector diferido del shell (ADR-023).
- * - `NullFundBalanceSource` va **antes** de `...FINANCE_FUND_PROVIDERS` (acuerdo de coordinación):
- *   cuando `finance-fondo` se fusione, lo sustituye en `finance-fund.providers.ts` y borra el nulo.
+ * Incluye `FINANCE_FUND_PROVIDERS` con `FundBalanceSource`, `FundMemberReferences` y `CopyTripFund`.
  */
 export function provideFinanceFeature(): EnvironmentProviders {
   return makeEnvironmentProviders([
@@ -58,7 +61,6 @@ export function provideFinanceFeature(): EnvironmentProviders {
     { provide: PaymentsMigrationLog, useClass: DexiePaymentsMigrationLog },
     { provide: TripExchangeRatesRepository, useClass: DexieTripExchangeRatesRepository },
     { provide: ExchangeRateProvider, useClass: DexieExchangeRateProvider },
-    { provide: FundBalanceSource, useClass: NullFundBalanceSource },
     {
       provide: PaymentsWorkspace,
       useFactory: (
@@ -167,15 +169,19 @@ export function provideFinanceFeature(): EnvironmentProviders {
       useFactory: (
         p: PaymentRepository,
         r: TripExchangeRatesRepository,
+        m: PaymentsMigrationLog,
         f: FileStorage,
         ids: IdGenerator,
+        c: Clock,
         cf: CopyTripFund,
-      ) => new WorkspaceCopyTripFinance(p, r, f, ids, cf),
+      ) => new WorkspaceCopyTripFinance(p, r, m, f, ids, c, cf),
       deps: [
         PaymentRepository,
         TripExchangeRatesRepository,
+        PaymentsMigrationLog,
         FileStorage,
         IdGenerator,
+        Clock,
         CopyTripFund,
       ],
     },
@@ -184,5 +190,7 @@ export function provideFinanceFeature(): EnvironmentProviders {
       useFactory: (q: GetTripBalanceQuery) => new WorkspaceGetFinanceSummariesQuery(q),
       deps: [GetTripBalanceQuery],
     },
+    { provide: ExportTripFinance, useClass: RepositoryExportTripFinance },
+    { provide: RestoreTripFinance, useClass: RepositoryRestoreTripFinance },
   ]);
 }

@@ -1,4 +1,4 @@
-import type { BookingItemId, StopId, TripId } from '@/shared/kernel/domain/ids';
+import type { BookingItemId, MemberId, StopId, TripId } from '@/shared/kernel/domain/ids';
 import type { Instant } from '@/shared/kernel/domain/time';
 
 /**
@@ -8,15 +8,16 @@ import type { Instant } from '@/shared/kernel/domain/time';
  */
 
 /**
- * Copia la puerta y las partidas de `from` en `to` con ids nuevos (C7). `stops` es la correspondencia
- * de paradas que devuelve planning, para remapear `routeStopRef` y `sourceKey`. Devuelve la
- * correspondencia de partidas, que Agenda necesita para sus claves `booking:<id>`.
+ * Copia la puerta y las partidas de `from` en `to` con ids nuevos (C7). `stops` remapea
+ * `routeStopRef` y `sourceKey`; `memberIds` remapea `payer.memberId` y `participants.ids`. Devuelve
+ * la correspondencia de partidas, que Agenda necesita para sus claves `booking:<id>`.
  */
 export abstract class CopyTripBookings {
   abstract execute(
     from: TripId,
     to: TripId,
     stops: ReadonlyMap<StopId, StopId>,
+    memberIds: ReadonlyMap<MemberId, MemberId>,
     at: Instant,
   ): Promise<ReadonlyMap<BookingItemId, BookingItemId>>;
 }

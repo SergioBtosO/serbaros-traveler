@@ -13,7 +13,12 @@ export abstract class FundMemberReferences {
   abstract hasContributions(tripId: TripId, memberId: MemberId): Promise<boolean>;
 }
 
-/** Copia el fondo común (aportes incluidos) al duplicar un viaje (parte del fondo de `CopyTripFinance`). */
+/** Copia el fondo común (aportes incluidos, remapeando `memberId`) al duplicar un viaje (parte del fondo de `CopyTripFinance`). */
 export abstract class CopyTripFund {
-  abstract execute(from: TripId, to: TripId, at: Instant): Promise<void>;
+  abstract execute(
+    from: TripId,
+    to: TripId,
+    memberIds: ReadonlyMap<MemberId, MemberId>,
+    at: Instant,
+  ): Promise<void>;
 }

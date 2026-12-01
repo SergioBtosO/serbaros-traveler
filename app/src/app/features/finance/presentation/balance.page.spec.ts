@@ -9,7 +9,7 @@ import { FileStorage } from '@/shared/kernel/application/file-storage';
 import { IdGenerator } from '@/shared/kernel/application/id-generator';
 import { TransactionRunner } from '@/shared/kernel/application/transaction-runner';
 import { LEGACY_2026_11 } from '@/shared/kernel/domain/exchange-rates';
-import type { BookingItemId, MemberId, TripId } from '@/shared/kernel/domain/ids';
+import type { BookingItemId, GroupId, MemberId, TripId } from '@/shared/kernel/domain/ids';
 import type { Money } from '@/shared/kernel/domain/money';
 import { FixedClock } from '@/shared/kernel/testing/fixed-clock';
 import { ImmediateTransactionRunner } from '@/shared/kernel/testing/immediate-transaction-runner';
@@ -22,8 +22,23 @@ import {
 } from '../application/exchange-rate.use-cases';
 import { ExpenseSource } from '../application/expense-source';
 import { FinanceTripReader } from '../application/finance-ports';
+import { FundBalanceQuery, WorkspaceFundBalanceSource } from '../application/fund-balance';
 import { FundBalanceSource } from '../application/fund-balance-source';
+import { CommonFundRepository, FundTripReader } from '../application/fund-ports';
+import {
+  ConfirmContribution,
+  Contribute,
+  DeleteContribution,
+  FundSpending,
+  FundWorkspace,
+  GetFundOverviewQuery,
+  GetTripGroupsQuery,
+  SetFundClosed,
+  SettleFundDeficit,
+  WorkspaceFundBalanceQuery,
+} from '../application/fund.use-cases';
 import { GetTripBalanceQuery } from '../application/get-trip-balance.query';
+import { LegacyFinancePayloadReader } from '../application/legacy-finance-payload-reader';
 import {
   DeletePayment,
   GetPaymentReceipt,
@@ -32,6 +47,11 @@ import {
 import { PaymentsWorkspace } from '../application/payments-workspace';
 import { rateBetween } from '../domain/exchange';
 import {
+  InMemoryCommonFundRepository,
+  StubFundTripReader,
+  StubLegacyFinancePayloadReader,
+} from '../testing/in-memory-fund';
+import {
   InMemoryExchangeRateProvider,
   InMemoryExpenseSource,
   InMemoryFinanceTripReader,
@@ -39,7 +59,6 @@ import {
   InMemoryPaymentRepository,
   InMemoryPaymentsMigrationLog,
   InMemoryTripExchangeRatesRepository,
-  StubFundBalanceSource,
 } from '../testing/in-memory-saldos';
 import { BalancePage } from './balance.page';
 
@@ -63,7 +82,9 @@ async function renderBalance() {
   const rates = new InMemoryExchangeRateProvider(ratesRepo);
   const migrations = new InMemoryPaymentsMigrationLog();
   const legacy = new InMemoryLegacyFinancePayloadReader();
-  const fund = new StubFundBalanceSource();
+  const fundsRepo = new InMemoryCommonFundRepository();
+  const fundTrips = new StubFundTripReader();
+  const fundLegacy = new StubLegacyFinancePayloadReader();
 
   trips.trips.set(TRIP_1, {
     tripId: TRIP_1,
@@ -73,6 +94,24 @@ async function renderBalance() {
       { id: LUIS, name: 'Luis', status: 'confirmed', color: '#f59e0b' },
     ],
   });
+  fundTrips.trips.set(TRIP_1, {
+    members: [
+      { id: ANA, name: 'Ana', color: '#38bdf8', status: 'confirmed' },
+      { id: LUIS, name: 'Luis', color: '#f59e0b', status: 'confirmed' },
+    ],
+    groups: [
+      {
+        id: '00000000-0000-4000-8000-000000000401' as GroupId,
+        name: 'Pareja Norte',
+        types: ['Pareja'],
+        memberIds: [ANA, LUIS],
+      },
+    ],
+  });
+  const fundWorkspace = new FundWorkspace(fundsRepo, fundLegacy, tx, clock, activity);
+  const fundSpending = new FundSpending(expenses);
+  const fundBalanceQuery = new WorkspaceFundBalanceQuery(fundWorkspace);
+  const fund = new WorkspaceFundBalanceSource(fundBalanceQuery);
   expenses.sets.set(TRIP_1, {
     headcount: 2,
     expenses: [
@@ -124,6 +163,25 @@ async function renderBalance() {
       { provide: ExpenseSource, useValue: expenses },
       { provide: ExchangeRateProvider, useValue: rates },
       { provide: FundBalanceSource, useValue: fund },
+      { provide: FundBalanceQuery, useValue: fundBalanceQuery },
+      { provide: CommonFundRepository, useValue: fundsRepo },
+      { provide: FundTripReader, useValue: fundTrips },
+      { provide: LegacyFinancePayloadReader, useValue: fundLegacy },
+      { provide: FundWorkspace, useValue: fundWorkspace },
+      { provide: FundSpending, useValue: fundSpending },
+      {
+        provide: GetFundOverviewQuery,
+        useValue: new GetFundOverviewQuery(fundWorkspace, fundTrips, fundSpending),
+      },
+      { provide: Contribute, useValue: new Contribute(fundWorkspace, fundTrips, rates, ids) },
+      { provide: DeleteContribution, useValue: new DeleteContribution(fundWorkspace) },
+      { provide: SetFundClosed, useValue: new SetFundClosed(fundWorkspace) },
+      { provide: ConfirmContribution, useValue: new ConfirmContribution(fundWorkspace) },
+      {
+        provide: SettleFundDeficit,
+        useValue: new SettleFundDeficit(fundWorkspace, fundTrips, fundSpending, ids, clock),
+      },
+      { provide: GetTripGroupsQuery, useValue: new GetTripGroupsQuery(fundTrips, fundLegacy) },
       { provide: GetTripBalanceQuery, useValue: balanceQuery },
       {
         provide: RegisterPayment,
@@ -247,5 +305,32 @@ describe('BalancePage (P25, P26, M05, D-48, D-50)', () => {
     await settle();
 
     expect(el.querySelector('[data-testid="balance-subtitle"]')?.textContent).toContain('trip-1');
+  });
+
+  it('integra Fondo común (P27/M06) y Grupos (P28) en Balance actualizando el KPI', async () => {
+    const { fixture, settle } = await renderBalance();
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.querySelector('[data-testid="bal-kpi-fund"]')?.textContent).toContain('0,00');
+
+    (el.querySelector('[data-tab="fund"]') as HTMLButtonElement).click();
+    await settle();
+
+    (el.querySelector('[data-testid="fund-contribute-btn"]') as HTMLButtonElement).click();
+    await settle();
+    const amt = document.querySelector('#fund-contrib-amount') as HTMLInputElement;
+    amt.value = '80';
+    amt.dispatchEvent(new Event('input'));
+    await settle();
+    (document.querySelector('[data-testid="fund-contrib-submit"]') as HTMLButtonElement).click();
+    await settle();
+
+    expect(el.querySelector('[data-testid="bal-kpi-fund"]')?.textContent).toContain('80,00');
+
+    (el.querySelector('[data-tab="subgroups"]') as HTMLButtonElement).click();
+    await settle();
+    expect(el.querySelector('[data-testid="balance-group-card"]')?.textContent).toContain(
+      'Pareja Norte',
+    );
   });
 });

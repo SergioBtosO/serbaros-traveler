@@ -9,6 +9,8 @@ import type {
 export interface ConsumedParts {
   readonly booking: boolean;
   readonly agenda: boolean;
+  readonly payments: boolean;
+  readonly fund: boolean;
 }
 
 /** Qué partes del payload ya consumió su feature, según las marcas de la sección nativa. */
@@ -16,6 +18,8 @@ export function consumedParts(v1: NativeSections | undefined): ConsumedParts {
   return {
     booking: !!v1?.bookings?.gate,
     agenda: !!v1?.agenda?.legacyImport,
+    payments: !!v1?.finance?.paymentsMigration,
+    fund: !!v1?.finance?.commonFund,
   };
 }
 
@@ -27,6 +31,8 @@ const EMPTY_CONSUMED_BOOKING: ConsumedBooking = {
   items: [],
   checklist: [],
 };
+
+const EMPTY_FUND: PortableBooking['fund'] = { closed: false, contributions: [] };
 
 const hasConsumedBooking = (b: ConsumedBooking): boolean =>
   b.approved ||
@@ -58,7 +64,17 @@ export function splitConsumed(
       checklist: booking.checklist,
     };
     if (hasConsumedBooking(original)) consumed = { ...consumed, booking: original };
-    outBooking = { ...booking, ...EMPTY_CONSUMED_BOOKING };
+    outBooking = { ...outBooking, ...EMPTY_CONSUMED_BOOKING };
+  }
+  if (parts.payments) {
+    if (booking.payments.length > 0) consumed = { ...consumed, payments: booking.payments };
+    outBooking = { ...outBooking, payments: [] };
+  }
+  if (parts.fund) {
+    if (booking.fund.contributions.length > 0 || booking.fund.closed) {
+      consumed = { ...consumed, fund: booking.fund };
+    }
+    outBooking = { ...outBooking, fund: EMPTY_FUND };
   }
   if (parts.agenda) {
     if (agenda.entries.length > 0 || Object.keys(agenda.meta).length > 0) {
@@ -79,8 +95,16 @@ export function joinConsumed(
   consumed: ConsumedLegacy | undefined,
   parts: ConsumedParts,
 ): { booking: PortableBooking; agenda: PortableAgenda } {
+  let outBooking =
+    parts.booking && consumed?.booking ? { ...booking, ...consumed.booking } : booking;
+  if (parts.payments && consumed?.payments) {
+    outBooking = { ...outBooking, payments: consumed.payments };
+  }
+  if (parts.fund && consumed?.fund) {
+    outBooking = { ...outBooking, fund: consumed.fund };
+  }
   return {
-    booking: parts.booking && consumed?.booking ? { ...booking, ...consumed.booking } : booking,
+    booking: outBooking,
     agenda: parts.agenda && consumed?.agenda ? consumed.agenda : agenda,
   };
 }

@@ -307,6 +307,8 @@ export type ConsumedBooking = Pick<
 export interface ConsumedLegacy {
   readonly booking?: ConsumedBooking;
   readonly agenda?: PortableAgenda;
+  readonly payments?: readonly PortablePayment[];
+  readonly fund?: PortableBooking['fund'];
 }
 
 /** Perfil del Viajero en formato portable (C1: sin PII). */
@@ -349,8 +351,8 @@ export function countTrip(trip: PortableTrip): TripCounts {
     members: trip.tripMeta.travelers.length,
     origins: trip.tripMeta.origins.length,
     bookingItems: trip.booking.items.length + native.bookingItems,
-    payments: trip.booking.payments.length,
-    contributions: trip.booking.fund.contributions.length,
+    payments: trip.booking.payments.length + native.payments,
+    contributions: trip.booking.fund.contributions.length + native.contributions,
     agendaEntries: trip.agenda.entries.length + native.agendaEntries,
     experiences: Object.keys(trip.agenda.meta).length + native.experiences,
     history: trip.history.length,

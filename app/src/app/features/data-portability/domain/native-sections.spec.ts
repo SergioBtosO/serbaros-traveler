@@ -27,7 +27,12 @@ const agenda: PortableAgenda = {
   meta: { ent_ag_1: { done: true, rating: 4, review: '', photo: '' } },
 };
 
-const native = (marks: { gate?: boolean; log?: boolean }): NativeSections => ({
+const native = (marks: {
+  gate?: boolean;
+  log?: boolean;
+  payments?: boolean;
+  fund?: boolean;
+}): NativeSections => ({
   bookings: marks.gate
     ? {
         schema: 1,
@@ -62,17 +67,69 @@ const native = (marks: { gate?: boolean; log?: boolean }): NativeSections => ({
         legacyImport: { id: 'm1', appliedAt: 'a', checksum: 'x', counts: {}, idMap: {} },
       }
     : null,
+  ...(marks.payments || marks.fund
+    ? {
+        finance: {
+          schema: 1,
+          payments: marks.payments
+            ? [
+                {
+                  id: U1,
+                  legacyId: null,
+                  receipt: { fileId: U2, mimeType: 'application/pdf', sizeBytes: 10 },
+                  receiptData: 'data:application/pdf;base64,JVBERi0=',
+                  createdAt: 'a',
+                  updatedAt: 'a',
+                  data: { from: U2, to: U1 },
+                },
+              ]
+            : [],
+          exchangeRates: null,
+          commonFund: marks.fund
+            ? {
+                createdAt: 'a',
+                updatedAt: 'a',
+                data: { closed: false, contributions: [{ id: U1, memberId: U2 }] },
+              }
+            : null,
+          paymentsMigration: marks.payments
+            ? { id: 'm2', appliedAt: 'a', checksum: 'x', counts: {}, idMap: {} }
+            : null,
+        },
+      }
+    : {}),
 });
 
 describe('Lo consumido del payload (adenda S05 de ADR-005)', () => {
   it('la marca de cada feature decide qué está consumido', () => {
-    expect(consumedParts(undefined)).toEqual({ booking: false, agenda: false });
-    expect(consumedParts(native({ gate: true }))).toEqual({ booking: true, agenda: false });
-    expect(consumedParts(native({ log: true }))).toEqual({ booking: false, agenda: true });
+    expect(consumedParts(undefined)).toEqual({
+      booking: false,
+      agenda: false,
+      payments: false,
+      fund: false,
+    });
+    expect(consumedParts(native({ gate: true }))).toEqual({
+      booking: true,
+      agenda: false,
+      payments: false,
+      fund: false,
+    });
+    expect(consumedParts(native({ log: true }))).toEqual({
+      booking: false,
+      agenda: true,
+      payments: false,
+      fund: false,
+    });
+    expect(consumedParts(native({ payments: true, fund: true }))).toEqual({
+      booking: false,
+      agenda: false,
+      payments: true,
+      fund: true,
+    });
   });
 
-  it('split deja en el payload solo lo no consumido (pagos siempre) y join lo devuelve igual', () => {
-    const parts = { booking: true, agenda: true };
+  it('split deja en el payload solo lo no consumido y join lo devuelve igual', () => {
+    const parts = { booking: true, agenda: true, payments: false, fund: false };
     const split = splitConsumed(booking, agenda, parts);
     expect(split.booking.items).toEqual([]);
     expect(split.booking.checklist).toEqual([]);
@@ -83,12 +140,30 @@ describe('Lo consumido del payload (adenda S05 de ADR-005)', () => {
       booking,
       agenda,
     });
+
+    const withFinance = splitConsumed(booking, agenda, {
+      booking: true,
+      agenda: true,
+      payments: true,
+      fund: true,
+    });
+    expect(withFinance.booking.payments).toEqual([]);
+    expect(withFinance.booking.fund).toEqual({ closed: false, contributions: [] });
+    expect(
+      joinConsumed(withFinance.booking, withFinance.agenda, withFinance.consumed, {
+        booking: true,
+        agenda: true,
+        payments: true,
+        fund: true,
+      }),
+    ).toEqual({ booking, agenda });
   });
 
   it('sin marca, el original consumido se descarta (no se reconsume)', () => {
-    const { consumed } = splitConsumed(booking, agenda, { booking: true, agenda: true });
-    const none = { booking: false, agenda: false };
-    const empty = splitConsumed(booking, agenda, { booking: true, agenda: true });
+    const all = { booking: true, agenda: true, payments: true, fund: true };
+    const { consumed } = splitConsumed(booking, agenda, all);
+    const none = { booking: false, agenda: false, payments: false, fund: false };
+    const empty = splitConsumed(booking, agenda, all);
     expect(joinConsumed(empty.booking, empty.agenda, consumed, none)).toEqual({
       booking: empty.booking,
       agenda: empty.agenda,
@@ -96,32 +171,49 @@ describe('Lo consumido del payload (adenda S05 de ADR-005)', () => {
   });
 
   it('sin nada consumido, split no toca nada', () => {
-    const split = splitConsumed(booking, agenda, { booking: false, agenda: false });
+    const split = splitConsumed(booking, agenda, {
+      booking: false,
+      agenda: false,
+      payments: false,
+      fund: false,
+    });
     expect(split).toEqual({ booking, agenda, consumed: {} });
   });
 });
 
 describe('Secciones nativas', () => {
-  it('cuenta partidas, entradas, experiencias y fotos', () => {
+  it('cuenta partidas, pagos, aportes, entradas, experiencias, fotos y recibos', () => {
     expect(countNative(native({ gate: true, log: true }))).toEqual({
       bookingItems: 1,
+      payments: 0,
+      contributions: 0,
       agendaEntries: 0,
       experiences: 1,
+      attachments: 1,
+    });
+    expect(countNative(native({ payments: true, fund: true }))).toEqual({
+      bookingItems: 0,
+      payments: 1,
+      contributions: 1,
+      agendaEntries: 0,
+      experiences: 0,
       attachments: 1,
     });
     expect(countNative(undefined).bookingItems).toBe(0);
   });
 
-  it('sin opciones quita localizadores y fotos, y los cuenta (D-07, D-27)', () => {
-    const r = stripNative(native({ gate: true, log: true }), {
+  it('sin opciones quita localizadores, fotos y recibos, y los cuenta (D-07, D-27)', () => {
+    const r = stripNative(native({ gate: true, log: true, payments: true }), {
       includePersonalData: false,
       includeAttachments: false,
     });
     expect(r.codes).toBe(1);
-    expect(r.attachments).toBe(1);
+    expect(r.attachments).toBe(2);
     expect(r.v1.bookings!.items[0]!.code).toBe('');
     expect(r.v1.agenda!.experiences[0]!.photo).toBeNull();
     expect(r.v1.agenda!.experiences[0]!.photoData).toBeUndefined();
+    expect(r.v1.finance!.payments[0]!.receipt).toBeNull();
+    expect(r.v1.finance!.payments[0]!.receiptData).toBeUndefined();
   });
 
   it('con opciones lo conserva todo (D-46)', () => {
@@ -159,6 +251,49 @@ describe('Secciones nativas', () => {
     const out = remapUuids(withUrl, new Map(), () => 'nuevo', nativeIds(withUrl));
     expect(out.bookings!.items[0]!.data).toEqual({ url, notes: url });
     expect(out.bookings!.items[0]!.id).toBe('nuevo');
+  });
+
+  it('remapUuids renueva ids propios de finance y remapea integrantes del viaje', () => {
+    let n = 0;
+    const fresh = () => `00000000-0000-4000-8000-00000000000${++n}`;
+    const U3 = '33333333-3333-4333-8333-333333333333';
+    const U4 = '44444444-4444-4444-8444-444444444444';
+    const v1: NativeSections = {
+      bookings: null,
+      agenda: null,
+      finance: {
+        schema: 1,
+        payments: [
+          {
+            id: U1,
+            legacyId: null,
+            receipt: { fileId: U3, mimeType: 'application/pdf', sizeBytes: 10 },
+            createdAt: 'a',
+            updatedAt: 'a',
+            data: { from: U2, to: U4 },
+          },
+        ],
+        exchangeRates: null,
+        commonFund: {
+          createdAt: 'a',
+          updatedAt: 'a',
+          data: { closed: false, contributions: [{ id: U1, memberId: U2 }] },
+        },
+        paymentsMigration: { id: U4, appliedAt: 'a', checksum: 'x', counts: {}, idMap: {} },
+      },
+    };
+    const known = new Map([[U2, '99999999-9999-4999-8999-999999999999']]);
+    const out = remapUuids(v1, known, fresh, nativeIds(v1));
+    const p = out.finance!.payments[0]!;
+    expect(p.id).not.toBe(U1);
+    expect(p.receipt!.fileId).not.toBe(U3);
+    expect(p.data['from']).toBe('99999999-9999-4999-8999-999999999999');
+    const c = (
+      out.finance!.commonFund!.data['contributions'] as { id: string; memberId: string }[]
+    )[0]!;
+    expect(c.id).toBe(p.id);
+    expect(c.memberId).toBe('99999999-9999-4999-8999-999999999999');
+    expect(out.finance!.paymentsMigration!.id).not.toBe(U4);
   });
 });
 

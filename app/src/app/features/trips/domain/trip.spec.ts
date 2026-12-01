@@ -779,6 +779,36 @@ describe('copyTrip (DuplicateTrip, ADR-019)', () => {
     expect(validateTrip(copy).ok).toBe(true);
   });
 
+  it('si recibe memberIdMap, usa esos ids para los integrantes y remapea los grupos', () => {
+    const trip = withMembers(2);
+    const withGroup = unwrap(
+      saveGroup(trip, {
+        id: gid(1),
+        name: 'G',
+        types: ['couple'],
+        memberIds: [trip.members[0].id, trip.members[1].id],
+      }),
+    ).trip;
+    const m0 = '00000000-0000-4000-b000-000000000101' as MemberId;
+    const m1 = '00000000-0000-4000-b000-000000000102' as MemberId;
+    const ids = new SequentialIdGenerator();
+    const copy = unwrap(
+      copyTrip(withGroup, {
+        id: '00000000-0000-4000-a000-000000000001' as TripId,
+        title: 'Copia',
+        meta: newMetadata(AT),
+        newId: () => `00000000-0000-4000-b000-${ids.next().slice(-12)}`,
+        stopIdMap: new Map(),
+        memberIdMap: new Map([
+          [trip.members[0].id, m0],
+          [trip.members[1].id, m1],
+        ]),
+      }),
+    );
+    expect(copy.members.map((m) => m.id)).toEqual([m0, m1]);
+    expect(copy.groups[0].memberIds).toEqual([m0, m1]);
+  });
+
   it('valida el título de la copia', () => {
     const trip = withMembers(1);
     const result = copyTrip(trip, {
