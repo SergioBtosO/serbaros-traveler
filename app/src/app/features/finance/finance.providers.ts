@@ -42,12 +42,10 @@ import {
 } from './infrastructure/dexie/dexie-exchange-rate-provider';
 import { DexiePaymentRepository } from './infrastructure/dexie/dexie-payment-repository';
 import { DexiePaymentsMigrationLog } from './infrastructure/dexie/dexie-payments-migration-log';
-import { NullFundBalanceSource } from './infrastructure/null/null-fund-balance-source';
 
 /**
  * Composición DI de finance (S06 fase 2). Va en el inyector diferido del shell (ADR-023).
- * - `NullFundBalanceSource` va **antes** de `...FINANCE_FUND_PROVIDERS` (acuerdo de coordinación):
- *   cuando `finance-fondo` se fusione, lo sustituye en `finance-fund.providers.ts` y borra el nulo.
+ * Incluye `FINANCE_FUND_PROVIDERS` con `FundBalanceSource`, `FundMemberReferences` y `CopyTripFund`.
  */
 export function provideFinanceFeature(): EnvironmentProviders {
   return makeEnvironmentProviders([
@@ -58,7 +56,6 @@ export function provideFinanceFeature(): EnvironmentProviders {
     { provide: PaymentsMigrationLog, useClass: DexiePaymentsMigrationLog },
     { provide: TripExchangeRatesRepository, useClass: DexieTripExchangeRatesRepository },
     { provide: ExchangeRateProvider, useClass: DexieExchangeRateProvider },
-    { provide: FundBalanceSource, useClass: NullFundBalanceSource },
     {
       provide: PaymentsWorkspace,
       useFactory: (

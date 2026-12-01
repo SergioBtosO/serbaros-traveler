@@ -5,11 +5,11 @@
 
 ## 1. Agregados en resumen
 
-| Agregado | Contexto | Contenido | Invariantes que lo justifican |
-|---|---|---|---|
-| **Trip** | Trip Management | Definición, `Member[]`, `Origin[]`, `Group[]`, `MemberFieldsConfig` | RN-01, RN-02, RN-03 (el máximo sube con los integrantes), RN-06, RN-15 (orígenes únicos), RN-16 (quitar un origen limpia `livesIn`), RN-19 (grupo ≥1 integrante existente; fusión por conjunto igual), RN-11 |
-| **TripPlan** | Planning | `Route[≤3]` con `Stop[]`, `agendaRouteId`, `editingRouteId`, `PaintedCountry[]`, `BudgetSettings`, `RouteStyle` | RN-22 (≤3 y nunca 0), RN-23, RN-25 (las referencias de ruta siempre válidas), RN-28, RN-30 (añadir una parada pinta su país: misma transacción), RN-31, RN-37 (cambiar el transporte borra la tarifa personalizada) |
-| **CommonFund** | Finance | `closed`, `Contribution[]`, gastos pagados por el fondo | RN-61, RN-62, **D-04** y **D-15**: aportes y gastos del fondo se integran en el saldo de cada persona (en vivo con el fondo abierto o cerrado); el cierre, el déficit y la devolución deben ver un conjunto coherente y no contar dos veces el sobrante. Confirmado como agregado (S00) |
+| Agregado       | Contexto        | Contenido                                                                                                       | Invariantes que lo justifican                                                                                                                                                                                                                                                           |
+| -------------- | --------------- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Trip**       | Trip Management | Definición, `Member[]`, `Origin[]`, `Group[]`, `MemberFieldsConfig`                                             | RN-01, RN-02, RN-03 (el máximo sube con los integrantes), RN-06, RN-15 (orígenes únicos), RN-16 (quitar un origen limpia `livesIn`), RN-19 (grupo ≥1 integrante existente; fusión por conjunto igual), RN-11                                                                            |
+| **TripPlan**   | Planning        | `Route[≤3]` con `Stop[]`, `agendaRouteId`, `editingRouteId`, `PaintedCountry[]`, `BudgetSettings`, `RouteStyle` | RN-22 (≤3 y nunca 0), RN-23, RN-25 (las referencias de ruta siempre válidas), RN-28, RN-30 (añadir una parada pinta su país: misma transacción), RN-31, RN-37 (cambiar el transporte borra la tarifa personalizada)                                                                     |
+| **CommonFund** | Finance         | `closed`, `Contribution[]`, gastos pagados por el fondo                                                         | RN-61, RN-62, **D-04** y **D-15**: aportes y gastos del fondo se integran en el saldo de cada persona (en vivo con el fondo abierto o cerrado); el cierre, el déficit y la devolución deben ver un conjunto coherente y no contar dos veces el sobrante. Confirmado como agregado (S00) |
 
 **Raíces simples** (sin invariante entre objetos): `BookingItem`, `BookingGate` (aprobación + checklist), `Payment`, `AgendaEntry`, `Experience`, `TravelerProfile`.
 
@@ -23,56 +23,56 @@
 
 ## 2. Glosario (lenguaje ubicuo, a validar)
 
-| Término (UI) | Código | Contexto | Definición y notas |
-|---|---|---|---|
-| Viaje | `Trip` | Trip Mgmt | Unidad de planificación en grupo |
-| Definición del viaje | `TripDefinition` | Trip Mgmt | Título, fechas, mín./máx., moneda base, meta y portada |
-| **Integrante** | `Member` | Trip Mgmt | Persona del viaje (legacy: `tripMeta.travelers[]`). **No confundir con Viajero** |
-| **Viajero** | `TravelerProfile` | Profile | Usuario local del dispositivo (legacy: `vjr_…`). "Viajero" también es un **rol** de integrante: término **ambiguo** (PO) |
-| Organizador / "Líder" | `MemberRole.Organizer` | Trip Mgmt | No es un rol en V1 (D-23); se define en V2 |
-| Origen | `Origin` | Trip Mgmt | Ciudad donde viven integrantes; no forma parte de la ruta |
-| Grupo (por origen / personalizado) | `Group` / auto-grupo | Trip Mgmt | El grupo por origen es derivado; el personalizado se persiste (legacy: `subgroups`) |
-| Datos solicitados | `MemberFieldsConfig` | Trip Mgmt | Obligatorio u opcional por campo (RN-11) |
-| Personas efectivas | `HeadcountPolicy` | Trip Mgmt | **D-01**: regla única confirmados → registrados → mínimo en todo el producto; el reparto del Balance usa los registrados. Sustituye a los 4 criterios del legacy (RN-36, RN-06, 01 §9.3) |
-| Plan de viaje | `TripPlan` | Planning | Rutas, países pintados y ajustes de presupuesto de un viaje |
-| Ruta | `Route` | Planning | Secuencia de paradas; hasta 3 alternativas |
-| **Ruta de agenda** | `agendaRouteId` | Planning | La que gobiernan Reservas, Agenda y Balance ("ruta activa" en AGENTS.md) |
-| Ruta en edición | `editingRouteId` | Planning | La que se edita en el Planificador (legacy `activeRouteId`) |
-| Parada / Destino | `Stop` | Planning | El destino es la 1ª parada (punto de encuentro) |
-| Tramo | `Leg` | Planning | Entre dos paradas consecutivas; puede estar cortado (RN-29) |
-| Trayecto propio | `OwnLeg` | Planning | Llegada o salida de un integrante desde su origen |
-| Presencia | `Presence` | Planning | Qué integrantes están en cada parada (de la unión a la salida) |
-| País pintado | `PaintedCountry` | Planning | País con categoría o color (RN-31) |
-| Estilo de presupuesto | `BudgetTier` | Planning | Mochilero, Estándar o Confort |
-| Presupuesto estimado / Meta / Presupuesto aprobado | `BudgetEstimate` / `BudgetGoal` / — | Planning / Trip / Booking | Tres conceptos distintos que la UI mezcla |
-| Puerta de aprobación | `BookingGate` | Booking | 3 checks + `approved` |
-| Reserva / gasto (partida) | `BookingItem` | Booking | Un único objeto (C3). Las categorías comida y otros son "solo gasto" |
-| Gasto | `Expense` (VO) | Finance | Vista financiera de una partida: coste, pagador, participantes |
-| Cuota, saldo neto, liquidación | `Share`, `NetBalance`, `Settlement` | Finance | RN-53, RN-57, RN-58 |
-| Pago | `Payment` | Finance | Transferencia entre integrantes (RN-60) |
-| Fondo común, aporte, cierre, devolución | `CommonFund`, `Contribution`, `close()`, `Refund` | Finance | RN-56, RN-61, RN-62 |
-| Elemento de agenda | `ScheduleItem` | Agenda | Derivado: trayecto, noche de hotel, reserva o entrada propia |
-| Entrada propia | `AgendaEntry` | Agenda | RN-48 |
-| Experiencia | `Experience` | Agenda | Hecho, calificación 1–5, reseña y foto de un `ScheduleItem` (el término está **inferido** en 01) |
-| Bitácora | `ActivityEntry` | Trip Mgmt (registro transversal) | Máx. 50 por viaje (RN-10) |
-| Respaldo | `Backup` | Data Portability | Snapshot exportable o restaurable |
+| Término (UI)                                       | Código                                            | Contexto                         | Definición y notas                                                                                                                                                                       |
+| -------------------------------------------------- | ------------------------------------------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Viaje                                              | `Trip`                                            | Trip Mgmt                        | Unidad de planificación en grupo                                                                                                                                                         |
+| Definición del viaje                               | `TripDefinition`                                  | Trip Mgmt                        | Título, fechas, mín./máx., moneda base, meta y portada                                                                                                                                   |
+| **Integrante**                                     | `Member`                                          | Trip Mgmt                        | Persona del viaje (legacy: `tripMeta.travelers[]`). **No confundir con Viajero**                                                                                                         |
+| **Viajero**                                        | `TravelerProfile`                                 | Profile                          | Usuario local del dispositivo (legacy: `vjr_…`). "Viajero" también es un **rol** de integrante: término **ambiguo** (PO)                                                                 |
+| Organizador / "Líder"                              | `MemberRole.Organizer`                            | Trip Mgmt                        | No es un rol en V1 (D-23); se define en V2                                                                                                                                               |
+| Origen                                             | `Origin`                                          | Trip Mgmt                        | Ciudad donde viven integrantes; no forma parte de la ruta                                                                                                                                |
+| Grupo (por origen / personalizado)                 | `Group` / auto-grupo                              | Trip Mgmt                        | El grupo por origen es derivado; el personalizado se persiste (legacy: `subgroups`)                                                                                                      |
+| Datos solicitados                                  | `MemberFieldsConfig`                              | Trip Mgmt                        | Obligatorio u opcional por campo (RN-11)                                                                                                                                                 |
+| Personas efectivas                                 | `HeadcountPolicy`                                 | Trip Mgmt                        | **D-01**: regla única confirmados → registrados → mínimo en todo el producto; el reparto del Balance usa los registrados. Sustituye a los 4 criterios del legacy (RN-36, RN-06, 01 §9.3) |
+| Plan de viaje                                      | `TripPlan`                                        | Planning                         | Rutas, países pintados y ajustes de presupuesto de un viaje                                                                                                                              |
+| Ruta                                               | `Route`                                           | Planning                         | Secuencia de paradas; hasta 3 alternativas                                                                                                                                               |
+| **Ruta de agenda**                                 | `agendaRouteId`                                   | Planning                         | La que gobiernan Reservas, Agenda y Balance ("ruta activa" en AGENTS.md)                                                                                                                 |
+| Ruta en edición                                    | `editingRouteId`                                  | Planning                         | La que se edita en el Planificador (legacy `activeRouteId`)                                                                                                                              |
+| Parada / Destino                                   | `Stop`                                            | Planning                         | El destino es la 1ª parada (punto de encuentro)                                                                                                                                          |
+| Tramo                                              | `Leg`                                             | Planning                         | Entre dos paradas consecutivas; puede estar cortado (RN-29)                                                                                                                              |
+| Trayecto propio                                    | `OwnLeg`                                          | Planning                         | Llegada o salida de un integrante desde su origen                                                                                                                                        |
+| Presencia                                          | `Presence`                                        | Planning                         | Qué integrantes están en cada parada (de la unión a la salida)                                                                                                                           |
+| País pintado                                       | `PaintedCountry`                                  | Planning                         | País con categoría o color (RN-31)                                                                                                                                                       |
+| Estilo de presupuesto                              | `BudgetTier`                                      | Planning                         | Mochilero, Estándar o Confort                                                                                                                                                            |
+| Presupuesto estimado / Meta / Presupuesto aprobado | `BudgetEstimate` / `BudgetGoal` / —               | Planning / Trip / Booking        | Tres conceptos distintos que la UI mezcla                                                                                                                                                |
+| Puerta de aprobación                               | `BookingGate`                                     | Booking                          | 3 checks + `approved`                                                                                                                                                                    |
+| Reserva / gasto (partida)                          | `BookingItem`                                     | Booking                          | Un único objeto (C3). Las categorías comida y otros son "solo gasto"                                                                                                                     |
+| Gasto                                              | `Expense` (VO)                                    | Finance                          | Vista financiera de una partida: coste, pagador, participantes                                                                                                                           |
+| Cuota, saldo neto, liquidación                     | `Share`, `NetBalance`, `Settlement`               | Finance                          | RN-53, RN-57, RN-58                                                                                                                                                                      |
+| Pago                                               | `Payment`                                         | Finance                          | Transferencia entre integrantes (RN-60)                                                                                                                                                  |
+| Fondo común, aporte, cierre, devolución            | `CommonFund`, `Contribution`, `close()`, `Refund` | Finance                          | RN-56, RN-61, RN-62                                                                                                                                                                      |
+| Elemento de agenda                                 | `ScheduleItem`                                    | Agenda                           | Derivado: trayecto, noche de hotel, reserva o entrada propia                                                                                                                             |
+| Entrada propia                                     | `AgendaEntry`                                     | Agenda                           | RN-48                                                                                                                                                                                    |
+| Experiencia                                        | `Experience`                                      | Agenda                           | Hecho, calificación 1–5, reseña y foto de un `ScheduleItem` (el término está **inferido** en 01)                                                                                         |
+| Bitácora                                           | `ActivityEntry`                                   | Trip Mgmt (registro transversal) | Máx. 50 por viaje (RN-10)                                                                                                                                                                |
+| Respaldo                                           | `Backup`                                          | Data Portability                 | Snapshot exportable o restaurable                                                                                                                                                        |
 
 ## 3. Shared kernel (VOs comunes, TS puro)
 
-| VO | Reglas |
-|---|---|
-| `TripId`, `MemberId`, `RouteId`, `StopId`, `BookingItemId`, `PaymentId`… | Tipos marcados (*branded*) sobre UUID. `LegacyId` aparte (ADR-019) |
-| `Currency` | `EUR`, `USD`, `COP` (RN-04); conjunto cerrado y extensible por ADR |
-| `Money` | `amountMinor: bigint/number entero` + `Currency` (escala 2 para EUR, USD y COP, **D-13**). Sin sumar monedas distintas sin conversión explícita (ADR-018) |
-| `ExchangeRateTable` | Versión, fecha y tasas desde EUR (`legacy-2026-11`: 1 / 1,08 / 4650) |
-| `LocalDate` | `YYYY-MM-DD` sin zona. Las fechas de viaje y de la agenda |
-| `DateRange` | `start ≤ end` (RN-02); los dos extremos son opcionales mientras sea "Fechas por definir" (RN-08) |
-| `LocalTime` | `HH:mm` (agenda, RN-48) |
-| `Instant` | UTC ISO (`createdAt`, `updatedAt`, `paidAt`) |
-| `SafeUrl` | Solo `http:` o `https:` (ADR-016) |
-| `FileRef` | `fileId`, MIME permitido, tamaño en bytes (ADR-017) |
-| `GeoPoint` | lat ∈ [-90, 90] y lon ∈ [-180, 180] |
-| `Result<T,E>`, `DomainError` | Errores esperados con código |
+| VO                                                                       | Reglas                                                                                                                                                    |
+| ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TripId`, `MemberId`, `RouteId`, `StopId`, `BookingItemId`, `PaymentId`… | Tipos marcados (_branded_) sobre UUID. `LegacyId` aparte (ADR-019)                                                                                        |
+| `Currency`                                                               | `EUR`, `USD`, `COP` (RN-04); conjunto cerrado y extensible por ADR                                                                                        |
+| `Money`                                                                  | `amountMinor: bigint/number entero` + `Currency` (escala 2 para EUR, USD y COP, **D-13**). Sin sumar monedas distintas sin conversión explícita (ADR-018) |
+| `ExchangeRateTable`                                                      | Versión, fecha y tasas desde EUR (`legacy-2026-11`: 1 / 1,08 / 4650)                                                                                      |
+| `LocalDate`                                                              | `YYYY-MM-DD` sin zona. Las fechas de viaje y de la agenda                                                                                                 |
+| `DateRange`                                                              | `start ≤ end` (RN-02); los dos extremos son opcionales mientras sea "Fechas por definir" (RN-08)                                                          |
+| `LocalTime`                                                              | `HH:mm` (agenda, RN-48)                                                                                                                                   |
+| `Instant`                                                                | UTC ISO (`createdAt`, `updatedAt`, `paidAt`)                                                                                                              |
+| `SafeUrl`                                                                | Solo `http:` o `https:` (ADR-016)                                                                                                                         |
+| `FileRef`                                                                | `fileId`, MIME permitido, tamaño en bytes (ADR-017)                                                                                                       |
+| `GeoPoint`                                                               | lat ∈ [-90, 90] y lon ∈ [-180, 180]                                                                                                                       |
+| `Result<T,E>`, `DomainError`                                             | Errores esperados con código                                                                                                                              |
 
 ## 4. Modelo por contexto
 
@@ -141,10 +141,10 @@ Código en `features/trips/domain`, `features/planning/domain` y `shared/kernel/
 - **Expense** (VO que produce `ExpenseSource`): `{itemId, amount: Money, appliedRate?: AppliedExchangeRate, payer, participants, category, kind: 'actual' | 'planned'}`. **D-03 y D-14**: las partidas `reserved` o `paid` **con pagador** (integrante o fondo) son gasto real (`actual`); las `pending` **o sin pagador** (`none`) son gasto previsto (`planned`) hasta que alguien las pague. Esta distinción aplica en todo el producto, incluido el KPI "Real" de Reservas. Solo el gasto real entra en los saldos y la liquidación (el legacy cuenta todos los estados y suma sin repartir los sin pagador, RN-54/RN-55). **D-48**: `BookingItem` guarda `appliedRate` con la tabla vigente del viaje al registrar o confirmar coste; si falta (datos previos a S06), los gastos reales usan `legacy-2026-11`.
 - **Payment** (raíz simple): `from ≠ to`, `amount > 0`, necesita ≥2 integrantes (RN-60); `appliedRate: AppliedExchangeRate` (D-48); `type` total o parcial (el importe pre-rellenado de pago "total" es el pendiente exacto, **D-13** R7); `date: LocalDate`; `method`; `receipt?: FileRef` (ADR-017, ≤ 5 MB imagen o PDF). Se permiten pagos hacia o desde integrantes en estado `baja` para liquidar su saldo (**D-16**). La moneda por defecto es la del presupuesto vigente (01 §9.12); se registra explícitamente en `Money`.
 - **TripExchangeRates** (raíz por viaje, **D-48**): tabla propia `USD`/`COP` por `1 EUR` en fracciones exactas (`tripExchangeRates`); sin ella, el viaje usa `legacy-2026-11`. Cambiarla o restablecerla no mueve gastos ni pagos ya registrados.
-- **CommonFund** (agregado, **D-04 y D-15**): `contribute(memberId, Money>0)` (RN-61; se permite con el fondo cerrado, como en el legacy, salvo que el PO diga otra cosa), `close()` / `reopen()` (RN-62). **D-15 (saldo en vivo):** tanto con el fondo abierto como cerrado, los saldos individuales ya usan el *aporte imputado* (`aporte − parte proporcional del sobrante`, descontando el sobrante previsto). Si el fondo gasta más de lo aportado (**déficit**), el déficit se reparte proporcionalmente entre los aportantes según lo aportado y la UI muestra un aviso explícito.
+- **CommonFund** (agregado, **D-04, D-15, D-51 y D-53**): `contribute(Contribution)` (RN-61; se permite con el fondo cerrado, como en el legacy; los aportes nuevos de integrantes de baja los rechaza el caso de uso `Contribute`, D-16; cada aporte guarda `appliedRate`, D-48), `closeFund()` / `reopenFund()` (RN-62), `removeContribution` (con confirmación D-21 en presentación), `confirmContribution` (`pending` → `paid`, D-51) y `settleDeficit` (D-51/D-53: `pending-shares` crea aportes `pending` con `origin: 'deficit-share'`; `advanced-by` crea un aporte `paid` con `origin: 'deficit-advance'` marcado «cubre déficit», admitiendo integrantes de baja). **D-15 (saldo en vivo):** tanto con el fondo abierto como cerrado, los saldos individuales ya usan el _aporte imputado_ (`aporte − parte proporcional del sobrante`, descontando el sobrante previsto). Si el fondo gasta más de lo aportado (**déficit**), el déficit se reparte proporcionalmente entre los aportantes según lo aportado y la UI muestra un aviso explícito.
 - **Servicios**:
   - `SettlementCalculator` (puro): conversión única con redondeo **half-even** a céntimos antes de repartir y céntimo sobrante asignado uno a uno por orden de alta (**D-13**); reparto a partes iguales entre participantes (RN-53); los gastos sin pagador cuentan como previstos (**D-14**) y no se reparten (RN-55); los aportes imputados del fondo entran en el saldo individual y los gastos reales pagados por el fondo se reparten entre sus participantes (**D-04 y D-15**, sustituye a RN-56); el sobrante al cerrar se devuelve sin contarlo dos veces (ver casos de TV1-004); saldo = pagado + aporte imputado − cuota + enviados − recibidos (RN-57); modo greedy o uno a uno con umbral `SettlementTolerance` = 0,50 EUR (RN-58/59; los residuos por debajo de 0,50 € se muestran como "Saldado", **D-13**).
-  - `FundRefundCalculator`: devolución proporcional del sobrante o reparto proporcional del déficit mediante el método del mayor resto sobre céntimos con empates por orden de alta (**D-13, D-15**), con umbral 0,50 EUR al cerrar (RN-62).
+  - `FundRefundCalculator`: `computeFundStatement` calcula la devolución proporcional del sobrante o el reparto proporcional del déficit (`allocateByLargestRemainder` con `BigInt`, mayor resto sobre céntimos y desempate por orden de alta, **D-13, D-15**), incluye aportes `paid` y `pending` en `contributed` (D-51) e informa `unallocatedDeficit` si nadie aportó; `isRefundVisible` aplica el umbral > 0,50 EUR al cerrar (RN-62).
   - `GroupBalance`: suma de los saldos de los miembros.
 - **Regla de V2.x**: nunca LWW sobre Payment, CommonFund ni BookingItem.
 
@@ -162,34 +162,34 @@ Código en `features/trips/domain`, `features/planning/domain` y `shared/kernel/
 
 ## 5. Eventos de dominio (mínimos, in-process)
 
-| Evento | Emisor | Consumidores | Justificación |
-|---|---|---|---|
-| `AgendaRouteChanged {tripId, routeId}` | TripPlan (lo publican `SetAgendaRoute` y `DeleteRoute` en su transacción) | BookingGate (`invalidateRoute`, D-43). Agenda no lo necesita en V1: su calendario es derivado | RN-24/25; evita el ciclo Planning↔Booking |
-| *(Sin evento de baja en V1)* | — | — | Con **D-16** (`baja` lógica dentro de `Trip`), las referencias históricas se conservan y no hay reacciones cruzadas que ejecutar en V1; no se emite `MemberRemoved` |
+| Evento                                 | Emisor                                                                    | Consumidores                                                                                  | Justificación                                                                                                                                                       |
+| -------------------------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AgendaRouteChanged {tripId, routeId}` | TripPlan (lo publican `SetAgendaRoute` y `DeleteRoute` en su transacción) | BookingGate (`invalidateRoute`, D-43). Agenda no lo necesita en V1: su calendario es derivado | RN-24/25; evita el ciclo Planning↔Booking                                                                                                                           |
+| _(Sin evento de baja en V1)_           | —                                                                         | —                                                                                             | Con **D-16** (`baja` lógica dentro de `Trip`), las referencias históricas se conservan y no hay reacciones cruzadas que ejecutar en V1; no se emite `MemberRemoved` |
 
 No hay otros eventos. La bitácora no es un evento de dominio: la escribe cada caso de uso a través de `ActivityRecorder` (en código, `ActivityLog`, cierre de S04), guardando IDs y no nombres.
 
 ## 6. Reglas legacy: conservar, corregir o decidir
 
-| Tratamiento | Reglas |
-|---|---|
-| **Conservar (paridad)** | RN-01–04, 06–11, 13–19, 21–23, 25–33, 35, 37, 39–44, 46–53, 55, 57–62, 65–67, 70 |
-| **Corregir por ADR (no se replica)** | Borrado silencioso de portadas por cuota (02 §3.5) → ADR-013/017. Importación que reemplaza o sobrescribe (01 §7.3) → ADR-014. IDs de parada compartidos al duplicar (C7) → ADR-019. URL sin esquema validado, XSS → ADR-016. Recibos sin límite (RN-64) → ADR-017 |
-| **Decidido en S00** | RN-34 → D-02/D-17, RN-36/RN-06 → D-01/D-18, RN-54 → D-03/D-14, RN-56/RN-62 → D-04/D-15, RN-20 → D-16, RN-04 → D-13 (`docs/agent-work/S00-decisiones-po.md`) |
-| **Decidir con el PO** | RN-05 (F-Q8), RN-45 (paridad asumida, pendiente de validar), RN-68 (F-Q11), RN-69. Decididas en S02: RN-12 (D-23), RN-10/52/63 (D-21, confirmar siempre), RN-68 cerrar sesión (D-20). Decididas en S05: RN-38 (D-42), RN-24 (D-43), RN-47 (D-44), RN-40/41 recálculo (D-45) |
+| Tratamiento                          | Reglas                                                                                                                                                                                                                                                                      |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Conservar (paridad)**              | RN-01–04, 06–11, 13–19, 21–23, 25–33, 35, 37, 39–44, 46–53, 55, 57–62, 65–67, 70                                                                                                                                                                                            |
+| **Corregir por ADR (no se replica)** | Borrado silencioso de portadas por cuota (02 §3.5) → ADR-013/017. Importación que reemplaza o sobrescribe (01 §7.3) → ADR-014. IDs de parada compartidos al duplicar (C7) → ADR-019. URL sin esquema validado, XSS → ADR-016. Recibos sin límite (RN-64) → ADR-017          |
+| **Decidido en S00**                  | RN-34 → D-02/D-17, RN-36/RN-06 → D-01/D-18, RN-54 → D-03/D-14, RN-56/RN-62 → D-04/D-15, RN-20 → D-16, RN-04 → D-13 (`docs/agent-work/S00-decisiones-po.md`)                                                                                                                 |
+| **Decidir con el PO**                | RN-05 (F-Q8), RN-45 (paridad asumida, pendiente de validar), RN-68 (F-Q11), RN-69. Decididas en S02: RN-12 (D-23), RN-10/52/63 (D-21, confirmar siempre), RN-68 cerrar sesión (D-20). Decididas en S05: RN-38 (D-42), RN-24 (D-43), RN-47 (D-44), RN-40/41 recálculo (D-45) |
 
 ## 7. Correspondencia legacy → modelo (para el ACL)
 
-| Legacy | Modelo |
-|---|---|
-| `trip.tripMeta.{title,startDate,endDate,membersMin/Max,baseCurrency,estimatedBudget,coverImage}` | `Trip.definition` (portada → `FileRef`) |
-| `tripMeta.travelers[]` | `Trip.members` (`viajeroId` → `travelerProfileId`; `joinCity`/`leaveCity` → `StopRef` resuelto contra la ruta de agenda) |
-| `tripMeta.origins[]`, `memberFieldsConfig` | `Trip.origins`, `Trip.fieldsConfig` |
-| `booking.subgroups[]` | `Trip.groups` |
-| `routes[]`, `agendaRouteId`, `activeRouteId`, `selectedCountries`, `budgetTier`, `budgetCurrency`, `routeConfig`, `showRoutes` | `TripPlan` (`pinnedCities` del viaje se descarta: es derivado) |
-| `booking.{approved, routeApproved, budgetApproved, membersConfirmed, checklist}` | `BookingGate` |
-| `booking.items[]` | `BookingItem` (`sourceId` → `source` + `sourceKey`; `payerId "__fund__"` → `FUND`) |
-| `booking.payments[]`, `booking.fund` | `Payment`, `CommonFund` |
-| `agenda.entries[]`, `agenda.meta{clave}` | `AgendaEntry`, `Experience` (clave recalculada con `idMap`) |
-| `history[]` | `ActivityEntry` (el mensaje legacy se conserva como texto; los nuevos son plantilla + IDs) |
-| `serbaros_traveler_profile_v1` | `TravelerProfile` (sujeto a T-Q3) |
+| Legacy                                                                                                                         | Modelo                                                                                                                   |
+| ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `trip.tripMeta.{title,startDate,endDate,membersMin/Max,baseCurrency,estimatedBudget,coverImage}`                               | `Trip.definition` (portada → `FileRef`)                                                                                  |
+| `tripMeta.travelers[]`                                                                                                         | `Trip.members` (`viajeroId` → `travelerProfileId`; `joinCity`/`leaveCity` → `StopRef` resuelto contra la ruta de agenda) |
+| `tripMeta.origins[]`, `memberFieldsConfig`                                                                                     | `Trip.origins`, `Trip.fieldsConfig`                                                                                      |
+| `booking.subgroups[]`                                                                                                          | `Trip.groups`                                                                                                            |
+| `routes[]`, `agendaRouteId`, `activeRouteId`, `selectedCountries`, `budgetTier`, `budgetCurrency`, `routeConfig`, `showRoutes` | `TripPlan` (`pinnedCities` del viaje se descarta: es derivado)                                                           |
+| `booking.{approved, routeApproved, budgetApproved, membersConfirmed, checklist}`                                               | `BookingGate`                                                                                                            |
+| `booking.items[]`                                                                                                              | `BookingItem` (`sourceId` → `source` + `sourceKey`; `payerId "__fund__"` → `FUND`)                                       |
+| `booking.payments[]`, `booking.fund`                                                                                           | `Payment`, `CommonFund`                                                                                                  |
+| `agenda.entries[]`, `agenda.meta{clave}`                                                                                       | `AgendaEntry`, `Experience` (clave recalculada con `idMap`)                                                              |
+| `history[]`                                                                                                                    | `ActivityEntry` (el mensaje legacy se conserva como texto; los nuevos son plantilla + IDs)                               |
+| `serbaros_traveler_profile_v1`                                                                                                 | `TravelerProfile` (sujeto a T-Q3)                                                                                        |
