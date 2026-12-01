@@ -24,6 +24,7 @@ import {
   itineraryFooterLabel,
   longDate,
   reportKpis,
+  safeColor,
   STATUS_TEXT,
   subtitle,
   tariffsNote,
@@ -36,8 +37,6 @@ type PrintState =
   | { readonly kind: 'missing' }
   | { readonly kind: 'error' }
   | { readonly kind: 'ready'; readonly model: TripReportModel };
-
-const HEX_COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 
 /**
  * Página de impresión del informe (`imprimir/viajes/:tripId`, D-49, INF-2): el PDF sale de imprimir
@@ -79,7 +78,7 @@ export class TripReportPrintPage {
   protected readonly tariffsNote = tariffsNote;
   protected readonly countriesPercent = countriesPercent;
   protected readonly statusText = STATUS_TEXT;
-  protected readonly safeColor = (color: string) => (HEX_COLOR.test(color) ? color : '#94a3b8');
+  protected readonly safeColor = safeColor;
 
   constructor() {
     effect(() => void this.load(this.tripId()));

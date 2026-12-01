@@ -29,7 +29,9 @@ const isSafe = (value: unknown): value is SafeHtml =>
 
 function piece(value: Value): string {
   if (value === null || value === undefined || value === false) return '';
-  if (Array.isArray(value)) return (value as readonly SafeHtml[]).map((v) => v[brand]).join('');
+  // Las listas solo pueden ser de fragmentos seguros; cualquier otro elemento se escapa.
+  if (Array.isArray(value))
+    return (value as readonly unknown[]).map((v) => piece(v as Value)).join('');
   if (isSafe(value)) return value[brand];
   return escapeHtml(String(value));
 }
@@ -52,10 +54,8 @@ export function css(strings: TemplateStringsArray, ...values: readonly never[]):
 /** Texto final del documento. */
 export const toHtmlString = (value: SafeHtml): string => value[brand];
 
-const HEX_COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
-
-/** Color para un atributo `style`: solo hexadecimales; cualquier otra cosa cae al gris. */
-export const safeColor = (color: string): string => (HEX_COLOR.test(color) ? color : '#94a3b8');
+/** Color para un atributo `style` (fuente única en `report-text`). */
+export { safeColor } from '../application/report-text';
 
 /** Tipos de imagen que se incrustan. SVG no: puede llevar scripts. */
 const IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);

@@ -22,7 +22,8 @@ async function readDownloadBytes(download: Download): Promise<Uint8Array> {
  * E2E de Informes y PNG del mapa (TV1-037, INF-1..5, D-49, D1c-7):
  * - usa siempre la **ruta de agenda**, aunque la ruta en edición esté vacía (D-49)
  * - descarga Word (.doc HTML con BOM), HTML y PNG del mapa desde el menú «Exportar»
- * - abre la vista de impresión PDF (`imprimir/viajes/:tripId`) sin violaciones CSP ni errores
+ * - abre la vista de impresión PDF (`imprimir/viajes/:tripId`) y comprueba el CSS de impresión
+ * - sin PII de los integrantes (D-07) y sin errores de consola ni violaciones CSP
  */
 
 async function startAs(page: Page, name: string) {
@@ -41,11 +42,21 @@ async function newTrip(page: Page, title: string) {
   await expect(page).toHaveURL(/\/viajes\/[0-9a-f-]{36}\/planificador$/);
 }
 
+const decode = async (download: Download) =>
+  new TextDecoder('utf-8', { ignoreBOM: true }).decode(await readDownloadBytes(download));
+
+/** Dato personal sintético del integrante: no puede salir en ningún formato (D-07, ADR-007). */
+const PRIVATE_CITY = 'Ciudadsecreta';
+
 test('TV1-037: exportar Word, HTML, PNG y abrir PDF usando la ruta de agenda (D-49)', async ({
   page,
 }) => {
+  // Errores de página y de consola: las violaciones de CSP salen como errores de consola.
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(`console: ${msg.text()}`);
+  });
 
   await startAs(page, 'Viajera Informes');
   await newTrip(page, 'Informe <Seguro> 2027');
@@ -63,9 +74,22 @@ test('TV1-037: exportar Word, HTML, PNG y abrir PDF usando la ruta de agenda (D-
     await expect(page.getByTestId('planner-status')).toContainText(`${name} añadida`);
   }
 
-  // D-49: creamos una segunda ruta vacía para editar; la ruta de agenda sigue siendo la 1.ª.
+  // D-49: una segunda ruta vacía pasa a ser la de edición; la de agenda sigue siendo la 1.ª.
+  const tabs = page.getByRole('tablist', { name: 'Rutas del viaje' }).getByRole('tab');
   await page.getByRole('button', { name: 'Ruta vacía' }).click();
-  await expect(page.getByTestId('planner-status')).toContainText('Ruta');
+  await expect(tabs).toHaveCount(2);
+  await expect(page.getByTestId('stop-list').locator('li')).toHaveCount(0);
+  await expect(tabs.first()).toContainText('Agenda');
+
+  // Integrante con un dato personal (ciudad): el informe solo lleva nombre, rol y estado.
+  const sections = page.getByRole('navigation', { name: 'Secciones del Planificador' });
+  await sections.getByRole('link', { name: 'Integrantes' }).click();
+  await page.getByRole('button', { name: 'Añadir', exact: true }).click();
+  const form = page.getByRole('dialog').filter({ hasText: 'Añadir integrante' });
+  await form.getByLabel('Nombre (obligatorio)').fill('Ana Informe');
+  await form.getByLabel('Ciudad (opcional)').fill(PRIVATE_CITY);
+  await form.getByRole('button', { name: 'Guardar integrante' }).click();
+  await expect(page.getByTestId('members-status')).toHaveText('Ana Informe añadido al viaje');
 
   const exportTrigger = page.getByTestId('trip-export-trigger');
 
@@ -75,15 +99,17 @@ test('TV1-037: exportar Word, HTML, PNG y abrir PDF usando la ruta de agenda (D-
   await page.getByRole('menuitem', { name: /Word/ }).click();
   const docFile = await docDl;
   expect(docFile.suggestedFilename()).toMatch(/^serbaros-traveler-informe-\d{4}-\d{2}-\d{2}\.doc$/);
-  const docContent = new TextDecoder('utf-8', { ignoreBOM: true }).decode(
-    await readDownloadBytes(docFile),
-  );
-  expect(docContent.startsWith('\uFEFF')).toBe(true);
+  const docContent = await decode(docFile);
+  expect(docContent.charCodeAt(0)).toBe(0xfeff);
   expect(docContent).toContain('Informe &lt;Seguro&gt; 2027');
+  expect(docContent).not.toContain('<Seguro>');
   expect(docContent).toContain('Madrid');
   expect(docContent).toContain('Valencia');
+  expect(docContent).toContain('Ana Informe');
+  expect(docContent).not.toContain(PRIVATE_CITY);
+  expect(docContent).not.toContain('<script');
 
-  // 2. HTML
+  // 2. HTML: mismo contenido, sin BOM
   await exportTrigger.click();
   const htmlDl = page.waitForEvent('download');
   await page.getByRole('menuitem', { name: /Página web/ }).click();
@@ -91,6 +117,19 @@ test('TV1-037: exportar Word, HTML, PNG y abrir PDF usando la ruta de agenda (D-
   expect(htmlFile.suggestedFilename()).toMatch(
     /^serbaros-traveler-informe-\d{4}-\d{2}-\d{2}\.html$/,
   );
+  const htmlContent = await decode(htmlFile);
+  expect(htmlContent.charCodeAt(0)).not.toBe(0xfeff);
+  expect(htmlContent).toContain('<!DOCTYPE html>');
+  expect(htmlContent).toContain('Informe &lt;Seguro&gt; 2027');
+  expect(htmlContent).toContain('Valencia');
+  expect(htmlContent).not.toContain(PRIVATE_CITY);
+  // El nombre lleva la fecha local del navegador, no la UTC.
+  const localDate = await page.evaluate(() => {
+    const d = new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  });
+  expect(htmlFile.suggestedFilename()).toBe(`serbaros-traveler-informe-${localDate}.html`);
 
   // 3. Mapa (PNG)
   await exportTrigger.click();
@@ -105,11 +144,27 @@ test('TV1-037: exportar Word, HTML, PNG y abrir PDF usando la ruta de agenda (D-
   await exportTrigger.click();
   await page.getByRole('menuitem', { name: /PDF/ }).click();
   await expect(page).toHaveURL(/\/imprimir\/viajes\/[0-9a-f-]{36}$/);
-  await expect(page.getByTestId('trip-report')).toBeVisible();
+  const report = page.getByTestId('trip-report');
+  await expect(report).toBeVisible();
   await expect(page.getByTestId('report-itinerary')).toContainText('Madrid');
   await expect(page.getByTestId('report-itinerary')).toContainText('Valencia');
+  await expect(page.getByTestId('report-members')).toContainText('Ana Informe');
+  await expect(report).not.toContainText(PRIVATE_CITY);
   await expect(page.getByTestId('report-map').locator('img')).toBeVisible();
   await expect(page.getByTestId('report-print-button')).toBeVisible();
+
+  // CSS de impresión: solo queda el informe (sin acciones ni shell) y la cabecera se repite.
+  await page.emulateMedia({ media: 'print' });
+  await expect(report).toBeVisible();
+  await expect(page.getByTestId('report-print-button')).toBeHidden();
+  await expect(page.getByRole('banner')).toBeHidden();
+  expect(
+    await page
+      .getByTestId('report-itinerary')
+      .locator('thead')
+      .evaluate((el) => getComputedStyle(el).display),
+  ).toBe('table-header-group');
+  await page.emulateMedia({ media: 'screen' });
 
   expect(errors).toEqual([]);
 });

@@ -1,6 +1,7 @@
 import { geoNaturalEarth1, geoPath } from 'd3-geo';
 import { create } from 'd3-selection';
 import type { Feature, Geometry } from 'geojson';
+import { safeColor } from '../../application/report-text';
 import type { ReportMap, ReportMapPoint } from '../../application/trip-report-model';
 import { transportIcon } from './transport-icons';
 
@@ -31,8 +32,7 @@ export const EXPORT_THEME = {
   font: 'Inter, "Segoe UI", Arial, sans-serif',
 } as const;
 
-const HEX_COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
-const color = (value: string, fallback: string) => (HEX_COLOR.test(value) ? value : fallback);
+const color = safeColor;
 
 /** Altura del arco: el 35 % por defecto del estilo de ruta, con el tope de 180 px del legacy. */
 const ARC_FACTOR = 0.35 * 0.45;

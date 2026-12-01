@@ -50,7 +50,7 @@ export const DASHBOARD_ROUTES: Routes = [
 
 /**
  * Página de impresión del informe del viaje (TV1-037, D-49): el PDF es la impresión del navegador.
- * Va en el shell (sus proveedores); la fase 2 decide si la saca del layout con el CSS de impresión.
+ * Va en el shell (sus proveedores); al imprimir, su CSS oculta el shell (`@media print`).
  */
 export const REPORT_ROUTES: Routes = [
   {

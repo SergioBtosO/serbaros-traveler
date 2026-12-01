@@ -19,7 +19,7 @@ export function toReportFinance(summary: FinanceSummary | undefined): ReportFina
  * Adaptador ACL de `ReportFinanceSource` sobre `GetFinanceSummariesQuery` de finance (DR-07), la
  * consulta real de Balance (TV1-035): gasto real y pendiente de liquidar en EUR con las tasas del
  * viaje (D-48) y número de pagos. Sustituye al adaptador provisional del inicio de TV1-037. Amplía el
- * contenido legacy del informe (D-49 lo dejaba fuera): lo pidió el coordinador tras fusionar saldos.
+ * contenido legacy del informe: **D-54** (amplía D-49), solo cifras agregadas, sin PII (D-07).
  */
 @Injectable()
 export class FinanceReportFinanceSource extends ReportFinanceSource {

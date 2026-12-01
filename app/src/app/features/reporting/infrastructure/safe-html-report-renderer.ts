@@ -348,7 +348,7 @@ function countriesHtml(plan: ReportPlanSection | null): SafeHtml {
 
 function financeHtml(finance: ReportFinanceSection | null): SafeHtml | null {
   if (!finance) return null;
-  return html`<h2>Finanzas del viaje</h2>
+  return html`<h2>Finanzas del viaje (en EUR)</h2>
     <p>
       Gasto real: <strong>${amount(finance.actualSpent)}</strong> • Pendiente de liquidar:
       <strong>${amount(finance.pendingToSettle)}</strong> • Pagos registrados: ${finance.payments}

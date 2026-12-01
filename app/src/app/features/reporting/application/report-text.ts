@@ -43,6 +43,15 @@ export function shortDate(date: LocalDate): string {
   return `${d} ${MONTHS[(m ?? 1) - 1]!.slice(0, 3)} ${y}`;
 }
 
+const HEX_COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
+
+/**
+ * Color para pintar (chip de país, línea del mapa): solo hexadecimales; cualquier otra cosa cae al
+ * gris. Fuente única para el documento descargable, la página de impresión y el PNG.
+ */
+export const safeColor = (color: string, fallback = '#94a3b8'): string =>
+  HEX_COLOR.test(color) ? color : fallback;
+
 export const km = (value: number): string => `${KM.format(value)} km`;
 export const amount = (value: Money): string => formatAmount(value);
 

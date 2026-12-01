@@ -21,7 +21,7 @@ export interface TripReportModel {
   readonly plan: ReportPlanSection | null;
   /**
    * Finanzas reales (gasto real, pendiente de liquidar y pagos, en EUR con las tasas del viaje,
-   * D-48), o `null` si aún no hay. Amplía el contenido legacy (D-49 no las incluía).
+   * D-48), o `null` si aún no hay. Amplía el contenido legacy (**D-54**).
    */
   readonly finance: ReportFinanceSection | null;
   /** Portada (RN-07) o `null`. Se incrusta como `data:image` generado internamente (ADR-016). */
