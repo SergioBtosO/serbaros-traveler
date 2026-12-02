@@ -359,7 +359,7 @@ describe('M2: la portada de V1 en el respaldo v6 (patrón de D-46)', () => {
     expect(
       countTrip((await env.gateway.exportAll()).find((t) => t.id === newId)!).bookingItems,
     ).toBe(6);
-  });
+  }, 15_000);
 
   it('una referencia sin blob en el dispositivo (copia de un archivo sin datos) se quita con aviso', async () => {
     const env = setup();

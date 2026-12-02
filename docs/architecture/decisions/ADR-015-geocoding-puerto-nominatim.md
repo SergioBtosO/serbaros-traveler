@@ -22,7 +22,11 @@ El legacy llama a `nominatim.openstreetmap.org/search` con `fetch` directo: sin 
 - `NominatimGeocoder`: cola de una petición por segundo por pestaña, `AbortController` con tiempo máximo de 10 s, comprobación de `ok` y de que la respuesta es una lista, `accept-language=es`, `limit=6`, `credentials: 'omit'` y caché en memoria de las últimas 50 consultas normalizadas.
 - El buscador muestra la atribución «© colaboradores de OpenStreetMap» con los resultados del mundo y avisa de que la búsqueda se envía a OpenStreetMap. Los nombres se pintan con interpolación de Angular, nunca con `innerHTML`.
 - Los E2E interceptan `nominatim.openstreetmap.org` con `page.route`: no dependen de la red ni mandan tráfico a OSMF.
-- **Pendiente:** la caché en IndexedDB con TTL (necesita una tabla nueva y su migración de esquema), la atribución sobre el mapa cuando haya capas de OSM y el interruptor para desactivar Nominatim sin release (`/config/features.json`, S07).
+- **Implementación de caché persistente e interruptor en S07 (`TV1-038b`, 02-dic-2026):**
+  - `TravelerDb v7` añade la tabla `geocodeCache` (`queryKey`, índice `expiresAt`) en `PlanningDbTables`.
+  - Puerto `GeocodingCache` (`planning/application/geocoding-cache.ts`) + adaptador `DexieGeocodingCache` con TTL de 30 días (`2_592_000_000` ms) medido con `Clock` y purga oportunista de entradas caducadas.
+  - Interruptor remoto `app/public/config/features.json` (`{ "nominatimEnabled": true }`), excluido de `ngsw-config.json` y leído con `cache: 'no-store'` por `FetchNominatimFeatureGate`.
+  - Si `nominatimEnabled === false` o no hay conexión en una consulta no cacheada, `PlannerStore` degrada a la búsqueda local (`PopularCitiesGeocoder`) con aviso explícito y atribución OSM visible (`e2e/geocoding-offline.spec.ts`).
 
 ## Alternativas
 1. Proxy propio: queda para V2 como adaptador nuevo.

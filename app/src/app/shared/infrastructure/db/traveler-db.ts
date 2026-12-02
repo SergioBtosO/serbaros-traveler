@@ -21,7 +21,7 @@ import {
   type TripExchangeRatesRecord,
 } from './finance-tables';
 import { FilesDbTables, type FileRecord } from './files-tables';
-import { PlanningDbTables, type TripPlanRecord } from './planning-tables';
+import { PlanningDbTables, type GeocodeCacheRecord, type TripPlanRecord } from './planning-tables';
 import { ProfileDbTables, type ProfileRecord } from './profile-tables';
 import { TripsDbTables, type TripRecord } from './trips-tables';
 
@@ -34,6 +34,7 @@ export type {
   CommonFundRecord,
   ExperienceRecord,
   FileRecord,
+  GeocodeCacheRecord,
   LegacyPayloadRecord,
   MetaRecord,
   MigrationRecord,
@@ -65,6 +66,8 @@ export const TRAVELER_DB_NAME = 'serbaros-traveler';
  *   Solo añade tablas. Los gastos siguen en `bookingItems` (C3); los subgrupos ya son `Trip.groups`; la
  *   liquidación es un cálculo y no se guarda; los recibos van a `files` (ADR-017). Pagos, fondo y
  *   subgrupos del legacy siguen en `legacyPayloads` hasta que finance los consuma (B1).
+ * - v7 (S07, TV1-038b, ADR-015): `geocodeCache` (caché persistente de 30 días de Nominatim, clave
+ *   `queryKey` e índice `expiresAt` para purga). Solo añade tabla: no transforma datos de v6.
  *
  * Entre pestañas (O4): si otra pestaña abre una versión más nueva, esta cierra su conexión para no
  * bloquear la actualización y avisa con `outdated`. Si es esta la que actualiza y otra con la versión
@@ -87,6 +90,7 @@ export class TravelerDb
   declare readonly profile: Table<ProfileRecord, 'current'>;
   declare readonly trips: Table<TripRecord, string>;
   declare readonly tripPlans: Table<TripPlanRecord, string>;
+  declare readonly geocodeCache: Table<GeocodeCacheRecord, string>;
   declare readonly backups: Table<BackupRecord, string>;
   declare readonly migrations: Table<MigrationRecord, string>;
   declare readonly legacyPayloads: Table<LegacyPayloadRecord, string>;
@@ -127,6 +131,9 @@ export class TravelerDb
       payments: 'id, tripId',
       commonFunds: 'tripId',
       tripExchangeRates: 'tripId',
+    });
+    this.version(7).stores({
+      geocodeCache: 'queryKey, expiresAt',
     });
 
     this.on('versionchange', () => {

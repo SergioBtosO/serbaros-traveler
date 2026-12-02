@@ -65,7 +65,7 @@ export interface PlannerCountry extends MapCountry {
 /** Resultados del buscador de ciudades: lista rápida mientras se escribe, o el mundo (Nominatim). */
 export interface PlaceSearch {
   readonly scope: GeocoderScope;
-  readonly status: 'idle' | 'loading' | 'done' | 'error';
+  readonly status: 'idle' | 'loading' | 'done' | 'degraded' | 'error';
   readonly results: readonly PlaceCandidate[];
 }
 
@@ -282,11 +282,21 @@ export class PlannerStore {
     if (scope === 'world') this.search.set({ scope, status: 'loading', results: [] });
     const result = await this.searchPlaces.execute(query, scope);
     if (run !== this.searchRun) return;
-    this.search.set(
-      result.ok
-        ? { scope, status: 'done', results: result.value }
-        : { scope, status: 'error', results: [] },
-    );
+    if (result.ok) {
+      this.search.set({ scope, status: 'done', results: result.value });
+      return;
+    }
+    if (scope === 'world') {
+      const local = await this.searchPlaces.execute(query, 'popular');
+      if (run !== this.searchRun) return;
+      this.search.set({
+        scope: 'world',
+        status: 'degraded',
+        results: local.ok ? local.value : [],
+      });
+      return;
+    }
+    this.search.set({ scope, status: 'error', results: [] });
   }
 
   clearSearch(): void {
