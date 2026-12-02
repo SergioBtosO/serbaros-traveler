@@ -21,7 +21,7 @@ Son las preguntas abiertas de Finanzas e informes (TV1-035..037) en §9 de `arch
 ### Notas de aplicación (arranque técnico)
 
 - **D-48.** La tabla `legacy-2026-11` sigue siendo la de referencia y la que usa `FixedExchangeRateProvider` mientras el viaje no fije las suyas. La tasa aplicada se guarda como fracción exacta en texto (`"108/100"`) porque `bigint` no se serializa. Los importes ya registrados en S04–S05 (tarifas personalizadas, meta, partidas) no guardaban tasa: se entienden convertidos con `legacy-2026-11`.
-- **D-49.** El contenido del informe sigue siendo el del legacy (estimación por persona, itinerario, integrantes sin PII, países pintados, mapa): no incorpora gasto real ni Balance. Lo único que cambia es la ruta.
+- **D-49.** El contenido base del informe sigue siendo el del legacy (estimación por persona, itinerario, integrantes sin PII, países pintados, mapa), ampliado en S06 por `D-54` con los totales de finanzas del viaje en EUR (sin desglose por persona). Lo único que cambia en el itinerario es usar la ruta de agenda.
 - **D-50.** Interpretación técnica para USD y COP (no la fija el PO; se le muestra en la fase 2): `Intl` es-ES da «116,13 US$» y «500.000 COP». COP sigue sin decimales (D-13, R8). El separador entre importe y símbolo es el espacio de no separación de `Intl`. Como en es-ES, las cifras de cuatro dígitos van sin punto de miles («1202,00 €»).
 - **D-52.** Sin cambios de código: es el comportamiento de la rama `feature/S06-deudas-datos`, donde `RestoreSummary.warnings` lleva el aviso a /respaldo. El límite y su test (`s06-deudas-datos.integration.spec.ts`) están en la adenda S06 de ADR-005.
 - **D-51.** Necesita un estado en el aporte (`paid` o `pending`) que el legacy no tiene. Los aportes legacy se consumen como `paid`.
