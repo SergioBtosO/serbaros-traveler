@@ -1,0 +1,32 @@
+@if (update?.unrecoverable()) {
+  <div
+    role="alert"
+    class="bg-destructive/10 text-foreground border-destructive/40 m-3 flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3 text-sm"
+  >
+    <p class="flex-1">
+      La aplicación se ha actualizado y necesita recargarse para seguir funcionando.
+    </p>
+    <button z-button zType="outline" zSize="sm" type="button" (click)="reloadOnly()">
+      Recargar
+    </button>
+  </div>
+} @else if (update?.updateAvailable() && !dismissed()) {
+  <div
+    role="status"
+    aria-live="polite"
+    class="bg-primary/10 text-foreground border-primary/30 m-3 flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3 text-sm"
+  >
+    <p class="flex-1">Hay una versión nueva disponible.</p>
+    <button
+      z-button
+      zType="outline"
+      zSize="sm"
+      type="button"
+      [disabled]="reloading()"
+      (click)="applyAndReload()"
+    >
+      Recargar
+    </button>
+    <button z-button zType="ghost" zSize="sm" type="button" (click)="dismiss()">Más tarde</button>
+  </div>
+}

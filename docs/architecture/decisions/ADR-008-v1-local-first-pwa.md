@@ -26,3 +26,11 @@ Producción no es PWA: manifest 404, sin service worker, y D3 y el atlas vienen 
 **Sí**:
 - confirmar PWA instalable y offline en V1 (T-Q9);
 - aceptar que la búsqueda online requiere red (T-Q10).
+
+## Implementación en V1 (S07, TV1-038a, 02-dic-2026)
+
+- **Service Worker (`@angular/service-worker` `22.3.0`):** `app/ngsw-config.json` precachea el shell (`app-shell`), el atlas `countries-110m.json`, las fuentes autoalojadas y los iconos de marca (`app-assets`), y deja los chunks diferidos en `lazy` con actualización `prefetch` (`lazy-chunks`). **Cero `dataGroups`**: ni datos de usuario (IndexedDB) ni Nominatim (IndexedDB en `TV1-038b`) ni `/config/features.json` entran en Cache API.
+- **Manifest e iconos:** `app/public/manifest.webmanifest` y `/icons/icon-192.png`, `icon-512.png`, `icon-maskable-512.png` copiados del paquete de marca (`docs/brand/assets/web/`), con `display: standalone`, `start_url: "/"`, `scope: "/"`, `background_color: "#09090B"` y `theme_color: "#16233F"`.
+- **Actualización (`D-57`):** puerto `AppUpdatePort` y adaptador `SwUpdateAdapter` en `app/src/app/core/app-update/`, conectados al banner `AppUpdateBannerComponent` («Hay una versión nueva disponible · Recargar» y recuperación ante `unrecoverable`). Ninguna capa `domain` o `application` importa `@angular/service-worker`.
+- **Matriz offline por funcionalidad:** [`docs/architecture/offline-matrix.md`](../offline-matrix.md).
+- **Verificación:** `e2e/pwa.spec.ts` (escritorio y móvil) comprueba el manifest, `navigator.serviceWorker.controller !== null`, ausencia de Nominatim/features en Cache API y navegación completa con `context.setOffline(true)`.

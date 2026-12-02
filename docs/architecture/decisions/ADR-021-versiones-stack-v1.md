@@ -20,7 +20,7 @@ ADR-002 pide fijar en S01, con lockfile, las versiones exactas de Angular 22.x, 
 ### Dependencias de ejecución
 | Paquete | Versión | Origen |
 |---|---|---|
-| `@angular/*` (core, common, compiler, forms, platform-browser, router) | 22.3.0 | `ng new` (D-09) |
+| `@angular/*` (core, common, compiler, forms, platform-browser, router, service-worker) | 22.3.0 | `ng new` (D-09) y S07 (`TV1-038a`, `ADR-008`) |
 | `@angular/cdk` | 22.3.0 | zard-cli init |
 | `rxjs` · `tslib` | 7.8.2 · 2.9.1 | `ng new` |
 | `@ng-icons/core` · `@ng-icons/lucide` | 36.1.0 | zard-cli init (informe 04 §5) |

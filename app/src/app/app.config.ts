@@ -2,14 +2,17 @@ import { registerLocaleData } from '@angular/common';
 import localeEs from '@angular/common/locales/es';
 import {
   type ApplicationConfig,
+  isDevMode,
   LOCALE_ID,
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { provideServiceWorker } from '@angular/service-worker';
 import { provideZardI18n } from '@/shared/core/i18n';
 import { provideZard } from '@/shared/core/provider/providezard';
 import { provideSharedInfrastructure } from '@/shared/infrastructure/shared-infrastructure.providers';
 import { provideProfileFeature } from '@/features/profile/profile.providers';
+import { provideAppUpdate } from './core/app-update/app-update.providers';
 import { routes } from './app.routes';
 
 // Idioma de la app: español (fechas, números y textos de Zard). Segunda opinión S01, O3.
@@ -29,5 +32,10 @@ export const appConfig: ApplicationConfig = {
     provideZardI18n('es-ES'),
     provideSharedInfrastructure(),
     provideProfileFeature(),
+    provideServiceWorker('ngsw-worker.js', {
+      enabled: !isDevMode(),
+      registrationStrategy: 'registerWhenStable:30000',
+    }),
+    provideAppUpdate(),
   ],
 };
