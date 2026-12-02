@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideExternalLink, lucidePencil, lucideTrash2 } from '@ng-icons/lucide';
 import { ZardButtonComponent } from '@/shared/components/button';
-import { formatMoney } from '@/shared/kernel/domain/money-format';
+import { formatAmount } from '@/shared/kernel/domain/money-format';
 import type { BookingItem } from '../domain/booking-item';
 import { STATUS_CLASSES, STATUS_LABELS } from './booking-labels';
 import { BookingsStore } from './bookings.store';
@@ -25,7 +25,7 @@ export class BookingItemCardComponent {
   readonly remove = output<BookingItem>();
   protected readonly statuses = STATUS_LABELS;
   protected readonly statusClasses = STATUS_CLASSES;
-  protected readonly cost = computed(() => formatMoney(this.item().cost));
+  protected readonly cost = computed(() => formatAmount(this.item().cost));
   protected readonly people = computed(() => this.store.participantsOf(this.item()).length || 1);
   protected readonly dates = computed(() => {
     const { startDate, endDate } = this.item();

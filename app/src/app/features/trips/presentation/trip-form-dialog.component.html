@@ -168,7 +168,7 @@
                 (input)="patch({ budgetAmount: $any($event.target).value })"
               />
               <span class="text-muted-foreground text-xs" data-testid="trip-budget-formatted">{{
-                budgetPreview() | currency: form().budgetCurrency : 'symbol' : '1.2-2'
+                budgetPreviewFormatted()
               }}</span>
             </div>
             <div class="flex flex-col gap-1">

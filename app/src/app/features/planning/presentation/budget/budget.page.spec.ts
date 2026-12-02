@@ -98,10 +98,10 @@ describe('BudgetPage (TV1-030, P13)', () => {
   it('resume por persona la ruta en edición: hospedaje, comida con el día extra y tramos', async () => {
     const { text, el } = await setup();
     // Tokio (0 n) → Kioto (2 n) → Seúl (2 n).
-    expect(text('budget-lodging')).toBe('€400,00');
-    expect(text('budget-food')).toBe('€150,00');
-    expect(text('budget-transport')).toBe('€100,00');
-    expect(text('budget-total')).toBe('€650,00');
+    expect(text('budget-lodging')).toBe('400,00 €');
+    expect(text('budget-food')).toBe('150,00 €');
+    expect(text('budget-transport')).toBe('100,00 €');
+    expect(text('budget-total')).toBe('650,00 €');
     expect(el.textContent).toContain('Hospedaje (4n)');
     expect(el.textContent).toContain('Comida (5d)');
     expect(el.textContent).toContain('2 tramos');
@@ -119,7 +119,7 @@ describe('BudgetPage (TV1-030, P13)', () => {
     comfort.click();
     await settle();
     expect(comfort.getAttribute('aria-pressed')).toBe('true');
-    expect(text('budget-total')).toBe('€1050,00');
+    expect(text('budget-total')).toBe('1050,00 €');
 
     const select = el.querySelector<HTMLSelectElement>(
       'select[aria-label="Moneda del presupuesto"]',
@@ -129,7 +129,7 @@ describe('BudgetPage (TV1-030, P13)', () => {
     await settle();
     expect((await stored()).budget).toEqual({ tier: 'comfort', displayCurrency: 'USD' });
     // 1050 € × 1,08.
-    expect(text('budget-total')).toBe('$1134,00');
+    expect(text('budget-total')).toBe('1134,00 US$');
   });
 
   it('una tarifa escrita se guarda en la moneda del presupuesto (D-13); vacía vuelve a la orientativa', async () => {
@@ -138,12 +138,12 @@ describe('BudgetPage (TV1-030, P13)', () => {
       editingRoute(await stored()).stops.find((s) => s.id === stopId(n))!.customRates;
     await type('Hotel por noche en Kioto', '60');
     expect(await rates(11)).toEqual({ lodging: eur(60) });
-    expect(text('budget-lodging')).toBe('€320,00');
+    expect(text('budget-lodging')).toBe('320,00 €');
 
     // El tramo Kioto → Seúl es de la parada de llegada; 0 es una tarifa válida.
     await type('Tramo hasta Seúl', '0');
     expect(await rates(12)).toEqual({ leg: eur(0) });
-    expect(text('budget-transport')).toBe('€50,00');
+    expect(text('budget-transport')).toBe('50,00 €');
 
     await type('Hotel por noche en Kioto', '');
     expect(await rates(11)).toEqual({});
@@ -160,7 +160,7 @@ describe('BudgetPage (TV1-030, P13)', () => {
     expect(
       editingRoute(await stored()).stops.every((s) => Object.keys(s.customRates).length === 0),
     ).toBe(true);
-    expect(text('budget-total')).toBe('€650,00');
+    expect(text('budget-total')).toBe('650,00 €');
   });
 
   it('total del grupo y meta de grupo con las personas efectivas (D-01, PRE-03)', async () => {
@@ -170,10 +170,10 @@ describe('BudgetPage (TV1-030, P13)', () => {
     });
     expect(el.textContent).toContain('Total grupo (3 confirmados)');
     // 650 € × 3.
-    expect(text('budget-group-total')).toBe('€1950,00');
+    expect(text('budget-group-total')).toBe('1950,00 €');
     expect(text('budget-goal-label')).toBe('Meta del grupo (3 pers.)');
-    expect(text('budget-goal-values')).toBe('€1950,00 / €3000,00 (65 %)');
-    expect(text('budget-goal-note')).toContain('Disponible dentro de tu meta: €1050,00');
+    expect(text('budget-goal-values')).toBe('1950,00 € / 3000,00 € (65 %)');
+    expect(text('budget-goal-note')).toContain('Disponible dentro de tu meta: 1050,00 €');
     const bar = el.querySelector('[role="progressbar"]')!;
     expect(bar.getAttribute('aria-valuenow')).toBe('65');
     expect(bar.firstElementChild?.className).toContain('bg-cyan-500');
@@ -187,8 +187,8 @@ describe('BudgetPage (TV1-030, P13)', () => {
     });
     expect(el.textContent).toContain('Total grupo (mín. 2 pers.)');
     expect(text('budget-goal-label')).toBe('Meta por persona');
-    expect(text('budget-goal-values')).toBe('€650,00 / €600,00 (108 %)');
-    expect(text('budget-goal-note')).toContain('Excede tu meta estimada por €50,00');
+    expect(text('budget-goal-values')).toBe('650,00 € / 600,00 € (108 %)');
+    expect(text('budget-goal-note')).toContain('Excede tu meta estimada por 50,00 €');
     expect(el.querySelector('[role="progressbar"]')?.firstElementChild?.className).toContain(
       'bg-rose-500',
     );

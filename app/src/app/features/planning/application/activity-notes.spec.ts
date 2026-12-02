@@ -48,7 +48,7 @@ describe('Bitácora del Planificador (RN-10)', () => {
     expect(log.texts(tripId)).toEqual([
       'Transporte hacia Kioto cambiado a Tren',
       'Noches en Kioto ajustadas a 3',
-      'Hospedaje en Kioto ajustado a €60,00/noche',
+      'Hospedaje en Kioto ajustado a 60,00\u00a0€/noche',
       'Tarifas automáticas del presupuesto restablecidas',
       'Se eliminó la parada: Seúl',
       'Nueva ruta vacía: Ruta 2',

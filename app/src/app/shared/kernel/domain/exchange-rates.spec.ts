@@ -1,6 +1,5 @@
 import { convertMoney } from './exchange-rates';
 import type { Money } from './money';
-import { formatMoney } from './money-format';
 
 const m = (amountMinor: number, currency: Money['currency']): Money => ({ amountMinor, currency });
 
@@ -28,14 +27,5 @@ describe('convertMoney (ADR-018, D-13)', () => {
     const same = m(12_345, 'EUR');
     expect(convertMoney(same, 'EUR')).toBe(same);
     expect(convertMoney(m(-10_800, 'USD'), 'EUR')).toEqual(m(-10_000, 'EUR'));
-  });
-});
-
-describe('formatMoney (R8)', () => {
-  it('EUR y USD con 2 decimales y coma; COP sin decimales y con miles', () => {
-    expect(formatMoney(m(67_300, 'EUR'))).toBe('€673,00');
-    expect(formatMoney(m(120_200, 'EUR'))).toBe('€1202,00');
-    expect(formatMoney(m(11_613, 'USD'))).toBe('$116,13');
-    expect(formatMoney(m(50_000_000, 'COP'))).toBe('$500.000 COP');
   });
 });

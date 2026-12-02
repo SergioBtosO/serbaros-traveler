@@ -4,7 +4,7 @@ import type { IdGenerator } from '@/shared/kernel/application/id-generator';
 import type { ActivityNote } from '@/shared/kernel/domain/activity';
 import type { ExchangeRateTable } from '@/shared/kernel/domain/exchange-rates';
 import type { DomainError } from '@/shared/kernel/domain/domain-error';
-import { formatMoney } from '@/shared/kernel/domain/money-format';
+import { formatAmount } from '@/shared/kernel/domain/money-format';
 import type { BookingItemId, TripId } from '@/shared/kernel/domain/ids';
 import { err, ok, type Result } from '@/shared/kernel/domain/result';
 import {
@@ -265,7 +265,7 @@ export class SaveBookingItem {
         note(
           input.itemId
             ? `Reserva/gasto actualizado: ${change.value.title}`
-            : `Nueva reserva/gasto: ${change.value.title} (${formatMoney(change.value.cost)})`,
+            : `Nueva reserva/gasto: ${change.value.title} (${formatAmount(change.value.cost)})`,
         ),
     );
     return result.ok ? ok(result.value.value) : result;

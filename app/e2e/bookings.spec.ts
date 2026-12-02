@@ -92,7 +92,7 @@ test('TV1-031/032: puerta, generación, partidas y cambio de ruta de agenda', as
   await form.getByRole('button', { name: 'Guardar reserva' }).click();
   const activity = page.getByTestId('booking-item').filter({ hasText: 'Museo de prueba' });
   await expect(activity.getByTestId('booking-status')).toHaveText('Reservado');
-  await expect(activity.getByTestId('booking-cost')).toHaveText('€25,50');
+  await expect(activity.getByTestId('booking-cost')).toHaveText('25,50\u00a0€');
 
   // D-21: borrar pide confirmación; cancelar no borra.
   await activity.getByRole('button', { name: 'Eliminar Museo de prueba' }).click();

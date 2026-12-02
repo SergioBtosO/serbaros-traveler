@@ -14,7 +14,7 @@ import { ConfirmDialogComponent } from '@/shared/ui/confirm-dialog.component';
 import type { ActivityCategory } from '@/shared/kernel/domain/activity';
 import type { TripTimeStatus } from '@/shared/kernel/domain/date-range';
 import type { TripId } from '@/shared/kernel/domain/ids';
-import { formatMoney } from '@/shared/kernel/domain/money-format';
+import { formatAmount } from '@/shared/kernel/domain/money-format';
 import type { LocalDate } from '@/shared/kernel/domain/time';
 import type { TripActivityLine } from '../../application/plan-trip-reader';
 import {
@@ -73,7 +73,7 @@ export function readinessRows(view: TripSummaryView): readonly ReadinessRow[] {
       title: 'Presupuesto estimado',
       detail:
         view.readiness.budget && view.perPerson && route
-          ? `${formatMoney(view.perPerson)} / persona (${plural(route.legs, 'tramo', 'tramos')})`
+          ? `${formatAmount(view.perPerson)} / persona (${plural(route.legs, 'tramo', 'tramos')})`
           : 'Define noches y costos estimados',
       cta: 'Ver presupuesto',
       section: 'presupuesto',
@@ -107,7 +107,7 @@ export function definitionCards(view: TripSummaryView) {
     {
       label: 'Meta',
       value: goal
-        ? `${formatMoney(goal.amount)} / ${goal.scope === 'group' ? 'grupo' : 'persona'}`
+        ? `${formatAmount(goal.amount)} / ${goal.scope === 'group' ? 'grupo' : 'persona'}`
         : 'Sin meta',
     },
   ];

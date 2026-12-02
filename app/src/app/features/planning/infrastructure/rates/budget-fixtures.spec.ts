@@ -2,12 +2,14 @@ import cases from '../../../../../../../docs/testing/casos-financieros-S00.json'
 import type { Currency } from '@/shared/kernel/domain/currency';
 import type { StopId } from '@/shared/kernel/domain/ids';
 import { moneyFromDecimal, type Money } from '@/shared/kernel/domain/money';
-import { formatMoney } from '@/shared/kernel/domain/money-format';
+import { formatAmount } from '@/shared/kernel/domain/money-format';
 import { estimateBudget, type RateLookup } from '../../domain/budget-estimate';
 import { goalProgress, groupTotal, type BudgetGoalTarget } from '../../domain/budget-goal';
 import type { BudgetTier } from '../../domain/plan-settings';
 import type { Stop } from '../../domain/stop';
 import { StaticRateCatalog } from './static-rate-catalog';
+
+const display = (value: Money): string => formatAmount(value).replace(/\u00a0/g, ' ');
 
 /**
  * TV1-030: el presupuesto estimado cuadra con los casos aprobados de S00 (TV1-004,
@@ -90,7 +92,7 @@ describe('Presupuesto estimado frente a los casos de S00 (TV1-030)', () => {
       expect(budget.food).toEqual(parse(expected['food'] as string));
       expect(budget.transport).toEqual(parse(expected['transport'] as string));
       expect(budget.perPerson).toEqual(parse(expected['perPerson'] as string));
-      expect(formatMoney(budget.perPerson)).toBe(
+      expect(display(budget.perPerson)).toBe(
         (c.v1Expected['display'] as Record<string, string>)[tier],
       );
     }
@@ -118,14 +120,14 @@ describe('Presupuesto estimado frente a los casos de S00 (TV1-030)', () => {
     expect(budget.lodging).toEqual(parse(expected['lodging'] as string));
     expect(budget.food).toEqual(parse(expected['food'] as string));
     expect(budget.perPerson).toEqual(parse(expected['perPerson'] as string));
-    const display = expected['display'] as Record<string, string>;
-    expect(formatMoney(budget.perPerson)).toBe(display['perPerson']);
+    const displayExpected = expected['display'] as Record<string, string>;
+    expect(display(budget.perPerson)).toBe(displayExpected['perPerson']);
 
     const equivalents = expected['equivalents'] as Record<string, string>;
     for (const currency of ['EUR', 'USD'] as const) {
       const converted = estimateBudget(stops, currency, lookup('mid'));
       expect(converted.perPerson).toEqual(parse(`${equivalents[currency]} ${currency}`));
-      expect(formatMoney(converted.perPerson)).toBe(display[currency]);
+      expect(display(converted.perPerson)).toBe(displayExpected[currency]);
     }
   });
 
@@ -138,14 +140,14 @@ describe('Presupuesto estimado frente a los casos de S00 (TV1-030)', () => {
       expect(budget.days).toBe(expected[variant]['days']);
       expect(budget.food).toEqual(parse(expected[variant]['food'] as string));
       expect(budget.perPerson).toEqual(parse(expected[variant]['perPerson'] as string));
-      expect(formatMoney(budget.perPerson)).toBe(expected[variant]['display']);
+      expect(display(budget.perPerson)).toBe(expected[variant]['display']);
     }
   });
 
   it('PRE-03: meta de grupo con las personas de HeadcountPolicy y meta por persona (D-01)', () => {
     const c = byId('PRE-03');
     const expected = c.v1Expected as Record<string, Record<string, string | number>>;
-    const display = expected['display'] as Record<string, string>;
+    const displayExpected = expected['display'] as Record<string, string>;
     const route = byId('PRE-01').input['route'] as FixtureStop[];
     const perPerson = estimateBudget(toStops(route), 'EUR', lookup('mid')).perPerson;
     expect(perPerson).toEqual(parse(expected['person']['actual'] as string));
@@ -164,8 +166,8 @@ describe('Presupuesto estimado frente a los casos de S00 (TV1-030)', () => {
     expect(group.target).toEqual(parse(expected['group']['target'] as string));
     expect(group.percent).toBe(expected['group']['pct']);
     expect(group.remaining).toEqual(parse(expected['group']['available'] as string));
-    expect(`${formatMoney(group.actual)} / ${formatMoney(group.target)} (${group.percent} %)`).toBe(
-      display['groupValues'],
+    expect(`${display(group.actual)} / ${display(group.target)} (${group.percent} %)`).toBe(
+      displayExpected['groupValues'],
     );
     expect(group.level).toBe('within');
 
@@ -175,12 +177,12 @@ describe('Presupuesto estimado frente a los casos de S00 (TV1-030)', () => {
       ...parse(expected['person']['exceeds'] as string),
       amountMinor: -parse(expected['person']['exceeds'] as string).amountMinor,
     });
-    expect(
-      `${formatMoney(person.actual)} / ${formatMoney(person.target)} (${person.percent} %)`,
-    ).toBe(display['personValues']);
+    expect(`${display(person.actual)} / ${display(person.target)} (${person.percent} %)`).toBe(
+      displayExpected['personValues'],
+    );
     expect(person.level).toBe('over');
 
-    expect(formatMoney(groupTotal(perPerson, headcount))).toBe(display['groupTotalCard']);
+    expect(display(groupTotal(perPerson, headcount))).toBe(displayExpected['groupTotalCard']);
   });
 
   it('PER-01: el estimado del grupo es el de persona por las personas efectivas', () => {

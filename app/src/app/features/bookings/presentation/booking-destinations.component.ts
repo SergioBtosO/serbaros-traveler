@@ -3,7 +3,7 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideBed, lucidePlus, lucideTicket, lucideTrainFront } from '@ng-icons/lucide';
 import { ZardButtonComponent } from '@/shared/components/button';
 import { convertMoney } from '@/shared/kernel/domain/exchange-rates';
-import { formatMoney } from '@/shared/kernel/domain/money-format';
+import { formatAmount } from '@/shared/kernel/domain/money-format';
 import type { Money } from '@/shared/kernel/domain/money';
 import type { BookingItem } from '../domain/booking-item';
 import { activityKey, legKey, lodgingKey } from '../domain/booking-people';
@@ -31,7 +31,7 @@ export class BookingDestinationsComponent {
   readonly remove = output<BookingItem>();
   /** Bloques abiertos (en memoria, como el legacy). */
   protected readonly open = signal<ReadonlySet<string>>(new Set());
-  protected readonly money = formatMoney;
+  protected readonly money = formatAmount;
 
   protected toggle(key: string): void {
     const next = new Set(this.open());
@@ -66,21 +66,21 @@ export class BookingDestinationsComponent {
 
   protected real(items: readonly BookingItem[]): string {
     const currency = this.store.currency();
-    return formatMoney({
+    return formatAmount({
       currency,
       amountMinor: items.reduce((acc, i) => acc + convertMoney(i.cost, currency).amountMinor, 0),
     });
   }
 
   protected estimate(perPerson: Money | null): string {
-    return formatMoney({
+    return formatAmount({
       currency: this.store.currency(),
       amountMinor: (perPerson?.amountMinor ?? 0) * this.store.headcount(),
     });
   }
 
   protected stopEstimate(stop: BookingRouteStop): string {
-    return formatMoney({
+    return formatAmount({
       currency: this.store.currency(),
       amountMinor:
         (stop.lodgingPerPerson.amountMinor + stop.foodPerPerson.amountMinor) *

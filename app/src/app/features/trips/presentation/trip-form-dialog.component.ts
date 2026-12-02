@@ -1,4 +1,3 @@
-import { CurrencyPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -23,7 +22,8 @@ import { TransactionRunner } from '@/shared/kernel/application/transaction-runne
 import { isCurrency, type Currency } from '@/shared/kernel/domain/currency';
 import type { DomainError } from '@/shared/kernel/domain/domain-error';
 import type { TripId } from '@/shared/kernel/domain/ids';
-import { formatMoney } from '@/shared/kernel/domain/money-format';
+import { moneyFromDecimal, zeroMoney } from '@/shared/kernel/domain/money';
+import { formatAmount } from '@/shared/kernel/domain/money-format';
 import { LightboxComponent, type LightboxImage } from '@/shared/ui/lightbox/lightbox.component';
 import { ObjectUrls } from '@/shared/ui/lightbox/object-urls';
 import { CreateTrip } from '../application/create-trip.use-case';
@@ -67,13 +67,13 @@ function currencyNotice(definition: TripDefinition, conversion: GoalConversion |
   // 4b (second review de S04): si la meta convertida se redondea a 0, el dominio la quita.
   if (!goal) {
     return (
-      `Has cambiado la moneda base. La meta de ${formatMoney(conversion.from)} queda en 0 ` +
+      `Has cambiado la moneda base. La meta de ${formatAmount(conversion.from)} queda en 0 ` +
       `${definition.baseCurrency} al convertirla, así que se ha quitado. ${recalculated}`
     );
   }
   return (
-    `Has cambiado la moneda base. La meta pasa de ${formatMoney(conversion.from)} a ` +
-    `${formatMoney(conversion.to)} con la tabla de tasas ${conversion.ratesVersion}. Si vuelves a ` +
+    `Has cambiado la moneda base. La meta pasa de ${formatAmount(conversion.from)} a ` +
+    `${formatAmount(conversion.to)} con la tabla de tasas ${conversion.ratesVersion}. Si vuelves a ` +
     `cambiar de moneda, el redondeo puede mover algún céntimo. ${recalculated}`
   );
 }
@@ -89,7 +89,6 @@ function currencyNotice(definition: TripDefinition, conversion: GoalConversion |
 @Component({
   selector: 'tr-trip-form-dialog',
   imports: [
-    CurrencyPipe,
     ...ZardDialogImports,
     ...ZardSelectImports,
     ZardButtonComponent,
@@ -172,9 +171,13 @@ export class TripFormDialogComponent implements OnInit {
   protected readonly submitLabel = computed(() =>
     this.isEdit() ? 'Guardar cambios' : 'Iniciar viaje',
   );
-  protected readonly budgetPreview = computed(() => {
+  protected readonly budgetPreviewFormatted = computed(() => {
+    const currency = this.form().budgetCurrency;
     const amount = Number(this.form().budgetAmount.replace(',', '.'));
-    return Number.isFinite(amount) ? amount : 0;
+    const parsed = Number.isFinite(amount)
+      ? moneyFromDecimal(amount, currency)
+      : { ok: false as const };
+    return formatAmount(parsed.ok ? parsed.value : zeroMoney(currency));
   });
 
   async ngOnInit(): Promise<void> {

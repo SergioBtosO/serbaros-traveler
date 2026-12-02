@@ -66,10 +66,10 @@
         <div class="bg-card rounded-xl border p-4">
           <dt class="text-muted-foreground text-sm">Coste estimado por persona</dt>
           <dd class="font-display text-2xl font-bold">
-            {{ s.perPersonEurCents / 100 | currency: 'EUR' : 'symbol' : '1.0-0' }}
+            {{ compactEur(s.perPersonEurCents) }}
           </dd>
           <dd class="text-muted-foreground text-xs">
-            Grupo est.: {{ s.groupTotalEurCents / 100 | currency: 'EUR' : 'symbol' : '1.0-0' }}
+            Grupo est.: {{ compactEur(s.groupTotalEurCents) }}
           </dd>
         </div>
       </dl>
