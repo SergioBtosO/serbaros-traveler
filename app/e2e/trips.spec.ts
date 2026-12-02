@@ -78,7 +78,7 @@ test('crear un viaje: valida en el dominio, lo guarda y lo conserva al recargar'
   await expect(japan).toContainText('0 países • 0 paradas');
   // El Viajero entra como primer integrante (getViajeroAsTraveler).
   await expect(japan).toContainText('1 / 8 integrantes');
-  await expect(japan).toContainText('€0');
+  await expect(japan).toContainText('0\u00a0€');
   // M1 (second review de S04): «Integrantes» abre su subpestaña, no «Mapa y rutas».
   await japan.getByRole('button', { name: 'Integrantes' }).click();
   await expect(page).toHaveURL(/\/viajes\/[0-9a-f-]{36}\/planificador\/integrantes$/);
@@ -121,7 +121,7 @@ test('editar, duplicar y eliminar desde la tarjeta (D-21: confirmar al borrar)',
   await expect(modal(page)).toHaveCount(0);
   const edited = card(page, 'Japón y Corea');
   await expect(edited).toBeVisible();
-  await expect(edited).toContainText('$0');
+  await expect(edited).toContainText('0\u00a0US$');
 
   // Duplicar: copia completa con «(Copia)».
   await edited.getByRole('button', { name: 'Duplicar viaje Japón y Corea' }).click();

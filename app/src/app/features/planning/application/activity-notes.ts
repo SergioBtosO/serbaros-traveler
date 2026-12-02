@@ -1,7 +1,7 @@
 import type { ActivityNote } from '@/shared/kernel/domain/activity';
 import type { RouteId, StopId } from '@/shared/kernel/domain/ids';
 import type { Money } from '@/shared/kernel/domain/money';
-import { formatMoney } from '@/shared/kernel/domain/money-format';
+import { formatAmount } from '@/shared/kernel/domain/money-format';
 import type { TransportMode } from '@/shared/kernel/domain/transport-mode';
 import type { CustomRates } from '../domain/stop';
 import { TRANSPORT_LABELS } from '../domain/transport-labels';
@@ -39,7 +39,7 @@ export const ACTIVITY = {
   customRate(plan: TripPlan, stopId: StopId, kind: keyof CustomRates, rate: Money | null) {
     const name = stopName(plan, stopId);
     if (!rate) return budget(`Tarifa orientativa de nuevo en ${name}`);
-    const amount = formatMoney(rate);
+    const amount = formatAmount(rate);
     return budget(
       kind === 'lodging'
         ? `Hospedaje en ${name} ajustado a ${amount}/noche`

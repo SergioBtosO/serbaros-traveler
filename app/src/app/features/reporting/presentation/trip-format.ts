@@ -1,5 +1,7 @@
+import { convertMoney } from '@/shared/kernel/domain/exchange-rates';
+import { formatAmount } from '@/shared/kernel/domain/money-format';
 import type { LocalDate } from '@/shared/kernel/domain/time';
-import { eurCentsIn, type DisplayCurrency } from '../domain/dashboard-summary';
+import type { DisplayCurrency } from '../domain/dashboard-summary';
 
 /** `2026-12-09` → `09/12/2026` (`formatShortDateEs` del legacy). */
 export function formatShortDate(date: LocalDate): string {
@@ -14,16 +16,14 @@ export function tripDateLabel(start: LocalDate | null, end: LocalDate | null): s
     : 'Fechas por definir';
 }
 
-const SYMBOLS: Readonly<Record<DisplayCurrency, string>> = { EUR: '€', USD: '$', COP: '$' };
-
 /**
- * Importe en la moneda del viaje, como `formatEurWithCurrency` del legacy: sin decimales, `€1234`,
- * `$1234` y `$4.650.000 COP`. La conversión usa la tabla legacy-2026-11 (solo presentación, m5).
+ * Importe compacto de las tarjetas de viaje (D-50): sin decimales («290 €», «1080 US$»,
+ * «4.650.000 COP»). La conversión desde EUR usa la tabla `legacy-2026-11` solo para presentar.
  */
 export function formatTripAmount(eurCents: number, currency: DisplayCurrency): string {
-  const value = Math.round(eurCentsIn(eurCents, currency));
-  if (currency === 'COP') return `$${value.toLocaleString('es-CO')} COP`;
-  return `${SYMBOLS[currency]}${value.toLocaleString('es-ES')}`;
+  return formatAmount(convertMoney({ amountMinor: eurCents, currency: 'EUR' }, currency), {
+    compact: true,
+  });
 }
 
 /** Integrantes de la tarjeta: «3 / 8 integrantes» o «Sin integrantes (2–8)». */

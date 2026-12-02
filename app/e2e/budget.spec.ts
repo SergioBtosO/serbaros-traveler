@@ -61,7 +61,7 @@ test('TV1-030: presupuesto por persona, estilo, moneda y tarifa personalizada', 
   await expect(summary).toContainText('Hospedaje (4n)');
   await expect(summary).toContainText('Comida (5d)');
   await expect(summary).toContainText('1 tramo');
-  await expect(page.getByTestId('budget-lodging')).toHaveText('€320,00');
+  await expect(page.getByTestId('budget-lodging')).toHaveText('320,00\u00a0€');
   await expect(page.getByRole('button', { name: 'Estándar' })).toHaveAttribute(
     'aria-pressed',
     'true',
@@ -77,8 +77,9 @@ test('TV1-030: presupuesto por persona, estilo, moneda y tarifa personalizada', 
   );
   await expect(page.getByTestId('budget-total')).not.toHaveText(standard);
   await page.getByLabel('Moneda del presupuesto').selectOption('USD');
-  await expect(page.getByTestId('budget-total')).toHaveText(/^\s*\$\d+,\d{2}\s*$/);
+  await expect(page.getByTestId('budget-total')).toHaveText(/^\s*\d+,\d{2}\s+US\$\s*$/);
   await page.getByLabel('Moneda del presupuesto').selectOption('EUR');
+  await expect(page.getByRole('button', { name: 'Estándar' })).toBeVisible();
   await page.getByRole('button', { name: 'Estándar' }).click();
   await expect(page.getByTestId('budget-total')).toHaveText(standard);
 
@@ -87,7 +88,7 @@ test('TV1-030: presupuesto por persona, estilo, moneda y tarifa personalizada', 
   const valenciaHotel = page.getByLabel('Hotel por noche en Valencia');
   await valenciaHotel.fill('50');
   await valenciaHotel.press('Tab');
-  await expect(page.getByTestId('budget-lodging')).toHaveText('€270,00');
+  await expect(page.getByTestId('budget-lodging')).toHaveText('270,00\u00a0€');
   await expect(page.getByTestId('budget-stop-1')).toContainText('personalizada');
 
   // En el móvil, el desglose cabe en el ancho (sin scroll horizontal).
@@ -98,10 +99,10 @@ test('TV1-030: presupuesto por persona, estilo, moneda y tarifa personalizada', 
 
   await page.reload();
   await expect(page.getByLabel('Hotel por noche en Valencia')).toHaveValue('50');
-  await expect(page.getByTestId('budget-lodging')).toHaveText('€270,00');
+  await expect(page.getByTestId('budget-lodging')).toHaveText('270,00\u00a0€');
 
   await page.getByRole('button', { name: 'Restablecer' }).click();
-  await expect(page.getByTestId('budget-lodging')).toHaveText('€320,00');
+  await expect(page.getByTestId('budget-lodging')).toHaveText('320,00\u00a0€');
   await expect(page.getByTestId('budget-total')).toHaveText(standard);
   await expect(page.getByLabel('Hotel por noche en Valencia')).toHaveValue('');
 
@@ -130,9 +131,9 @@ test('TV1-030: total del grupo, meta de grupo, conversión de la meta (D-33) y d
     .click();
   // Madrid, 2 noches en Estándar: 2 × 85 € + 3 días × 40 € = 290 €. Quien crea el viaje es su único integrante, confirmado: el grupo
   // es 1 persona (D-01).
-  await expect(page.getByTestId('budget-total')).toHaveText('€290,00');
+  await expect(page.getByTestId('budget-total')).toHaveText('290,00\u00a0€');
   await expect(page.getByTestId('budget-group')).toContainText('Total grupo (1 confirmado)');
-  await expect(page.getByTestId('budget-group-total')).toHaveText('€290,00');
+  await expect(page.getByTestId('budget-group-total')).toHaveText('290,00\u00a0€');
   await expect(page.getByTestId('budget-goal-empty')).toContainText('Sin meta de presupuesto');
   // Decisión del PO al cerrar S04: Presupuesto avisa de que Inicio usa la ruta de agenda.
   await expect(page.getByTestId('budget-dashboard-note')).toContainText('ruta de agenda');
@@ -147,7 +148,9 @@ test('TV1-030: total del grupo, meta de grupo, conversión de la meta (D-33) y d
   await expect(modal).toHaveCount(0);
   await expect(page.getByTestId('budget-goal-label')).toHaveText('Meta del grupo (1 pers.)');
   // 290 € de 3000 €: 9,67 % → 10 %.
-  await expect(page.getByTestId('budget-goal-values')).toHaveText('€290,00 / €3000,00 (10 %)');
+  await expect(page.getByTestId('budget-goal-values')).toHaveText(
+    '290,00\u00a0€ / 3000,00\u00a0€ (10 %)',
+  );
   await expect(page.getByTestId('budget-goal-note')).toContainText('Disponible dentro de tu meta');
 
   // D-33: al cambiar la moneda base, la meta en EUR se convierte y se avisa del nuevo importe.
@@ -157,12 +160,12 @@ test('TV1-030: total del grupo, meta de grupo, conversión de la meta (D-33) y d
   await page.getByRole('option', { name: 'USD · Dólar estadounidense' }).click();
   await modal.getByRole('button', { name: 'Guardar cambios' }).click();
   const notice = modal.getByTestId('trip-currency-notice');
-  await expect(notice).toContainText('La meta pasa de €3000,00 a $3240,00');
+  await expect(notice).toContainText('La meta pasa de 3000,00\u00a0€ a 3240,00\u00a0US$');
   await expect(notice).toContainText('legacy-2026-11');
   await modal.getByRole('button', { name: 'Entendido' }).click();
   await expect(modal).toHaveCount(0);
   // El presupuesto sigue en EUR: 3240 $ vuelven a ser 3000 €.
-  await expect(page.getByTestId('budget-goal-values')).toContainText('/ €3000,00');
+  await expect(page.getByTestId('budget-goal-values')).toContainText('/ 3000,00\u00a0€');
 
   // Dashboard: coste estimado por persona y del grupo, en EUR y con la ruta de agenda (legacy
   // computeTripMetricsEur); antes de TV1-030 salía 0.

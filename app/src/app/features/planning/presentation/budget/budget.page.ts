@@ -15,7 +15,7 @@ import { CURRENCIES, type Currency } from '@/shared/kernel/domain/currency';
 import { convertMoney } from '@/shared/kernel/domain/exchange-rates';
 import type { TripId } from '@/shared/kernel/domain/ids';
 import { toDecimal, type Money } from '@/shared/kernel/domain/money';
-import { DISPLAY_DECIMALS, formatMoney } from '@/shared/kernel/domain/money-format';
+import { DISPLAY_DECIMALS, formatAmount } from '@/shared/kernel/domain/money-format';
 import type { BudgetHeadcount, GoalLevel, GoalProgress } from '../../domain/budget-goal';
 import { BUDGET_TIERS, type BudgetTier } from '../../domain/plan-settings';
 import type { Stop } from '../../domain/stop';
@@ -57,10 +57,13 @@ export function groupLabel(headcount: BudgetHeadcount): string {
 /** Textos de la meta (legacy l. 8362-8381), con las personas de HeadcountPolicy (D-01). */
 export function goalTexts(goal: GoalProgress) {
   const over = goal.remaining.amountMinor < 0;
-  const gap = formatMoney({ ...goal.remaining, amountMinor: Math.abs(goal.remaining.amountMinor) });
+  const gap = formatAmount({
+    ...goal.remaining,
+    amountMinor: Math.abs(goal.remaining.amountMinor),
+  });
   return {
     label: goal.scope === 'group' ? `Meta del grupo (${goal.headcount} pers.)` : 'Meta por persona',
-    values: `${formatMoney(goal.actual)} / ${formatMoney(goal.target)} (${goal.percent} %)`,
+    values: `${formatAmount(goal.actual)} / ${formatAmount(goal.target)} (${goal.percent} %)`,
     note: over ? `Excede tu meta estimada por ${gap}` : `Disponible dentro de tu meta: ${gap}`,
     bar: GOAL_BAR[goal.level],
     width: `${Math.min(100, goal.percent)}%`,
@@ -96,7 +99,7 @@ export class BudgetPage {
     value,
     label: CURRENCY_LABELS[value],
   }));
-  protected readonly format = formatMoney;
+  protected readonly format = formatAmount;
   protected readonly groupLabel = groupLabel;
   protected readonly goalTexts = goalTexts;
   protected readonly tripId = toSignal(tripIdFrom(inject(ActivatedRoute)), { initialValue: null });

@@ -41,7 +41,7 @@ test('P08: Resumen con cuenta regresiva, preparación 0/3 y definición', async 
   await editModal.getByRole('button', { name: 'Guardar cambios' }).click();
   await expect(editModal).toHaveCount(0);
   await expect(page).toHaveURL(/\/planificador\/resumen$/);
-  await expect(page.getByTestId('summary-definition')).toContainText('€3000,00 / grupo');
+  await expect(page.getByTestId('summary-definition')).toContainText('3000,00\u00a0€ / grupo');
 
   await page.getByRole('button', { name: 'Editar ruta' }).click();
   await expect(page).toHaveURL(/\/planificador$/);

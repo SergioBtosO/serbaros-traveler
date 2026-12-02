@@ -105,7 +105,9 @@ describe('BookingsPage (P15–P20)', () => {
     expect((await h.gates.get(TRIP))?.approved).toBe(true);
     expect(el.querySelector('[data-testid="booking-gate"]')).toBeNull();
     expect(el.querySelector('[data-testid="kpi-progress"]')?.textContent).toContain('0%');
-    expect(el.querySelector('[data-testid="kpi-forecast"]')?.textContent).toContain('€420,00');
+    expect(el.querySelector('[data-testid="kpi-forecast"]')?.textContent).toContain(
+      '420,00\u00a0€',
+    );
     expect(el.querySelector('[data-testid="checklist-count"]')?.textContent).toContain('0 / 4');
     expect(el.querySelector('[data-tab="lodging"]')?.textContent).toContain('(2)');
   });

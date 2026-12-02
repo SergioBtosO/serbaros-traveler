@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideCircle, lucideCircleCheck, lucideRocket } from '@ng-icons/lucide';
 import { ZardButtonComponent } from '@/shared/components/button';
-import { formatMoney } from '@/shared/kernel/domain/money-format';
+import { formatAmount } from '@/shared/kernel/domain/money-format';
 import { ConfirmDialogComponent } from '@/shared/ui/confirm-dialog.component';
 import { GATE_CHECKS, type GateCheck } from '../domain/booking-gate';
 import { CHECK_COPY } from './booking-labels';
@@ -39,7 +39,7 @@ export class GatePanelComponent {
     if (check === 'routeApproved') {
       return `${this.store.stops().length} paradas • ${this.store.legs()} tramos`;
     }
-    if (check === 'budgetApproved') return `${formatMoney(this.store.estimatePerPerson())} / pers`;
+    if (check === 'budgetApproved') return `${formatAmount(this.store.estimatePerPerson())} / pers`;
     return `${this.store.confirmedCount()} confirmados`;
   }
 

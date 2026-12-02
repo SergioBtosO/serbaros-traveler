@@ -1,7 +1,8 @@
-import { CurrencyPipe, DecimalPipe } from '@angular/common';
+import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, type OnInit, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { ZardButtonComponent } from '@/shared/components/button';
+import { formatAmount } from '@/shared/kernel/domain/money-format';
 import { DashboardStore } from './dashboard.store';
 import { LoadStateComponent } from './load-state.component';
 import { NEW_TRIP_LINK, reloadOnNavigation } from './modal-links';
@@ -10,14 +11,7 @@ import { TripCardComponent } from './trip-card.component';
 /** Dashboard · Inicio (P02, TV1-017): 5 KPI globales, viajes recientes y accesos a los módulos. */
 @Component({
   selector: 'tr-home-page',
-  imports: [
-    RouterLink,
-    CurrencyPipe,
-    DecimalPipe,
-    ZardButtonComponent,
-    LoadStateComponent,
-    TripCardComponent,
-  ],
+  imports: [RouterLink, DecimalPipe, ZardButtonComponent, LoadStateComponent, TripCardComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './home.page.html',
 })
@@ -41,6 +35,10 @@ export class HomePage implements OnInit {
     const navState = nav?.extras.state as { welcomed?: boolean } | undefined;
     if (navState?.welcomed) this.welcomeNotice.set(true);
     reloadOnNavigation(() => this.store.refresh());
+  }
+
+  protected compactEur(eurCents: number): string {
+    return formatAmount({ amountMinor: eurCents, currency: 'EUR' }, { compact: true });
   }
 
   ngOnInit(): void {

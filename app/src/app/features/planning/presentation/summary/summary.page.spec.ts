@@ -107,12 +107,12 @@ describe('SummaryPage (P08)', () => {
     const rows = [...el.querySelectorAll('li[data-ready]')];
     expect(rows.map((r) => r.getAttribute('data-ready'))).toEqual(['true', 'true', 'false']);
     expect(rows[0]!.textContent).toContain('Ruta 1: 3 paradas · 4 noches');
-    expect(rows[1]!.textContent).toContain('€650,00 / persona (2 tramos)');
+    expect(rows[1]!.textContent).toContain('650,00\u00a0€ / persona (2 tramos)');
     expect(rows[2]!.textContent).toContain('0 confirmados de 2 registrados');
     expect(rows[2]!.querySelector('a')?.getAttribute('href')).toContain('integrantes');
     expect(text('summary-definition')).toContain('09/12/2026 – 16/12/2026');
     expect(text('summary-definition')).toContain('2–8 pers.');
-    expect(text('summary-definition')).toContain('€3000,00 / grupo');
+    expect(text('summary-definition')).toContain('3000,00 € / grupo');
   });
 
   it('bitácora (RN-10): de lo más reciente a lo más antiguo, con su categoría, y «Borrar historial» confirma (D-21)', async () => {

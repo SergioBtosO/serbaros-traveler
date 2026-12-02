@@ -10,7 +10,7 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucidePlus, lucideX } from '@ng-icons/lucide';
 import { ZardButtonComponent } from '@/shared/components/button';
 import { ZardInputComponent } from '@/shared/components/input';
-import { formatMoney } from '@/shared/kernel/domain/money-format';
+import { formatAmount } from '@/shared/kernel/domain/money-format';
 import type { Money } from '@/shared/kernel/domain/money';
 import type { BookingArea } from '../domain/booking-progress';
 import { AREA_COPY } from './booking-labels';
@@ -32,7 +32,7 @@ export class BookingSummaryComponent {
   protected readonly store = inject(BookingsStore);
   readonly openArea = output<BookingArea>();
   protected readonly copy = AREA_COPY;
-  protected readonly money = formatMoney;
+  protected readonly money = formatAmount;
 
   protected readonly estimateGroup = computed<Money>(() => ({
     currency: this.store.currency(),

@@ -10,10 +10,10 @@ describe('Formato de la tarjeta de viaje (m5, paridad con el legacy)', () => {
     expect(tripDateLabel(null, null)).toBe('Fechas por definir');
   });
 
-  it('importes en la moneda del viaje, sin decimales, como formatEurWithCurrency', () => {
-    expect(formatTripAmount(0, 'EUR')).toBe('€0');
-    expect(formatTripAmount(100_000, 'USD')).toBe('$1080');
-    expect(formatTripAmount(100_000, 'COP')).toBe('$4.650.000 COP');
+  it('importes en la moneda del viaje, sin decimales, en forma compacta (D-50)', () => {
+    expect(formatTripAmount(0, 'EUR')).toBe('0\u00a0€');
+    expect(formatTripAmount(100_000, 'USD')).toBe('1080\u00a0US$');
+    expect(formatTripAmount(100_000, 'COP')).toBe('4.650.000\u00a0COP');
   });
 
   it('integrantes registrados sobre el máximo, o el rango si aún no hay', () => {
