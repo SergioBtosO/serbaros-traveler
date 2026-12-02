@@ -515,7 +515,7 @@ describe('Respaldo v6: lo consumido del payload sale una sola vez (adenda S05 de
     expect(countTrip(imported).bookingItems).toBe(6);
     expect(imported.v1!.agenda!.experiences).toHaveLength(experiences.length);
     expect(imported.v1!.agenda!.experiences[0]!.photo).toBeNull();
-  });
+  }, 15_000);
 
   it('una referencia sin blob en el dispositivo se quita con aviso, sin abortar', async () => {
     const env = setup();

@@ -102,6 +102,57 @@
             No se pudo conectar con el buscador. Prueba con las ciudades sugeridas.
           </p>
         }
+        @case ('degraded') {
+          <p class="text-muted-foreground p-2 text-xs" data-testid="geocoder-degraded-notice">
+            Búsqueda mundial no disponible (sin conexión o desactivada). Mostrando coincidencias de
+            la lista local.
+          </p>
+          @if (search.results.length) {
+            <ul class="flex flex-col">
+              @for (place of search.results; track $index) {
+                @let times = inRoute(place);
+                <li>
+                  <button
+                    type="button"
+                    class="hover:bg-muted focus-visible:ring-ring/50 flex min-h-10 w-full items-center gap-2 rounded-md px-2 text-start text-sm outline-none focus-visible:ring-3 md:min-h-8"
+                    (click)="add(place)"
+                  >
+                    <span class="min-w-0 flex-1 truncate">
+                      <span class="font-medium">{{ place.name }}</span>
+                      @if (place.countryNameEs) {
+                        <span class="text-muted-foreground text-xs">
+                          ({{ place.countryNameEs }})</span
+                        >
+                      }
+                      @if (times > 0) {
+                        <span class="text-xs text-sky-600 dark:text-sky-400">
+                          • En ruta ({{ times }})</span
+                        >
+                      }
+                    </span>
+                    <span class="text-xs font-medium">{{
+                      store.addMode() === 'origin' ? '+ Origen' : times > 0 ? 'Repetir' : '+ Añadir'
+                    }}</span>
+                  </button>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="text-muted-foreground px-2 pb-2 text-xs">
+              Sin coincidencias en las ciudades sugeridas.
+            </p>
+          }
+          <p class="text-muted-foreground px-2 pt-1 text-[11px]">
+            Búsqueda mundial vía
+            <a
+              href="https://www.openstreetmap.org/copyright"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="underline"
+              >© colaboradores de OpenStreetMap</a
+            >
+          </p>
+        }
         @default {
           @if (search.results.length) {
             <ul class="flex flex-col">

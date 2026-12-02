@@ -1,6 +1,8 @@
 import { SearchPlacesQuery } from '../../application/search-places.query';
-import type { Geocoder } from '../../application/geocoder';
-import { CompositeGeocoder } from './composite-geocoder';
+import type { Geocoder, PlaceCandidate } from '../../application/geocoder';
+import type { GeocodingCache } from '../../application/geocoding-cache';
+import { CompositeGeocoder, nominatimCacheKey } from './composite-geocoder';
+import { FetchNominatimFeatureGate, type NominatimFeatureGate } from './nominatim-feature-gate';
 import {
   NOMINATIM_LIMIT,
   NOMINATIM_MIN_INTERVAL_MS,
@@ -128,5 +130,50 @@ describe('CompositeGeocoder y SearchPlacesQuery', () => {
     expect(await query.execute('   ', 'world')).toEqual({ ok: true, value: [] });
     const result = await query.execute('París', 'world');
     expect(!result.ok && result.error.code).toBe('GEOCODER_UNAVAILABLE');
+  });
+
+  it('usa caché persistente antes de consultar Nominatim y respeta el kill switch', async () => {
+    const store = new Map<string, readonly PlaceCandidate[]>();
+    const cache: GeocodingCache = {
+      get: async (k) => store.get(k) ?? null,
+      set: async (k, v) => {
+        store.set(k, v);
+      },
+    };
+    let enabled = true;
+    const gate: NominatimFeatureGate = { isEnabled: async () => enabled };
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse([PARIS_ITEM]));
+
+    const geocoder = new CompositeGeocoder(cache, gate);
+    expect(await geocoder.search('París', 'world')).toHaveLength(1);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(store.has(nominatimCacheKey('paris'))).toBe(true);
+
+    // Con hit en caché no toca red aunque el kill switch esté apagado.
+    expect(await geocoder.search('PARIS', 'world')).toHaveLength(1);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+    // Miss con kill switch apagado bloquea la petición a Nominatim.
+    enabled = false;
+    await expect(geocoder.search('Kioto', 'world')).rejects.toThrow('NOMINATIM_DISABLED');
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    fetchSpy.mockRestore();
+  });
+
+  it('FetchNominatimFeatureGate lee nominatimEnabled y degrada a true si falla', async () => {
+    const disabled = new FetchNominatimFeatureGate(async () =>
+      jsonResponse({ nominatimEnabled: false }),
+    );
+    await expect(disabled.isEnabled()).resolves.toBe(false);
+
+    const enabled = new FetchNominatimFeatureGate(async () =>
+      jsonResponse({ nominatimEnabled: true }),
+    );
+    await expect(enabled.isEnabled()).resolves.toBe(true);
+
+    const offline = new FetchNominatimFeatureGate(async () => {
+      throw new Error('offline');
+    });
+    await expect(offline.isEnabled()).resolves.toBe(true);
   });
 });

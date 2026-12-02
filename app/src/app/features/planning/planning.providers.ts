@@ -16,6 +16,7 @@ import {
 import { TravelRateCatalog } from './application/travel-rate-catalog';
 import { TripOrigins } from './application/trip-origins';
 import { Geocoder } from './application/geocoder';
+import { GeocodingCache } from './application/geocoding-cache';
 import { PlanEditor } from './application/plan-editor';
 import {
   AddRouteStop,
@@ -54,7 +55,12 @@ import { BookingsAgendaRouteWork } from './infrastructure/acl/bookings-agenda-ro
 import { TripsPlanTripReader } from './infrastructure/acl/trips-plan-trip-reader';
 import { TripsTripOrigins } from './infrastructure/acl/trips-trip-origins';
 import { CompositeGeocoder } from './infrastructure/geocoding/composite-geocoder';
+import {
+  FetchNominatimFeatureGate,
+  NominatimFeatureGate,
+} from './infrastructure/geocoding/nominatim-feature-gate';
 import { StaticRateCatalog } from './infrastructure/rates/static-rate-catalog';
+import { DexieGeocodingCache } from './infrastructure/dexie/dexie-geocoding-cache';
 import { DexieTripPlanRepository } from './infrastructure/dexie/dexie-trip-plan-repository';
 
 /**
@@ -64,8 +70,15 @@ import { DexieTripPlanRepository } from './infrastructure/dexie/dexie-trip-plan-
 export function providePlanningFeature(): EnvironmentProviders {
   return makeEnvironmentProviders([
     { provide: TripPlanRepository, useClass: DexieTripPlanRepository },
+    { provide: GeocodingCache, useClass: DexieGeocodingCache },
+    { provide: NominatimFeatureGate, useFactory: () => new FetchNominatimFeatureGate() },
     { provide: PlanTripReader, useClass: TripsPlanTripReader },
-    { provide: Geocoder, useClass: CompositeGeocoder },
+    {
+      provide: Geocoder,
+      useFactory: (cache: GeocodingCache, gate: NominatimFeatureGate) =>
+        new CompositeGeocoder(cache, gate),
+      deps: [GeocodingCache, NominatimFeatureGate],
+    },
     { provide: TripOrigins, useClass: TripsTripOrigins },
     { provide: TravelRateCatalog, useClass: StaticRateCatalog },
     { provide: AgendaRouteWork, useClass: BookingsAgendaRouteWork },

@@ -28,10 +28,10 @@ function runnerFor(db: TravelerDb) {
 }
 
 describe('TravelerDb · esquema', () => {
-  it('v6 declara las tablas de S02–S05 y las de finanzas (S06)', async () => {
-    const db = new TravelerDb('schema-v6', options(new IDBFactory()));
+  it('v7 declara las tablas de S02–S06 y geocodeCache (S07)', async () => {
+    const db = new TravelerDb('schema-v7', options(new IDBFactory()));
     await db.open();
-    expect(db.verno).toBe(6);
+    expect(db.verno).toBe(7);
     expect(db.activity.schema.indexes.map((i) => i.name).sort()).toEqual(['[tripId+at]', 'tripId']);
     expect(db.tables.map((t) => t.name).sort()).toEqual([
       'activity',
@@ -42,6 +42,7 @@ describe('TravelerDb · esquema', () => {
       'commonFunds',
       'experiences',
       'files',
+      'geocodeCache',
       'legacyPayloads',
       'meta',
       'migrations',
@@ -51,6 +52,8 @@ describe('TravelerDb · esquema', () => {
       'tripPlans',
       'trips',
     ]);
+    expect(db.geocodeCache.schema.primKey.keyPath).toBe('queryKey');
+    expect(db.geocodeCache.schema.indexes.map((i) => i.name)).toEqual(['expiresAt']);
     expect(db.payments.schema.primKey.keyPath).toBe('id');
     expect(db.payments.schema.indexes.map((i) => i.name)).toEqual(['tripId']);
     expect(db.commonFunds.schema.primKey.keyPath).toBe('tripId');
@@ -120,7 +123,7 @@ describe('TravelerDb · esquema', () => {
 
     const db = new TravelerDb('upgrade-v2-v3', options(factory));
     await db.open();
-    expect(db.verno).toBe(6);
+    expect(db.verno).toBe(7);
     for (const [table, values] of Object.entries(rows)) {
       expect(await db.table(table).toArray()).toEqual(values);
     }
@@ -160,7 +163,7 @@ describe('TravelerDb · esquema', () => {
 
     const db = new TravelerDb('upgrade-v4-v5', options(factory));
     await db.open();
-    expect(db.verno).toBe(6);
+    expect(db.verno).toBe(7);
     for (const [table, values] of Object.entries(rows)) {
       expect(await db.table(table).toArray()).toEqual(values);
     }
@@ -220,13 +223,59 @@ describe('TravelerDb · esquema', () => {
 
     const db = new TravelerDb('upgrade-v5-v6', options(factory));
     await db.open();
-    expect(db.verno).toBe(6);
+    expect(db.verno).toBe(7);
     for (const [table, values] of Object.entries(rows)) {
       expect(await db.table(table).toArray()).toEqual(values);
     }
-    for (const table of ['payments', 'commonFunds', 'tripExchangeRates']) {
+    for (const table of ['payments', 'commonFunds', 'tripExchangeRates', 'geocodeCache']) {
       expect(await db.table(table).count()).toBe(0);
     }
+    db.close();
+  });
+
+  it('actualizar de v6 a v7 conserva las filas de todas las tablas y deja vacía geocodeCache', async () => {
+    const factory = new IDBFactory();
+    const v6 = new Dexie('upgrade-v6-v7', options(factory));
+    v6.version(1).stores({ profile: 'key' });
+    v6.version(2).stores({
+      trips: 'id, updatedAt, legacyId',
+      tripPlans: 'tripId',
+      backups: 'id, createdAt, reason',
+      migrations: 'id, [sourceKey+checksum], appliedAt',
+      legacyPayloads: 'tripId',
+    });
+    v6.version(3).stores({ meta: 'key' });
+    v6.version(4).stores({ activity: 'id, tripId, [tripId+at]' });
+    v6.version(5).stores({
+      bookingGates: 'tripId',
+      bookingItems: 'id, tripId, [tripId+sourceKey]',
+      agendaEntries: 'id, tripId, [tripId+date]',
+      experiences: '[tripId+itemKey], tripId',
+      files: 'id, tripId',
+    });
+    v6.version(6).stores({
+      payments: 'id, tripId',
+      commonFunds: 'tripId',
+      tripExchangeRates: 'tripId',
+    });
+    const rows: Record<string, object[]> = {
+      profile: [{ key: 'current', id: '00000000-0000-4000-8000-000000000001', name: 'Viajera' }],
+      trips: [trip('t1')],
+      tripPlans: [{ ...trip('p1'), tripId: 't1' }],
+      payments: [{ ...trip('pay1'), tripId: 't1', amountCents: 1200 }],
+      commonFunds: [{ ...trip('cf1'), tripId: 't1', closed: false }],
+      tripExchangeRates: [{ ...trip('fx1'), tripId: 't1', rates: { USD: 1.08 } }],
+    };
+    for (const [table, values] of Object.entries(rows)) await v6.table(table).bulkPut(values);
+    v6.close();
+
+    const db = new TravelerDb('upgrade-v6-v7', options(factory));
+    await db.open();
+    expect(db.verno).toBe(7);
+    for (const [table, values] of Object.entries(rows)) {
+      expect(await db.table(table).toArray()).toEqual(values);
+    }
+    expect(await db.geocodeCache.count()).toBe(0);
     db.close();
   });
 
@@ -321,9 +370,9 @@ describe('TravelerDb · varias pestañas (O4)', () => {
     status.subscribe((e) => events.push(e));
 
     const newer = new Dexie('tabs-outdated', options(factory));
-    // Una versión posterior a la actual (v6).
+    // Una versión posterior a la actual (v7).
     newer
-      .version(7)
+      .version(8)
       .stores({ profile: 'key', trips: 'id, updatedAt, legacyId', tripPlans: 'tripId' });
     await newer.open(); // no queda bloqueada: la pestaña vieja cerró
 
@@ -357,7 +406,7 @@ describe('TravelerDb · varias pestañas (O4)', () => {
 
     old.close();
     await opening;
-    expect(db.verno).toBe(6);
+    expect(db.verno).toBe(7);
     db.close();
   });
 });
