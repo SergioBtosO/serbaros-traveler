@@ -1,0 +1,46 @@
+{
+  "$schema": "./node_modules/@angular/service-worker/config/schema.json",
+  "index": "/index.html",
+  "assetGroups": [
+    {
+      "name": "app-shell",
+      "installMode": "prefetch",
+      "updateMode": "prefetch",
+      "resources": {
+        "files": [
+          "/favicon.ico",
+          "/favicon.svg",
+          "/apple-touch-icon.png",
+          "/index.html",
+          "/manifest.webmanifest",
+          "/theme-boot.js",
+          "/main-*.js",
+          "/polyfills-*.js",
+          "/scripts-*.js",
+          "/styles-*.css"
+        ]
+      }
+    },
+    {
+      "name": "app-assets",
+      "installMode": "prefetch",
+      "updateMode": "lazy",
+      "resources": {
+        "files": [
+          "/atlas/countries-110m.json",
+          "/icons/**",
+          "/media/**/*.woff2",
+          "/media/**/*.woff"
+        ]
+      }
+    },
+    {
+      "name": "lazy-chunks",
+      "installMode": "lazy",
+      "updateMode": "prefetch",
+      "resources": {
+        "files": ["/chunk-*.js", "/chunk-*.css"]
+      }
+    }
+  ]
+}

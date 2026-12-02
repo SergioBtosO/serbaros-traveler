@@ -20,6 +20,9 @@ export default defineConfig({
   use: {
     baseURL: `http://127.0.0.1:${PORT}`,
     trace: 'retain-on-failure',
+    // Los tests con page.route (p. ej. Nominatim) no deben verse interceptados por el SW;
+    // los specs de PWA/offline activan `test.use({ serviceWorkers: 'allow' })`.
+    serviceWorkers: 'block',
   },
   projects: [
     { name: 'escritorio', use: { ...devices['Desktop Chrome'] } },

@@ -49,10 +49,18 @@ createServer(async (req, res) => {
     return;
   }
   const body = await readFile(file);
+  const rel = file.slice(ROOT.length).replace(/\\/g, '/');
+  const noCache =
+    rel === '/index.html' ||
+    rel === '/ngsw.json' ||
+    rel === '/ngsw-worker.js' ||
+    rel === '/manifest.webmanifest' ||
+    rel === '/config/features.json';
   res
     .writeHead(200, {
       ...headers,
       'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream',
+      ...(noCache ? { 'Cache-Control': 'no-cache, no-store, must-revalidate' } : {}),
     })
     .end(body);
 }).listen(PORT, '127.0.0.1', () =>

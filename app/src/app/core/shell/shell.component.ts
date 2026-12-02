@@ -36,6 +36,7 @@ import { ZardSidebarImports, ZardSidebarProviderComponent } from '@/shared/compo
 import { BrandLogoComponent } from '@/shared/ui/brand-logo.component';
 import { NotificationBellComponent, NotificationsStore } from '@/features/notifications/ui';
 import { ProfileStore, SignOutDialogComponent, ThemeToggleComponent } from '@/features/profile/ui';
+import { AppUpdateBannerComponent } from '../app-update/app-update-banner.component';
 import { LocalStoreBannerComponent } from '../local-store/local-store-banner.component';
 import { DASHBOARD_NAV, MOBILE_NAV } from './nav-items';
 
@@ -59,6 +60,7 @@ import { DASHBOARD_NAV, MOBILE_NAV } from './nav-items';
     SignOutDialogComponent,
     ThemeToggleComponent,
     BrandLogoComponent,
+    AppUpdateBannerComponent,
     LocalStoreBannerComponent,
   ],
   viewProviders: [
