@@ -1,5 +1,10 @@
 import type { Instant, LocalDate } from '@/shared/kernel/domain/time';
-import { filterTripsByTitle, summarizeDashboard, type TripMetrics } from './dashboard-summary';
+import {
+  filterTripsByTitle,
+  summarizeDashboard,
+  summarizeFinances,
+  type TripMetrics,
+} from './dashboard-summary';
 
 function trip(overrides: Partial<TripMetrics>): TripMetrics {
   return {
@@ -104,5 +109,59 @@ describe('filterTripsByTitle (P03)', () => {
 
   it('sin coincidencias devuelve una lista vacía', () => {
     expect(filterTripsByTitle(trips, 'Japón')).toEqual([]);
+  });
+});
+
+describe('summarizeFinances (P04)', () => {
+  it('sin viajes no hay filas y los totales son 0', () => {
+    expect(summarizeFinances([])).toEqual({
+      perPersonEurCents: 0,
+      groupTotalEurCents: 0,
+      actualSpentEurCents: 0,
+      rows: [],
+    });
+  });
+
+  it('suma estimación por persona, total del grupo y gasto real, con una fila por viaje', () => {
+    const summary = summarizeFinances([
+      trip({
+        id: 'a',
+        title: 'A',
+        perPersonEurCents: 10000,
+        groupTotalEurCents: 30000,
+        effectivePeople: 3,
+        actualSpentEurCents: 12550,
+      }),
+      trip({
+        id: 'b',
+        title: 'B',
+        perPersonEurCents: 5000,
+        groupTotalEurCents: 10000,
+        actualSpentEurCents: 0,
+      }),
+    ]);
+    expect(summary).toMatchObject({
+      perPersonEurCents: 15000,
+      groupTotalEurCents: 40000,
+      actualSpentEurCents: 12550,
+    });
+    expect(summary.rows).toEqual([
+      {
+        id: 'a',
+        title: 'A',
+        effectivePeople: 3,
+        perPersonEurCents: 10000,
+        groupTotalEurCents: 30000,
+        actualSpentEurCents: 12550,
+      },
+      {
+        id: 'b',
+        title: 'B',
+        effectivePeople: 2,
+        perPersonEurCents: 5000,
+        groupTotalEurCents: 10000,
+        actualSpentEurCents: 0,
+      },
+    ]);
   });
 });

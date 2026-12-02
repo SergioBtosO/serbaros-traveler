@@ -23,15 +23,10 @@ export const DASHBOARD_ROUTES: Routes = [
       },
       {
         path: 'finanzas',
+        pathMatch: 'full',
         title: 'Finanzas · Traveler',
-        data: {
-          heading: 'Finanzas',
-          emptyTitle: 'Aún no hay presupuestos',
-          emptyText:
-            'Cuando crees un viaje, aquí verás hospedaje, comida, transporte y el total grupal.',
-        },
-        loadComponent: () =>
-          import('./presentation/pending-module.page').then((m) => m.PendingModulePage),
+        data: { heading: 'Finanzas' },
+        loadComponent: () => import('./presentation/finances.page').then((m) => m.FinancesPage),
       },
       {
         path: 'estadisticas',
@@ -50,7 +45,7 @@ export const DASHBOARD_ROUTES: Routes = [
 
 /**
  * Página de impresión del informe del viaje (TV1-037, D-49): el PDF es la impresión del navegador.
- * Va en el shell (sus proveedores); la fase 2 decide si la saca del layout con el CSS de impresión.
+ * Va en el shell (sus proveedores); al imprimir, su CSS oculta el shell (`@media print`).
  */
 export const REPORT_ROUTES: Routes = [
   {

@@ -2,8 +2,8 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { ZardEmptyComponent } from '@/shared/components/empty';
 
 /**
- * Finanzas (P04) y Estadísticas (P05) del dashboard. Necesitan presupuestos, rutas y gasto (S04–S06):
- * en S02 muestran su estado vacío. Los textos llegan por los datos de la ruta.
+ * Estadísticas (P05) del dashboard: muestra su estado vacío hasta que llegue la página (Finanzas, P04,
+ * ya tiene la suya desde S06). Los textos llegan por los datos de la ruta.
  */
 @Component({
   selector: 'tr-pending-module-page',
