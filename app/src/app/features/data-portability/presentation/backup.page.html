@@ -78,6 +78,7 @@
         id="import-file"
         type="file"
         accept="application/json,.json"
+        class="w-full max-w-full text-sm"
         [disabled]="store.busy()"
         (change)="pick($event)"
       />

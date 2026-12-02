@@ -52,9 +52,9 @@
     </z-sidebar-content>
   </z-sidebar>
 
-  <div z-sidebar-inset class="flex min-h-dvh flex-col">
+  <div z-sidebar-inset class="flex min-h-dvh min-w-0 flex-col">
     <header
-      class="bg-background/95 border-border/80 sticky top-0 z-20 flex flex-wrap items-center gap-2.5 border-b px-4 py-3 shadow-sm backdrop-blur-md md:h-20 md:flex-nowrap md:gap-3 md:px-6 md:py-0"
+      class="bg-background/95 border-border/80 sticky top-0 z-20 flex flex-wrap items-center gap-2.5 border-b px-4 py-3 shadow-sm backdrop-blur-md md:h-20 md:flex-nowrap md:gap-2 md:px-4 md:py-0 lg:gap-3 lg:px-6"
     >
       <button
         z-sidebar-trigger
@@ -89,21 +89,27 @@
       </a>
       <tr-notification-bell />
       <tr-theme-toggle />
-      <z-dropdown-menu>
-        <button
-          dropdown-trigger
-          z-button
-          zType="outline"
-          type="button"
-          class="bg-card/70 h-10 gap-2 rounded-xl ps-1.5 pe-3 text-xs font-semibold"
-          aria-label="Menú del Viajero"
-        >
+      <button
+        z-button
+        zType="outline"
+        type="button"
+        zDropdown
+        [zDropdownMenu]="userMenu"
+        zTrigger="click"
+        class="bg-card/70 h-10 gap-2 rounded-xl ps-1.5 pe-3 text-xs font-semibold"
+        [attr.aria-label]="
+          'Menú del Viajero: ' + profile.initial() + ' ' + (profile.profile()?.name ?? 'Viajero')
+        "
+      >
+        <span aria-hidden="true" class="inline-flex">
           <z-avatar zSize="sm" [zFallback]="profile.initial()" />
-          <span class="hidden max-w-32 truncate md:inline">{{
-            profile.profile()?.name ?? 'Viajero'
-          }}</span>
-          <ng-icon name="lucideChevronDown" aria-hidden="true" />
-        </button>
+        </span>
+        <span class="hidden max-w-32 truncate lg:inline">{{
+          profile.profile()?.name ?? 'Viajero'
+        }}</span>
+        <ng-icon name="lucideChevronDown" aria-hidden="true" />
+      </button>
+      <z-dropdown-menu-content #userMenu="zDropdownMenuContent" zAlign="end">
         <z-dropdown-menu-label
           >Hola, {{ profile.profile()?.name ?? 'Viajero' }}</z-dropdown-menu-label
         >
@@ -115,7 +121,7 @@
           <ng-icon name="lucideLogOut" aria-hidden="true" />
           Cerrar sesión
         </z-dropdown-menu-item>
-      </z-dropdown-menu>
+      </z-dropdown-menu-content>
     </header>
 
     <main id="contenido" #main tabindex="-1" class="flex-1 pb-20 outline-none md:pb-0">
@@ -147,11 +153,6 @@
               [routerLinkActiveOptions]="{ exact: !!item.exact }"
               #mla="routerLinkActive"
               [attr.aria-current]="mla.isActive ? 'page' : null"
-              [attr.aria-label]="
-                item.path === '/notificaciones' && notifications.unseen() > 0
-                  ? 'Notificaciones, ' + notifications.unseen() + ' sin ver'
-                  : null
-              "
             >
               <span class="relative inline-flex">
                 <ng-icon [name]="item.icon" aria-hidden="true" />
@@ -164,7 +165,12 @@
                   >
                 }
               </span>
-              <span>{{ item.label }}</span>
+              <span
+                >{{ item.label }}
+                @if (item.path === '/notificaciones' && notifications.unseen() > 0) {
+                  <span class="sr-only">, {{ notifications.unseen() }} sin ver</span>
+                }
+              </span>
             </a>
           </li>
         }
