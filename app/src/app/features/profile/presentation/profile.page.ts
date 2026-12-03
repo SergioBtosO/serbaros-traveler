@@ -35,6 +35,7 @@ export class ProfilePage {
   protected readonly store = inject(ProfileStore);
   protected readonly theme = inject(ThemeStore);
   private readonly renameTraveler = inject(RenameTraveler);
+  protected readonly appVersion = '1.0.0';
   protected readonly max = TRAVELER_NAME_MAX;
   protected readonly draft = signal<string | null>(null);
   protected readonly nameError = signal<string | null>(null);

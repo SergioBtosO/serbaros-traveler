@@ -1,0 +1,42 @@
+# Registro de cambios (CHANGELOG)
+
+Todos los cambios notables de **Traveler by Serbaros** se documentan en este archivo siguiendo [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [Versionado Semántico](https://semver.org/lang/es/).
+
+## [1.0.0] - 2026-12-03
+
+Primera versión estable **V1 (Local-First Web/PWA)** construida con Angular 22, TypeScript strict, Zard UI, Tailwind CSS v4, Dexie/IndexedDB, D3/TopoJSON y arquitectura Hexagonal + DDD ligero (`TV1-001`..`TV1-040`, `TVA-001`..`TVA-005`).
+
+### Añadido
+
+- **Fundaciones, marca y arquitectura (`S00`–`S01`, `TV1-001`..`TV1-014`, `TVA-001`..`TVA-005`):**
+  - Fuente legacy inmutable en `legacy/index.html` con verificación SHA-256 en `pre-commit` y CI.
+  - Arquitectura Hexagonal (`domain`, `application`, `infrastructure`, `presentation`) verificada automáticamente con `dependency-cruiser` y autoprueba de 29 reglas (`arch:selftest`).
+  - Identidad visual de Traveler con temas `obsidian` (oscuro) y `daylight` (claro) aplicados antes del primer pintado (`theme-boot.js`, `ThemePort`), fuentes autoalojadas (`Inter` y `Rubik`) e iconos `@ng-icons/lucide` sin CDNs externos.
+- **Shell, onboarding, perfil y notificaciones (`S02`, `TV1-015`..`TV1-019`):**
+  - Navegación responsiva (barra lateral en escritorio, barra inferior en móvil), enlace «Saltar al contenido», perfil local (`serbaros_traveler_profile_v1`), centro de notificaciones interno y enlace directo a fases del viaje.
+- **Dominio de viajes y portabilidad segura (`S03`, `TV1-020`..`TV1-024`, `D-20`..`D-37`):**
+  - Alta, edición, duplicado, confirmación al borrar (`D-21`), portada comprimida (`1280×800` JPEG en `FileStorage` / IndexedDB) sin borrado silencioso por cuota (`D1c-1`).
+  - Detección no destructiva de claves `LocalStorage` legacy (`v4`, `v3`, `v2`), exportación previa con aviso de PII y respaldo JSON `v6` con vista previa sin sobrescrituras silenciosas.
+- **Planificador, mapa del mundo y rutas (`S04`, `TV1-025`..`TV1-030`, `D-38`..`D-42`):**
+  - Globo interactivo D3 + TopoJSON (`world-atlas` 110m autoalojado) con zoom, rotación, pellizco táctil, pintado de países, búsqueda de ciudades (lista rápida + Nominatim bajo acción explícita con atribución OSM), hasta 3 rutas alternativas (`activeRouteId` / `agendaRouteId`), orígenes, grupos, integrantes y presupuesto por persona/grupo.
+  - Resumen del viaje (`P08`) y bitácora (`ActivityLog`).
+- **Reservas, agenda, experiencias y adjuntos (`S05`, `TV1-031`..`TV1-034`, `D-43`..`D-47`):**
+  - Puerta de reservas, partidas vinculadas a la ruta de agenda (`agendaRouteId`), calendario de agenda, calificación de experiencias con foto en `FileStorage` y visor lightbox accesible.
+- **Finanzas, fondo común, informes y exportación (`S06`, `TV1-035`..`TV1-037`, `D-48`..`D-55`):**
+  - Balance y liquidación exacta (`Σ netos = 0,00`), pagos totales/parciales con comprobante por *magic bytes*, tasas propias del viaje, Control de gastos, Fondo común (`P27`/`M06`) y Grupos (`P28`).
+  - Exportación a Word (`.doc`), Página web (`.html`), PDF imprimible y Mapa (`PNG`) con saneamiento estricto sin `innerHTML`.
+- **PWA, accesibilidad, restore y release V1 (`S07`, `TV1-038`..`TV1-040`, `D-56`..`D-62`):**
+  - Service Worker Angular (`@angular/service-worker`), `manifest.webmanifest`, aviso no intrusivo de actualización (`AppUpdatePort`, `D-57`), caché IndexedDB de 30 días para Nominatim (`Dexie v7`) y *kill switch* `/config/features.json`.
+  - Auditoría WCAG 2.1 AA (`@axe-core/playwright`) en `obsidian` y `daylight`, navegación por teclado y responsive (`360`, `768`, `1280` px).
+  - E2E de recorrido completo (online, móvil y offline SW), restore/upgrades (`IndexedDB v6 → v7`, `SW N → N+1`), runbook de restore, configuración Netlify + CSP (`netlify.toml`) y versión `1.0.0` visible en Perfil / *Acerca de*.
+
+### Privacidad y seguridad
+
+- **Local-first sin telemetría (`D-07`, `D-52`, `D-61`):** cero analítica, cero cookies, cero peticiones de red pasivas; única salida de red opcional a `https://nominatim.openstreetmap.org` al pulsar «Buscar» en el Planificador.
+- **CSP estricta (`ADR-016`):** `script-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`, sin CDNs ni scripts de terceros.
+- **PII protegida:** los datos personales de integrantes viven únicamente en `IndexedDB` local y solo se exportan si el usuario marca explícitamente «Incluir datos personales» en `/respaldo`.
+
+### Limitaciones conocidas y hoja de ruta (`V1.1` / `V2`, `D-56`)
+
+- **Pospuesto a `V1.1`:** desglose por persona en la sección financiera de informes (`D-54`), tarjetas de hospedaje/comida/transporte en `P04`, vista `P05` Estadísticas, actividad reciente en `P06` Notificaciones, portada en tarjetas recientes de `P02` y trayectos propios `ownleg_*` en reservas.
+- **Pospuesto a `V2` / `V2.x` / `V3`:** backend NestJS + PostgreSQL + OIDC, sincronización multi-dispositivo y app móvil nativa Capacitor.

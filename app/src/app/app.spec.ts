@@ -210,7 +210,9 @@ describe('App: rutas y shell', () => {
       'Apariencia',
       'Respaldo y datos',
       'Sesión',
+      'Acerca de',
     ]);
+    expect(text(root)).toContain('1.0.0');
   });
 
   it('un enlace interno al espacio del viaje abre su fase', async () => {
