@@ -221,6 +221,44 @@ describe('Casos de uso de finance-saldos (TV1-035)', () => {
       expect(tooLarge.error.code).toBe('FILE_TOO_LARGE');
       expect(tooLarge.error.message).toContain('5 MB');
     }
+
+    // m3 (S06/S07): acepta un PNG válido aunque `file.type` llegue vacío y rechaza texto disfrazado.
+    const pngWithoutMime = new Blob(
+      [new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])],
+      { type: '' },
+    );
+    const okNoMime = await s.registerPayment.execute({
+      tripId: TRIP_1,
+      payment: {
+        from: LUIS,
+        to: ANA,
+        amount: eur(500),
+        type: 'partial',
+        date: '2026-11-30' as LocalDate,
+        method: 'Efectivo',
+        notes: '',
+      },
+      receipt: { file: pngWithoutMime, name: 'sin-mime.png' },
+    });
+    expect(okNoMime.ok).toBe(true);
+    if (okNoMime.ok) expect(okNoMime.value.receipt?.mimeType).toBe('image/png');
+
+    const fakePng = new Blob([new Uint8Array([0x48, 0x6f, 0x6c, 0x61])], { type: 'image/png' });
+    const badMagic = await s.registerPayment.execute({
+      tripId: TRIP_1,
+      payment: {
+        from: LUIS,
+        to: ANA,
+        amount: eur(500),
+        type: 'partial',
+        date: '2026-11-30' as LocalDate,
+        method: 'Efectivo',
+        notes: '',
+      },
+      receipt: { file: fakePng, name: 'falso.png' },
+    });
+    expect(badMagic.ok).toBe(false);
+    if (!badMagic.ok) expect(badMagic.error.code).toBe('FILE_MIME_NOT_ALLOWED');
   });
 
   it('pasa memberOrder a FundBalanceSource y soporta aportes pending (D-51) en imputed', async () => {
