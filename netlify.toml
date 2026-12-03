@@ -1,6 +1,5 @@
 [build]
-  base = "app"
-  command = "npm ci --no-audit --no-fund && npm run build"
+  command = "cd app && npm ci --no-audit --no-fund && npm run build"
   publish = "app/dist/serbaros-traveler/browser"
 
 [[headers]]
