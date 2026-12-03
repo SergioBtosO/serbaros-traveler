@@ -112,6 +112,11 @@ Diferir `import('dexie')` dentro de `shared/infrastructure/db/` reduciría el ch
 - `ng build` en `main` tras `#61` (`23b7b50`, S06 completo: Balance `P25`/`P26`/`M05`, Fondo `P27`/`M06`, Grupos `P28`, respaldo v6 `v1.finance`, informes `Word`/`HTML`/`PDF`, PNG del mapa D3, `P04` Dashboard · Finanzas y unificación `formatAmount`): inicial **`530,85 kB`** raw (**`131,53 kB`** transferidos): `main` 420,92 kB (116,84 kB) y `styles` 109,93 kB (14,68 kB). Baja **0,90 kB** respecto al cierre de S05 tras retirar `formatMoney` y `CurrencyPipe`, a **119,15 kB** del límite de aviso de `650 kB`.
 - Chunks diferidos principales: `shell-routes` **214,06 kB** (51,60 kB), `planner-page` **130,69 kB** (35,77 kB), `balance-page` **80,23 kB** (16,83 kB), `data-portability-routes` **63,90 kB** (19,39 kB), `bookings-page` **50,54 kB** (13,12 kB), `agenda-page` **49,14 kB** (12,64 kB), `members-page` **27,17 kB** (7,21 kB), `backup-page` **19,92 kB** (5,40 kB) y `trip-form-dialog-component` **17,85 kB** (5,57 kB). El renderizado de informes y PNG (`SafeHtmlReportRenderer` y `D3MapImageRenderer`) carga también en diferido.
 
+## Medición en S07 (TV1-040b, 03-dic-2026)
+
+- `ng build` tras `TV1-038a` (PWA/SW), `TV1-038b` (caché Nominatim Dexie v7) y `TV1-039b` (ajustes a11y/responsive): inicial **`539,32 kB`** raw (**`133,67 kB`** transferidos): `main` 428,80 kB (118,88 kB) y `styles` 110,52 kB (14,80 kB). Sigue a **110,68 kB** del límite de aviso de `650 kB` y **46,33 kB** por debajo del objetivo de `180 kB` transferidos; `main` (`428,80 kB`) queda por debajo de `~560 kB`, por lo que no requiere diferir `CanvasImageCompressor`.
+- Auditoría móvil (Pixel 7 sobre `serve-dist.mjs`, `docs/reports/S07/calidad-privacidad.md`): `LCP` **344 ms**, `CLS` **0**, latencia de zoom en mapa **184 ms** y renderizado de mapa D3 **835 ms**.
+
 ## Requiere aprobación del PO
 
 **Sí.** Aprobado el 25-nov-2026 (`D-28`).

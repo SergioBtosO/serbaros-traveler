@@ -40,3 +40,7 @@ Se comprobó con Playwright contra el build de producción servido con la CSP (`
 
 ## Ajuste en S05 (TV1-034, 29-nov-2026)
 - **`connect-src` añade `blob:`.** Cuando un `<img>` con una URL `blob:` de `FileStorage` no se puede decodificar (adjunto dañado), Chrome hace una petición a esa URL que cuenta como `connect-src` y la CSP la bloqueaba con un error en consola (lo detectó `e2e/photos.spec.ts`). Una URL `blob:` solo puede apuntar a datos creados por el propio origen, así que no abre ningún host externo. El compresor, además, ya no usa `<img>` como alternativa si existe `createImageBitmap`.
+
+## Cierre en S07 (TV1-040b, D-59, 03-dic-2026)
+- Configurado `netlify.toml` en la raíz con `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`, `Cache-Control: no-cache, no-store, must-revalidate` en `/index.html`, `/ngsw.json`, `/ngsw-worker.js`, `/manifest.webmanifest` y `/config/features.json`, y fallback SPA `/* -> /index.html`.
+- Añadido `app/tools/check-netlify-csp.mjs` para verificar la coincidencia exacta entre `netlify.toml` y `app/tools/csp.mjs`.
