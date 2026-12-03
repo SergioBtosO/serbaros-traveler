@@ -2,6 +2,7 @@ import { type EnvironmentProviders, makeEnvironmentProviders } from '@angular/co
 import { Clock } from '@/shared/kernel/application/clock';
 import { FileStorage } from '@/shared/kernel/application/file-storage';
 import { IdGenerator } from '@/shared/kernel/application/id-generator';
+import { ImageCompressor } from '@/shared/kernel/application/image-compressor';
 import { TransactionRunner } from '@/shared/kernel/application/transaction-runner';
 import { ActivityLog } from '@/shared/kernel/application/activity-log';
 import { TripScopedDataEraser } from '@/shared/kernel/application/trip-scoped-data-eraser';
@@ -14,7 +15,7 @@ import { ImportTrip } from './application/import-trip.use-case';
 import { ListTripSummariesQuery } from './application/list-trip-summaries.query';
 import { ListTripsQuery } from './application/list-trips.query';
 import { RenameLinkedMembers } from './application/rename-linked-members.use-case';
-import { GetTripCoverQuery } from './application/set-trip-cover.use-case';
+import { GetTripCoverQuery, SetTripCover } from './application/set-trip-cover.use-case';
 import { LegacyPayloadCopier } from './application/legacy-payload-copier';
 import { TripDependents } from './application/trip-dependents';
 import { TripRepository } from './application/trip-repository';
@@ -187,6 +188,18 @@ export function provideTripsFeature(): EnvironmentProviders {
       provide: GetTripQuery,
       useFactory: (r: TripRepository) => new GetTripQuery(r),
       deps: [TripRepository],
+    },
+    {
+      provide: SetTripCover,
+      useFactory: (
+        r: TripRepository,
+        f: FileStorage,
+        c: ImageCompressor,
+        ids: IdGenerator,
+        clock: Clock,
+        tx: TransactionRunner,
+      ) => new SetTripCover(r, f, c, ids, clock, tx),
+      deps: [TripRepository, FileStorage, ImageCompressor, IdGenerator, Clock, TransactionRunner],
     },
     {
       provide: GetTripCoverQuery,

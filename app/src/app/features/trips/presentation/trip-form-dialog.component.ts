@@ -15,10 +15,6 @@ import { ZardDialogImports } from '@/shared/components/dialog/dialog.imports';
 import { ZardInputComponent } from '@/shared/components/input';
 import { ZardSelectImports } from '@/shared/components/select/select.imports';
 import { Clock } from '@/shared/kernel/application/clock';
-import { FileStorage } from '@/shared/kernel/application/file-storage';
-import { IdGenerator } from '@/shared/kernel/application/id-generator';
-import { ImageCompressor } from '@/shared/kernel/application/image-compressor';
-import { TransactionRunner } from '@/shared/kernel/application/transaction-runner';
 import { isCurrency, type Currency } from '@/shared/kernel/domain/currency';
 import type { DomainError } from '@/shared/kernel/domain/domain-error';
 import type { TripId } from '@/shared/kernel/domain/ids';
@@ -29,7 +25,6 @@ import { ObjectUrls } from '@/shared/ui/lightbox/object-urls';
 import { CreateTrip } from '../application/create-trip.use-case';
 import { GetTripQuery } from '../application/get-trip.query';
 import { GetTripCoverQuery, SetTripCover } from '../application/set-trip-cover.use-case';
-import { TripRepository } from '../application/trip-repository';
 import { UpdateTripDefinition } from '../application/update-trip-definition.use-case';
 import type { BudgetGoalScope, TripDefinition } from '../domain/trip-definition';
 import type { GoalConversion, Trip } from '../domain/trip';
@@ -83,7 +78,7 @@ function currencyNotice(definition: TripDefinition, conversion: GoalConversion |
  * `modal` del shell, así que el dashboard sigue debajo y la URL se puede compartir.
  * Solo recoge datos: las reglas las valida el dominio y el error llega traducido.
  * Portada (RN-07, TV1-034): se comprime al elegirla, se ve como `blob:` y se guarda al enviar con
- * `SetTripCover`, que se compone aquí. `GetTripCoverQuery` llega de `trips.providers.ts`.
+ * `SetTripCover` y `GetTripCoverQuery`, ambos provistos en `trips.providers.ts` (m2 de S05).
  * Pendiente: integrantes del borrador (AddMember), fuera de TV1-021.
  */
 @Component({
@@ -95,21 +90,7 @@ function currencyNotice(definition: TripDefinition, conversion: GoalConversion |
     ZardInputComponent,
     LightboxComponent,
   ],
-  providers: [
-    ObjectUrls,
-    {
-      provide: SetTripCover,
-      useFactory: () =>
-        new SetTripCover(
-          inject(TripRepository),
-          inject(FileStorage),
-          inject(ImageCompressor),
-          inject(IdGenerator),
-          inject(Clock),
-          inject(TransactionRunner),
-        ),
-    },
-  ],
+  providers: [ObjectUrls],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './trip-form-dialog.component.html',
 })
@@ -265,7 +246,7 @@ export class TripFormDialogComponent implements OnInit {
 
   protected async submit(event: Event): Promise<void> {
     event.preventDefault();
-    if (this.busy()) return;
+    if (this.busy() || this.coverBusy()) return;
     this.error.set(null);
     const current = this.editing();
     const input = toDefinitionInput(this.form(), { cover: current?.definition.cover ?? null });
