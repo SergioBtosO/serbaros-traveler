@@ -30,12 +30,16 @@ async function startAs(page: Page, name: string) {
   await page.goto('/');
   await page.getByPlaceholder('¿Cómo te llamas?').first().fill(name);
   await page.getByRole('button', { name: 'Comienza a planificar' }).first().click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Inicio' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Mis viajes' })).toBeAttached();
 }
 
 async function newTrip(page: Page, title: string) {
   await page.goto('/viajes');
-  await page.getByRole('main').getByRole('button', { name: 'Nuevo viaje', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Nuevo viaje', exact: true })
+    .filter({ visible: true })
+    .first()
+    .click();
   const modal = page.getByRole('dialog').filter({ hasText: 'Cuéntanos lo esencial para comenzar' });
   await modal.getByLabel('Título del viaje').fill(title);
   await modal.getByRole('button', { name: 'Iniciar viaje' }).click();
@@ -50,6 +54,7 @@ const PRIVATE_CITY = 'Ciudadsecreta';
 
 test('TV1-037: exportar Word, HTML, PNG y abrir PDF usando la ruta de agenda (D-49)', async ({
   page,
+  isMobile,
 }) => {
   // Errores de página y de consola: las violaciones de CSP salen como errores de consola.
   const errors: string[] = [];
@@ -91,7 +96,9 @@ test('TV1-037: exportar Word, HTML, PNG y abrir PDF usando la ruta de agenda (D-
   await form.getByRole('button', { name: 'Guardar integrante' }).click();
   await expect(page.getByTestId('members-status')).toHaveText('Ana Informe añadido al viaje');
 
-  const exportTrigger = page.getByTestId('trip-export-trigger');
+  const exportTrigger = page
+    .getByTestId('workspace-trip-header')
+    .getByTestId(isMobile ? 'mobile-trip-actions-trigger' : 'trip-export-trigger');
 
   // 1. Word (.doc HTML con BOM)
   await exportTrigger.click();

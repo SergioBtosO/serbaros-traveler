@@ -11,7 +11,7 @@ async function startAndCreateTrip(page: Page): Promise<string> {
   await expect(page).toHaveURL(/\/bienvenida$/, { timeout: 10_000 });
   await page.getByPlaceholder('¿Cómo te llamas?').first().fill('Viajera Responsive');
   await page.getByRole('button', { name: 'Comienza a planificar' }).first().click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Inicio' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Mis viajes' })).toBeAttached();
 
   await page.goto('/viajes/nuevo');
   const modal = page.getByRole('dialog').filter({ hasText: 'Cuéntanos lo esencial para comenzar' });

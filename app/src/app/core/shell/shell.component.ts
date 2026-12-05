@@ -1,6 +1,8 @@
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   type ElementRef,
   inject,
   type OnInit,
@@ -25,6 +27,7 @@ import {
   lucideLogOut,
   lucidePlane,
   lucidePlus,
+  lucideSettings,
   lucideUser,
   lucideWallet,
 } from '@ng-icons/lucide';
@@ -32,7 +35,6 @@ import { filter } from 'rxjs';
 import { ZardAvatarComponent } from '@/shared/components/avatar';
 import { ZardButtonComponent } from '@/shared/components/button';
 import { ZardDropdownImports } from '@/shared/components/dropdown';
-import { ZardSidebarImports, ZardSidebarProviderComponent } from '@/shared/components/sidebar';
 import { BrandLogoComponent } from '@/shared/ui/brand-logo.component';
 import { NotificationBellComponent, NotificationsStore } from '@/features/notifications/ui';
 import { ProfileStore, SignOutDialogComponent, ThemeToggleComponent } from '@/features/profile/ui';
@@ -54,7 +56,6 @@ import { DASHBOARD_NAV, MOBILE_NAV } from './nav-items';
     NgIcon,
     ZardAvatarComponent,
     ZardButtonComponent,
-    ...ZardSidebarImports,
     ...ZardDropdownImports,
     NotificationBellComponent,
     SignOutDialogComponent,
@@ -72,6 +73,7 @@ import { DASHBOARD_NAV, MOBILE_NAV } from './nav-items';
       lucideBell,
       lucideUser,
       lucidePlus,
+      lucideSettings,
       lucideChevronDown,
       lucideLogOut,
     }),
@@ -84,10 +86,12 @@ export default class ShellComponent implements OnInit {
   protected readonly mobileNav = MOBILE_NAV;
   protected readonly profile = inject(ProfileStore);
   protected readonly heading = signal('');
+  protected readonly inTripWorkspace = signal(false);
+  protected readonly headerHidden = signal(false);
 
+  private readonly document = inject(DOCUMENT);
   private readonly router = inject(Router);
   protected readonly notifications = inject(NotificationsStore);
-  private readonly sidebar = viewChild.required(ZardSidebarProviderComponent);
   private readonly headingEl = viewChild.required<ElementRef<HTMLElement>>('headingEl');
   private readonly mainEl = viewChild.required<ElementRef<HTMLElement>>('main');
   private navigations = 0;
@@ -101,10 +105,9 @@ export default class ShellComponent implements OnInit {
         takeUntilDestroyed(),
       )
       .subscribe(() => {
+        this.headerHidden.set(false);
         this.updateHeading();
         void this.notifications.refresh();
-        // En móvil el menú es un cajón: se cierra al completar cada navegación.
-        this.sidebar().sidebarService.setOpenMobile(false);
         // Tras navegar (no en la carga inicial), el foco va al título para lectores de pantalla.
         // Si solo cambió el outlet `modal` (abrir o cerrar M02), la página es la misma: el foco lo
         // lleva el diálogo y vuelve a quien lo abrió (O5).
@@ -115,6 +118,29 @@ export default class ShellComponent implements OnInit {
           queueMicrotask(() => this.headingEl().nativeElement.focus());
         }
       });
+
+    const win = this.document.defaultView;
+    if (win) {
+      let lastY = win.scrollY;
+      const onScroll = () => {
+        if (win.innerWidth >= 1024) {
+          if (this.headerHidden()) this.headerHidden.set(false);
+          return;
+        }
+        const y = win.scrollY;
+        const delta = y - lastY;
+        if (y <= 16) {
+          this.headerHidden.set(false);
+        } else if (y > 48 && delta > 6) {
+          this.headerHidden.set(true);
+        } else if (delta < -6) {
+          this.headerHidden.set(false);
+        }
+        lastY = y;
+      };
+      win.addEventListener('scroll', onScroll, { passive: true });
+      inject(DestroyRef).onDestroy(() => win.removeEventListener('scroll', onScroll));
+    }
   }
 
   ngOnInit(): void {
@@ -136,10 +162,13 @@ export default class ShellComponent implements OnInit {
   private updateHeading(): void {
     let route: ActivatedRouteSnapshot | null = this.router.routerState.snapshot.root;
     let heading = '';
+    let inTrip = false;
     while (route) {
       heading = (route.data['heading'] as string | undefined) ?? heading;
+      if (route.paramMap.has('tripId')) inTrip = true;
       route = route.firstChild;
     }
     this.heading.set(heading);
+    this.inTripWorkspace.set(inTrip);
   }
 }

@@ -25,7 +25,7 @@ async function startAs(page: Page, name: string) {
   await expect(page).toHaveURL(/\/bienvenida$/, { timeout: 10_000 });
   await page.getByPlaceholder('¿Cómo te llamas?').first().fill(name);
   await page.getByRole('button', { name: 'Comienza a planificar' }).first().click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Inicio' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Mis viajes' })).toBeAttached();
 }
 
 async function attachSyntheticPng(page: Page, selector: string) {
@@ -59,7 +59,7 @@ async function preloadSwAndChunks(page: Page) {
     await navigator.serviceWorker.ready;
   });
   await page.reload();
-  await expect(page.getByRole('heading', { level: 1, name: 'Inicio' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Mis viajes' })).toBeAttached();
   expect(await page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
 
   // 2. Recorrer las rutas diferidas con el SW ya controlando para que cachee sus chunks.

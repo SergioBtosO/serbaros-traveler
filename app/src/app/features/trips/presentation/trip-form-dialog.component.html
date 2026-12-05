@@ -2,7 +2,7 @@
   [zVisible]="visible()"
   (zVisibleChange)="onVisibleChange($event)"
   (zAfterClose)="afterClose()"
-  zWidth="min(48rem, calc(100vw - 2rem))"
+  zWidth="min(76rem, calc(100vw - 1rem))"
 >
   <z-dialog-header>
     <z-dialog-title [zTitle]="heading()" />
@@ -16,11 +16,11 @@
   } @else {
     <form
       id="trip-form"
-      class="grid max-h-[65vh] gap-5 overflow-y-auto px-1 md:grid-cols-2"
+      class="grid min-h-0 flex-1 gap-6 overflow-y-auto px-1 md:grid-cols-2 lg:gap-8"
       novalidate
       (submit)="submit($event)"
     >
-      <div class="flex flex-col gap-4">
+      <div class="flex min-w-0 flex-col gap-5">
         <div class="flex flex-col gap-1.5">
           <label for="trip-title" class="text-sm font-medium">Título del viaje</label>
           <input
@@ -37,7 +37,7 @@
 
         <fieldset class="flex flex-col gap-2">
           <legend class="mb-1 text-sm font-medium">Fechas estimadas</legend>
-          <div class="grid grid-cols-2 gap-2">
+          <div class="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
             <div class="flex flex-col gap-1">
               <label for="trip-start-date" class="text-muted-foreground text-xs"
                 >Fecha de inicio</label
@@ -47,6 +47,7 @@
                 id="trip-start-date"
                 name="startDate"
                 type="date"
+                class="px-2.5 text-xs md:px-3.5 md:text-sm"
                 [value]="form().startDate"
                 (input)="patch({ startDate: $any($event.target).value })"
               />
@@ -60,6 +61,7 @@
                 id="trip-end-date"
                 name="endDate"
                 type="date"
+                class="px-2.5 text-xs md:px-3.5 md:text-sm"
                 [value]="form().endDate"
                 (input)="patch({ endDate: $any($event.target).value })"
               />
@@ -72,38 +74,35 @@
 
         <fieldset class="flex flex-col gap-2">
           <legend class="mb-1 text-sm font-medium">Número de integrantes</legend>
-          <div class="grid grid-cols-2 gap-2">
+          <div class="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
             @for (field of memberFields; track field.target) {
               <div class="flex flex-col gap-1">
                 <label [for]="field.id" class="text-muted-foreground text-xs">{{
                   field.label
                 }}</label>
-                <div class="flex items-center gap-1">
+                <div
+                  class="border-input bg-background flex h-11 items-center overflow-hidden rounded-xl border"
+                >
                   <button
-                    z-button
-                    zType="outline"
-                    zSize="icon-sm"
                     type="button"
+                    class="hover:bg-muted text-muted-foreground hover:text-foreground h-full w-10 shrink-0 text-base transition-colors"
                     [attr.aria-label]="'Restar 1 al ' + field.label.toLowerCase()"
                     (click)="step(field.target, -1)"
                   >
                     −
                   </button>
                   <input
-                    z-input
                     type="number"
                     min="1"
                     max="99"
-                    class="text-center"
+                    class="w-full min-w-0 bg-transparent text-center text-sm font-bold outline-none"
                     [id]="field.id"
                     [value]="field.target === 'min' ? form().membersMin : form().membersMax"
                     (input)="setMembers(field.target, $any($event.target).valueAsNumber)"
                   />
                   <button
-                    z-button
-                    zType="outline"
-                    zSize="icon-sm"
                     type="button"
+                    class="hover:bg-muted text-muted-foreground hover:text-foreground h-full w-10 shrink-0 text-base transition-colors"
                     [attr.aria-label]="'Sumar 1 al ' + field.label.toLowerCase()"
                     (click)="step(field.target, 1)"
                   >
@@ -118,7 +117,7 @@
         <div class="flex flex-col gap-1.5">
           <span id="trip-base-currency-label" class="text-sm font-medium">Moneda base</span>
           <z-select
-            zLabel="Moneda base"
+            zAriaLabel="Moneda base"
             data-testid="trip-base-currency"
             [zValue]="form().baseCurrency"
             (zValueChange)="setBaseCurrency($event)"
@@ -133,7 +132,7 @@
         </div>
       </div>
 
-      <div class="flex flex-col gap-4">
+      <div class="flex min-w-0 flex-col gap-4">
         <fieldset class="flex flex-col gap-2">
           <legend class="mb-1 text-sm font-medium">
             Presupuesto estimado
@@ -153,7 +152,7 @@
               </button>
             }
           </div>
-          <div class="grid grid-cols-2 gap-2">
+          <div class="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
             <div class="flex flex-col gap-1">
               <label for="trip-budget-amount" class="text-muted-foreground text-xs">Importe</label>
               <input
@@ -174,7 +173,7 @@
             <div class="flex flex-col gap-1">
               <span class="text-muted-foreground text-xs">Moneda</span>
               <z-select
-                zLabel="Moneda del presupuesto"
+                zAriaLabel="Moneda del presupuesto"
                 [zValue]="form().budgetCurrency"
                 (zValueChange)="setBudgetCurrency($event)"
               >
@@ -216,7 +215,7 @@
           <input
             #coverFile
             id="trip-cover-file"
-            class="file:bg-muted file:text-foreground text-sm file:mr-3 file:rounded-md file:border-0 file:px-3 file:py-1.5"
+            class="file:bg-muted file:text-foreground w-full max-w-full min-w-0 text-sm file:mr-3 file:rounded-md file:border-0 file:px-3 file:py-1.5"
             type="file"
             accept="image/jpeg,image/png,image/webp"
             [attr.aria-describedby]="

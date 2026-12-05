@@ -1,4 +1,4 @@
-<div class="mx-auto flex max-w-6xl flex-col gap-4 p-4 md:p-6">
+<div class="flex w-full flex-col gap-4 p-4 md:p-6">
   @switch (store.state()) {
     @case ('loading') {
       <p class="text-muted-foreground text-sm" role="status">Cargando la agenda…</p>
@@ -13,9 +13,7 @@
       @if (agenda(); as a) {
         <header class="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 class="font-display text-xl font-bold" data-testid="agenda-title">
-              {{ a.trip.title }}
-            </h2>
+            <h2 class="font-display text-lg font-bold" data-testid="agenda-title">Agenda</h2>
             <p class="text-muted-foreground text-sm" data-testid="agenda-subtitle">
               {{ dates() }} · {{ a.stops }} {{ a.stops === 1 ? 'parada' : 'paradas' }} ·
               {{ a.schedule.days.length }} días programados
@@ -35,7 +33,7 @@
           </button>
         </header>
 
-        <dl class="grid grid-cols-2 gap-2 md:grid-cols-4" data-testid="agenda-kpis">
+        <dl class="grid grid-cols-2 gap-2 lg:grid-cols-4" data-testid="agenda-kpis">
           <div class="bg-card rounded-xl border p-3">
             <dt class="text-muted-foreground text-xs">Días</dt>
             <dd class="text-lg font-bold">{{ a.schedule.days.length }} días</dd>
@@ -95,16 +93,22 @@
           />
         }
 
-        <div role="tablist" aria-label="Vistas de la agenda" class="flex flex-wrap gap-1.5">
+        <div
+          role="tablist"
+          aria-label="Vistas de la agenda"
+          class="no-scrollbar flex w-0 min-w-full gap-1.5 overflow-x-auto pb-1 lg:gap-1 lg:border-b lg:pb-0"
+        >
           @for (v of views; track v.value; let i = $index) {
             <!-- Botón nativo: z-button fuerza role="button" y anularía role="tab". -->
             <button
               type="button"
               role="tab"
-              class="focus-visible:ring-ring/50 inline-flex h-8 items-center rounded-lg border px-3 text-sm font-medium outline-none focus-visible:ring-3"
-              [class.bg-primary]="store.view() === v.value"
-              [class.text-primary-foreground]="store.view() === v.value"
-              [class.border-primary]="store.view() === v.value"
+              class="focus-visible:ring-ring/50 border-border inline-flex min-h-11 shrink-0 items-center rounded-full border px-3.5 text-xs font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-3 lg:min-h-0 lg:rounded-none lg:border-0 lg:border-b-2 lg:px-3 lg:py-2 lg:text-sm"
+              [class]="
+                store.view() === v.value
+                  ? 'bg-primary/10 text-teal-800 dark:text-primary border-primary/50 font-semibold lg:bg-transparent lg:text-foreground lg:border-primary'
+                  : 'text-muted-foreground hover:text-foreground lg:border-transparent'
+              "
               [id]="'agenda-tab-' + v.value"
               [attr.aria-selected]="store.view() === v.value"
               [attr.aria-controls]="'agenda-panel'"
@@ -114,7 +118,7 @@
             >
               {{ v.label }}
               @if (v.value === 'reviews') {
-                <span class="ml-1 text-xs opacity-80">({{ a.progress.rated.length }})</span>
+                <span class="ml-1 text-xs">({{ a.progress.rated.length }})</span>
               }
             </button>
           }

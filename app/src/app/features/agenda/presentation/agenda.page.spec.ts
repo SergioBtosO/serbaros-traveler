@@ -133,7 +133,7 @@ async function render() {
 describe('AgendaPage (P21–P24)', () => {
   it('abre en hoy, con indicadores y el aviso de la fecha de regreso (D-44)', async () => {
     const { el } = await render();
-    expect(el.querySelector('[data-testid="agenda-title"]')?.textContent).toContain('Portugal');
+    expect(el.querySelector('[data-testid="agenda-title"]')?.textContent).toContain('Agenda');
     expect(el.querySelector('[data-testid="agenda-day-title"]')?.textContent).toContain('Día 2');
     expect(el.querySelector('[data-testid="agenda-warnings"]')?.textContent).toContain(
       'después de la fecha de regreso',

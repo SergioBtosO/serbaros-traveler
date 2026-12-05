@@ -29,7 +29,7 @@ async function startAs(page: Page, name: string) {
   await page.goto('/');
   await page.getByPlaceholder('¿Cómo te llamas?').first().fill(name);
   await page.getByRole('button', { name: 'Comienza a planificar' }).first().click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Inicio' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Mis viajes' })).toBeAttached();
 }
 
 const modal = (page: Page) =>
@@ -38,7 +38,11 @@ const modal = (page: Page) =>
 /** Crea un viaje sin fechas (D-36) y espera al Planificador, donde se abre el viaje nuevo. */
 async function openPlannerOfNewTrip(page: Page, title: string) {
   await page.goto('/viajes');
-  await page.getByRole('main').getByRole('button', { name: 'Nuevo viaje', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Nuevo viaje', exact: true })
+    .filter({ visible: true })
+    .first()
+    .click();
   await modal(page).getByLabel('Título del viaje').fill(title);
   await modal(page).getByRole('button', { name: 'Iniciar viaje' }).click();
   await expect(page).toHaveURL(/\/viajes\/[0-9a-f-]{36}\/planificador$/);

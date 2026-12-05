@@ -6,7 +6,7 @@ import {
   type OnInit,
   signal,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { ZardButtonComponent } from '@/shared/components/button';
 import { ZardEmptyComponent } from '@/shared/components/empty';
 import { ZardInputComponent } from '@/shared/components/input';
@@ -37,6 +37,7 @@ import { TripCardComponent } from './trip-card.component';
 })
 export class TripsPage implements OnInit {
   protected readonly store = inject(DashboardStore);
+  protected readonly welcomeNotice = signal(false);
   protected readonly newTrip = NEW_TRIP_LINK;
   protected readonly query = signal('');
   protected readonly count = computed(() => this.store.trips().length);
@@ -51,6 +52,10 @@ export class TripsPage implements OnInit {
   );
 
   constructor() {
+    const router = inject(Router);
+    const nav = router.currentNavigation() ?? router.lastSuccessfulNavigation();
+    const navState = nav?.extras.state as { welcomed?: boolean } | undefined;
+    if (navState?.welcomed) this.welcomeNotice.set(true);
     reloadOnNavigation(() => this.store.refresh());
   }
 

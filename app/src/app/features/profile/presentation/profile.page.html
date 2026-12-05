@@ -1,5 +1,5 @@
 @if (store.profile(); as profile) {
-  <section class="mx-auto flex max-w-3xl flex-col gap-6 p-4 md:p-6" aria-labelledby="profile-title">
+  <section class="flex w-full flex-col gap-6 p-4 md:p-6" aria-labelledby="profile-title">
     <div class="flex items-center gap-4">
       <z-avatar zSize="lg" [zFallback]="store.initial()" [zAlt]="profile.name" />
       <div>

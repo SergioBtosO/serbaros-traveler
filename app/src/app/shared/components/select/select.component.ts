@@ -220,6 +220,7 @@ export class ZardSelectComponent implements ControlValueAccessor, OnDestroy {
   readonly zInvalid = input(false, { transform: booleanAttribute });
   readonly zSize = input<ZardSelectSizeVariants>('default');
   readonly zLabel = input<string>('');
+  readonly zAriaLabel = input<string>('');
   readonly zMaxLabelCount = input(1, { transform: numberAttribute });
   readonly zMultiple = input(false, { transform: booleanAttribute });
   readonly zPlaceholder = input<string>('Select an option...');
@@ -293,7 +294,7 @@ export class ZardSelectComponent implements ControlValueAccessor, OnDestroy {
     return this.provideLabelForSingleSelectMode(selectedValue as string);
   });
 
-  protected readonly triggerAriaLabel = computed(() => this.selectedLabels().join(', ') || this.zPlaceholder());
+  protected readonly triggerAriaLabel = computed(() => this.zAriaLabel() || this.selectedLabels().join(', ') || this.zPlaceholder());
 
   private onChange: OnChangeType = (_value: string | string[]) => {
     // ControlValueAccessor onChange callback

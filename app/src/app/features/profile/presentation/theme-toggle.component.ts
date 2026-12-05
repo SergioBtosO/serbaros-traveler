@@ -14,7 +14,7 @@ import { ThemeStore } from './theme.store';
       z-button
       zType="outline"
       type="button"
-      class="bg-card/70 h-10 rounded-xl px-3 text-xs font-semibold"
+      class="bg-card/70 h-11 min-w-11 rounded-xl px-3 text-xs font-semibold md:h-10 md:min-w-0"
       (click)="store.toggle()"
       [attr.aria-label]="label()"
     >

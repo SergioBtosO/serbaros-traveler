@@ -7,7 +7,7 @@ async function startInPlanner(page: Page) {
   await expect(page).toHaveURL(/\/bienvenida$/);
   await page.getByPlaceholder('¿Cómo te llamas?').first().fill('Viajera Geo');
   await page.getByRole('button', { name: 'Comienza a planificar' }).first().click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Inicio' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Mis viajes' })).toBeAttached();
 
   await page.goto('/viajes/nuevo');
   const modal = page.getByRole('dialog');

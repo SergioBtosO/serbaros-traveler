@@ -19,7 +19,8 @@ El sprint se ejecuta **en serie**, una tarea cada vez, cada una en su propia ram
 | 6 | `T6` | `TV1-040b`: auditoría de rendimiento móvil (`LCP`, `INP`, `CLS`, mapa con carga), privacidad (`D-07`, `D-52`, `D-61`, Cache API y logs), CSP/Netlify (`D-59`) y `npm audit` | `chore/TV1-040b-calidad-privacidad` | `4406` | `T1`–`T5` |
 | 7 | `T7` | Limpieza técnica acotada (`D-56`: `[m3]` de S06 en `RegisterPayment` y `m2/m3` de S05 en `SetTripCover`) | `fix/S07-limpieza` | `4407` | `T6` |
 | 8 | `T8` | Release V1 (`1.0.0` en `package.json` y Perfil/Acerca de, `CHANGELOG.md`, `docs/release/V1-checklist.md`, preview en Netlify `D-59`, prueba física `D-60`, UAT `D-62` y puerta `V1 → V2`) | `chore/S07-release-v1` | `4408` | `T1`–`T7` |
-| 9 | `T9` | Cierre de S07: segunda opinión, resolución, `S07-informe.md`, `parity-matrix.md`, ADRs al día y seguimiento local (`pendientes-subir.json`) | `chore/S07-cierre` | `4409` | `T8` |
+| 8b | `S07-1` | Test y mejoras UX/UI pre-release (navegación móvil/tablet/escritorio, Collapsing Hero Header con `IntersectionObserver`, portada en modo oscuro, `Viajes` como Home, `Estadísticas` y batería E2E/unit) | `chore/S07-release-v1` | `4408` | `T8` |
+| 9 | `T9` | Cierre de S07: segunda opinión, resolución, `S07-informe.md`, `parity-matrix.md`, ADRs al día y seguimiento local (`pendientes-subir.json`) | `chore/S07-cierre` | `4409` | `T8`, `S07-1` |
 
 > **Regla operativa E2E (`O6`):** todos los E2E locales se lanzan con `E2E_WORKERS=2` y el `E2E_PORT` asignado a la tarea; nunca se ejecutan dos instancias de Playwright simultáneamente sobre el mismo árbol de trabajo.
 
@@ -38,6 +39,7 @@ Si una tarea necesita modificar un archivo asignado a otra tarea o añadir otra 
 | `T6` | `netlify.toml` y/o `app/public/_headers` + script de sincronización/verificación con `app/tools/csp.mjs` (`D-59`), `docs/reports/S07/calidad-privacidad.md`, `docs/architecture/decisions/ADR-016-renderizado-seguro-csp.md`, `docs/architecture/decisions/ADR-023-presupuesto-bundle-inicial.md` |
 | `T7` | `app/src/app/features/finance/application/saldos.use-cases.ts` (+ spec, `[m3]` S06), `app/src/app/features/trips/trips.providers.ts` y `presentation/**` (+ spec, `m2/m3` S05) |
 | `T8` | `app/package.json` y `app/package-lock.json` (`"version": "1.0.0"`), `app/src/app/features/profile/presentation/**` (versión visible en Perfil / Acerca de, `D-58`), `CHANGELOG.md`, `docs/release/V1-checklist.md` |
+| `S07-1` | `app/src/app/core/shell/**`, `app/src/app/core/trip-workspace/**`, `app/src/app/features/reporting/**`, `app/src/app/features/agenda/presentation/**`, `app/src/app/features/bookings/presentation/**`, `app/src/app/shared/components/**`, `app/src/styles.css`, `app/e2e/**`, `docs/agent-work/S07-arranque.md` |
 | `T9` | `docs/second-reviews/S07/**`, `docs/agent-work/S07-informe.md`, `docs/functional-specification/parity-matrix.md`, ADRs con cierre S07 y seguimiento local en `planning/05_seguimiento/` (no versionado) |
 
 ## 3. Contratos, puertos y límites arquitectónicos de S07

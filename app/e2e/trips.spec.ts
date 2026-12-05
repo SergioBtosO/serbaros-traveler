@@ -18,7 +18,7 @@ async function startAs(page: Page, name: string) {
   await page.goto('/');
   await page.getByPlaceholder('¿Cómo te llamas?').first().fill(name);
   await page.getByRole('button', { name: 'Comienza a planificar' }).first().click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Inicio' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Mis viajes' })).toBeAttached();
 }
 
 /** Fecha local `YYYY-MM-DD` a `days` días de hoy. */
@@ -36,7 +36,11 @@ const modal = (page: Page) =>
 /** Crea un viaje desde Mis viajes con el modal «Define tu viaje» y vuelve a Mis viajes. */
 async function createTrip(page: Page, title: string, start = inDays(14), end = inDays(21)) {
   await page.goto('/viajes');
-  await page.getByRole('main').getByRole('button', { name: 'Nuevo viaje', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Nuevo viaje', exact: true })
+    .filter({ visible: true })
+    .first()
+    .click();
   await expect(modal(page).getByRole('heading', { name: 'Define tu viaje' })).toBeVisible();
   await modal(page).getByLabel('Título del viaje').fill(title);
   await modal(page).getByLabel('Fecha de inicio').fill(start);
@@ -60,7 +64,7 @@ test('crear un viaje: valida en el dominio, lo guarda y lo conserva al recargar'
 
   // Validación del dominio: regreso anterior al inicio (texto del legacy).
   await page.goto('/viajes/nuevo');
-  await expect(page).toHaveURL(/\/viajes\(modal:nuevo-viaje\)$/);
+  await expect(page).toHaveURL(/\/\(modal:nuevo-viaje\)$/);
   await modal(page).getByLabel('Título del viaje').fill('Japón');
   await modal(page).getByLabel('Fecha de inicio').fill(inDays(20));
   await modal(page).getByLabel('Fecha de regreso').fill(inDays(10));
@@ -70,7 +74,7 @@ test('crear un viaje: valida en el dominio, lo guarda y lo conserva al recargar'
   );
   await modal(page).getByRole('button', { name: 'Cancelar' }).click();
   await expect(modal(page)).toHaveCount(0);
-  await expect(page).toHaveURL(/\/viajes$/);
+  await expect(page).toHaveURL(/\/$/);
 
   await createTrip(page, 'Japón');
   await page.goto('/viajes');

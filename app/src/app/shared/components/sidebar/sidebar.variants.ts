@@ -105,7 +105,7 @@ export const sidebarMenuButtonVariants = cva(
         outline: 'bg-background shadow-[0_0_0_1px_var(--sidebar-border)] hover:bg-sidebar-accent hover:text-sidebar-accent-foreground hover:shadow-[0_0_0_1px_var(--sidebar-accent)]',
       },
       zSize: {
-        default: 'h-8 text-sm',
+        default: 'h-8 text-sm max-md:h-auto max-md:min-h-11 max-md:py-2.5',
         sm: 'h-7 text-xs',
         lg: 'h-12 text-sm group-data-[collapsible=icon]:p-0!',
       },

@@ -4,9 +4,11 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideChevronDown,
   lucideDownload,
+  lucideEllipsisVertical,
   lucideFileCode,
   lucideFileText,
   lucideImage,
+  lucidePencil,
   lucidePrinter,
 } from '@ng-icons/lucide';
 import { ZardButtonComponent } from '@/shared/components/button';
@@ -33,9 +35,11 @@ const MESSAGES: Readonly<Record<ExportOutcome['kind'], string>> = {
     provideIcons({
       lucideChevronDown,
       lucideDownload,
+      lucideEllipsisVertical,
       lucideFileCode,
       lucideFileText,
       lucideImage,
+      lucidePencil,
       lucidePrinter,
     }),
   ],
@@ -46,6 +50,9 @@ export class TripExportMenuComponent {
   readonly tripId = input.required<string>();
   /** Estilo del botón sobre la portada (fondo claro sobre la imagen). */
   readonly onCover = input(false);
+  /** Modo compacto `[ ⋮ ]` para cabecera móvil con acceso opcional a Editar viaje. */
+  readonly compact = input(false);
+  readonly editLink = input<readonly unknown[] | null>(null);
   private readonly exporter = inject(ExportTripReport);
   protected readonly busy = signal(false);
   protected readonly status = signal('');

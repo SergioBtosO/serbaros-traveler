@@ -12,12 +12,16 @@ async function startAs(page: Page, name: string) {
   await page.goto('/');
   await page.getByPlaceholder('¿Cómo te llamas?').first().fill(name);
   await page.getByRole('button', { name: 'Comienza a planificar' }).first().click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Inicio' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Mis viajes' })).toBeAttached();
 }
 
 async function tripWithRoute(page: Page): Promise<string> {
   await page.goto('/viajes');
-  await page.getByRole('main').getByRole('button', { name: 'Nuevo viaje', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Nuevo viaje', exact: true })
+    .filter({ visible: true })
+    .first()
+    .click();
   const modal = page.getByRole('dialog').filter({ hasText: 'Cuéntanos lo esencial para comenzar' });
   await modal.getByLabel('Título del viaje').fill('Agenda de prueba');
   await modal.getByRole('button', { name: 'Iniciar viaje' }).click();
@@ -47,7 +51,7 @@ test('TV1-033: calendario de la ruta de agenda, entradas, calificación y borrad
   const agendaUrl = await tripWithRoute(page);
   await page.goto(agendaUrl);
 
-  await expect(page.getByTestId('agenda-title')).toHaveText('Agenda de prueba');
+  await expect(page.getByTestId('agenda-title')).toHaveText('Agenda');
   // El viaje nuevo trae fechas por defecto: el calendario empieza en su startDate y suma 2 + 2 noches.
   await expect(page.getByTestId('agenda-subtitle')).toContainText('2 paradas · 4 días programados');
 

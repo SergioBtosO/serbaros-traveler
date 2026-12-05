@@ -9,7 +9,7 @@ async function startAs(page: Page, name: string) {
   await expect(page).toHaveURL(/\/bienvenida$/, { timeout: 10_000 });
   await page.getByPlaceholder('¿Cómo te llamas?').first().fill(name);
   await page.getByRole('button', { name: 'Comienza a planificar' }).first().click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Inicio' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Mis viajes' })).toBeAttached();
 }
 
 test('TV1-040a: instalación limpia restaura export-unificado, export-un-viaje-v3 y detecta legacy v3/v2', async ({
@@ -257,7 +257,7 @@ test.describe('Service Worker N -> N+1', () => {
       await navigator.serviceWorker.ready;
     });
     await page.reload();
-    await expect(page.getByRole('heading', { level: 1, name: 'Inicio' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Mis viajes' })).toBeAttached();
     expect(await page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
 
     // Activar versión N+1 y recargar para que Angular SwUpdate consulte ngsw.json.
@@ -268,6 +268,6 @@ test.describe('Service Worker N -> N+1', () => {
     await expect(banner).toBeVisible({ timeout: 15_000 });
 
     await page.getByRole('button', { name: 'Recargar' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Inicio' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Mis viajes' })).toBeAttached();
   });
 });

@@ -1,14 +1,39 @@
-<div class="mx-auto flex max-w-6xl flex-col gap-4 p-4 md:p-6">
-  <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-    <p class="text-muted-foreground text-sm">
-      <span class="text-foreground font-semibold"
-        >{{ count() }} {{ count() === 1 ? 'viaje' : 'viajes' }}</span
+<div class="flex w-full flex-col gap-4 p-4 md:p-6">
+  @if (welcomeNotice() && store.travelerName(); as name) {
+    <p
+      role="status"
+      data-testid="welcome-notice"
+      class="bg-card flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm"
+    >
+      <span>Hola, {{ name }}. Crea tu primer viaje cuando quieras.</span>
+      <button
+        type="button"
+        class="text-muted-foreground hover:text-foreground text-xs underline"
+        (click)="welcomeNotice.set(false)"
       >
-      · Selecciona un viaje o crea uno nuevo para abrir el Planificador (Mapa, Definición, Rutas,
-      Integrantes y Presupuesto).
+        Ocultar
+      </button>
     </p>
-    <a z-button [routerLink]="newTrip">Nuevo viaje</a>
-  </div>
+  }
+
+  <section
+    class="flex flex-col gap-3 md:flex-row md:items-end md:justify-between"
+    aria-labelledby="trips-welcome"
+  >
+    <div>
+      <h2 id="trips-welcome" class="font-display text-2xl font-bold">
+        Hola, {{ store.travelerName() ?? 'Viajero' }}
+      </h2>
+      <p class="text-muted-foreground text-sm">
+        <span class="text-foreground font-semibold"
+          >{{ count() }} {{ count() === 1 ? 'viaje' : 'viajes' }}</span
+        >
+        · Selecciona un viaje o crea uno nuevo para abrir el Planificador (Mapa, Definición, Rutas,
+        Integrantes y Presupuesto).
+      </p>
+    </div>
+    <a z-button [routerLink]="newTrip" class="self-start lg:hidden">Nuevo viaje</a>
+  </section>
 
   <p
     aria-live="polite"

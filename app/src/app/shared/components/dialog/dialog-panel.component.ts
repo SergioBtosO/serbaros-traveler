@@ -115,7 +115,9 @@ export class ZardDialogPanelComponent {
   /** The corner close button was pressed. */
   readonly closeRequested = output<void>();
 
-  protected readonly classes = computed(() => mergeClasses(dialogVariants(), this.class()));
+  protected readonly classes = computed(() =>
+    mergeClasses(dialogVariants(), this.zWidth() ? '' : 'sm:max-w-md', this.class()),
+  );
 
   constructor() {
     afterNextRender(() => {

@@ -10,16 +10,14 @@ export const DASHBOARD_ROUTES: Routes = [
       {
         path: '',
         pathMatch: 'full',
-        title: 'Inicio · Traveler',
-        data: { heading: 'Inicio' },
-        loadComponent: () => import('./presentation/home.page').then((m) => m.HomePage),
+        title: 'Mis viajes · Traveler',
+        data: { heading: 'Mis viajes' },
+        loadComponent: () => import('./presentation/trips.page').then((m) => m.TripsPage),
       },
       {
         path: 'viajes',
         pathMatch: 'full',
-        title: 'Mis viajes · Traveler',
-        data: { heading: 'Mis viajes' },
-        loadComponent: () => import('./presentation/trips.page').then((m) => m.TripsPage),
+        redirectTo: '',
       },
       {
         path: 'finanzas',
@@ -30,14 +28,10 @@ export const DASHBOARD_ROUTES: Routes = [
       },
       {
         path: 'estadisticas',
+        pathMatch: 'full',
         title: 'Estadísticas · Traveler',
-        data: {
-          heading: 'Estadísticas',
-          emptyTitle: 'Todavía no hay países pintados en tus viajes.',
-          emptyText: 'Sin tramos de transporte registrados todavía.',
-        },
-        loadComponent: () =>
-          import('./presentation/pending-module.page').then((m) => m.PendingModulePage),
+        data: { heading: 'Estadísticas' },
+        loadComponent: () => import('./presentation/statistics.page').then((m) => m.StatisticsPage),
       },
     ],
   },

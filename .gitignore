@@ -36,3 +36,6 @@ __screenshots__/
 !.vscode/tasks.json
 .idea/
 npm-debug.log
+
+# Local Netlify folder
+.netlify

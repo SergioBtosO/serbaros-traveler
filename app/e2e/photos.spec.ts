@@ -26,7 +26,7 @@ async function startAs(page: Page, name: string) {
   await page.goto('/');
   await page.getByPlaceholder('¿Cómo te llamas?').first().fill(name);
   await page.getByRole('button', { name: 'Comienza a planificar' }).first().click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Inicio' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Mis viajes' })).toBeAttached();
 }
 
 const modal = (page: Page) =>
@@ -117,7 +117,11 @@ async function storedFiles(page: Page) {
 
 async function openNewTrip(page: Page, title: string) {
   await page.goto('/viajes');
-  await page.getByRole('main').getByRole('button', { name: 'Nuevo viaje', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Nuevo viaje', exact: true })
+    .filter({ visible: true })
+    .first()
+    .click();
   await expect(modal(page).getByRole('heading', { name: 'Define tu viaje' })).toBeVisible();
   await modal(page).getByLabel('Título del viaje').fill(title);
 }
@@ -293,7 +297,7 @@ test('portada: se ve en la tarjeta de Mis viajes y en la cabecera del viaje, y s
   await modal(page).getByRole('button', { name: 'Iniciar viaje' }).click();
   await expect(page).toHaveURL(/\/planificador$/);
 
-  // Cabecera del espacio del viaje: banner con la portada de fondo (decorativa) y el título encima.
+  // Encabezado contextual del viaje con portada integrada en todas las secciones del viaje.
   const banner = page.getByTestId('workspace-trip-header');
   await expect(banner).toHaveAttribute('data-has-cover', 'true');
   const bannerImage = banner.getByTestId('blob-image');
@@ -303,6 +307,7 @@ test('portada: se ve en la tarjeta de Mis viajes y en la cabecera del viaje, y s
     true,
   );
   await expect(banner.getByTestId('workspace-trip-title')).toHaveText('Noruega');
+  await expect(banner.getByTestId('workspace-trip-meta')).toBeVisible();
 
   // Tarjeta de Mis viajes.
   await page.goto('/viajes');

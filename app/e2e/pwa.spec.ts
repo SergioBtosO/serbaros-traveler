@@ -63,7 +63,7 @@ test('TV1-038a: Service Worker controla la página y funciona offline tras prime
   await expect(page).toHaveURL(/\/bienvenida$/);
   await page.getByPlaceholder('¿Cómo te llamas?').first().fill('Viajera PWA');
   await page.getByRole('button', { name: 'Comienza a planificar' }).first().click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Inicio' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Mis viajes' })).toBeAttached();
 
   await page.goto('/viajes/nuevo');
   const modal = page.getByRole('dialog');
@@ -106,10 +106,10 @@ test('TV1-038a: Service Worker controla la página y funciona offline tras prime
   await context.setOffline(true);
 
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1, name: 'Inicio' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Mis viajes' })).toBeAttached();
 
   await page.goto('/viajes');
-  await expect(page.getByRole('heading', { level: 1, name: 'Mis viajes' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Mis viajes' })).toBeAttached();
   const tripCard = page
     .locator('article[data-trip-id]')
     .filter({ has: page.getByRole('heading', { name: 'Escapada Offline', exact: true }) });

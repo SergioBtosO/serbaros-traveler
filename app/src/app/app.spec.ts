@@ -158,48 +158,45 @@ describe('App: rutas y shell', () => {
   it('con Viajero, la portada redirige al inicio', async () => {
     const { harness } = await boot();
     await harness.navigateByUrl('/bienvenida');
-    expect(text(harness.routeNativeElement?.querySelector('h1') ?? null)).toBe('Inicio');
+    expect(text(harness.routeNativeElement?.querySelector('h1') ?? null)).toBe('Mis viajes');
   });
 
-  it('el menú principal tiene las secciones del dashboard del legacy', async () => {
+  it('el menú principal tiene las secciones del dashboard sin repetir notificaciones ni perfil', async () => {
     const { harness } = await boot();
     await harness.navigateByUrl('/');
     const nav = harness.routeNativeElement?.querySelector('nav[aria-label="Menú principal"]');
     expect([...(nav?.querySelectorAll('a') ?? [])].map(text)).toEqual([
-      'Inicio',
       'Viajes',
       'Finanzas',
       'Estadísticas',
-      'Notificaciones',
-      'Mi perfil',
     ]);
   });
 
-  it('la barra inferior de móvil tiene Inicio, Viajes, Notificaciones y Perfil', async () => {
+  it('la barra inferior de móvil tiene Viajes, Finanzas, Estadísticas y Perfil', async () => {
     const { harness } = await boot();
     await harness.navigateByUrl('/');
     const nav = harness.routeNativeElement?.querySelector('nav[aria-label="Navegación inferior"]');
     expect([...(nav?.querySelectorAll('a') ?? [])].map(text)).toEqual([
-      'Inicio',
       'Viajes',
-      'Notificaciones',
+      'Finanzas',
+      'Estadísticas',
       'Perfil',
     ]);
   });
 
   it('el título de la cabecera sigue a la ruta y marca la sección activa', async () => {
     const { go } = await boot();
-    const root = await go('/notificaciones');
-    expect(text(root.querySelector('header h1'))).toBe('Notificaciones');
+    const root = await go('/finanzas');
+    expect(text(root.querySelector('main h1'))).toBe('Finanzas');
     const active = root.querySelector('nav[aria-label="Menú principal"] [aria-current="page"]');
-    expect(text(active)).toBe('Notificaciones');
+    expect(text(active)).toBe('Finanzas');
   });
 
   it('el inicio muestra el saludo y el estado vacío sin viajes', async () => {
     const { go } = await boot();
     const root = await go('/');
     expect(text(root)).toContain(`Hola, ${SAMPLE_PROFILE.name}`);
-    expect(text(root)).toContain('Aún no tienes viajes creados.');
+    expect(text(root)).toContain('Empieza tu primer viaje');
   });
 
   it('el perfil renderiza las tarjetas con encabezados h3 (m6)', async () => {
@@ -218,7 +215,7 @@ describe('App: rutas y shell', () => {
   it('un enlace interno al espacio del viaje abre su fase', async () => {
     const { go } = await boot();
     const root = await go('/viajes/t1/reservas');
-    expect(text(root.querySelector('header h1'))).toBe('Reservas');
+    expect(text(root.querySelector('main h1'))).toBe('Reservas');
     expect(
       text(root.querySelector('nav[aria-label="Fases del viaje"] [aria-current="page"]')),
     ).toBe('Reservas');
@@ -239,27 +236,17 @@ describe('App: rutas y shell', () => {
     const root = await go('/viajes/no-existe/agenda');
     await new Promise((resolve) => setTimeout(resolve));
     await go('/viajes/no-existe/agenda');
-    expect(text(root.querySelector('[role="alert"] h1'))).toBe('Este viaje no existe');
+    expect(text(root.querySelector('[role="alert"] h2'))).toBe('Este viaje no existe');
   });
 
-  it('el menú lateral flotante incluye el logo completo al expandir y el símbolo T al replegarse', async () => {
+  it('la cabecera incluye el logo completo en escritorio y el compacto en móvil', async () => {
     const { go } = await boot();
     const root = await go('/');
-    const sidebar = root.querySelector('z-sidebar');
-    const sidebarLogo = root.querySelector(
-      'z-sidebar-header a[aria-label="Traveler, ir al inicio"]',
-    );
-    const expanded = sidebarLogo?.querySelector(
-      '.group-data-\\[collapsible\\=icon\\]\\:hidden svg',
-    );
-    const collapsed = sidebarLogo?.querySelector(
-      '.hidden.group-data-\\[collapsible\\=icon\\]\\:inline-flex svg',
-    );
-    expect(sidebar?.getAttribute('data-variant')).toBe('floating');
-    expect(expanded?.getAttribute('viewBox')).toBe('-4 2.17 427.2 98.95');
-    expect(expanded?.getAttribute('height')).toBe('48');
-    expect(collapsed?.getAttribute('viewBox')).toBe('0 3 76 62');
-    expect(collapsed?.getAttribute('height')).toBe('26');
+    const desktopLogo = root.querySelector('[data-testid="header-desktop-home-link"] svg');
+    const mobileLogo = root.querySelector('[data-testid="header-home-link"] svg');
+    expect(desktopLogo?.getAttribute('viewBox')).toBe('-4 2.17 427.2 98.95');
+    expect(desktopLogo?.getAttribute('height')).toBe('48');
+    expect(mobileLogo?.getAttribute('viewBox')).toBe('-4 2.17 341.77 95.83');
   });
 
   it('RN-65: renombrar el Viajero en /perfil actualiza al integrante enlazado en sus viajes', async () => {
