@@ -1,226 +1,101 @@
 <section aria-labelledby="route-stops-title" class="flex flex-col gap-3">
-  <tr-route-bar />
-
   <div class="flex items-baseline justify-between gap-2">
-    <h3 id="route-stops-title" class="text-sm font-semibold">
-      Paradas
-      @if (store.editingRouteCard(); as route) {
-        <span class="text-muted-foreground font-normal">de «{{ route.name }}»</span>
-      }
-    </h3>
+    <h3 id="route-stops-title" class="text-sm font-semibold">Paradas</h3>
     <p class="text-muted-foreground text-xs" data-testid="stops-count">
       {{ store.stops().length }} {{ store.stops().length === 1 ? 'parada' : 'paradas' }}
     </p>
   </div>
 
-  <div class="flex flex-wrap items-center gap-2 text-xs">
-    <span id="add-mode-label" class="text-muted-foreground">Añadir ciudad como</span>
+  <tr-city-combobox
+    inputId="city-search"
+    label="Buscar ciudad"
+    placeholder="Buscar ciudad"
+    [maxLength]="queryMax"
+    [(query)]="query"
+    [searchState]="comboboxState()"
+    (queryTyped)="onInput($event)"
+    (worldSearchRequested)="searchWorld($event)"
+    (placeSelected)="addFromCombobox($event)"
+    (cleared)="clear()"
+  />
+
+  @if (store.otherRoutePlaces().length) {
     <div
-      role="radiogroup"
-      aria-labelledby="add-mode-label"
-      class="bg-muted flex gap-1 rounded-lg p-1"
+      class="flex flex-wrap items-center gap-1.5"
+      aria-label="Ciudades de otras rutas del viaje"
+      data-testid="quick-route-chips"
     >
-      @for (mode of addModes; track mode.value) {
+      @for (place of store.otherRoutePlaces(); track place.name + place.point.lat) {
         <button
           type="button"
-          role="radio"
-          class="min-h-8 rounded-md px-3 text-xs font-semibold md:min-h-6"
-          [class.bg-background]="store.addMode() === mode.value"
-          [class.shadow-sm]="store.addMode() === mode.value"
-          [attr.aria-checked]="store.addMode() === mode.value"
-          (click)="store.addMode.set(mode.value)"
+          class="bg-muted hover:bg-muted/80 inline-flex min-h-7 items-center gap-1 rounded-full border px-2.5 text-xs font-medium transition-colors"
+          (click)="store.addExistingPlace(place)"
         >
-          {{ mode.label }}
+          + {{ place.name }}
         </button>
-      }
-    </div>
-  </div>
-
-  <form class="flex gap-2" role="search" (submit)="searchWorld($event)">
-    <label for="city-search" class="sr-only">Buscar ciudad</label>
-    <div class="relative min-w-0 flex-1">
-      <input
-        z-input
-        id="city-search"
-        type="search"
-        [attr.placeholder]="
-          store.addMode() === 'origin' ? 'Ciudad donde viven integrantes' : 'Buscar ciudad'
-        "
-        autocomplete="off"
-        class="w-full"
-        [attr.maxlength]="queryMax"
-        [value]="query()"
-        (input)="onInput($any($event.target).value)"
-      />
-    </div>
-    @if (query()) {
-      <button
-        z-button
-        type="button"
-        zType="ghost"
-        zSize="icon"
-        class="size-9 md:size-8"
-        aria-label="Borrar búsqueda"
-        (click)="clear()"
-      >
-        <ng-icon name="lucideX" aria-hidden="true" />
-      </button>
-    }
-    <button z-button type="submit" zType="outline" class="min-h-9 md:min-h-8">
-      <ng-icon name="lucideSearch" aria-hidden="true" /> Buscar
-    </button>
-  </form>
-
-  <p class="text-muted-foreground text-[11px]">
-    Al escribir se sugieren ciudades de una lista del dispositivo. «Buscar» envía el texto a
-    OpenStreetMap (Nominatim) para buscar en todo el mundo.
-  </p>
-
-  <label class="text-muted-foreground flex items-center gap-2 text-xs">
-    <input
-      type="checkbox"
-      class="accent-primary size-4"
-      [checked]="store.autoPaint()"
-      (change)="store.autoPaint.set($any($event.target).checked)"
-    />
-    Pintar el país al añadir
-  </label>
-
-  <tr-route-style />
-
-  <tr-origins-card />
-
-  @let search = store.search();
-  @if (search.status !== 'idle') {
-    <div class="rounded-lg border p-1" data-testid="city-results" aria-live="polite">
-      @switch (search.status) {
-        @case ('loading') {
-          <p class="text-muted-foreground p-2 text-center text-xs">Buscando «{{ query() }}»…</p>
-        }
-        @case ('error') {
-          <p class="text-destructive p-2 text-center text-xs">
-            No se pudo conectar con el buscador. Prueba con las ciudades sugeridas.
-          </p>
-        }
-        @case ('degraded') {
-          <p class="text-muted-foreground p-2 text-xs" data-testid="geocoder-degraded-notice">
-            Búsqueda mundial no disponible (sin conexión o desactivada). Mostrando coincidencias de
-            la lista local.
-          </p>
-          @if (search.results.length) {
-            <ul class="flex flex-col">
-              @for (place of search.results; track $index) {
-                @let times = inRoute(place);
-                <li>
-                  <button
-                    type="button"
-                    class="hover:bg-muted focus-visible:ring-ring/50 flex min-h-10 w-full items-center gap-2 rounded-md px-2 text-start text-sm outline-none focus-visible:ring-3 md:min-h-8"
-                    (click)="add(place)"
-                  >
-                    <span class="min-w-0 flex-1 truncate">
-                      <span class="font-medium">{{ place.name }}</span>
-                      @if (place.countryNameEs) {
-                        <span class="text-muted-foreground text-xs">
-                          ({{ place.countryNameEs }})</span
-                        >
-                      }
-                      @if (times > 0) {
-                        <span class="text-xs text-sky-600 dark:text-sky-400">
-                          • En ruta ({{ times }})</span
-                        >
-                      }
-                    </span>
-                    <span class="text-xs font-medium">{{
-                      store.addMode() === 'origin' ? '+ Origen' : times > 0 ? 'Repetir' : '+ Añadir'
-                    }}</span>
-                  </button>
-                </li>
-              }
-            </ul>
-          } @else {
-            <p class="text-muted-foreground px-2 pb-2 text-xs">
-              Sin coincidencias en las ciudades sugeridas.
-            </p>
-          }
-          <p class="text-muted-foreground px-2 pt-1 text-[11px]">
-            Búsqueda mundial vía
-            <a
-              href="https://www.openstreetmap.org/copyright"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="underline"
-              >© colaboradores de OpenStreetMap</a
-            >
-          </p>
-        }
-        @default {
-          @if (search.results.length) {
-            <ul class="flex flex-col">
-              @for (place of search.results; track $index) {
-                @let times = inRoute(place);
-                <li>
-                  <button
-                    type="button"
-                    class="hover:bg-muted focus-visible:ring-ring/50 flex min-h-10 w-full items-center gap-2 rounded-md px-2 text-start text-sm outline-none focus-visible:ring-3 md:min-h-8"
-                    (click)="add(place)"
-                  >
-                    <span class="min-w-0 flex-1 truncate">
-                      <span class="font-medium">{{ place.name }}</span>
-                      @if (place.countryNameEs) {
-                        <span class="text-muted-foreground text-xs">
-                          ({{ place.countryNameEs }})</span
-                        >
-                      }
-                      @if (times > 0) {
-                        <span class="text-xs text-sky-600 dark:text-sky-400">
-                          • En ruta ({{ times }})</span
-                        >
-                      }
-                    </span>
-                    <span class="text-xs font-medium">{{
-                      store.addMode() === 'origin' ? '+ Origen' : times > 0 ? 'Repetir' : '+ Añadir'
-                    }}</span>
-                  </button>
-                </li>
-              }
-            </ul>
-          } @else {
-            <p class="text-muted-foreground p-2 text-center text-xs">
-              @if (search.scope === 'world') {
-                No se encontraron resultados en OpenStreetMap.
-              } @else {
-                No está en la lista rápida. Pulsa «Buscar» para buscar en todo el mundo.
-              }
-            </p>
-          }
-          @if (search.scope === 'world') {
-            <p class="text-muted-foreground px-2 pt-1 text-[11px]">
-              Datos de
-              <a
-                href="https://www.openstreetmap.org/copyright"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="underline"
-                >© colaboradores de OpenStreetMap</a
-              >
-            </p>
-          }
-        }
       }
     </div>
   }
 
+  <div class="border-b pb-2 text-xs">
+    <tr-route-style />
+  </div>
+
   @if (store.stops().length) {
-    <ol class="flex flex-col gap-1" data-testid="stop-list">
+    <ol class="flex flex-col gap-1.5" data-testid="stop-list">
       @for (stop of store.stops(); track stop.id; let i = $index, first = $first, last = $last) {
-        <li class="flex flex-col gap-1 rounded-md border px-2 py-1.5" [attr.data-stop-id]="stop.id">
-          @if (!first) {
-            @let previous = store.stops()[i - 1];
-            <div class="flex flex-wrap items-center gap-1 border-b pb-1 text-xs" data-testid="leg">
+        @if (!first) {
+          @let previous = store.stops()[i - 1];
+          <li class="flex flex-col items-center gap-1.5 py-0.5" data-testid="leg">
+            <div class="relative flex w-full items-center justify-center">
+              <div
+                class="border-border absolute inset-x-4 top-1/2 border-t"
+                aria-hidden="true"
+              ></div>
               @if (stop.connectedFromPrev) {
+                <button
+                  type="button"
+                  class="bg-card hover:bg-muted relative z-10 inline-flex min-h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium shadow-xs transition-colors"
+                  [attr.aria-expanded]="openLegId() === stop.id"
+                  [attr.aria-label]="
+                    'Transporte de ' + previous.place.name + ' a ' + stop.place.name
+                  "
+                  data-testid="leg-pill"
+                  (click)="toggleLeg(stop.id)"
+                >
+                  <ng-icon [name]="transportIcon(stop.transportFromPrev)" aria-hidden="true" />
+                  <span data-testid="leg-summary">
+                    {{ transportLabel(stop.transportFromPrev) }} · {{ legKm(i) }} km
+                  </span>
+                  <ng-icon name="lucideChevronDown" class="size-3.5!" aria-hidden="true" />
+                </button>
+              } @else {
+                <div
+                  class="bg-card relative z-10 inline-flex items-center gap-2 rounded-full border border-amber-500/50 px-2.5 py-0.5 text-xs"
+                >
+                  <span class="text-amber-700 dark:text-amber-300" data-testid="leg-summary">
+                    <ng-icon name="lucideScissors" aria-hidden="true" /> Tramo cortado
+                  </span>
+                  <button
+                    type="button"
+                    class="text-primary font-semibold hover:underline"
+                    [attr.aria-label]="'Reconectar el tramo a ' + stop.place.name"
+                    (click)="store.setConnection(stop, true)"
+                  >
+                    Reconectar
+                  </button>
+                </div>
+              }
+            </div>
+
+            @if (stop.connectedFromPrev && openLegId() === stop.id) {
+              <div
+                class="bg-muted/60 flex w-full flex-wrap items-center justify-between gap-1 rounded-lg border px-2 py-1 text-xs"
+                data-testid="leg-editor"
+              >
                 <div
                   role="group"
-                  class="flex"
+                  class="flex flex-wrap gap-0.5"
                   [attr.aria-label]="
                     'Transporte de ' + previous.place.name + ' a ' + stop.place.name
                   "
@@ -231,7 +106,7 @@
                       type="button"
                       zType="ghost"
                       zSize="icon"
-                      class="size-9 md:size-6"
+                      class="size-8 md:size-7"
                       [class.bg-secondary]="stop.transportFromPrev === option.mode"
                       [attr.aria-label]="option.label"
                       [attr.title]="option.label"
@@ -242,64 +117,54 @@
                     </button>
                   }
                 </div>
-                <span class="text-muted-foreground" data-testid="leg-summary">
-                  {{ transportLabel(stop.transportFromPrev) }} • {{ legKm(i) }} km
-                </span>
                 <button
                   z-button
                   type="button"
                   zType="ghost"
                   zSize="icon"
-                  class="ms-auto size-9 md:size-6"
+                  class="size-8 md:size-7"
                   [attr.aria-label]="'Cortar el tramo a ' + stop.place.name"
                   title="Cortar el tramo: sin línea, sin km ni transporte"
-                  (click)="store.setConnection(stop, false)"
+                  (click)="store.setConnection(stop, false); openLegId.set(null)"
                 >
                   <ng-icon name="lucideScissors" aria-hidden="true" />
                 </button>
-              } @else {
-                <span class="text-amber-700 dark:text-amber-300" data-testid="leg-summary">
-                  <ng-icon name="lucideScissors" aria-hidden="true" /> Tramo cortado (sin línea
-                  desde {{ previous.place.name }})
-                </span>
-                <button
-                  z-button
-                  type="button"
-                  zType="outline"
-                  zSize="sm"
-                  class="ms-auto min-h-9 md:min-h-6"
-                  [attr.aria-label]="'Reconectar el tramo a ' + stop.place.name"
-                  (click)="store.setConnection(stop, true)"
-                >
-                  <ng-icon name="lucideLink" aria-hidden="true" /> Reconectar
-                </button>
-              }
+              </div>
+            }
+          </li>
+        }
+
+        <li
+          class="bg-card flex flex-col gap-1.5 rounded-lg border px-2.5 py-2"
+          [attr.data-stop-id]="stop.id"
+        >
+          <!-- Fila 1: Número + Nombre completo y país a la izquierda; noches a la derecha -->
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex min-w-0 flex-1 items-start gap-2">
+              <span
+                class="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white"
+                [style.background-color]="stop.paint.color"
+                aria-hidden="true"
+                >{{ i + 1 }}</span
+              >
+              <div class="min-w-0 flex-1">
+                <p class="text-sm leading-snug font-medium break-words">
+                  <span class="sr-only">Parada {{ i + 1 }}: </span>{{ stop.place.name }}
+                  @if (visit(i) > 1) {
+                    <span class="text-muted-foreground text-xs">
+                      <ng-icon name="lucideRepeat" aria-hidden="true" /> {{ visit(i) }}.ª vez</span
+                    >
+                  }
+                </p>
+                <p class="text-muted-foreground text-xs break-words">
+                  {{ first ? 'Destino' : stop.place.countryNameEs }}
+                  @if (first && stop.place.countryNameEs) {
+                    · {{ stop.place.countryNameEs }}
+                  }
+                </p>
+              </div>
             </div>
-          }
-          <div class="flex flex-wrap items-center gap-2">
-            <span
-              class="flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white"
-              [style.background-color]="stop.paint.color"
-              aria-hidden="true"
-              >{{ i + 1 }}</span
-            >
-            <div class="min-w-0 flex-1">
-              <p class="truncate text-sm font-medium">
-                <span class="sr-only">Parada {{ i + 1 }}: </span>{{ stop.place.name }}
-                @if (visit(i) > 1) {
-                  <span class="text-muted-foreground text-xs">
-                    <ng-icon name="lucideRepeat" aria-hidden="true" /> {{ visit(i) }}.ª vez</span
-                  >
-                }
-              </p>
-              <p class="text-muted-foreground truncate text-xs">
-                {{ first ? 'Destino' : stop.place.countryNameEs }}
-                @if (first && stop.place.countryNameEs) {
-                  · {{ stop.place.countryNameEs }}
-                }
-              </p>
-            </div>
-            <label class="text-muted-foreground flex items-center gap-1 text-xs">
+            <label class="text-muted-foreground flex shrink-0 items-center gap-1 text-xs">
               <input
                 type="number"
                 min="0"
@@ -312,65 +177,85 @@
               />
               noches
             </label>
-            <div class="ms-auto flex">
-              <button
-                z-button
-                type="button"
-                zType="ghost"
-                zSize="icon"
-                class="size-9 md:size-7"
-                [attr.aria-label]="'Subir ' + stop.place.name"
-                [zDisabled]="first"
-                (click)="store.moveStop(stop, -1)"
-              >
-                <ng-icon name="lucideArrowUp" aria-hidden="true" />
-              </button>
-              <button
-                z-button
-                type="button"
-                zType="ghost"
-                zSize="icon"
-                class="size-9 md:size-7"
-                [attr.aria-label]="'Bajar ' + stop.place.name"
-                [zDisabled]="last"
-                (click)="store.moveStop(stop, 1)"
-              >
-                <ng-icon name="lucideArrowDown" aria-hidden="true" />
-              </button>
-              <button
-                z-button
-                type="button"
-                zType="ghost"
-                zSize="icon"
-                class="size-9 md:size-7"
-                [attr.aria-label]="'Convertir ' + stop.place.name + ' en origen'"
-                (click)="askConvert(stop)"
-              >
-                <ng-icon name="lucideHouse" aria-hidden="true" />
-              </button>
-              <button
-                z-button
-                type="button"
-                zType="ghost"
-                zSize="icon"
-                class="size-9 md:size-7"
-                [attr.aria-label]="'Repetir ' + stop.place.name + ' al final de la ruta'"
-                (click)="store.repeatStop(stop)"
-              >
-                <ng-icon name="lucideRepeat" aria-hidden="true" />
-              </button>
-              <button
-                z-button
-                type="button"
-                zType="ghost"
-                zSize="icon"
-                class="size-9 md:size-7"
-                [attr.aria-label]="'Quitar ' + stop.place.name"
-                (click)="store.removeStop(stop)"
-              >
-                <ng-icon name="lucideTrash2" aria-hidden="true" />
-              </button>
+          </div>
+
+          @let badges = store.stopMemberBadges().get(stop.id);
+          @if (badges?.length) {
+            <div class="flex flex-wrap gap-1 ps-8">
+              @for (badge of badges; track $index) {
+                <span
+                  class="inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium"
+                  [class]="
+                    badge.kind === 'join'
+                      ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                      : 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                  "
+                >
+                  {{ badge.kind === 'join' ? '↙ Se une ' : '↗ Sale ' }}{{ badge.memberName }}
+                </span>
+              }
             </div>
+          }
+
+          <!-- Fila 2: Acciones secundarias -->
+          <div class="flex items-center justify-end gap-0.5 border-t pt-1">
+            <button
+              z-button
+              type="button"
+              zType="ghost"
+              zSize="icon"
+              class="size-9 md:size-7"
+              [attr.aria-label]="'Subir ' + stop.place.name"
+              [zDisabled]="first"
+              (click)="store.moveStop(stop, -1)"
+            >
+              <ng-icon name="lucideArrowUp" aria-hidden="true" />
+            </button>
+            <button
+              z-button
+              type="button"
+              zType="ghost"
+              zSize="icon"
+              class="size-9 md:size-7"
+              [attr.aria-label]="'Bajar ' + stop.place.name"
+              [zDisabled]="last"
+              (click)="store.moveStop(stop, 1)"
+            >
+              <ng-icon name="lucideArrowDown" aria-hidden="true" />
+            </button>
+            <button
+              z-button
+              type="button"
+              zType="ghost"
+              zSize="icon"
+              class="size-9 md:size-7"
+              [attr.aria-label]="'Convertir ' + stop.place.name + ' en origen'"
+              (click)="askConvert(stop)"
+            >
+              <ng-icon name="lucideHouse" aria-hidden="true" />
+            </button>
+            <button
+              z-button
+              type="button"
+              zType="ghost"
+              zSize="icon"
+              class="size-9 md:size-7"
+              [attr.aria-label]="'Repetir ' + stop.place.name + ' al final de la ruta'"
+              (click)="store.repeatStop(stop)"
+            >
+              <ng-icon name="lucideRepeat" aria-hidden="true" />
+            </button>
+            <button
+              z-button
+              type="button"
+              zType="ghost"
+              zSize="icon"
+              class="text-destructive size-9 md:size-7"
+              [attr.aria-label]="'Quitar ' + stop.place.name"
+              (click)="store.removeStop(stop)"
+            >
+              <ng-icon name="lucideTrash2" aria-hidden="true" />
+            </button>
           </div>
         </li>
       }

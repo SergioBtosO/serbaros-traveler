@@ -110,6 +110,32 @@ export class MembersPage {
     return this.store.origins().find((o) => o.id === member.livesIn)?.name ?? '';
   }
 
+  /** Badge compacto de origen/regreso y transporte para la tarjeta (ej. «Medellín · ✈️ Avión» o «Madrid · Local»). */
+  protected travelBadge(member: Member): string {
+    const city = this.home(member);
+    if (!city) return 'Sin origen';
+    if (member.livesIn === 'destination') {
+      const destName = this.store.stops()[0]?.name ?? 'Destino';
+      return `${destName} · Local`;
+    }
+    const mode =
+      member.itinerary.arrivalMode ??
+      this.store.origins().find((o) => o.id === member.livesIn)?.preferences.arrivalMode ??
+      'plane';
+    const modeLabels: Record<string, string> = {
+      plane: '✈️ Avión',
+      train: '🚆 Tren',
+      bus: '🚌 Bus',
+      car: '🚗 Auto',
+      moto: '🏍️ Moto',
+      walk: '🚶 Caminando',
+      ship: '🚢 Barco',
+    };
+    const returnCity = member.itinerary.returnTo.trim();
+    const cityPart = returnCity && returnCity !== city ? `${city} → ${returnCity}` : city;
+    return `${cityPart} · ${modeLabels[mode] ?? '✈️ Avión'}`;
+  }
+
   protected place(member: Member): string {
     return [member.personalData.city, member.personalData.country].filter(Boolean).join(', ');
   }

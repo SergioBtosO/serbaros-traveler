@@ -23,6 +23,13 @@ export class LazyMapImageRenderer extends MapImageRenderer {
     );
     return (await this.renderer).renderPng(map);
   }
+
+  override async renderSvg(map: ReportMap): Promise<string | null> {
+    this.renderer ??= import('./map-image/d3-map-image-renderer').then(
+      (m) => new m.D3MapImageRenderer(),
+    );
+    return (await this.renderer).renderSvg?.(map) ?? null;
+  }
 }
 
 @Injectable()

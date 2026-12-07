@@ -14,7 +14,7 @@ import {
   ViewEncapsulation,
 } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideExpand, lucideMinus, lucidePlus, lucideRefreshCw } from '@ng-icons/lucide';
+import { lucideExpand, lucideMinus, lucidePlus, lucideRefreshCw, lucideX } from '@ng-icons/lucide';
 import { ZardButtonComponent } from '@/shared/components/button';
 import { D3WorldMapRenderer } from './d3-world-map-renderer';
 import {
@@ -66,7 +66,15 @@ const ZOOM_EPSILON = 1e-3;
 @Component({
   selector: 'tr-world-map',
   imports: [NgIcon, ZardButtonComponent],
-  viewProviders: [provideIcons({ lucidePlus, lucideMinus, lucideExpand, lucideRefreshCw })],
+  viewProviders: [
+    provideIcons({
+      lucidePlus,
+      lucideMinus,
+      lucideExpand,
+      lucideRefreshCw,
+      lucideX,
+    }),
+  ],
   providers: [
     {
       provide: WORLD_MAP_RENDERER,
@@ -93,6 +101,8 @@ export class WorldMapComponent {
   /** Texto del tooltip de cada país (TV1-027). Se vuelve a pedir al repintar, así refleja el cambio. */
   readonly describeCountry = input<CountryDescriber>(ATLAS_NAME);
   readonly countryClicked = output<MapCountry>();
+  /** Navega a la subpestaña «Integrantes» desde el popover de un marcador de origen. */
+  readonly editMembersClicked = output<void>();
 
   protected readonly projections = MAP_PROJECTIONS;
   protected readonly projectionLabels = MAP_PROJECTION_LABELS;
@@ -105,25 +115,42 @@ export class WorldMapComponent {
   private readonly hover = signal<(CountryHover & { target: 'country' | 'stop' | 'leg' }) | null>(
     null,
   );
+  protected readonly selectedOriginPopover = signal<{
+    readonly origin: MapOrigin;
+    readonly x: number;
+    readonly y: number;
+  } | null>(null);
+  private lastFitKey = '';
   private readonly names = signal<ReadonlyMap<string, string>>(new Map());
-  /** Tooltip del país bajo el puntero y su posición (legacy `#map-tooltip`, l. 2977). */
-  protected readonly tooltip = computed<(CountryTooltip & { x: number; y: number }) | null>(() => {
+  /** Tooltip del país bajo el puntero y su posición acotada al contenedor (legacy `#map-tooltip`). */
+  protected readonly tooltip = computed<
+    (CountryTooltip & { x: number; y: number; flipBelow: boolean }) | null
+  >(() => {
     const hover = this.hover();
     if (!hover) return null;
+    const width = this.frame().nativeElement.clientWidth || 360;
+    const clampedX = Math.min(Math.max(hover.x, 96), Math.max(96, width - 96));
+    const flipBelow = hover.y < 76;
+    const clampedY = Math.max(12, hover.y);
     if (hover.target === 'leg') {
       const leg = this.legs().find((l) => l.id === hover.key);
-      return leg ? { ...leg.tooltip, x: hover.x, y: hover.y } : null;
+      return leg ? { ...leg.tooltip, x: clampedX, y: clampedY, flipBelow } : null;
     }
     if (hover.target === 'stop') {
       const pin =
         this.stops().find((s) => s.id === hover.key) ??
         this.origins().find((o) => o.id === hover.key);
-      return pin ? { ...pin.tooltip, x: hover.x, y: hover.y } : null;
+      return pin ? { ...pin.tooltip, x: clampedX, y: clampedY, flipBelow } : null;
     }
     const nameEn = this.names().get(hover.key);
     if (nameEn === undefined) return null;
     this.paintedCountries(); // depende de los países pintados: el tooltip cambia al pintar
-    return { ...this.describeCountry()({ key: hover.key, nameEn }), x: hover.x, y: hover.y };
+    return {
+      ...this.describeCountry()({ key: hover.key, nameEn }),
+      x: clampedX,
+      y: clampedY,
+      flipBelow,
+    };
   });
   protected readonly canZoomOut = computed(
     () => this.status() === 'ready' && this.viewport().zoom > MAP_ZOOM_MIN + ZOOM_EPSILON,
@@ -143,17 +170,33 @@ export class WorldMapComponent {
   constructor() {
     afterNextRender(() => void this.load());
     effect(() => {
+      const origins = this.origins();
+      const stops = this.stops();
       const model = {
         projection: this.projection(),
         paintedCountries: this.paintedCountries(),
-        stops: this.stops(),
+        stops,
         legs: this.legs(),
         routeStyle: this.routeStyle(),
-        origins: this.origins(),
+        origins,
       };
-      if (this.status() === 'ready') this.renderer?.render(model);
+      if (this.status() === 'ready') {
+        this.renderer?.render(model);
+        const fitKey = `${stops.map((s) => s.id).join(',')}|${origins.map((o) => o.id).join(',')}`;
+        if (fitKey !== this.lastFitKey) {
+          this.lastFitKey = fitKey;
+          const points = [...stops, ...origins];
+          if (points.length > 0) {
+            this.renderer?.fitBounds?.(points);
+          }
+        }
+      }
     });
     inject(DestroyRef).onDestroy(() => this.teardown());
+  }
+
+  protected closeOriginPopover(): void {
+    this.selectedOriginPopover.set(null);
   }
 
   protected selectProjection(projection: MapProjection): void {
@@ -172,6 +215,10 @@ export class WorldMapComponent {
     this.renderer?.resetView();
   }
 
+  focusOnPoint(point: { readonly lat: number; readonly lon: number }): void {
+    this.renderer?.focusOn(point);
+  }
+
   protected retry(): void {
     if (this.status() === 'error') void this.load();
   }
@@ -186,12 +233,22 @@ export class WorldMapComponent {
       const renderer = this.createRenderer();
       renderer.mount(this.svg().nativeElement, countries, {
         countryClicked: (key) => {
+          this.selectedOriginPopover.set(null);
           const nameEn = names.get(key);
           if (nameEn !== undefined) this.countryClicked.emit({ key, nameEn });
         },
         countryHovered: (hover) => this.hover.set(hover && { ...hover, target: 'country' }),
         stopHovered: (hover) => this.hover.set(hover && { ...hover, target: 'stop' }),
         legHovered: (hover) => this.hover.set(hover && { ...hover, target: 'leg' }),
+        originClicked: (hover) => {
+          const origin = this.origins().find((o) => o.id === hover.key);
+          if (origin) {
+            this.hover.set(null);
+            const width = this.frame().nativeElement.clientWidth || 360;
+            const clampedX = Math.min(Math.max(hover.x, 136), Math.max(136, width - 136));
+            this.selectedOriginPopover.set({ origin, x: clampedX, y: hover.y });
+          }
+        },
         viewportChanged: (viewport) => this.viewport.set(viewport),
       });
       this.renderer = renderer;

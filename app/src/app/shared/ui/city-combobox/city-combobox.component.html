@@ -1,0 +1,155 @@
+<form class="flex gap-2" role="search" (submit)="onSubmit($event)">
+  <label [attr.for]="inputId()" class="sr-only">{{ label() }}</label>
+  <div class="relative min-w-0 flex-1">
+    <input
+      z-input
+      [id]="inputId()"
+      type="text"
+      role="combobox"
+      aria-autocomplete="list"
+      [attr.aria-controls]="inputId() + '-listbox'"
+      [attr.aria-expanded]="showDropdown()"
+      [attr.placeholder]="placeholder()"
+      autocomplete="off"
+      class="w-full pe-8"
+      [attr.maxlength]="maxLength()"
+      [value]="query()"
+      (input)="onInput($any($event.target).value)"
+      (focus)="onFocus()"
+      (keydown.escape)="close()"
+    />
+    @if (query()) {
+      <button
+        type="button"
+        class="text-muted-foreground hover:text-foreground absolute inset-y-0 end-1 my-auto flex size-7 items-center justify-center rounded-md"
+        aria-label="Borrar búsqueda"
+        (click)="clear()"
+      >
+        <ng-icon name="lucideX" class="size-4!" aria-hidden="true" />
+      </button>
+    }
+  </div>
+  <button z-button type="submit" zType="outline" class="min-h-9 shrink-0 md:min-h-8">
+    <ng-icon name="lucideSearch" aria-hidden="true" /> Buscar
+  </button>
+</form>
+
+@let search = searchState();
+@if (showDropdown()) {
+  <div
+    [id]="inputId() + '-listbox'"
+    role="listbox"
+    class="bg-popover text-popover-foreground absolute inset-x-0 top-[calc(100%+6px)] z-50 max-h-[220px] overflow-y-auto rounded-lg border p-1 shadow-xl"
+    [attr.data-testid]="resultsTestId()"
+    aria-live="polite"
+  >
+    @switch (search.status) {
+      @case ('loading') {
+        <p class="text-muted-foreground p-2 text-center text-xs">Buscando «{{ query() }}»…</p>
+      }
+      @case ('error') {
+        <p class="text-destructive p-2 text-center text-xs">
+          No se pudo conectar con el buscador. Prueba con las ciudades sugeridas.
+        </p>
+      }
+      @case ('degraded') {
+        <p class="text-muted-foreground p-2 text-xs" data-testid="geocoder-degraded-notice">
+          Búsqueda mundial no disponible. Mostrando coincidencias de la lista local.
+        </p>
+        @if (search.results.length) {
+          <ul class="flex flex-col">
+            @for (place of search.results; track $index) {
+              <li>
+                <button
+                  type="button"
+                  class="hover:bg-muted focus-visible:ring-ring/50 flex min-h-10 w-full items-center gap-2 rounded-md px-2 text-start text-sm outline-none focus-visible:ring-3 md:min-h-8"
+                  (click)="select(place)"
+                >
+                  <span class="min-w-0 flex-1 truncate">
+                    <span class="font-medium">{{ place.name }}</span>
+                    @if (place.countryNameEs) {
+                      <span class="text-muted-foreground text-xs">
+                        ({{ place.countryNameEs }})</span
+                      >
+                    }
+                    @if (place.badge) {
+                      <span class="text-xs text-sky-600 dark:text-sky-400">
+                        • {{ place.badge }}</span
+                      >
+                    }
+                  </span>
+                  @if (place.actionLabel) {
+                    <span class="text-xs font-medium">{{ place.actionLabel }}</span>
+                  }
+                </button>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="text-muted-foreground px-2 pb-2 text-xs">
+            Sin coincidencias en las ciudades sugeridas.
+          </p>
+        }
+      }
+      @default {
+        @if (search.results.length) {
+          <ul class="flex flex-col">
+            @for (place of search.results; track $index) {
+              <li>
+                <button
+                  type="button"
+                  class="hover:bg-muted focus-visible:ring-ring/50 flex min-h-10 w-full items-center gap-2 rounded-md px-2 text-start text-sm outline-none focus-visible:ring-3 md:min-h-8"
+                  (click)="select(place)"
+                >
+                  <span class="min-w-0 flex-1 truncate">
+                    <span class="font-medium">{{ place.name }}</span>
+                    @if (place.countryNameEs) {
+                      <span class="text-muted-foreground text-xs">
+                        ({{ place.countryNameEs }})</span
+                      >
+                    }
+                    @if (place.badge) {
+                      <span class="text-xs text-sky-600 dark:text-sky-400">
+                        • {{ place.badge }}</span
+                      >
+                    }
+                  </span>
+                  @if (place.actionLabel) {
+                    <span class="text-xs font-medium">{{ place.actionLabel }}</span>
+                  }
+                </button>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="text-muted-foreground p-2 text-center text-xs">
+            @if (search.scope === 'world') {
+              No se encontraron resultados en OpenStreetMap.
+            } @else {
+              Sin coincidencias en la lista local.
+            }
+          </p>
+        }
+      }
+    }
+
+    <div
+      class="text-muted-foreground mt-1 flex flex-wrap items-center justify-between gap-2 border-t px-2 pt-1.5 pb-0.5 text-[11px]"
+    >
+      @if (search.scope === 'world') {
+        <span>
+          Datos de
+          <a
+            href="https://www.openstreetmap.org/copyright"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="underline"
+            >© colaboradores de OpenStreetMap</a
+          >
+        </span>
+      } @else {
+        <span>¿No aparece? Pulsa Buscar para buscar en todo el mundo</span>
+      }
+    </div>
+  </div>
+}

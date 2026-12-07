@@ -5,12 +5,11 @@
 >
   <z-dialog-header>
     <z-dialog-title [zTitle]="heading()" />
-    <z-dialog-description [zDescription]="notice" />
   </z-dialog-header>
 
   <form
     id="member-form"
-    class="grid max-h-[65vh] gap-4 overflow-y-auto px-1 sm:grid-cols-2"
+    class="grid max-h-[68vh] gap-4 overflow-y-auto px-1 sm:grid-cols-2"
     novalidate
     (submit)="submit($event)"
   >
@@ -46,105 +45,203 @@
       </div>
     }
 
-    <fieldset class="grid gap-3 rounded-lg border p-3 sm:col-span-2 sm:grid-cols-2">
-      <legend class="px-1 text-sm font-medium">Recorrido de esta persona</legend>
+    <fieldset class="flex flex-col gap-3 rounded-lg border p-3 sm:col-span-2">
+      <legend class="px-1 text-sm font-medium">Logística del viaje</legend>
       @let itinerary = form().itinerary;
-      <label class="flex flex-col gap-1 text-sm">
-        <span>Vive en</span>
-        <select
-          id="member-lives-in"
-          class="border-input bg-background h-9 rounded-md border px-2"
-          (change)="setLivesIn($any($event.target).value)"
-        >
-          <option value="" [selected]="!form().livesIn">Sin origen</option>
-          <option [value]="destinationValue" [selected]="form().livesIn === destinationValue">
-            {{ destination() ? destination() + ' (destino)' : 'El destino' }}
-          </option>
-          @for (origin of store.origins(); track origin.id) {
-            <option [value]="origin.id" [selected]="form().livesIn === origin.id">
-              {{ origin.name }}
-            </option>
+
+      @if (!customRoute()) {
+        <!-- Vista por defecto (90 % de los casos) -->
+        <div class="grid gap-3 sm:grid-cols-2">
+          <div class="flex flex-col gap-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <label for="member-lives-in-city" class="text-sm font-medium">Vive en</label>
+              @if (destination()) {
+                <button
+                  type="button"
+                  class="text-primary text-xs font-medium hover:underline"
+                  (click)="setLivesInDestination()"
+                >
+                  Vive en {{ destination() }}
+                </button>
+              }
+            </div>
+            <tr-city-combobox
+              inputId="member-lives-in-city"
+              label="Vive en"
+              placeholder="Buscar ciudad donde vive"
+              resultsTestId="member-lives-in-results"
+              [(query)]="livesInQuery"
+              [searchState]="livesInSearch()"
+              (queryTyped)="searchCity('livesIn', $event, 'popular')"
+              (worldSearchRequested)="searchCity('livesIn', $event, 'world')"
+              (placeSelected)="selectLivesInCity($event)"
+              (cleared)="clearCity('livesIn')"
+            />
+          </div>
+
+          @if (needsArrivalTransport() || needsDepartureTransport()) {
+            <label class="flex flex-col gap-1.5 text-sm">
+              <span class="font-medium">Transporte (ida y vuelta)</span>
+              <select
+                id="member-roundtrip-mode"
+                class="border-input bg-background h-9 rounded-md border px-2"
+                (change)="setRoundTripMode($any($event.target).value)"
+              >
+                <option value="" [selected]="!itinerary.arrivalMode">Por defecto (Avión)</option>
+                @for (mode of modes; track mode.value) {
+                  <option [value]="mode.value" [selected]="itinerary.arrivalMode === mode.value">
+                    {{ mode.label }}
+                  </option>
+                }
+              </select>
+            </label>
+          } @else {
+            <p class="text-muted-foreground self-center text-xs">
+              Sale y regresa desde su ciudad · Sin traslados extra
+            </p>
           }
-        </select>
-      </label>
-      <label class="flex flex-col gap-1 text-sm">
-        <span>Regresa a</span>
+        </div>
+
+        <p class="text-muted-foreground bg-muted/50 rounded-md px-2.5 py-1.5 text-xs">
+          {{ autoSummary() }}
+        </p>
+      } @else {
+        <!-- Vista personalizada -->
+        <div class="flex flex-col gap-3">
+          <div class="grid gap-3 rounded-md border p-2.5 sm:grid-cols-2">
+            <p class="text-xs font-semibold sm:col-span-2">Ida</p>
+            <div class="flex flex-col gap-1 text-sm">
+              <label for="member-depart-from" class="text-xs font-medium">Sale desde</label>
+              <tr-city-combobox
+                inputId="member-depart-from"
+                label="Sale desde"
+                [placeholder]="livesInCityName() || 'Donde vive'"
+                resultsTestId="member-depart-results"
+                [(query)]="departFromQuery"
+                [searchState]="departFromSearch()"
+                (queryTyped)="searchCity('departFrom', $event, 'popular')"
+                (worldSearchRequested)="searchCity('departFrom', $event, 'world')"
+                (placeSelected)="selectDepartFromCity($event)"
+                (cleared)="clearCity('departFrom')"
+              />
+            </div>
+
+            <label class="flex flex-col gap-1 text-sm">
+              <span class="text-xs font-medium">Se une en</span>
+              <select
+                id="member-join"
+                class="border-input bg-background h-9 rounded-md border px-2"
+                (change)="setStop('joinStopId', $any($event.target).value)"
+              >
+                <option value="" [selected]="!itinerary.joinStopId">
+                  1.ª parada{{ destination() ? ' (' + destination() + ')' : '' }}
+                </option>
+                @for (stop of store.stops(); track stop.id) {
+                  <option [value]="stop.id" [selected]="itinerary.joinStopId === stop.id">
+                    {{ stop.name }}
+                  </option>
+                }
+              </select>
+            </label>
+
+            @if (needsArrivalTransport()) {
+              <label class="flex flex-col gap-1 text-sm sm:col-span-2">
+                <span class="text-xs font-medium">Llega en</span>
+                <select
+                  id="member-arrival"
+                  class="border-input bg-background h-9 rounded-md border px-2"
+                  (change)="setMode('arrivalMode', $any($event.target).value)"
+                >
+                  <option value="" [selected]="!itinerary.arrivalMode">Como su origen</option>
+                  @for (mode of modes; track mode.value) {
+                    <option [value]="mode.value" [selected]="itinerary.arrivalMode === mode.value">
+                      {{ mode.label }}
+                    </option>
+                  }
+                </select>
+              </label>
+            }
+          </div>
+
+          <div class="grid gap-3 rounded-md border p-2.5 sm:grid-cols-2">
+            <p class="text-xs font-semibold sm:col-span-2">Vuelta</p>
+            <label class="flex flex-col gap-1 text-sm">
+              <span class="text-xs font-medium">Deja la ruta en</span>
+              <select
+                id="member-leave"
+                class="border-input bg-background h-9 rounded-md border px-2"
+                (change)="setStop('leaveStopId', $any($event.target).value)"
+              >
+                <option value="" [selected]="!itinerary.leaveStopId">
+                  Última parada{{ last() ? ' (' + last() + ')' : '' }}
+                </option>
+                @for (stop of store.stops(); track stop.id) {
+                  <option [value]="stop.id" [selected]="itinerary.leaveStopId === stop.id">
+                    {{ stop.name }}
+                  </option>
+                }
+              </select>
+            </label>
+
+            <div class="flex flex-col gap-1 text-sm">
+              <label for="member-return-to" class="text-xs font-medium">Regresa a</label>
+              <tr-city-combobox
+                inputId="member-return-to"
+                label="Regresa a"
+                [placeholder]="livesInCityName() || 'Donde vive'"
+                resultsTestId="member-return-results"
+                [(query)]="returnToQuery"
+                [searchState]="returnToSearch()"
+                (queryTyped)="searchCity('returnTo', $event, 'popular')"
+                (worldSearchRequested)="searchCity('returnTo', $event, 'world')"
+                (placeSelected)="selectReturnToCity($event)"
+                (cleared)="clearCity('returnTo')"
+              />
+            </div>
+
+            @if (needsDepartureTransport()) {
+              <label class="flex flex-col gap-1 text-sm sm:col-span-2">
+                <span class="text-xs font-medium">Regresa en</span>
+                <select
+                  id="member-departure"
+                  class="border-input bg-background h-9 rounded-md border px-2"
+                  (change)="setMode('departureMode', $any($event.target).value)"
+                >
+                  <option value="" [selected]="!itinerary.departureMode">Como su origen</option>
+                  @for (mode of modes; track mode.value) {
+                    <option
+                      [value]="mode.value"
+                      [selected]="itinerary.departureMode === mode.value"
+                    >
+                      {{ mode.label }}
+                    </option>
+                  }
+                </select>
+              </label>
+            }
+          </div>
+
+          @if (!needsArrivalTransport() && !needsDepartureTransport()) {
+            <p class="text-muted-foreground text-xs">
+              Sale y regresa desde su ciudad · Sin traslados extra
+            </p>
+          }
+        </div>
+      }
+
+      <label class="flex cursor-pointer items-center gap-2 text-xs font-medium">
         <input
-          z-input
-          id="member-return-to"
-          type="text"
-          autocomplete="off"
-          placeholder="Su origen"
-          [value]="itinerary.returnTo"
-          (input)="setReturnTo($any($event.target).value)"
+          type="checkbox"
+          role="switch"
+          class="accent-primary size-4"
+          [checked]="customRoute()"
+          (change)="customRoute.set($any($event.target).checked)"
         />
+        Personalizar ida, vuelta o ruta parcial
       </label>
-      <label class="flex flex-col gap-1 text-sm">
-        <span>Se une en</span>
-        <select
-          id="member-join"
-          class="border-input bg-background h-9 rounded-md border px-2"
-          (change)="setStop('joinStopId', $any($event.target).value)"
-        >
-          <option value="" [selected]="!itinerary.joinStopId">
-            Destino{{ destination() ? ' (' + destination() + ')' : '' }}
-          </option>
-          @for (stop of store.stops(); track stop.id) {
-            <option [value]="stop.id" [selected]="itinerary.joinStopId === stop.id">
-              {{ stop.name }}
-            </option>
-          }
-        </select>
-      </label>
-      <label class="flex flex-col gap-1 text-sm">
-        <span>Deja la ruta en</span>
-        <select
-          id="member-leave"
-          class="border-input bg-background h-9 rounded-md border px-2"
-          (change)="setStop('leaveStopId', $any($event.target).value)"
-        >
-          <option value="" [selected]="!itinerary.leaveStopId">
-            Final de la ruta{{ last() ? ' (' + last() + ')' : '' }}
-          </option>
-          @for (stop of store.stops(); track stop.id) {
-            <option [value]="stop.id" [selected]="itinerary.leaveStopId === stop.id">
-              {{ stop.name }}
-            </option>
-          }
-        </select>
-      </label>
-      <label class="flex flex-col gap-1 text-sm">
-        <span>Llega en</span>
-        <select
-          id="member-arrival"
-          class="border-input bg-background h-9 rounded-md border px-2"
-          (change)="setMode('arrivalMode', $any($event.target).value)"
-        >
-          <option value="" [selected]="!itinerary.arrivalMode">Como su origen</option>
-          @for (mode of modes; track mode.value) {
-            <option [value]="mode.value" [selected]="itinerary.arrivalMode === mode.value">
-              {{ mode.label }}
-            </option>
-          }
-        </select>
-      </label>
-      <label class="flex flex-col gap-1 text-sm">
-        <span>Regresa en</span>
-        <select
-          id="member-departure"
-          class="border-input bg-background h-9 rounded-md border px-2"
-          (change)="setMode('departureMode', $any($event.target).value)"
-        >
-          <option value="" [selected]="!itinerary.departureMode">Como su origen</option>
-          @for (mode of modes; track mode.value) {
-            <option [value]="mode.value" [selected]="itinerary.departureMode === mode.value">
-              {{ mode.label }}
-            </option>
-          }
-        </select>
-      </label>
+
       @if (!store.stops().length) {
-        <p class="text-muted-foreground text-xs sm:col-span-2">
+        <p class="text-muted-foreground text-xs">
           Añade paradas en «Mapa y rutas» para elegir dónde se une y deja la ruta.
         </p>
       }
@@ -190,7 +287,7 @@
     }
   </form>
 
-  <z-dialog-footer>
+  <z-dialog-footer class="flex flex-row items-center justify-end gap-2">
     <button z-button zType="outline" type="button" (click)="visible.set(false)">Cancelar</button>
     <button z-button type="submit" form="member-form" [disabled]="busy()">
       Guardar integrante

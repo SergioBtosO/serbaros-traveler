@@ -17,6 +17,9 @@
       data-testid="map-tooltip"
       [style.left.px]="tip.x"
       [style.top.px]="tip.y"
+      [style.transform]="
+        tip.flipBelow ? 'translate(-50%, 14px)' : 'translate(-50%, calc(-100% - 12px))'
+      "
     >
       <div class="flex items-center gap-1.5 text-xs font-semibold">
         <span
@@ -28,6 +31,46 @@
       @if (tip.detail) {
         <div class="text-muted-foreground mt-0.5 text-[11px]">{{ tip.detail }}</div>
       }
+    </div>
+  }
+
+  @if (selectedOriginPopover(); as pop) {
+    <div
+      role="dialog"
+      aria-label="Detalle del origen"
+      data-testid="origin-popover"
+      class="bg-popover text-popover-foreground absolute z-20 rounded-xl border p-3 text-xs shadow-lg max-sm:!inset-x-2 max-sm:!top-auto max-sm:!bottom-3 max-sm:!left-auto max-sm:!transform-none sm:w-64 sm:max-w-[calc(100%-1rem)]"
+      [style.left.px]="pop.x"
+      [style.top.px]="pop.y"
+      [style.transform]="
+        pop.y < 150 ? 'translate(-50%, 14px)' : 'translate(-50%, calc(-100% - 12px))'
+      "
+    >
+      <div class="flex items-start justify-between gap-2">
+        <p class="text-sm font-semibold">{{ pop.origin.label }}</p>
+        <button
+          type="button"
+          class="text-muted-foreground hover:text-foreground -me-1 -mt-1 rounded p-1"
+          aria-label="Cerrar detalle del origen"
+          (click)="closeOriginPopover()"
+        >
+          <ng-icon name="lucideX" class="size-3.5!" aria-hidden="true" />
+        </button>
+      </div>
+      @if (pop.origin.membersSummary) {
+        <p class="text-muted-foreground mt-1">{{ pop.origin.membersSummary }}</p>
+      }
+      @if (pop.origin.connectionSummary) {
+        <p class="mt-1 font-medium">{{ pop.origin.connectionSummary }}</p>
+      }
+      <button
+        type="button"
+        class="text-primary mt-2 inline-flex items-center gap-1 font-semibold hover:underline"
+        data-testid="origin-popover-edit"
+        (click)="editMembersClicked.emit(); closeOriginPopover()"
+      >
+        Editar en Integrantes →
+      </button>
     </div>
   }
 
@@ -77,7 +120,7 @@
   <div
     role="group"
     aria-label="Zoom del mapa"
-    class="bg-background/90 absolute end-2 bottom-2 flex flex-col gap-1 rounded-xl border p-1 shadow-sm backdrop-blur md:end-3 md:bottom-3"
+    class="bg-background/90 absolute end-2 bottom-3 flex flex-col gap-1 rounded-xl border p-1 shadow-sm backdrop-blur md:end-3 md:bottom-4"
   >
     <button
       z-button

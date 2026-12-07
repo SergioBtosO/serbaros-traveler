@@ -37,6 +37,7 @@ export class TripsMetricsSource extends TripMetricsSource {
         endDate: trip.endDate,
         updatedAt: trip.updatedAt,
         countryIds: plan?.countryKeys ?? [],
+        countries: plan?.countries ?? [],
         stops: plan?.stops ?? 0,
         nights: plan?.nights ?? 0,
         distanceKm: plan?.distanceKm ?? 0,

@@ -205,18 +205,20 @@ describe('MembersPage (TV1-029, P11)', () => {
       s.value = value;
       s.dispatchEvent(new Event('change'));
     };
-    expect(document.querySelector('#member-lives-in')?.textContent).toContain('Tokio (destino)');
-    select('#member-lives-in', 'destination');
+    button('Vive en Tokio').click();
+    await settle();
+    const toggle = document.querySelector<HTMLInputElement>('input[role="switch"]')!;
+    toggle.click();
+    await settle();
     select('#member-join', STOPS[1].id);
+    await settle();
     select('#member-arrival', 'train');
     button('Guardar integrante').click();
     await settle();
     const member = (await saved()).members[0];
     expect(member.livesIn).toBe('destination');
     expect(member.itinerary).toMatchObject({ joinStopId: STOPS[1].id, arrivalMode: 'train' });
-    expect(el.querySelector('[data-testid=member-home]')?.textContent).toContain(
-      'Vive en Tokio (destino)',
-    );
+    expect(el.querySelector('[data-testid=member-home]')?.textContent).toContain('Tokio · Local');
   });
 
   it('muestra el recorrido de cada persona y avisa si deja la ruta antes de unirse (RN-18)', async () => {
@@ -226,6 +228,9 @@ describe('MembersPage (TV1-029, P11)', () => {
     expect(route()).toContain('Ruta completa');
 
     byLabel('Editar a Integrante de prueba').click();
+    await settle();
+    const toggle = document.querySelector<HTMLInputElement>('input[role="switch"]')!;
+    toggle.click();
     await settle();
     const select = (id: string, value: string) => {
       const s = document.querySelector<HTMLSelectElement>(id)!;

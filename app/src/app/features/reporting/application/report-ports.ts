@@ -39,6 +39,7 @@ export abstract class ReportFinanceSource {
  */
 export abstract class MapImageRenderer {
   abstract renderPng(map: ReportMap): Promise<Blob | null>;
+  renderSvg?(map: ReportMap): Promise<string | null>;
 }
 
 /**

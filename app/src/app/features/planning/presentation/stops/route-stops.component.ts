@@ -6,48 +6,46 @@ import {
   lucideBike,
   lucideBus,
   lucideCar,
+  lucideChevronDown,
   lucideFootprints,
   lucideHouse,
   lucideLink,
   lucidePlane,
   lucideRepeat,
   lucideScissors,
-  lucideSearch,
   lucideShip,
   lucideTrainFront,
   lucideTrash2,
-  lucideX,
 } from '@ng-icons/lucide';
 import { ZardButtonComponent } from '@/shared/components/button';
-import { ZardInputComponent } from '@/shared/components/input';
+import {
+  CityComboboxComponent,
+  type CitySearchResult,
+  type CitySearchState,
+} from '@/shared/ui/city-combobox/city-combobox.component';
+import { ConfirmDialogComponent } from '@/shared/ui/confirm-dialog.component';
+import { haversineKm } from '@/shared/kernel/domain/geo-point';
+import type { TransportMode } from '@/shared/kernel/domain/transport-mode';
 import type { PlaceCandidate } from '../../application/geocoder';
 import { PLACE_QUERY_MAX } from '../../application/search-places.query';
 import { visitNumber, type Stop } from '../../domain/stop';
-import { haversineKm } from '@/shared/kernel/domain/geo-point';
-import type { TransportMode } from '@/shared/kernel/domain/transport-mode';
 import { timesInRoute } from '../map-stops';
 import { PlannerStore } from '../planner.store';
 import { TRANSPORT_LABELS, TRANSPORT_OPTIONS } from '../transport-modes';
-import { RouteBarComponent } from './route-bar.component';
-import { OriginsCardComponent } from './origins-card.component';
-import { ConfirmDialogComponent } from '@/shared/ui/confirm-dialog.component';
 import { RouteStyleComponent } from './route-style.component';
 
 /**
- * Paradas de la ruta en edición (TV1-027, legacy `#panel-cities`, l. 2636): buscar una ciudad (lista
- * rápida al escribir, el mundo con «Buscar»), añadirla, reordenar, cambiar las noches y quitarla.
- * TV1-028: la barra de rutas y, en cada parada, el transporte del tramo, sus km y cortarlo.
+ * Paradas de la ruta en edición: buscador flotante de ciudades, chips rápidos de otras rutas,
+ * lista de paradas en 2 filas sin truncar y conector de transporte colapsado entre paradas.
  */
 @Component({
   selector: 'tr-route-stops',
   imports: [
+    CityComboboxComponent,
     ConfirmDialogComponent,
-    OriginsCardComponent,
     NgIcon,
-    RouteBarComponent,
     RouteStyleComponent,
     ZardButtonComponent,
-    ZardInputComponent,
   ],
   viewProviders: [
     provideIcons({
@@ -56,17 +54,16 @@ import { RouteStyleComponent } from './route-style.component';
       lucideBike,
       lucideBus,
       lucideCar,
+      lucideChevronDown,
       lucideFootprints,
       lucideHouse,
       lucideLink,
       lucidePlane,
       lucideRepeat,
       lucideScissors,
-      lucideSearch,
       lucideShip,
       lucideTrainFront,
       lucideTrash2,
-      lucideX,
     }),
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -77,12 +74,29 @@ export class RouteStopsComponent {
   protected readonly query = signal('');
   protected readonly queryMax = PLACE_QUERY_MAX;
   protected readonly transports = TRANSPORT_OPTIONS;
-  protected readonly addModes = [
-    { value: 'stop' as const, label: 'Parada' },
-    { value: 'origin' as const, label: 'Origen' },
-  ];
+  protected readonly openLegId = signal<string | null>(null);
   protected readonly convertOpen = signal(false);
   protected readonly toConvert = signal<Stop | null>(null);
+
+  protected readonly comboboxState = computed<CitySearchState>(() => {
+    const search = this.store.search();
+    const stops = this.store.stops();
+    return {
+      scope: search.scope,
+      status: search.status,
+      results: search.results.map((place) => {
+        const times = timesInRoute(stops, place);
+        return {
+          name: place.name,
+          countryNameEs: place.countryNameEs,
+          point: place.point,
+          badge: times > 0 ? `En ruta (${times})` : undefined,
+          actionLabel: times > 0 ? 'Repetir' : '+ Añadir',
+        };
+      }),
+    };
+  });
+
   /** Texto de la confirmación (legacy `convertStopToOrigin`, l. 13667). */
   protected readonly convertText = computed(() => {
     const stop = this.toConvert();
@@ -102,10 +116,19 @@ export class RouteStopsComponent {
     const stop = this.toConvert();
     if (stop) void this.store.convertStop(stop);
   }
+
   private readonly km = new Intl.NumberFormat('es-ES');
 
   protected transportLabel(mode: TransportMode): string {
     return TRANSPORT_LABELS[mode];
+  }
+
+  protected transportIcon(mode: TransportMode): string {
+    return this.transports.find((t) => t.mode === mode)?.icon ?? 'lucideBus';
+  }
+
+  protected toggleLeg(stopId: string): void {
+    this.openLegId.update((current) => (current === stopId ? null : stopId));
   }
 
   /** Km del tramo que llega a la parada `index` (legacy `getEstimatedTransportLegInfoEur`). */
@@ -123,9 +146,8 @@ export class RouteStopsComponent {
     void this.store.searchPlace(value, 'popular');
   }
 
-  protected searchWorld(event?: Event): void {
-    event?.preventDefault();
-    void this.store.searchPlace(this.query(), 'world');
+  protected searchWorld(query: string): void {
+    void this.store.searchPlace(query, 'world');
   }
 
   protected clear(): void {
@@ -133,13 +155,23 @@ export class RouteStopsComponent {
     this.store.clearSearch();
   }
 
-  protected add(candidate: PlaceCandidate): void {
+  protected addFromCombobox(result: CitySearchResult): void {
+    const match = this.store
+      .search()
+      .results.find(
+        (r) =>
+          r.name === result.name &&
+          r.point.lat === result.point.lat &&
+          r.point.lon === result.point.lon,
+      );
+    const candidate: PlaceCandidate = match ?? {
+      name: result.name,
+      countryNameEs: result.countryNameEs,
+      countryNameEn: '',
+      point: result.point,
+    };
     this.query.set('');
     void this.store.addPlace(candidate);
-  }
-
-  protected inRoute(candidate: PlaceCandidate): number {
-    return timesInRoute(this.store.stops(), candidate);
   }
 
   protected visit(index: number): number {

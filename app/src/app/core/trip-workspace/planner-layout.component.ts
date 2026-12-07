@@ -37,7 +37,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 export default class PlannerLayoutComponent {
   protected readonly tabs = [
     { path: 'resumen', label: 'Resumen' },
-    { path: './', label: 'Mapa y rutas' },
+    { path: './', label: 'Rutas' },
     { path: 'integrantes', label: 'Integrantes' },
     { path: 'grupos', label: 'Grupos' },
     { path: 'presupuesto', label: 'Presupuesto' },

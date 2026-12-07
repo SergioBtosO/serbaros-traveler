@@ -35,7 +35,7 @@ test('TV1-029: integrantes del viaje, con campos, estados, baja, reactivación y
   await newTrip(page, 'Integrantes de prueba');
 
   const sections = page.getByRole('navigation', { name: 'Secciones del Planificador' });
-  await expect(sections.getByRole('link', { name: 'Mapa y rutas' })).toHaveAttribute(
+  await expect(sections.getByRole('link', { name: 'Rutas' })).toHaveAttribute(
     'aria-current',
     'page',
   );
@@ -93,8 +93,8 @@ test('TV1-029: integrantes del viaje, con campos, estados, baja, reactivación y
   await confirm.getByRole('button', { name: 'Eliminar integrante' }).click();
   await expect(list).toHaveCount(1);
 
-  // Volver a «Mapa y rutas»: el mapa carga.
-  await sections.getByRole('link', { name: 'Mapa y rutas' }).click();
+  // Volver a «Rutas»: el mapa carga.
+  await sections.getByRole('link', { name: 'Rutas' }).click();
   await expect(page.getByTestId('world-map').locator('[data-country]')).toHaveCount(177);
   expect(errors).toEqual([]);
 });

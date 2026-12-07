@@ -1,12 +1,15 @@
 <div class="flex w-full flex-col gap-6 p-4 md:p-6">
   <tr-load-state [state]="store.state()" (retry)="store.load()">
     @let s = store.summary();
+    @let g = globalCountries();
     <section aria-label="Resumen de tus viajes">
       <dl class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <div class="bg-card rounded-xl border p-4">
-          <dt class="text-muted-foreground text-sm">Países únicos</dt>
-          <dd class="font-display text-2xl font-bold">{{ s.uniqueCountries }}</dd>
-          <dd class="text-muted-foreground text-xs">{{ s.worldPercent }}% del mundo</dd>
+          <dt class="text-muted-foreground text-sm">Países visitados</dt>
+          <dd class="font-display text-2xl font-bold">{{ g.visitedCount }}</dd>
+          <dd class="text-muted-foreground text-xs">
+            {{ g.worldPercent }}% del mundo · {{ g.plannedCount }} por visitar
+          </dd>
         </div>
         <div class="bg-card rounded-xl border p-4">
           <dt class="text-muted-foreground text-sm">Viajes</dt>
@@ -38,6 +41,100 @@
           </dd>
         </div>
       </dl>
+    </section>
+
+    <section
+      aria-labelledby="stats-world-map-title"
+      class="bg-card flex flex-col gap-4 rounded-xl border p-4"
+    >
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 id="stats-world-map-title" class="font-display text-base font-bold">
+            Mapa mundial de países
+          </h2>
+          <p class="text-muted-foreground text-xs">
+            Calculado automáticamente desde tus viajes terminados y planificados.
+          </p>
+        </div>
+        <div role="group" aria-label="Filtrar países" class="flex flex-wrap gap-1.5">
+          <button
+            z-button
+            type="button"
+            zSize="sm"
+            [zType]="filter() === 'all' ? 'secondary' : 'outline'"
+            [attr.aria-pressed]="filter() === 'all'"
+            (click)="filter.set('all')"
+          >
+            Todos ({{ g.totalCount }})
+          </button>
+          <button
+            z-button
+            type="button"
+            zSize="sm"
+            [zType]="filter() === 'visited' ? 'secondary' : 'outline'"
+            [attr.aria-pressed]="filter() === 'visited'"
+            (click)="filter.set('visited')"
+          >
+            Visitados ({{ g.visitedCount }})
+          </button>
+          <button
+            z-button
+            type="button"
+            zSize="sm"
+            [zType]="filter() === 'planned' ? 'secondary' : 'outline'"
+            [attr.aria-pressed]="filter() === 'planned'"
+            (click)="filter.set('planned')"
+          >
+            Por visitar ({{ g.plannedCount }})
+          </button>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-4 text-xs">
+        <span class="inline-flex items-center gap-1.5">
+          <span class="size-2.5 rounded-full bg-emerald-500" aria-hidden="true"></span>
+          Visitados (viajes terminados)
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="size-2.5 rounded-full bg-amber-500" aria-hidden="true"></span>
+          Por visitar (pendiente / planificado)
+        </span>
+      </div>
+
+      @if (mapUrl(); as url) {
+        <div class="overflow-hidden rounded-xl border bg-slate-950">
+          <img
+            [src]="url"
+            alt="Mapa mundial de países visitados y por visitar"
+            class="block h-auto w-full object-contain"
+          />
+        </div>
+      }
+
+      @if (filteredCountries().length) {
+        <ul class="flex flex-wrap gap-2" data-testid="stats-country-list">
+          @for (country of filteredCountries(); track country.key) {
+            <li
+              class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs"
+              [attr.title]="country.tripTitles.join(', ')"
+            >
+              <span
+                class="size-2 shrink-0 rounded-full"
+                [class]="country.status === 'visited' ? 'bg-emerald-500' : 'bg-amber-500'"
+                aria-hidden="true"
+              ></span>
+              <span class="font-medium">{{ country.nameEs }}</span>
+              <span class="text-muted-foreground">
+                · {{ country.status === 'visited' ? 'Visitado' : 'Por visitar' }}
+              </span>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="text-muted-foreground py-4 text-center text-sm">
+          No hay países registrados en esta categoría todavía.
+        </p>
+      }
     </section>
   </tr-load-state>
 </div>

@@ -1,26 +1,54 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideCalendarCheck, lucideCopy, lucidePlus, lucideTrash2 } from '@ng-icons/lucide';
+import {
+  lucideCalendarCheck,
+  lucideCheck,
+  lucideCopy,
+  lucideMoreVertical,
+  lucidePencil,
+  lucidePlus,
+  lucideTrash2,
+  lucideX,
+} from '@ng-icons/lucide';
 import { ZardButtonComponent } from '@/shared/components/button';
+import { ZardDropdownImports } from '@/shared/components/dropdown';
 import { ZardInputComponent } from '@/shared/components/input';
 import { ConfirmDialogComponent } from '@/shared/ui/confirm-dialog.component';
 import { ROUTE_NAME_MAX } from '../../domain/route';
 import { PlannerStore, type RouteCard } from '../planner.store';
 
 /**
- * Rutas alternativas del viaje (TV1-028, P10, legacy `#route-variants-bar`, l. 2642): hasta 3, la
- * que se edita en el Planificador y la que usan Reservas, Agenda y Balance (C2).
+ * Selector compacto de rutas alternativas del viaje (hasta 3), ubicado directamente bajo el mapa.
  */
 @Component({
   selector: 'tr-route-bar',
-  imports: [ConfirmDialogComponent, NgIcon, ZardButtonComponent, ZardInputComponent],
-  viewProviders: [provideIcons({ lucideCalendarCheck, lucideCopy, lucidePlus, lucideTrash2 })],
+  imports: [
+    ConfirmDialogComponent,
+    NgIcon,
+    ZardButtonComponent,
+    ...ZardDropdownImports,
+    ZardInputComponent,
+  ],
+  viewProviders: [
+    provideIcons({
+      lucideCalendarCheck,
+      lucideCheck,
+      lucideCopy,
+      lucideMoreVertical,
+      lucidePencil,
+      lucidePlus,
+      lucideTrash2,
+      lucideX,
+    }),
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './route-bar.component.html',
 })
 export class RouteBarComponent {
   protected readonly store = inject(PlannerStore);
   protected readonly nameMax = ROUTE_NAME_MAX;
+  protected readonly renaming = signal(false);
+  protected readonly renameDraft = signal('');
   protected readonly confirmDelete = signal(false);
   /** D-43: confirmación al cambiar la ruta de agenda cuando ya hay trabajo. */
   protected readonly confirmAgenda = signal(false);
@@ -42,6 +70,29 @@ export class RouteBarComponent {
       ? `${base} Tendrás que volver a aprobarla en Reservas; las reservas y actividades se conservan.`
       : base;
   });
+
+  protected selectRoute(route: RouteCard): void {
+    this.renaming.set(false);
+    void this.store.selectRoute(route.id);
+  }
+
+  protected startRename(): void {
+    const route = this.store.editingRouteCard();
+    if (!route) return;
+    this.renameDraft.set(route.name);
+    this.renaming.set(true);
+  }
+
+  protected cancelRename(): void {
+    this.renaming.set(false);
+  }
+
+  protected commitRename(event?: Event): void {
+    event?.preventDefault();
+    const next = this.renameDraft().trim();
+    this.renaming.set(false);
+    if (next) void this.store.renameRoute(next);
+  }
 
   /** «Usar para la agenda»: si ya hay trabajo, confirma antes (D-43); si no, cambia directamente. */
   protected async useForAgenda(): Promise<void> {
@@ -67,19 +118,10 @@ export class RouteBarComponent {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
     if (!step) return;
     event.preventDefault();
-    const tabs = (event.currentTarget as HTMLElement).parentElement?.querySelectorAll<HTMLElement>(
-      '[role=tab]',
-    );
+    const tabs = (event.currentTarget as HTMLElement)
+      .closest('[role=tablist]')
+      ?.querySelectorAll<HTMLElement>('[role=tab]');
     if (!tabs?.length) return;
     tabs[(index + step + tabs.length) % tabs.length].focus();
-  }
-
-  protected rename(input: HTMLInputElement): void {
-    const route = this.store.editingRouteCard();
-    if (!input.value.trim()) {
-      input.value = route?.name ?? '';
-      return;
-    }
-    void this.store.renameRoute(input.value);
   }
 }

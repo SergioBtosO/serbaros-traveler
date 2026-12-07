@@ -25,6 +25,8 @@ export {
   type ReportPlanCountry,
   type ReportPlanStop,
 } from './application/report-plan.query';
+export { SearchPlacesQuery } from './application/search-places.query';
+export type { GeocoderScope, PlaceCandidate } from './application/geocoder';
 export {
   CopyTripPlan,
   GetAgendaStopsQuery,

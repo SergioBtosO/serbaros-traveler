@@ -1,8 +1,12 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import type { DomainError } from '@/shared/kernel/domain/domain-error';
-import type { MemberId, TripId } from '@/shared/kernel/domain/ids';
+import type { MemberId, OriginId, TripId } from '@/shared/kernel/domain/ids';
+import type { GeoPoint } from '@/shared/kernel/domain/geo-point';
+import { normalizeForComparison } from '@/shared/kernel/domain/text';
 import type { Result } from '@/shared/kernel/domain/result';
+import { TripCitySearch, type CitySearchResponse } from '../../application/city-search';
 import { GetTripQuery } from '../../application/get-trip.query';
+import { AddOrigin } from '../../application/origin.use-cases';
 import { RouteStopsReader, type RouteStopOption } from '../../application/route-stops-reader';
 import {
   AddMember,
@@ -33,6 +37,8 @@ export class MembersStore {
   private readonly removeMember = inject(RemoveMember);
   private readonly configureFields = inject(ConfigureMemberFields);
   private readonly routeStops = inject(RouteStopsReader);
+  private readonly addOrigin = inject(AddOrigin, { optional: true });
+  private readonly citySearch = inject(TripCitySearch, { optional: true });
 
   private tripId: TripId | null = null;
   private queue: Promise<unknown> = Promise.resolve();
@@ -122,6 +128,41 @@ export class MembersStore {
       (tripId) => this.configureFields.execute({ tripId, config }),
       () => 'Datos solicitados guardados',
     );
+  }
+
+  async searchCities(query: string, scope: 'popular' | 'world'): Promise<CitySearchResponse> {
+    if (!this.citySearch || !query.trim()) {
+      return { scope, status: 'idle', results: [] };
+    }
+    return this.citySearch.search(query, scope);
+  }
+
+  /**
+   * Busca un origen existente por nombre normalizado o lo crea con sus coordenadas reales.
+   * Garantiza una única fuente de verdad sin duplicados por escritura.
+   */
+  async ensureOrigin(place: {
+    readonly name: string;
+    readonly countryNameEs: string;
+    readonly point: GeoPoint | null;
+  }): Promise<OriginId | null> {
+    const key = normalizeForComparison(place.name);
+    const existing = this.origins().find((o) => normalizeForComparison(o.name) === key);
+    if (existing) return existing.id;
+    const tripId = this.tripId;
+    if (!tripId || !this.addOrigin) return null;
+    const res = await this.addOrigin.execute({
+      tripId,
+      name: place.name,
+      countryName: place.countryNameEs,
+      point: place.point,
+    });
+    if (!res.ok) {
+      this.error.set(tripErrorMessage(res.error));
+      return null;
+    }
+    this.trip.set(res.value.trip);
+    return res.value.originId;
   }
 
   private setStatus(
