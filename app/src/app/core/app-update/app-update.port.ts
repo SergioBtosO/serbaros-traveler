@@ -7,6 +7,8 @@ import type { Signal } from '@angular/core';
 export abstract class AppUpdatePort {
   abstract readonly updateAvailable: Signal<boolean>;
   abstract readonly unrecoverable: Signal<boolean>;
+  abstract readonly currentHash?: Signal<string | null>;
   abstract activateUpdate(): Promise<boolean>;
   abstract checkForUpdate(): Promise<boolean>;
+  abstract recover?(): Promise<void>;
 }

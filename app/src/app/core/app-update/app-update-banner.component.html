@@ -9,9 +9,10 @@
       zSize="sm"
       type="button"
       class="shrink-0 bg-emerald-400 font-semibold text-slate-950 hover:bg-emerald-300"
-      (click)="reloadOnly()"
+      [disabled]="reloading()"
+      (click)="recoverAndReload()"
     >
-      Recargar
+      {{ reloading() ? 'Recargando…' : 'Recargar' }}
     </button>
   </div>
 } @else if (update?.updateAvailable() && !dismissed()) {

@@ -73,7 +73,7 @@ describe('AppUpdateBannerComponent (D-57)', () => {
     expect(el.querySelector('[role="status"]')).toBeNull();
   });
 
-  it('muestra alerta crítica cuando el estado es unrecoverable', () => {
+  it('muestra alerta crítica cuando el estado es unrecoverable', async () => {
     const { fixture, unrecoverable, reload, el } = setup();
     unrecoverable.set(true);
     fixture.detectChanges();
@@ -81,6 +81,6 @@ describe('AppUpdateBannerComponent (D-57)', () => {
     const alert = el.querySelector('[role="alert"]');
     expect(alert?.textContent).toContain('necesita recargarse');
     el.querySelector('button')?.click();
-    expect(reload).toHaveBeenCalledOnce();
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
   });
 });

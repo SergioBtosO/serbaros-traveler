@@ -2,6 +2,7 @@ import { DOCUMENT } from '@angular/common';
 import { DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SwUpdate } from '@angular/service-worker';
+import type { AppVersionSnapshot } from '@/shared/kernel/application/app-version';
 import { AppUpdatePort } from './app-update.port';
 
 const RELOADED_HASH_KEY = 'tr_sw_reloaded_hash';
@@ -19,10 +20,12 @@ export class SwUpdateAdapter extends AppUpdatePort {
 
   private readonly _updateAvailable = signal(false);
   private readonly _unrecoverable = signal(false);
+  private readonly _currentHash = signal<string | null>(null);
   private latestVersionHash: string | null = null;
 
   override readonly updateAvailable = this._updateAvailable.asReadonly();
   override readonly unrecoverable = this._unrecoverable.asReadonly();
+  override readonly currentHash = this._currentHash.asReadonly();
 
   constructor() {
     super();
@@ -30,6 +33,7 @@ export class SwUpdateAdapter extends AppUpdatePort {
 
     this.swUpdate.versionUpdates.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((event) => {
       if (event.type === 'VERSION_READY') {
+        this._currentHash.set(event.currentVersion.hash);
         const storedHash = this.readReloadedHash();
         if (storedHash && storedHash === event.currentVersion.hash) {
           this.clearReloadedHash();
@@ -73,6 +77,53 @@ export class SwUpdateAdapter extends AppUpdatePort {
     } catch {
       return false;
     }
+  }
+
+  /**
+   * Recuperación ante estado irrecuperable: desregistra los Service Workers y limpia las cachés
+   * `ngsw:*` para que la recarga no vuelva a servir el SW corrupto o desfasado.
+   */
+  override async recover(): Promise<void> {
+    this.clearReloadedHash();
+    try {
+      const win = this.document.defaultView;
+      const sw = win?.navigator?.serviceWorker;
+      if (sw && typeof sw.getRegistrations === 'function') {
+        const regs = await sw.getRegistrations();
+        await Promise.all(regs.map((r) => r.unregister()));
+      }
+      if (win?.caches && typeof win.caches.keys === 'function') {
+        const keys = await win.caches.keys();
+        await Promise.all(
+          keys.filter((k) => k.startsWith('ngsw:')).map((k) => win.caches.delete(k)),
+        );
+      }
+    } catch {
+      // Si la API de caches/SW falla, igualmente continuamos con la recarga.
+    }
+  }
+
+  async readVersion(): Promise<AppVersionSnapshot> {
+    const swEnabled = this.swUpdate.isEnabled;
+    let hash = this._currentHash();
+    let timestamp: number | null = null;
+    try {
+      const res = await fetch('/ngsw.json', { cache: 'no-store' });
+      if (res.ok) {
+        const manifest = (await res.json()) as {
+          timestamp?: number;
+          hashTable?: Record<string, string>;
+        };
+        if (typeof manifest.timestamp === 'number') timestamp = manifest.timestamp;
+        if (!hash && manifest.hashTable) {
+          const indexHash = manifest.hashTable['/index.html'];
+          if (indexHash) hash = indexHash;
+        }
+      }
+    } catch {
+      // Sin red o sin ngsw.json (entorno dev)
+    }
+    return { swEnabled, hash, timestamp };
   }
 
   private waitForControllerChange(): Promise<void> {
