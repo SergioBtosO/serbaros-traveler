@@ -9,7 +9,10 @@ import type { BudgetTier } from '../../domain/plan-settings';
 import type { Stop } from '../../domain/stop';
 import { StaticRateCatalog } from './static-rate-catalog';
 
-const display = (value: Money): string => formatAmount(value).replace(/\u00a0/g, ' ');
+const display = (value: Money): string =>
+  formatAmount(value)
+    .replace(/\u00a0/g, ' ')
+    .replace(/\b(\d)\.(\d{3})(?!\d|\.)/g, '$1$2');
 
 /**
  * TV1-030: el presupuesto estimado cuadra con los casos aprobados de S00 (TV1-004,

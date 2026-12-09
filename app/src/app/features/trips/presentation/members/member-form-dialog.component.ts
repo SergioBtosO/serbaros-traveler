@@ -3,10 +3,20 @@ import {
   Component,
   computed,
   effect,
+  type ElementRef,
   inject,
   model,
   signal,
+  untracked,
+  viewChild,
 } from '@angular/core';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import {
+  lucideAlertCircle,
+  lucideArrowLeft,
+  lucideArrowRight,
+  lucideChevronDown,
+} from '@ng-icons/lucide';
 import { ZardButtonComponent } from '@/shared/components/button';
 import { ZardDialogImports } from '@/shared/components/dialog/dialog.imports';
 import { ZardInputComponent } from '@/shared/components/input';
@@ -16,7 +26,7 @@ import {
   type CitySearchResult,
   type CitySearchState,
 } from '@/shared/ui/city-combobox/city-combobox.component';
-import type { StopId } from '@/shared/kernel/domain/ids';
+import type { OriginId, StopId } from '@/shared/kernel/domain/ids';
 import { normalizeForComparison } from '@/shared/kernel/domain/text';
 import { TRANSPORT_MODES, type TransportMode } from '@/shared/kernel/domain/transport-mode';
 import {
@@ -70,7 +80,16 @@ const emptyData = (): Record<PersonalField, string> =>
  */
 @Component({
   selector: 'tr-member-form-dialog',
-  imports: [...ZardDialogImports, ZardButtonComponent, ZardInputComponent, CityComboboxComponent],
+  imports: [
+    ...ZardDialogImports,
+    ZardButtonComponent,
+    ZardInputComponent,
+    CityComboboxComponent,
+    NgIcon,
+  ],
+  viewProviders: [
+    provideIcons({ lucideAlertCircle, lucideArrowLeft, lucideArrowRight, lucideChevronDown }),
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './member-form-dialog.component.html',
 })
@@ -93,6 +112,9 @@ export class MemberFormDialogComponent {
   protected readonly modes = TRANSPORT_MODES.map((value) => ({ value, label: MODE_LABELS[value] }));
   protected readonly destination = computed(() => this.store.stops()[0]?.name ?? '');
   protected readonly last = computed(() => this.store.stops().at(-1)?.name ?? '');
+  protected readonly originPills = computed(() =>
+    this.form().livesIn ? [] : this.store.suggestedOrigins(),
+  );
 
   protected readonly form = signal<MemberFormValue>({
     name: '',
@@ -103,8 +125,20 @@ export class MemberFormDialogComponent {
     itinerary: EMPTY_ITINERARY,
   });
   protected readonly customRoute = signal(false);
+  protected readonly mobileStep = signal<1 | 2>(1);
+  protected readonly touched = signal<ReadonlySet<string>>(new Set());
   protected readonly error = signal<string | null>(null);
   protected readonly busy = signal(false);
+  private readonly nameInput = viewChild<ElementRef<HTMLInputElement>>('nameInput');
+
+  protected readonly requiredFields = computed(() => this.fields.filter((f) => this.required(f)));
+  protected readonly optionalFields = computed(() => this.fields.filter((f) => !this.required(f)));
+  protected readonly filledOptionalCount = computed(
+    () => this.optionalFields().filter((f) => Boolean(this.form().personalData[f]?.trim())).length,
+  );
+  protected readonly hasInitialLogistics = computed(() =>
+    Boolean(this.member()?.livesIn || this.customRoute()),
+  );
   protected readonly heading = computed(() =>
     this.member() ? `Editar a ${this.member()!.name}` : 'Añadir integrante',
   );
@@ -181,6 +215,8 @@ export class MemberFormDialogComponent {
       if (!this.visible()) return;
       const member = this.member();
       this.error.set(null);
+      this.mobileStep.set(1);
+      this.touched.set(new Set());
       const itinerary = member?.itinerary ?? EMPTY_ITINERARY;
       const livesIn = member?.livesIn ?? null;
       const hasCustom = Boolean(
@@ -213,7 +249,72 @@ export class MemberFormDialogComponent {
       this.livesInSearch.set(IDLE_CITY_SEARCH);
       this.departFromSearch.set(IDLE_CITY_SEARCH);
       this.returnToSearch.set(IDLE_CITY_SEARCH);
+      untracked(() => this.clearUnneededModes());
+      if (!member) {
+        setTimeout(() => this.nameInput()?.nativeElement?.focus());
+      }
     });
+  }
+
+  protected touch(key: string): void {
+    this.touched.update((set) => {
+      if (set.has(key)) return set;
+      const next = new Set(set);
+      next.add(key);
+      return next;
+    });
+  }
+
+  protected fieldError(key: 'name' | PersonalField): string | null {
+    if (!this.touched().has(key)) return null;
+    if (key === 'name') {
+      return this.form().name.trim() ? null : 'Escribe el nombre del integrante.';
+    }
+    if (this.required(key) && !this.form().personalData[key]?.trim()) {
+      return `${this.labels[key]} es obligatorio.`;
+    }
+    return null;
+  }
+
+  protected fieldBorderClass(key: 'name' | PersonalField): string {
+    if (this.fieldError(key)) {
+      return 'border-red-400/75 focus-visible:border-red-400 focus-visible:ring-red-400/25';
+    }
+    const filled =
+      key === 'name'
+        ? Boolean(this.form().name.trim())
+        : Boolean(this.form().personalData[key]?.trim());
+    if (filled) {
+      return 'border-[#2DD4BF]/55 focus-visible:border-[#2DD4BF] focus-visible:ring-[#2DD4BF]/25';
+    }
+    return 'border-border';
+  }
+
+  protected nextStep(): void {
+    this.touch('name');
+    for (const field of this.requiredFields()) {
+      this.touch(field);
+    }
+    if (this.fieldError('name')) {
+      setTimeout(() => this.nameInput()?.nativeElement?.focus());
+      return;
+    }
+    for (const field of this.requiredFields()) {
+      if (this.fieldError(field)) return;
+    }
+    this.mobileStep.set(2);
+  }
+
+  protected prevStep(): void {
+    this.mobileStep.set(1);
+    setTimeout(() => this.nameInput()?.nativeElement?.focus());
+  }
+
+  protected onFormKeydown(event: KeyboardEvent): void {
+    if ((event.metaKey || event.ctrlKey) && event.key === 'Enter' && !event.isComposing) {
+      event.preventDefault();
+      void this.submit(event);
+    }
   }
 
   protected required(field: PersonalField): boolean {
@@ -235,6 +336,14 @@ export class MemberFormDialogComponent {
     this.patch({ livesIn: LIVES_AT_DESTINATION });
     this.livesInQuery.set(this.destination() || 'El destino');
     this.livesInSearch.set(IDLE_CITY_SEARCH);
+    this.clearUnneededModes();
+  }
+
+  protected selectSuggestedOrigin(id: OriginId | typeof LIVES_AT_DESTINATION, label: string): void {
+    this.patch({ livesIn: id });
+    this.livesInQuery.set(label);
+    this.livesInSearch.set(IDLE_CITY_SEARCH);
+    this.clearUnneededModes();
   }
 
   protected async searchCity(
@@ -275,6 +384,7 @@ export class MemberFormDialogComponent {
       normalizeForComparison(result.name) === normalizeForComparison(this.destination())
     ) {
       this.patch({ livesIn: LIVES_AT_DESTINATION });
+      this.clearUnneededModes();
       return;
     }
     const originId = await this.store.ensureOrigin({
@@ -282,7 +392,10 @@ export class MemberFormDialogComponent {
       countryNameEs: result.countryNameEs,
       point: result.point,
     });
-    if (originId) this.patch({ livesIn: originId });
+    if (originId) {
+      this.patch({ livesIn: originId });
+      this.clearUnneededModes();
+    }
   }
 
   protected async selectDepartFromCity(result: CitySearchResult): Promise<void> {
@@ -330,6 +443,7 @@ export class MemberFormDialogComponent {
       ...form,
       itinerary: { ...form.itinerary, [key]: (value || null) as StopId | null },
     }));
+    this.clearUnneededModes();
   }
 
   protected setMode(key: 'arrivalMode' | 'departureMode', value: string): void {
@@ -343,10 +457,35 @@ export class MemberFormDialogComponent {
     this.form.update((form) => ({ ...form, itinerary: { ...form.itinerary, returnTo: value } }));
   }
 
+  private clearUnneededModes(): void {
+    const needArrival = this.needsArrivalTransport();
+    const needDeparture = this.needsDepartureTransport();
+    if (needArrival && needDeparture) return;
+    this.form.update((form) => {
+      const nextArrival = needArrival ? form.itinerary.arrivalMode : null;
+      const nextDeparture = needDeparture ? form.itinerary.departureMode : null;
+      if (
+        nextArrival === form.itinerary.arrivalMode &&
+        nextDeparture === form.itinerary.departureMode
+      ) {
+        return form;
+      }
+      return {
+        ...form,
+        itinerary: {
+          ...form.itinerary,
+          arrivalMode: nextArrival,
+          departureMode: nextDeparture,
+        },
+      };
+    });
+  }
+
   protected async submit(event: Event): Promise<void> {
     event.preventDefault();
     if (this.busy()) return;
     this.busy.set(true);
+    this.clearUnneededModes();
     const form = this.form();
     const member = this.member();
     const error = await this.store.save(member?.id ?? null, {

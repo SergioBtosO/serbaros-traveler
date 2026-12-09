@@ -4,6 +4,7 @@ import { ActivatedRoute } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideClipboardCheck, lucidePlus, lucideRefreshCw } from '@ng-icons/lucide';
 import { map } from 'rxjs';
+import { ContextualActionService } from '@/shared/ui/contextual-action.service';
 import { ZardButtonComponent } from '@/shared/components/button';
 import type { TripId } from '@/shared/kernel/domain/ids';
 import { ConfirmDialogComponent } from '@/shared/ui/confirm-dialog.component';
@@ -58,6 +59,7 @@ export class BookingsPage {
   protected readonly deleteOpen = signal(false);
 
   private readonly route = inject(ActivatedRoute);
+  protected readonly contextualAction = inject(ContextualActionService);
   /** `:tripId` de la ruta o de sus antecesoras (`viajes/:tripId/reservas`). */
   protected readonly tripId = toSignal(
     this.route.paramMap.pipe(
@@ -74,6 +76,24 @@ export class BookingsPage {
     effect(() => {
       const id = this.tripId();
       if (id) void this.store.open(id as TripId);
+    });
+    effect((onCleanup) => {
+      if (this.store.state() !== 'ready' || !this.store.approved()) return;
+      const tab = this.tab();
+      const labels: Record<Tab, string> = {
+        overview: 'Reserva',
+        lodging: 'Alojamiento',
+        transport: 'Transporte',
+        activities: 'Actividad',
+        itinerary: 'Reserva',
+      };
+      const cleanup = this.contextualAction.register({
+        scope: 'bookings',
+        label: labels[tab],
+        disabled: false,
+        action: () => this.add(),
+      });
+      onCleanup(cleanup);
     });
   }
 

@@ -162,7 +162,12 @@ export class PlannerStore {
     const stops = toMapStops(this.stops());
     const snapshot = this.origins();
     if (!snapshot) return stops;
-    const origins = snapshot.origins;
+    const activeOriginIds = new Set(
+      snapshot.members
+        .map((m) => m.livesIn)
+        .filter((id): id is OriginId => id !== null && id !== 'destination'),
+    );
+    const origins = snapshot.origins.filter((o) => activeOriginIds.has(o.id));
     const hasDestinationResidents = snapshot.members.some((m) => m.livesIn === 'destination');
     const firstStop = this.stops()[0];
     return stops.map((stop) => {
@@ -198,20 +203,24 @@ export class PlannerStore {
     return snapshot.origins.flatMap((origin) => {
       if (!origin.point) return [];
       const residents = snapshot.members.filter((m) => m.livesIn === origin.id);
+      if (residents.length === 0) return [];
       const joinTarget =
         stops.find((s) => s.id === origin.preferences.joinStopId) ?? stops[0] ?? null;
       const leaveTarget =
         stops.find((s) => s.id === origin.preferences.leaveStopId) ?? stops.at(-1) ?? null;
 
+      const isRouteStart =
+        stops[0] !== undefined &&
+        joinTarget?.id === stops[0].id &&
+        normalizeForComparison(origin.name) === normalizeForComparison(stops[0].place.name);
       const mode =
         residents.find((m) => m.arrivalMode)?.arrivalMode ??
         origin.preferences.arrivalMode ??
         'plane';
-      const modeText = `${TRANSPORT_EMOJI[mode]} ${TRANSPORT_LABELS[mode]}`;
-      const names = residents.map((m) => m.name).join(', ');
-      const membersSummary = residents.length
-        ? `${names} · ${modeText}`
-        : `Sin integrantes asignados · ${modeText}`;
+      const modeText = isRouteStart
+        ? 'Local'
+        : `${TRANSPORT_EMOJI[mode]} ${TRANSPORT_LABELS[mode]}`;
+      const membersSummary = `${residents.map((m) => m.name).join(', ')} · ${modeText}`;
 
       const joinName = joinTarget?.place.name;
       const leaveName = leaveTarget?.place.name;
@@ -324,7 +333,19 @@ export class PlannerStore {
   /** Rutas del plan (RN-22). Sin plan todavía, el viaje tiene «Ruta 1» vacía, que se crea al editar. */
   readonly routes = computed<readonly RouteCard[]>(() => {
     const plan = this.plan();
-    if (!plan) return [];
+    if (!plan) {
+      return [
+        {
+          id: 'default-route-1' as RouteId,
+          name: 'Ruta 1',
+          stops: 0,
+          nights: 0,
+          km: 0,
+          editing: true,
+          agenda: true,
+        },
+      ];
+    }
     return plan.routes.map((route: Route) => ({
       id: route.id,
       name: route.name,
@@ -486,18 +507,29 @@ export class PlannerStore {
   }
 
   /** «Limpiar todo el mapa» (M01): países y paradas de la ruta en edición. La confirma la pantalla. */
-  clearMap(): Promise<void> {
-    return this.run(
+  async clearMap(): Promise<void> {
+    const plan = this.plan();
+    const firstAgendaStop = this.agendaStops()[0];
+    const clearingAgenda = plan ? plan.editingRouteId === plan.agendaRouteId : true;
+    await this.run(
       (tripId) => this.clearMapCommand.execute({ tripId }),
       () => 'Mapa y paradas de la ruta en edición restablecidos',
     );
+    if (clearingAgenda && firstAgendaStop && this.tripId && !this.error()) {
+      await this.preserveDestinationAsOrigin(this.tripId, firstAgendaStop.place);
+    }
   }
 
-  removeStop(stop: Stop): Promise<void> {
-    return this.run(
+  async removeStop(stop: Stop): Promise<void> {
+    const firstAgendaStop = this.agendaStops()[0];
+    const isRemovingDestination = firstAgendaStop?.id === stop.id;
+    await this.run(
       (tripId) => this.removeRouteStop.execute({ tripId, stopId: stop.id }),
       () => `${stop.place.name} eliminada`,
     );
+    if (isRemovingDestination && this.tripId && !this.error()) {
+      await this.preserveDestinationAsOrigin(this.tripId, stop.place);
+    }
   }
 
   /** Sube (−1) o baja (+1) una parada (legacy `moveCityOrder`). */
@@ -605,6 +637,44 @@ export class PlannerStore {
   }
 
   /** Como `run`, para los cambios de orígenes: aplica los orígenes nuevos o devuelve el error. */
+  /**
+   * Si había integrantes viviendo en el destino y se elimina esa 1.ª parada, conserva la ciudad como
+   * origen real para que ninguno quede sin origen.
+   */
+  private async preserveDestinationAsOrigin(tripId: TripId, place: Place): Promise<void> {
+    const snapshot = this.origins();
+    if (!snapshot) return;
+    const destResidents = snapshot.members.filter((m) => m.livesIn === 'destination');
+    if (destResidents.length === 0) return;
+
+    const key = normalizeForComparison(place.name);
+    let target = snapshot.origins.find((o) => normalizeForComparison(o.name) === key) ?? null;
+    if (!target) {
+      const added = await this.tripOrigins.add(tripId, {
+        name: place.name,
+        countryName: place.countryNameEs,
+        point: place.point,
+      });
+      if (!added.ok) return;
+      target =
+        added.value.origins.find((o) => normalizeForComparison(o.name) === key) ??
+        added.value.origins.at(-1) ??
+        null;
+      if (!target) return;
+    }
+
+    const existingResidentIds = snapshot.members
+      .filter((m) => m.livesIn === target.id)
+      .map((m) => m.id);
+    const mergedIds = Array.from(
+      new Set([...existingResidentIds, ...destResidents.map((m) => m.id)]),
+    );
+    const updated = await this.tripOrigins.update(tripId, target.id, null, mergedIds);
+    if (updated.ok && this.tripId === tripId) {
+      this.origins.set(updated.value);
+    }
+  }
+
   private runOrigins(
     command: (tripId: TripId) => Promise<Result<TripOriginsSnapshot, DomainError>>,
     announce: () => string,

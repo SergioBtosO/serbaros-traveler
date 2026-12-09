@@ -112,7 +112,7 @@ describe('SummaryPage (P08)', () => {
     expect(rows[2]!.querySelector('a')?.getAttribute('href')).toContain('integrantes');
     expect(text('summary-definition')).toContain('09/12/2026 – 16/12/2026');
     expect(text('summary-definition')).toContain('2–8 pers.');
-    expect(text('summary-definition')).toContain('3000,00 € / grupo');
+    expect(text('summary-definition')).toContain('3.000,00 € / grupo');
   });
 
   it('bitácora (RN-10): de lo más reciente a lo más antiguo, con su categoría, y «Borrar historial» confirma (D-21)', async () => {

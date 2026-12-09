@@ -1,4 +1,4 @@
-<div class="flex w-full min-w-0 flex-col gap-4 p-4 md:p-6">
+<div class="flex w-full min-w-0 flex-col gap-4 p-4 tabular-nums md:p-6">
   <section aria-labelledby="balance-title" class="flex flex-col gap-3">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div>
@@ -27,6 +27,7 @@
             z-button
             type="button"
             zSize="sm"
+            class="hidden lg:inline-flex"
             data-testid="balance-register-payment-btn"
             [zDisabled]="!bal.canRegisterPayment"
             (click)="openPayment()"

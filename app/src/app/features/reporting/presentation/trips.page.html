@@ -1,4 +1,6 @@
-<div class="flex w-full flex-col gap-4 p-4 md:p-6">
+<div
+  class="flex w-full flex-col gap-6 bg-[radial-gradient(ellipse_at_25%_-5%,rgba(45,212,191,0.11),transparent_52%)] p-4 md:gap-[30px] md:p-6"
+>
   @if (welcomeNotice() && store.travelerName(); as name) {
     <p
       role="status"
@@ -21,45 +23,116 @@
     aria-labelledby="trips-welcome"
   >
     <div>
-      <h2 id="trips-welcome" class="font-display text-2xl font-bold">
+      <h2
+        id="trips-welcome"
+        class="font-display text-[28px] leading-tight font-extrabold tracking-[-0.03em]"
+      >
         Hola, {{ store.travelerName() ?? 'Viajero' }}
       </h2>
       <p class="text-muted-foreground text-sm">
-        <span class="text-foreground font-semibold"
+        <span class="text-foreground font-semibold tabular-nums"
           >{{ count() }} {{ count() === 1 ? 'viaje' : 'viajes' }}</span
         >
-        · Selecciona un viaje o crea uno nuevo para abrir el Planificador (Mapa, Definición, Rutas,
-        Integrantes y Presupuesto).
+        @if (nextTripSummary(); as summary) {
+          <span> · {{ summary }}</span>
+        }
       </p>
     </div>
-    <a z-button [routerLink]="newTrip" class="self-start lg:hidden">Nuevo viaje</a>
   </section>
 
-  <p
-    aria-live="polite"
-    data-testid="trips-notice"
-    class="text-sm"
-    [class.text-destructive]="store.notice()?.error"
-  >
-    {{ store.notice()?.text }}
-  </p>
+  @if (store.notice(); as notice) {
+    <p
+      role="status"
+      aria-live="polite"
+      data-testid="trips-notice"
+      class="bg-card fixed inset-x-3 bottom-[calc(80px+env(safe-area-inset-bottom))] z-40 mx-auto max-w-md rounded-xl border px-4 py-2.5 text-sm shadow-xl lg:inset-x-auto lg:end-6 lg:bottom-6"
+      [class.border-destructive/40]="notice.error"
+      [class.text-destructive]="notice.error"
+    >
+      {{ notice.text }}
+    </p>
+  } @else {
+    <p aria-live="polite" data-testid="trips-notice" class="sr-only"></p>
+  }
 
   <tr-load-state [state]="store.state()" (retry)="store.load()">
     @if (count() > 0) {
-      <div class="flex flex-col gap-1">
-        <label for="dash-trips-search" class="sr-only">Buscar viajes</label>
-        <input
-          z-input
-          id="dash-trips-search"
-          type="search"
-          placeholder="Buscar viajes"
-          [value]="query()"
-          (input)="query.set($any($event.target).value)"
-        />
+      <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3.5">
+        <div class="relative min-w-0 flex-1 sm:max-w-[420px]">
+          <label for="dash-trips-search" class="sr-only">Buscar viajes</label>
+          <ng-icon
+            name="lucideSearch"
+            class="pointer-events-none absolute inset-y-0 start-3.5 z-10 my-auto size-4! text-slate-500 dark:text-[#93a4a1]"
+            aria-hidden="true"
+          />
+          <input
+            z-input
+            id="dash-trips-search"
+            type="text"
+            placeholder="Buscar viajes"
+            data-testid="trips-search-pill"
+            class="h-10 w-full rounded-full border-slate-900/10 bg-white/85 ps-10 pe-9 backdrop-blur-md dark:border-white/[0.12] dark:bg-[#141d1b]/80"
+            [value]="query()"
+            (input)="query.set($any($event.target).value)"
+          />
+          @if (query()) {
+            <button
+              type="button"
+              class="text-muted-foreground hover:text-foreground absolute inset-y-0 end-2 my-auto flex size-7 items-center justify-center rounded-full"
+              aria-label="Limpiar búsqueda"
+              (click)="query.set('')"
+            >
+              <ng-icon name="lucideX" class="size-4!" aria-hidden="true" />
+            </button>
+          }
+        </div>
+
+        <div
+          role="group"
+          aria-label="Filtrar viajes"
+          class="no-scrollbar flex items-center gap-1.5 overflow-x-auto tabular-nums"
+          data-testid="trips-filter-chips"
+        >
+          <button
+            z-button
+            type="button"
+            zSize="sm"
+            [zType]="filter() === 'all' ? 'default' : 'outline'"
+            class="shrink-0 rounded-full"
+            [attr.aria-pressed]="filter() === 'all'"
+            (click)="filter.set('all')"
+          >
+            Todos ({{ filterCounts().all }})
+          </button>
+          <button
+            z-button
+            type="button"
+            zSize="sm"
+            [zType]="filter() === 'upcoming' ? 'default' : 'outline'"
+            class="shrink-0 rounded-full"
+            [attr.aria-pressed]="filter() === 'upcoming'"
+            (click)="filter.set('upcoming')"
+          >
+            Próximos ({{ filterCounts().upcoming }})
+          </button>
+          <button
+            z-button
+            type="button"
+            zSize="sm"
+            [zType]="filter() === 'draft' ? 'default' : 'outline'"
+            class="shrink-0 rounded-full"
+            [attr.aria-pressed]="filter() === 'draft'"
+            (click)="filter.set('draft')"
+          >
+            Sin fechas ({{ filterCounts().draft }})
+          </button>
+        </div>
       </div>
     }
     @if (filtered().length) {
-      <ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <ul
+        class="mt-6 grid grid-cols-1 gap-[22px] md:mt-[30px] md:grid-cols-2 lg:grid-cols-[repeat(auto-fill,minmax(390px,1fr))] lg:gap-[26px]"
+      >
         @for (trip of filtered(); track trip.id) {
           <li>
             <tr-trip-card
@@ -70,9 +143,22 @@
           </li>
         }
       </ul>
+    } @else if (count() > 0) {
+      <z-card
+        class="mt-6 flex flex-col items-center gap-3 rounded-3xl p-8 text-center md:mt-[30px]"
+        data-testid="trips-filtered-empty"
+      >
+        <p class="text-sm font-semibold">No hay viajes que coincidan con los filtros actuales.</p>
+        <p class="text-muted-foreground text-xs">
+          Prueba con otro término o restablece el filtro para ver todos tus viajes.
+        </p>
+        <button z-button type="button" zType="outline" zSize="sm" (click)="clearFilters()">
+          Limpiar filtros
+        </button>
+      </z-card>
     } @else {
       <z-empty
-        [zTitle]="count() > 0 ? 'Sin coincidencias' : 'Empieza tu primer viaje'"
+        zTitle="Empieza tu primer viaje"
         zDescription="Define título, fechas, integrantes y presupuesto estimado para abrir el Planificador."
       />
       <div class="flex justify-center">

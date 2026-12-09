@@ -148,3 +148,42 @@
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+@media (prefers-reduced-transparency: reduce) {
+  [data-testid='floating-pill-dock'],
+  [data-testid='global-floating-pill-dock'],
+  [data-testid='global-header'],
+  [data-testid='compact-trip-header'],
+  [data-testid='planner-subnav'],
+  [data-testid='agenda-subnav'],
+  [data-testid='trips-search-pill'],
+  [data-testid='app-update-toast'],
+  [data-testid='cover-glass-pill'],
+  [role='dialog'],
+  [data-slot='popover-content'] {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background-color: #ffffff !important;
+    border-color: var(--border) !important;
+  }
+
+  :root[data-theme='obsidian'] [data-testid='floating-pill-dock'],
+  :root[data-theme='obsidian'] [data-testid='global-floating-pill-dock'],
+  :root[data-theme='obsidian'] [data-testid='global-header'],
+  :root[data-theme='obsidian'] [data-testid='compact-trip-header'],
+  :root[data-theme='obsidian'] [data-testid='planner-subnav'],
+  :root[data-theme='obsidian'] [data-testid='agenda-subnav'],
+  :root[data-theme='obsidian'] [data-testid='trips-search-pill'],
+  :root[data-theme='obsidian'] [data-testid='cover-glass-pill'],
+  :root.dark [data-testid='floating-pill-dock'],
+  :root.dark [data-testid='global-floating-pill-dock'],
+  :root.dark [data-testid='global-header'],
+  :root.dark [data-testid='compact-trip-header'],
+  :root.dark [data-testid='planner-subnav'],
+  :root.dark [data-testid='agenda-subnav'],
+  :root.dark [data-testid='trips-search-pill'],
+  :root.dark [data-testid='cover-glass-pill'] {
+    background-color: #141c1a !important;
+    border-color: rgba(255, 255, 255, 0.24) !important;
+  }
+}

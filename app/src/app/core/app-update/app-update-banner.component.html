@@ -1,7 +1,8 @@
 @if (update?.unrecoverable()) {
   <div
     role="alert"
-    class="fixed inset-x-3 bottom-20 z-50 mx-auto flex max-w-md items-center gap-3 rounded-xl border border-teal-700/70 bg-teal-950 px-4 py-3 text-sm text-teal-50 shadow-xl lg:inset-x-auto lg:end-6 lg:bottom-6 lg:w-full"
+    data-testid="app-update-toast"
+    class="fixed inset-x-3 bottom-[calc(80px+env(safe-area-inset-bottom))] z-50 mx-auto flex max-w-md items-center gap-3 rounded-xl border border-teal-700/70 bg-teal-950 px-4 py-3 text-sm text-teal-50 shadow-xl lg:inset-x-auto lg:end-6 lg:bottom-6 lg:w-full"
   >
     <p class="flex-1 text-xs leading-snug sm:text-sm">La app se actualizó y necesita recargarse.</p>
     <button
@@ -19,7 +20,8 @@
   <div
     role="status"
     aria-live="polite"
-    class="fixed inset-x-3 bottom-20 z-50 mx-auto flex max-w-md items-center gap-3 rounded-xl border border-teal-700/70 bg-teal-950 px-4 py-3 text-sm text-teal-50 shadow-xl lg:inset-x-auto lg:end-6 lg:bottom-6 lg:w-full"
+    data-testid="app-update-toast"
+    class="fixed inset-x-3 bottom-[calc(80px+env(safe-area-inset-bottom))] z-50 mx-auto flex max-w-md items-center gap-3 rounded-xl border border-teal-700/70 bg-teal-950 px-4 py-3 text-sm text-teal-50 shadow-xl lg:inset-x-auto lg:end-6 lg:bottom-6 lg:w-full"
   >
     <p class="flex-1 text-xs leading-snug sm:text-sm">Hay una versión nueva disponible.</p>
     <button

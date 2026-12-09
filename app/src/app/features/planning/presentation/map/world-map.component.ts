@@ -109,6 +109,7 @@ export class WorldMapComponent {
   protected readonly projection = signal<MapProjection>('naturalEarth');
   protected readonly status = signal<MapStatus>('loading');
   protected readonly viewport = signal<MapViewport>(INITIAL_VIEWPORT);
+  protected readonly showOriginMarkers = signal(true);
   protected readonly canZoomIn = computed(
     () => this.status() === 'ready' && this.viewport().zoom < MAP_ZOOM_MAX - ZOOM_EPSILON,
   );
@@ -170,7 +171,7 @@ export class WorldMapComponent {
   constructor() {
     afterNextRender(() => void this.load());
     effect(() => {
-      const origins = this.origins();
+      const origins = this.showOriginMarkers() ? this.origins() : [];
       const stops = this.stops();
       const model = {
         projection: this.projection(),
@@ -193,6 +194,12 @@ export class WorldMapComponent {
       }
     });
     inject(DestroyRef).onDestroy(() => this.teardown());
+  }
+
+  protected toggleOriginMarkers(): void {
+    const next = !this.showOriginMarkers();
+    this.showOriginMarkers.set(next);
+    if (!next) this.closeOriginPopover();
   }
 
   protected closeOriginPopover(): void {

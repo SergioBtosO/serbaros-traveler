@@ -3,6 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucidePencil, lucidePlus, lucideTrash2 } from '@ng-icons/lucide';
+import { ContextualActionService } from '@/shared/ui/contextual-action.service';
 import { ZardButtonComponent } from '@/shared/components/button';
 import type { MemberId, TripId } from '@/shared/kernel/domain/ids';
 import { ConfirmDialogComponent } from '@/shared/ui/confirm-dialog.component';
@@ -37,11 +38,21 @@ export class GroupsPage {
   protected readonly toRemove = signal<Group | null>(null);
 
   private readonly tripId = toSignal(tripIdFrom(inject(ActivatedRoute)), { initialValue: null });
+  private readonly contextualAction = inject(ContextualActionService);
 
   constructor() {
     effect(() => {
       const id = this.tripId();
       if (id) void this.store.open(id as TripId);
+    });
+    effect((onCleanup) => {
+      const cleanup = this.contextualAction.register({
+        scope: 'planner-groups',
+        label: 'Grupo',
+        disabled: false,
+        action: () => this.add(),
+      });
+      onCleanup(cleanup);
     });
   }
 
@@ -57,7 +68,7 @@ export class GroupsPage {
     if (group.kind === 'destination')
       return 'Viven en el punto de encuentro: no necesitan viaje de llegada.';
     if (group.kind === 'unassigned')
-      return 'Asígnales dónde viven desde un origen en «Mapa y rutas» o desde su ficha.';
+      return 'Asígnales dónde viven desde un origen en «Rutas» o desde su ficha.';
     if (!stops.length) return '';
     const probe = { livesIn: group.originId, itinerary: EMPTY_ITINERARY };
     const span = travelerSpan(probe, this.store.origins(), stops);

@@ -19,6 +19,7 @@ import {
   lucideArrowLeft,
   lucideCalendarDays,
   lucideMap,
+  lucidePlus,
   lucideScale,
   lucideTicket,
 } from '@ng-icons/lucide';
@@ -26,6 +27,8 @@ import { TripExportMenuComponent } from '@/features/reporting/ui';
 import { GetTripCoverQuery, GetTripQuery } from '@/features/trips/public-api';
 import { BlobImageComponent } from '@/shared/ui/lightbox/blob-image.component';
 import type { TripId } from '@/shared/kernel/domain/ids';
+import { ContextualActionService } from '@/shared/ui/contextual-action.service';
+import { ConnectivityService } from '../shell/connectivity.service';
 import { TRIP_PHASES } from '../shell/nav-items';
 
 type TripHeader = { kind: 'loading' } | { kind: 'missing' } | { kind: 'ready'; title: string };
@@ -49,7 +52,14 @@ type TripHeader = { kind: 'loading' } | { kind: 'missing' } | { kind: 'ready'; t
     TripExportMenuComponent,
   ],
   viewProviders: [
-    provideIcons({ lucideArrowLeft, lucideMap, lucideTicket, lucideCalendarDays, lucideScale }),
+    provideIcons({
+      lucideArrowLeft,
+      lucideMap,
+      lucideTicket,
+      lucideCalendarDays,
+      lucideScale,
+      lucidePlus,
+    }),
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './trip-workspace.component.html',
@@ -58,6 +68,8 @@ export default class TripWorkspaceComponent {
   /** Vinculado desde el parámetro `:tripId` (withComponentInputBinding). */
   readonly tripId = input.required<string>();
   protected readonly phases = TRIP_PHASES;
+  protected readonly contextualAction = inject(ContextualActionService);
+  protected readonly connectivity = inject(ConnectivityService);
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
@@ -67,6 +79,7 @@ export default class TripWorkspaceComponent {
   protected readonly cover = signal<Blob | null>(null);
   protected readonly tripMeta = signal('');
   protected readonly isCompactVisible = signal(false);
+  protected readonly isScrolled = signal(false);
   private readonly heroSentinel = viewChild<ElementRef<HTMLElement>>('heroSentinel');
   private coverFileId: string | null = null;
   private loads = 0;
@@ -85,14 +98,23 @@ export default class TripWorkspaceComponent {
       )
       .subscribe(() => {
         this.isCompactVisible.set(false);
+        this.isScrolled.set(false);
         void this.load(this.tripId());
       });
 
     afterNextRender(() => {
       const win = this.document.defaultView;
+      if (!win) return;
+      const onScroll = () => {
+        this.isScrolled.set(win.scrollY > 24);
+      };
+      onScroll();
+      win.addEventListener('scroll', onScroll, { passive: true });
+      this.destroyRef.onDestroy(() => win.removeEventListener('scroll', onScroll));
+
       const target = this.heroSentinel()?.nativeElement;
-      if (!win || !target || typeof IntersectionObserver === 'undefined') return;
-      const globalHeaderPx = win.innerWidth >= 1024 ? 80 : 48;
+      if (!target || typeof IntersectionObserver === 'undefined') return;
+      const globalHeaderPx = win.innerWidth >= 1024 ? 68 : 48;
       const observer = new IntersectionObserver(
         (entries) => {
           const entry = entries[0];

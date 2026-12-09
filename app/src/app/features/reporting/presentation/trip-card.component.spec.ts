@@ -1,7 +1,9 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { Clock } from '@/shared/kernel/application/clock';
 import type { Instant, LocalDate } from '@/shared/kernel/domain/time';
+import { FixedClock } from '@/shared/kernel/testing/fixed-clock';
 import { TripCoverSource } from '../application/trip-cover-source';
 import type { TripMetrics } from '../domain/dashboard-summary';
 import { TripCardComponent } from './trip-card.component';
@@ -54,7 +56,11 @@ async function render(covers = new FakeCovers(), variant: 'recent' | 'full' = 'f
   vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
   TestBed.configureTestingModule({
     imports: [HostComponent],
-    providers: [provideRouter([]), { provide: TripCoverSource, useValue: covers }],
+    providers: [
+      provideRouter([]),
+      { provide: TripCoverSource, useValue: covers },
+      { provide: Clock, useValue: new FixedClock('2026-11-25T10:00:00.000Z') },
+    ],
   });
   const fixture = TestBed.createComponent(HostComponent);
   fixture.componentInstance.variant.set(variant);

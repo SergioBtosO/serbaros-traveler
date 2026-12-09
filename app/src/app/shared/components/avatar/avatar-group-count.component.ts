@@ -1,4 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, input, ViewEncapsulation } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+  ViewEncapsulation,
+} from '@angular/core';
 
 import type { ClassValue } from 'clsx';
 
@@ -13,9 +19,7 @@ import { avatarGroupCountVariants, type ZardAvatarSizeVariants } from './avatar.
  */
 @Component({
   selector: 'z-avatar-group-count, [z-avatar-group-count]',
-  template: `
-    <bdi>+{{ zCount() }}</bdi>
-  `,
+  template: ` <bdi>+{{ zCount() }}</bdi> `,
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
   host: {

@@ -77,41 +77,38 @@
     }
   </div>
 
-  <!-- Selector de fases (barra inferior fija en <lg; dentro de la portada en lg+) -->
-  <nav
-    aria-label="Fases del viaje"
-    class="bg-background/95 border-border/80 fixed inset-x-0 bottom-0 z-10 border-t pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:static lg:z-10 lg:order-5 lg:ms-auto lg:border-t-0 lg:bg-transparent lg:pb-0 lg:backdrop-blur-none"
-  >
+  <!-- Selector de fases en cabecera (solo escritorio y tablet horizontal lg+) -->
+  <nav aria-label="Fases del viaje" class="relative z-10 order-5 ms-auto hidden lg:block">
     <ul
-      class="grid grid-cols-4 gap-1 px-1.5 py-1.5 lg:flex lg:rounded-xl lg:p-1"
+      class="flex rounded-xl p-1"
       [class]="
         cover()
-          ? 'lg:border lg:border-white/20 lg:bg-black/40 lg:backdrop-blur-md dark:lg:border-white/10 dark:lg:bg-[rgba(15,23,22,0.75)] dark:lg:backdrop-blur-[12px]'
-          : 'lg:bg-muted'
+          ? 'border border-white/20 bg-black/40 backdrop-blur-md dark:border-white/10 dark:bg-[rgba(15,23,22,0.75)] dark:backdrop-blur-[12px]'
+          : 'bg-muted'
       "
     >
       @for (phase of phases; track phase.path) {
         <li class="min-w-0">
           <a
-            class="text-muted-foreground hover:text-foreground flex h-full min-h-13 w-full flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-1.5 text-[11px] leading-tight transition-colors lg:min-h-11 lg:flex-row lg:gap-1.5 lg:rounded-lg lg:border lg:border-transparent lg:px-3 lg:text-sm"
+            class="flex min-h-11 items-center gap-1.5 rounded-lg border border-transparent px-3 text-sm transition-colors"
             [class]="
               cover()
-                ? 'lg:text-white/90 lg:hover:bg-white/15 lg:hover:text-white dark:lg:text-white/72 dark:lg:hover:bg-white/8 dark:lg:hover:text-white'
-                : 'lg:text-foreground'
+                ? 'text-white/90 hover:bg-white/15 hover:text-white dark:text-white/72 dark:hover:bg-white/8 dark:hover:text-white'
+                : 'text-foreground hover:text-foreground'
             "
             [routerLink]="['/viajes', tripId(), phase.path]"
             [routerLinkActive]="
               cover()
-                ? 'bg-primary/15 text-teal-800! dark:text-primary! font-semibold lg:bg-white! lg:text-slate-900! lg:shadow-sm dark:lg:border-white/18! dark:lg:bg-white/16! dark:lg:text-white! dark:lg:shadow-[0_2px_8px_rgba(0,0,0,0.25)]!'
-                : 'bg-primary/15 text-teal-800! dark:text-primary! font-semibold lg:bg-background! lg:text-foreground! lg:shadow-sm'
+                ? 'bg-white! text-slate-900! font-semibold shadow-sm dark:border-white/18! dark:bg-white/16! dark:text-white! dark:shadow-[0_2px_8px_rgba(0,0,0,0.25)]!'
+                : 'bg-background! text-foreground! font-semibold shadow-sm'
             "
             #rla="routerLinkActive"
             [attr.aria-current]="rla.isActive ? 'page' : null"
           >
             <ng-icon
               [name]="phase.icon"
-              class="size-[22px]! lg:size-4!"
-              [class]="cover() && rla.isActive ? 'dark:lg:text-[#2dd4bf]' : ''"
+              class="size-4!"
+              [class]="cover() && rla.isActive ? 'dark:text-[#2dd4bf]' : ''"
               aria-hidden="true"
             />
             <span class="max-w-full truncate">{{ phase.label }}</span>
@@ -123,9 +120,64 @@
 </header>
 <div #heroSentinel class="h-px w-full" aria-hidden="true"></div>
 
+<!-- Floating Pill Dock + Contextual Extended FAB (Móvil <768px y Tablet Vertical 768px–1024px) -->
+<div
+  class="pointer-events-none fixed inset-x-3 bottom-[calc(14px+env(safe-area-inset-bottom))] z-30 flex items-center justify-center gap-[10px] md:inset-x-6 md:bottom-6 lg:hidden"
+  data-testid="floating-dock-container"
+>
+  <nav
+    aria-label="Fases del viaje"
+    class="pointer-events-auto flex h-[52px] items-center rounded-full border border-slate-900/[0.08] bg-white/85 px-1.5 shadow-[0_12px_32px_-8px_rgba(15,23,42,0.16),0_2px_8px_rgba(15,23,42,0.06)] backdrop-blur-[18px] dark:border-white/[0.14] dark:bg-[#0f1716]/85 dark:shadow-[0_12px_32px_rgba(0,0,0,0.45)] md:w-full md:max-w-[520px]"
+    data-testid="floating-pill-dock"
+  >
+    <ul class="flex items-center gap-1 md:grid md:grid-cols-4">
+      @for (phase of phases; track phase.path) {
+        <li class="min-w-0">
+          <a
+            class="text-muted-foreground hover:text-foreground flex min-h-11 items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-all duration-200 md:w-full"
+            [routerLink]="['/viajes', tripId(), phase.path]"
+            routerLinkActive="bg-primary/15 text-teal-800! dark:text-primary! font-semibold"
+            #dockRla="routerLinkActive"
+            [attr.aria-current]="dockRla.isActive ? 'page' : null"
+            [attr.aria-label]="phase.label"
+          >
+            <ng-icon [name]="phase.icon" class="size-5! shrink-0" aria-hidden="true" />
+            <span
+              class="max-w-full truncate transition-all duration-200"
+              [class]="
+                isScrolled()
+                  ? dockRla.isActive
+                    ? 'inline'
+                    : 'hidden md:inline'
+                  : 'hidden md:inline'
+              "
+              >{{ phase.label }}</span
+            >
+          </a>
+        </li>
+      }
+    </ul>
+  </nav>
+
+  @if (contextualAction.action(); as act) {
+    <button
+      type="button"
+      class="bg-primary text-primary-foreground pointer-events-auto inline-flex shrink-0 items-center justify-center rounded-full font-bold whitespace-nowrap shadow-[0_10px_24px_rgba(0,0,0,0.3)] transition-all duration-200 active:scale-95 disabled:opacity-50 md:h-[52px] md:w-auto md:gap-2 md:px-5 md:text-sm"
+      [class]="isScrolled() ? 'size-[52px] p-0' : 'h-[52px] gap-1.5 px-4 text-sm'"
+      [disabled]="act.disabled ?? false"
+      [attr.aria-label]="act.label"
+      data-testid="contextual-extended-fab"
+      (click)="act.action()"
+    >
+      <ng-icon [name]="act.icon" class="size-4! shrink-0" aria-hidden="true" />
+      <span [class]="isScrolled() ? 'hidden md:inline' : 'inline'">{{ act.label }}</span>
+    </button>
+  }
+</div>
+
 <!-- 2. Barra resumida independiente (position: fixed): aparece con opacity/transform cuando la portada sale de vista. -->
 <div
-  class="fixed inset-x-0 top-[var(--tr-mobile-header-offset,3rem)] z-20 flex h-[54px] items-center gap-2 border-b px-2 transition-[opacity,transform,top] duration-200 ease-out lg:top-20 lg:h-[60px] lg:px-6"
+  class="fixed inset-x-0 top-[var(--tr-mobile-header-offset,3rem)] z-20 flex h-[54px] items-center gap-2 border-b px-2 transition-[opacity,transform,top] duration-200 ease-out lg:top-[68px] lg:h-[60px] lg:px-6"
   [class]="
     (isCompactVisible()
       ? 'pointer-events-auto translate-y-0 opacity-100'
@@ -161,9 +213,19 @@
   </a>
 
   <div class="relative z-10 min-w-0 flex-1 lg:flex-initial">
-    <p class="font-display truncate text-sm font-bold lg:text-base">
-      {{ header().kind === 'missing' ? 'Este viaje no existe' : title() }}
-    </p>
+    <div class="flex items-center gap-2">
+      <p class="font-display truncate text-sm font-bold lg:text-base">
+        {{ header().kind === 'missing' ? 'Este viaje no existe' : title() }}
+      </p>
+      @if (!connectivity.isOnline()) {
+        <span
+          class="inline-flex shrink-0 items-center rounded-full border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-medium text-amber-200"
+          data-testid="offline-badge"
+        >
+          Sin conexión · Guardado localmente
+        </span>
+      }
+    </div>
     @if (tripMeta()) {
       <p
         class="hidden truncate text-xs lg:block"

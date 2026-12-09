@@ -119,7 +119,7 @@ describe('BudgetPage (TV1-030, P13)', () => {
     comfort.click();
     await settle();
     expect(comfort.getAttribute('aria-pressed')).toBe('true');
-    expect(text('budget-total')).toBe('1050,00 €');
+    expect(text('budget-total')).toBe('1.050,00 €');
 
     const select = el.querySelector<HTMLSelectElement>(
       'select[aria-label="Moneda del presupuesto"]',
@@ -129,7 +129,7 @@ describe('BudgetPage (TV1-030, P13)', () => {
     await settle();
     expect((await stored()).budget).toEqual({ tier: 'comfort', displayCurrency: 'USD' });
     // 1050 € × 1,08.
-    expect(text('budget-total')).toBe('1134,00 US$');
+    expect(text('budget-total')).toBe('1.134,00 US$');
   });
 
   it('una tarifa escrita se guarda en la moneda del presupuesto (D-13); vacía vuelve a la orientativa', async () => {
@@ -170,10 +170,10 @@ describe('BudgetPage (TV1-030, P13)', () => {
     });
     expect(el.textContent).toContain('Total grupo (3 confirmados)');
     // 650 € × 3.
-    expect(text('budget-group-total')).toBe('1950,00 €');
+    expect(text('budget-group-total')).toBe('1.950,00 €');
     expect(text('budget-goal-label')).toBe('Meta del grupo (3 pers.)');
-    expect(text('budget-goal-values')).toBe('1950,00 € / 3000,00 € (65 %)');
-    expect(text('budget-goal-note')).toContain('Disponible dentro de tu meta: 1050,00 €');
+    expect(text('budget-goal-values')).toBe('1.950,00 € / 3.000,00 € (65 %)');
+    expect(text('budget-goal-note')).toContain('Disponible dentro de tu meta: 1.050,00 €');
     const bar = el.querySelector('[role="progressbar"]')!;
     expect(bar.getAttribute('aria-valuenow')).toBe('65');
     expect(bar.firstElementChild?.className).toContain('bg-cyan-500');

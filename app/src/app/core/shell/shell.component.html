@@ -10,7 +10,8 @@
   [style.--tr-mobile-header-offset]="headerHidden() ? '0px' : '3rem'"
 >
   <header
-    class="bg-background/95 border-border/80 sticky top-0 z-30 flex h-12 flex-wrap items-center gap-x-2.5 gap-y-2 border-b px-4 shadow-sm backdrop-blur-md transition-transform duration-200 lg:h-20 lg:translate-y-0 lg:flex-nowrap lg:gap-x-4 lg:px-8"
+    data-testid="global-header"
+    class="bg-background/75 sticky top-0 z-30 flex h-12 flex-wrap items-center gap-x-2.5 gap-y-2 px-4 backdrop-blur-md transition-transform duration-200 lg:bg-background/95 lg:border-border/80 lg:h-[68px] lg:translate-y-0 lg:flex-nowrap lg:gap-x-4 lg:border-b lg:px-8 lg:shadow-sm"
     [class]="headerHidden() ? '-translate-y-full lg:translate-y-0' : 'translate-y-0'"
   >
     <!-- En móvil y tablet vertical va el logo compacto; en tablet horizontal y escritorio (lg+) el logo completo. -->
@@ -68,6 +69,14 @@
     </nav>
 
     <div class="flex shrink-0 items-center gap-2">
+      @if (!connectivity.isOnline()) {
+        <span
+          class="hidden items-center rounded-full border border-amber-500/40 bg-amber-500/15 px-2.5 py-1 text-[11px] font-medium text-amber-800 dark:text-amber-200 lg:inline-flex"
+          data-testid="global-offline-badge"
+        >
+          Sin conexión · Guardado local
+        </span>
+      }
       <a
         z-button
         routerLink="/viajes/nuevo"
@@ -77,18 +86,7 @@
         <span>Nuevo viaje</span>
       </a>
       <tr-notification-bell />
-      @if (!inTripWorkspace()) {
-        <button
-          z-button
-          zType="ghost"
-          type="button"
-          class="size-10 rounded-full p-0 lg:hidden"
-          aria-label="Configuración"
-          title="Configuración"
-        >
-          <ng-icon name="lucideSettings" class="size-5!" aria-hidden="true" />
-        </button>
-      } @else {
+      @if (inTripWorkspace()) {
         <a
           z-button
           zType="outline"
@@ -142,7 +140,7 @@
     </div>
   </header>
 
-  <main id="contenido" #main tabindex="-1" class="w-full flex-1 pb-20 outline-none lg:pb-0">
+  <main id="contenido" #main tabindex="-1" class="w-full flex-1 pb-[116px] outline-none lg:pb-0">
     <tr-app-update-banner />
     <tr-local-store-banner />
     <h1 #headingEl tabindex="-1" class="sr-only outline-none">
@@ -154,37 +152,67 @@
   <router-outlet name="modal" />
 
   <footer
-    class="text-muted-foreground hidden items-center gap-3 border-t px-6 py-3 text-xs lg:flex lg:px-8"
+    class="text-muted-foreground mt-auto hidden items-center gap-3 border-t px-6 py-3 text-xs lg:flex lg:px-8"
   >
     <tr-brand-logo variant="full" [height]="36" decorative />
     <span>© 2026 Serbaros Developing Technology</span>
   </footer>
 
   @if (!inTripWorkspace()) {
-    <nav
-      aria-label="Navegación inferior"
-      class="bg-background/95 border-border/80 fixed inset-x-0 bottom-0 z-10 border-t pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
+    <div
+      class="pointer-events-none fixed inset-x-3 bottom-[calc(14px+env(safe-area-inset-bottom))] z-30 flex items-center justify-center gap-[10px] md:inset-x-6 md:bottom-6 lg:hidden"
+      data-testid="global-floating-dock-container"
     >
-      <ul class="grid grid-cols-4 gap-1 px-1.5 py-1.5">
-        @for (item of mobileNav; track item.path) {
-          <li class="min-w-0">
-            <a
-              class="text-muted-foreground hover:text-foreground flex h-full min-h-13 w-full flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-1.5 text-[11px] leading-tight transition-colors min-[390px]:text-xs"
-              [routerLink]="item.path"
-              routerLinkActive="bg-primary/15 text-teal-800! dark:text-primary! font-semibold"
-              [routerLinkActiveOptions]="{ exact: !!item.exact }"
-              #mla="routerLinkActive"
-              [attr.aria-current]="mla.isActive ? 'page' : null"
-            >
-              <span class="relative inline-flex h-6 items-center justify-center">
-                <ng-icon [name]="item.icon" class="size-[22px]!" aria-hidden="true" />
-              </span>
-              <span class="max-w-full truncate">{{ item.label }}</span>
-            </a>
-          </li>
-        }
-      </ul>
-    </nav>
+      <nav
+        aria-label="Navegación inferior"
+        class="pointer-events-auto flex h-[52px] items-center rounded-full border border-slate-900/[0.08] bg-white/85 px-1.5 shadow-[0_12px_32px_-8px_rgba(15,23,42,0.16),0_2px_8px_rgba(15,23,42,0.06)] backdrop-blur-[18px] dark:border-white/[0.14] dark:bg-[#0f1716]/85 dark:shadow-[0_12px_32px_rgba(0,0,0,0.45)] md:w-full md:max-w-[520px]"
+        data-testid="global-floating-pill-dock"
+      >
+        <ul class="flex items-center gap-1 md:grid md:grid-cols-4">
+          @for (item of mobileNav; track item.path) {
+            <li class="min-w-0">
+              <a
+                class="text-muted-foreground hover:text-foreground flex min-h-11 items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-all duration-200 md:w-full"
+                [routerLink]="item.path"
+                routerLinkActive="bg-primary/15 text-teal-800! dark:text-primary! font-semibold"
+                [routerLinkActiveOptions]="{ exact: !!item.exact }"
+                #mla="routerLinkActive"
+                [attr.aria-current]="mla.isActive ? 'page' : null"
+                [attr.aria-label]="item.label"
+              >
+                <ng-icon [name]="item.icon" class="size-5! shrink-0" aria-hidden="true" />
+                <span
+                  class="max-w-full truncate transition-all duration-200"
+                  [class]="
+                    isScrolled()
+                      ? mla.isActive
+                        ? 'inline'
+                        : 'hidden md:inline'
+                      : 'hidden md:inline'
+                  "
+                  >{{ item.label }}</span
+                >
+              </a>
+            </li>
+          }
+        </ul>
+      </nav>
+
+      @if (contextualAction.action(); as act) {
+        <button
+          type="button"
+          class="bg-primary text-primary-foreground pointer-events-auto inline-flex shrink-0 items-center justify-center rounded-full font-bold whitespace-nowrap shadow-[0_10px_24px_rgba(0,0,0,0.3)] transition-all duration-200 active:scale-95 disabled:opacity-50 md:h-[52px] md:w-auto md:gap-2 md:px-5 md:text-sm"
+          [class]="isScrolled() ? 'size-[52px] p-0' : 'h-[52px] gap-1.5 px-4 text-sm'"
+          [disabled]="act.disabled ?? false"
+          [attr.aria-label]="act.label"
+          data-testid="global-extended-fab"
+          (click)="act.action()"
+        >
+          <ng-icon [name]="act.icon" class="size-4! shrink-0" aria-hidden="true" />
+          <span [class]="isScrolled() ? 'hidden md:inline' : 'inline'">{{ act.label }}</span>
+        </button>
+      }
+    </div>
   }
 </div>
 

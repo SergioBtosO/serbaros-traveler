@@ -13,7 +13,8 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
     <!-- contain:inline-size: pestañas sticky alineadas bajo barra global + barra resumida del viaje. -->
     <nav
       aria-label="Secciones del Planificador"
-      class="bg-background/95 border-border/80 sticky top-[calc(var(--tr-mobile-header-offset,3rem)+54px)] z-10 -mx-4 mb-2 border-b px-4 py-1.5 backdrop-blur-md transition-[top] duration-200 [contain:inline-size] lg:top-[140px] lg:mx-0 lg:mb-4 lg:px-0 lg:py-0"
+      data-testid="planner-subnav"
+      class="bg-background/95 border-border/80 sticky top-[calc(var(--tr-mobile-header-offset,3rem)+54px)] z-10 -mx-4 mb-2 border-b px-4 py-1.5 backdrop-blur-md transition-[top] duration-200 [contain:inline-size] lg:top-[128px] lg:mx-0 lg:mb-4 lg:px-0 lg:py-0"
     >
       <ul class="no-scrollbar flex gap-1.5 overflow-x-auto lg:gap-1">
         @for (tab of tabs; track tab.path) {

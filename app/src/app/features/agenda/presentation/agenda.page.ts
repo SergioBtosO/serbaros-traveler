@@ -7,10 +7,12 @@ import {
   signal,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucidePlus } from '@ng-icons/lucide';
 import { map } from 'rxjs';
+import { ContextualActionService } from '@/shared/ui/contextual-action.service';
 import { ZardButtonComponent } from '@/shared/components/button';
-import { ZardEmptyComponent } from '@/shared/components/empty';
 import type { AgendaEntryId, TripId } from '@/shared/kernel/domain/ids';
 import type { LocalDate } from '@/shared/kernel/domain/time';
 import { ConfirmDialogComponent } from '@/shared/ui/confirm-dialog.component';
@@ -50,11 +52,13 @@ const VIEWS: readonly { value: AgendaView; label: string }[] = [
     EntryDialogComponent,
     ExperienceDialogComponent,
     MonthGridComponent,
+    NgIcon,
     ReviewsPanelComponent,
+    RouterLink,
     WeekGridComponent,
     ZardButtonComponent,
-    ZardEmptyComponent,
   ],
+  viewProviders: [provideIcons({ lucidePlus })],
   providers: [AgendaStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './agenda.page.html',
@@ -62,6 +66,7 @@ const VIEWS: readonly { value: AgendaView; label: string }[] = [
 export class AgendaPage {
   protected readonly store = inject(AgendaStore);
   private readonly route = inject(ActivatedRoute);
+  private readonly contextualAction = inject(ContextualActionService);
   protected readonly views = VIEWS;
   protected readonly warningMessage = warningMessage;
   protected readonly shortDate = shortDate;
@@ -86,7 +91,7 @@ export class AgendaPage {
   });
 
   /** `:tripId` de la ruta o de sus antecesoras (la fase cuelga de `viajes/:tripId`). */
-  private readonly tripId = toSignal(
+  protected readonly tripId = toSignal(
     inject(ActivatedRoute).paramMap.pipe(
       map(() =>
         this.route.pathFromRoot.map((r) => r.snapshot.paramMap.get('tripId')).find(Boolean),
@@ -100,6 +105,33 @@ export class AgendaPage {
       const id = this.tripId();
       if (id) void this.store.open(id as TripId);
     });
+    effect((onCleanup) => {
+      const agenda = this.agenda();
+      if (this.store.state() !== 'ready' || !agenda) return;
+      const view = this.store.view();
+      const cleanup = this.contextualAction.register({
+        scope: 'agenda',
+        label: view === 'reviews' ? 'Reseña' : 'Actividad',
+        disabled: false,
+        action: () => this.onPrimaryAction(),
+      });
+      onCleanup(cleanup);
+    });
+  }
+
+  protected onPrimaryAction(): void {
+    const agenda = this.agenda();
+    if (!agenda) return;
+    if (this.store.view() === 'reviews') {
+      const items = agenda.schedule.days.flatMap((d) => d.items);
+      const target =
+        items.find((item) => !this.store.experienceOf(item)?.rating) ?? items[0] ?? null;
+      if (target) {
+        this.rate(target);
+        return;
+      }
+    }
+    this.addEntry(this.store.selectedDate());
   }
 
   protected addEntry(date: LocalDate): void {

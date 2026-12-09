@@ -23,6 +23,12 @@ export interface TripMetrics {
   readonly distanceKm: number;
   /** Integrantes registrados (sin las bajas). */
   readonly travelers: number;
+  /** Primeros avatares (nombre, iniciales y color) de integrantes activos. */
+  readonly travelerAvatars?: readonly {
+    readonly name?: string;
+    readonly initials: string;
+    readonly color: string;
+  }[];
   /** Rango de integrantes de la definición, para «Sin integrantes (2–8)» y «3 / 8 integrantes». */
   readonly membersMin: number;
   readonly membersMax: number;

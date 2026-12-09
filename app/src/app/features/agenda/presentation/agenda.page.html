@@ -1,4 +1,4 @@
-<div class="flex w-full flex-col gap-4 p-4 md:p-6">
+<div class="flex w-full flex-col gap-4 px-4 pt-2 pb-4 tabular-nums md:px-6 md:pt-4 md:pb-6">
   @switch (store.state()) {
     @case ('loading') {
       <p class="text-muted-foreground text-sm" role="status">Cargando la agenda…</p>
@@ -11,99 +11,18 @@
     }
     @default {
       @if (agenda(); as a) {
-        <header class="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 class="font-display text-lg font-bold" data-testid="agenda-title">Agenda</h2>
-            <p class="text-muted-foreground text-sm" data-testid="agenda-subtitle">
-              {{ dates() }} · {{ a.stops }} {{ a.stops === 1 ? 'parada' : 'paradas' }} ·
-              {{ a.schedule.days.length }} días programados
-              @if (a.routeName) {
-                · Ruta de agenda: {{ a.routeName }}
-              }
-            </p>
-          </div>
-          <button
-            z-button
-            type="button"
-            zType="outline"
-            data-testid="agenda-today"
-            (click)="store.goToday()"
-          >
-            {{ store.hasToday() ? 'Ir a hoy' : 'Ir al día 1' }}
-          </button>
-        </header>
-
-        <dl class="grid grid-cols-2 gap-2 lg:grid-cols-4" data-testid="agenda-kpis">
-          <div class="bg-card rounded-xl border p-3">
-            <dt class="text-muted-foreground text-xs">Días</dt>
-            <dd class="text-lg font-bold">{{ a.schedule.days.length }} días</dd>
-            <dd class="text-muted-foreground text-xs">
-              {{ a.schedule.totalNights }} noches en ruta
-            </dd>
-          </div>
-          <div class="bg-card rounded-xl border p-3">
-            <dt class="text-muted-foreground text-xs">Avance</dt>
-            <dd class="text-lg font-bold" data-testid="agenda-progress">
-              {{ a.progress.percent }} %
-            </dd>
-            <dd class="text-muted-foreground text-xs">
-              {{ a.progress.done }} / {{ a.progress.total }} completados
-            </dd>
-          </div>
-          <div class="bg-card rounded-xl border p-3">
-            <dt class="text-muted-foreground text-xs">Actividades</dt>
-            <dd class="text-lg font-bold">{{ a.progress.activities }}</dd>
-          </div>
-          <div class="bg-card rounded-xl border p-3">
-            <dt class="text-muted-foreground text-xs">Nota media</dt>
-            <dd class="text-lg font-bold" data-testid="agenda-rating">
-              {{ a.progress.averageRating !== null ? a.progress.averageRating + ' ★' : '—' }}
-            </dd>
-            <dd class="text-muted-foreground text-xs">
-              {{ a.progress.ratings }} notas · {{ a.progress.photos }} fotos
-            </dd>
-          </div>
-        </dl>
-
-        @if (a.schedule.warnings.length) {
-          <ul class="flex flex-col gap-1" data-testid="agenda-warnings">
-            @for (w of a.schedule.warnings; track $index) {
-              <li class="rounded-lg border border-amber-500/60 bg-amber-500/10 px-3 py-2 text-sm">
-                {{ warningMessage(w) }}
-              </li>
-            }
-          </ul>
-        }
-        @if (store.legacyNotice(); as notice) {
-          <p role="alert" class="rounded-lg border border-amber-500/60 px-3 py-2 text-sm">
-            {{ notice }}
-          </p>
-        }
-        <p role="status" class="text-muted-foreground min-h-5 text-sm" data-testid="agenda-status">
-          {{ store.announcement() }}
-        </p>
-        @if (store.error(); as error) {
-          <p role="alert" class="text-destructive text-sm">{{ error }}</p>
-        }
-
-        @if (!a.schedule.days.length) {
-          <z-empty
-            zTitle="La agenda está vacía"
-            zDescription="Cuando la ruta de agenda tenga paradas y noches, aquí verás cada día del viaje. También puedes añadir actividades sueltas."
-          />
-        }
-
         <div
           role="tablist"
           aria-label="Vistas de la agenda"
-          class="no-scrollbar flex w-0 min-w-full gap-1.5 overflow-x-auto pb-1 lg:gap-1 lg:border-b lg:pb-0"
+          data-testid="agenda-subnav"
+          class="bg-background/95 border-border/80 no-scrollbar sticky top-[calc(var(--tr-mobile-header-offset,3rem)+54px)] z-10 -mx-4 flex gap-1.5 overflow-x-auto border-b px-4 py-1.5 backdrop-blur-md transition-[top] duration-200 md:-mx-6 md:px-6 lg:top-[128px] lg:gap-1 lg:py-0"
         >
           @for (v of views; track v.value; let i = $index) {
             <!-- Botón nativo: z-button fuerza role="button" y anularía role="tab". -->
             <button
               type="button"
               role="tab"
-              class="focus-visible:ring-ring/50 border-border inline-flex min-h-11 shrink-0 items-center rounded-full border px-3.5 text-xs font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-3 lg:min-h-0 lg:rounded-none lg:border-0 lg:border-b-2 lg:px-3 lg:py-2 lg:text-sm"
+              class="focus-visible:ring-ring/50 border-border inline-flex min-h-10 shrink-0 items-center rounded-full border px-3.5 text-xs font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-3 lg:min-h-11 lg:rounded-none lg:border-0 lg:border-b-2 lg:px-3 lg:text-sm lg:font-normal"
               [class]="
                 store.view() === v.value
                   ? 'bg-primary/10 text-teal-800 dark:text-primary border-primary/50 font-semibold lg:bg-transparent lg:text-foreground lg:border-primary'
@@ -123,6 +42,115 @@
             </button>
           }
         </div>
+
+        <header class="flex scroll-mt-28 flex-wrap items-end justify-between gap-3 lg:scroll-mt-44">
+          <div>
+            <h2 id="agenda-title" class="font-display text-lg font-bold" data-testid="agenda-title">
+              Agenda
+            </h2>
+            <p class="text-muted-foreground text-sm" data-testid="agenda-subtitle">
+              {{ dates() }} · {{ a.stops }} {{ a.stops === 1 ? 'parada' : 'paradas' }} ·
+              {{ a.schedule.days.length }} días programados
+              @if (a.routeName) {
+                · Ruta de agenda: {{ a.routeName }}
+              }
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            @if (a.schedule.days.length > 1) {
+              <button
+                z-button
+                type="button"
+                zType="outline"
+                data-testid="agenda-today"
+                (click)="store.goToday()"
+              >
+                {{ store.hasToday() ? 'Ir a hoy' : 'Ir al día 1' }}
+              </button>
+            }
+            <button
+              z-button
+              type="button"
+              class="hidden lg:inline-flex"
+              data-testid="agenda-add-entry"
+              (click)="onPrimaryAction()"
+            >
+              <ng-icon name="lucidePlus" aria-hidden="true" />
+              {{ store.view() === 'reviews' ? 'Añadir reseña' : 'Añadir actividad' }}
+            </button>
+          </div>
+        </header>
+
+        @if (store.view() !== 'reviews') {
+          <dl class="grid grid-cols-2 gap-2 lg:grid-cols-4" data-testid="agenda-kpis">
+            <div class="bg-card rounded-xl border p-3">
+              <dt class="text-muted-foreground text-xs">Días</dt>
+              <dd class="text-lg font-bold">{{ a.schedule.days.length }} días</dd>
+              <dd class="text-muted-foreground text-xs">
+                {{ a.schedule.totalNights }} noches en ruta
+              </dd>
+            </div>
+            <div class="bg-card rounded-xl border p-3">
+              <dt class="text-muted-foreground text-xs">Avance</dt>
+              <dd class="text-lg font-bold" data-testid="agenda-progress">
+                {{ a.progress.percent }} %
+              </dd>
+              <dd class="text-muted-foreground text-xs">
+                {{ a.progress.done }} / {{ a.progress.total }} completados
+              </dd>
+            </div>
+            <div class="bg-card rounded-xl border p-3">
+              <dt class="text-muted-foreground text-xs">Actividades</dt>
+              <dd class="text-lg font-bold">{{ a.progress.activities }}</dd>
+            </div>
+            <div class="bg-card rounded-xl border p-3">
+              <dt class="text-muted-foreground text-xs">Nota media</dt>
+              <dd class="text-lg font-bold" data-testid="agenda-rating">
+                {{ a.progress.averageRating !== null ? a.progress.averageRating + ' ★' : '—' }}
+              </dd>
+              <dd class="text-muted-foreground text-xs">
+                {{ a.progress.ratings }} notas · {{ a.progress.photos }} fotos
+              </dd>
+            </div>
+          </dl>
+        }
+
+        @if (a.schedule.warnings.length) {
+          <ul class="flex flex-col gap-1" data-testid="agenda-warnings">
+            @for (w of a.schedule.warnings; track $index) {
+              <li
+                class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/60 bg-amber-500/10 px-3 py-2 text-sm"
+              >
+                <span>{{ warningMessage(w) }}</span>
+                @if (w.kind === 'no-start-date' && tripId(); as id) {
+                  <a
+                    class="ms-auto shrink-0 text-xs font-semibold underline underline-offset-2"
+                    [routerLink]="['/', { outlets: { modal: ['editar-viaje', id] } }]"
+                    >Definir fechas →</a
+                  >
+                }
+              </li>
+            }
+          </ul>
+        }
+        @if (store.legacyNotice(); as notice) {
+          <p role="alert" class="rounded-lg border border-amber-500/60 px-3 py-2 text-sm">
+            {{ notice }}
+          </p>
+        }
+        <p role="status" class="text-muted-foreground min-h-5 text-sm" data-testid="agenda-status">
+          {{ store.announcement() }}
+        </p>
+        @if (store.error(); as error) {
+          <p role="alert" class="text-destructive text-sm">{{ error }}</p>
+        }
+
+        @if (!a.schedule.days.length) {
+          <p class="text-muted-foreground rounded-lg border border-dashed px-3 py-2 text-xs">
+            Cuando la ruta de agenda tenga paradas y noches, verás cada día del viaje; también
+            puedes añadir actividades sueltas.
+          </p>
+        }
 
         <div
           id="agenda-panel"

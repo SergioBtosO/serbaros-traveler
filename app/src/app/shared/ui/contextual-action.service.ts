@@ -1,0 +1,152 @@
+import { computed, inject, Injectable, signal } from '@angular/core';
+import { NavigationEnd, Router } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { filter, map, startWith } from 'rxjs';
+
+export interface ContextualAction {
+  /** Etiqueta corta para el FAB y el botón primario (ej. 'Parada', 'Nuevo viaje'). */
+  readonly label: string;
+  /** Icono Lucide. */
+  readonly icon: 'lucidePlus';
+  /** Si la acción está deshabilitada temporalmente. */
+  readonly disabled?: boolean;
+  /** Callback al pulsar el FAB, el botón primario o el atajo de teclado. */
+  readonly action: () => void;
+}
+
+export type ContextualScope =
+  | 'trips-list'
+  | 'planner-summary'
+  | 'planner-routes'
+  | 'planner-members'
+  | 'planner-groups'
+  | 'planner-budget'
+  | 'bookings'
+  | 'agenda'
+  | 'balance'
+  | 'other';
+
+interface SubtabRegistration {
+  readonly scope: ContextualScope;
+  readonly label: string;
+  readonly disabled: boolean;
+  readonly action: () => void;
+}
+
+/**
+ * Fuente única de verdad reactiva (`computed()`) para la acción principal contextual
+ * según la ruta activa y la subpestaña registrada por cada vista.
+ */
+@Injectable({ providedIn: 'root' })
+export class ContextualActionService {
+  private readonly router = inject(Router);
+
+  private readonly currentUrl = toSignal(
+    this.router.events.pipe(
+      filter((e): e is NavigationEnd => e instanceof NavigationEnd),
+      map((e) => e.urlAfterRedirects),
+      startWith(this.router.url),
+    ),
+    { initialValue: this.router.url },
+  );
+
+  /** Registro activo de la vista/subpestaña actual (Bookings, Agenda, Balance, Members, Groups, etc.). */
+  private readonly registered = signal<SubtabRegistration | null>(null);
+
+  /** Alcance de ruta derivado de la URL actual. */
+  readonly scope = computed<ContextualScope>(() => {
+    const path = this.currentUrl().split('?')[0]?.split('#')[0] ?? '/';
+    if (path === '/' || path === '/viajes') return 'trips-list';
+    if (/^\/viajes\/[^/]+\/planificador\/resumen$/.test(path)) return 'planner-summary';
+    if (/^\/viajes\/[^/]+\/planificador\/integrantes$/.test(path)) return 'planner-members';
+    if (/^\/viajes\/[^/]+\/planificador\/grupos$/.test(path)) return 'planner-groups';
+    if (/^\/viajes\/[^/]+\/planificador\/presupuesto$/.test(path)) return 'planner-budget';
+    if (/^\/viajes\/[^/]+\/planificador\/?$/.test(path)) return 'planner-routes';
+    if (/^\/viajes\/[^/]+\/reservas/.test(path)) return 'bookings';
+    if (/^\/viajes\/[^/]+\/agenda/.test(path)) return 'agenda';
+    if (/^\/viajes\/[^/]+\/balance/.test(path)) return 'balance';
+    return 'other';
+  });
+
+  /** True si estamos en la vista global de «Mis viajes» (donde se oculta el dock de 4 módulos). */
+  readonly isTripsList = computed(() => this.scope() === 'trips-list');
+
+  /** Selector reactivo único de la acción principal contextual. */
+  readonly action = computed<ContextualAction | null>(() => {
+    const scope = this.scope();
+    const reg = this.registered();
+
+    if (scope === 'trips-list') {
+      return {
+        label: 'Nuevo viaje',
+        icon: 'lucidePlus',
+        action: () => void this.router.navigate(['/viajes/nuevo']),
+      };
+    }
+
+    if (scope === 'planner-summary' || scope === 'planner-routes') {
+      if (reg && reg.scope === scope) {
+        return {
+          label: reg.label,
+          icon: 'lucidePlus',
+          disabled: reg.disabled,
+          action: reg.action,
+        };
+      }
+      return {
+        label: 'Parada',
+        icon: 'lucidePlus',
+        action: () => this.focusStopSearch(),
+      };
+    }
+
+    if (reg && reg.scope === scope) {
+      return {
+        label: reg.label,
+        icon: 'lucidePlus',
+        disabled: reg.disabled,
+        action: reg.action,
+      };
+    }
+
+    return null;
+  });
+
+  /** Registra el manejador de la vista o subpestaña activa y devuelve una función para limpiarlo. */
+  register(registration: SubtabRegistration): () => void {
+    this.registered.set(registration);
+    return () => {
+      if (this.registered() === registration) {
+        this.registered.set(null);
+      }
+    };
+  }
+
+  /** Dispara la acción contextual si existe y no está deshabilitada. */
+  trigger(): boolean {
+    const current = this.action();
+    if (!current || current.disabled) return false;
+    current.action();
+    return true;
+  }
+
+  private focusStopSearch(): void {
+    const input = document.querySelector<HTMLInputElement>('#city-search');
+    if (input) {
+      input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      input.focus();
+      return;
+    }
+    const url = this.currentUrl();
+    const match = /^\/viajes\/([^/]+)\/planificador/.exec(url);
+    if (match) {
+      void this.router.navigate(['/viajes', match[1], 'planificador']).then(() => {
+        setTimeout(() => {
+          const el = document.querySelector<HTMLInputElement>('#city-search');
+          el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          el?.focus();
+        }, 80);
+      });
+    }
+  }
+}

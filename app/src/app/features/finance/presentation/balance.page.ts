@@ -8,10 +8,11 @@ import {
   signal,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideDownload, lucidePlus, lucideSlidersHorizontal } from '@ng-icons/lucide';
 import { map } from 'rxjs';
+import { ContextualActionService } from '@/shared/ui/contextual-action.service';
 import { ZardButtonComponent } from '@/shared/components/button';
 import { ZardDialogImports } from '@/shared/components/dialog/dialog.imports';
 import type { TripId } from '@/shared/kernel/domain/ids';
@@ -63,6 +64,8 @@ export class BalancePage {
   private readonly urls = inject(ObjectUrls);
   private readonly document = inject(DOCUMENT);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly contextualAction = inject(ContextualActionService);
 
   protected readonly tabs: readonly { id: BalanceTab; label: string }[] = [
     { id: 'settle', label: 'Liquidar' },
@@ -99,6 +102,38 @@ export class BalancePage {
     effect(() => {
       const id = this.tripId();
       if (id) void this.store.open(id as TripId);
+    });
+    effect((onCleanup) => {
+      const bal = this.store.balance();
+      if (this.store.state() !== 'ready' || !bal) return;
+      const tab = this.store.tab();
+      if (tab === 'fund') return; // FundPanelComponent registra '+ Aporte'
+      const config: Record<
+        Exclude<BalanceTab, 'fund'>,
+        { label: string; disabled: boolean; action: () => void }
+      > = {
+        settle: {
+          label: 'Pago',
+          disabled: !bal.canRegisterPayment,
+          action: () => this.openPayment(),
+        },
+        control: {
+          label: 'Gasto',
+          disabled: false,
+          action: () => void this.router.navigate(['..', 'reservas'], { relativeTo: this.route }),
+        },
+        subgroups: {
+          label: 'Gasto grupo',
+          disabled: false,
+          action: () => void this.router.navigate(['..', 'reservas'], { relativeTo: this.route }),
+        },
+      };
+      const current = config[tab];
+      const cleanup = this.contextualAction.register({
+        scope: 'balance',
+        ...current,
+      });
+      onCleanup(cleanup);
     });
   }
 

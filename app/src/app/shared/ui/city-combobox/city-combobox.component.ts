@@ -11,7 +11,6 @@ import {
 } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideSearch, lucideX } from '@ng-icons/lucide';
-import { ZardButtonComponent } from '@/shared/components/button';
 import { ZardInputComponent } from '@/shared/components/input';
 
 export interface CitySearchResult {
@@ -40,7 +39,7 @@ export const IDLE_CITY_SEARCH: CitySearchState = {
  */
 @Component({
   selector: 'tr-city-combobox',
-  imports: [NgIcon, ZardButtonComponent, ZardInputComponent],
+  imports: [NgIcon, ZardInputComponent],
   viewProviders: [provideIcons({ lucideSearch, lucideX })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {

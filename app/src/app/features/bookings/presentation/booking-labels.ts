@@ -103,6 +103,8 @@ const MESSAGES: Readonly<Record<string, string>> = {
   BOOKING_PAYER_INACTIVE: 'Un integrante dado de baja no puede ser el nuevo pagador.',
   BOOKING_PARTICIPANT_INACTIVE: 'Un integrante dado de baja no puede entrar en un reparto nuevo.',
   BOOKING_NO_ROUTE: 'La ruta de agenda no tiene paradas: añádelas en el Planificador.',
+  BOOKING_DATES_REQUIRED:
+    'Indica las fechas de inicio y regreso del viaje antes de aprobar para reservas.',
   BOOKINGS_NOT_PERSISTED: 'No se pudieron guardar los cambios en este dispositivo.',
   BOOKINGS_CHANGED_ELSEWHERE:
     'Las reservas cambiaron en otra pestaña. Se han recargado: repite el cambio.',

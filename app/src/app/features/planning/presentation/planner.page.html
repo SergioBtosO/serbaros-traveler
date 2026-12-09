@@ -91,17 +91,19 @@
   >
     <tr-route-stops class="flex flex-col" />
 
-    <button
-      z-button
-      type="button"
-      zType="ghost"
-      zSize="sm"
-      class="text-destructive self-start"
-      data-testid="clear-map"
-      (click)="askClearMap()"
-    >
-      Limpiar paradas
-    </button>
+    @if (store.stops().length > 0) {
+      <button
+        z-button
+        type="button"
+        zType="ghost"
+        zSize="sm"
+        class="text-destructive self-start"
+        data-testid="clear-map"
+        (click)="askClearMap()"
+      >
+        Limpiar paradas
+      </button>
+    }
   </div>
 </section>
 

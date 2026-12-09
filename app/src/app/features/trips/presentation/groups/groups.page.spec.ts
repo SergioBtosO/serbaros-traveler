@@ -48,8 +48,8 @@ function tripWithOrigin(): Trip {
   return withAna.value;
 }
 
-async function setup() {
-  const trips = new InMemoryTripRepository([tripWithOrigin()]);
+async function setup(trip: Trip = tripWithOrigin()) {
+  const trips = new InMemoryTripRepository([trip]);
   const editor = new TripEditor(trips, new FixedClock());
   const id = tripId(1);
   const parent = { snapshot: { paramMap: convertToParamMap({ tripId: id }) } };
@@ -106,6 +106,22 @@ describe('GroupsPage (TV1-029, P12)', () => {
     );
     expect(cards[1].textContent).toContain('no necesitan viaje de llegada');
     expect(cards[2].textContent).toContain('Integrante de prueba');
+  });
+
+  it('no muestra orígenes huérfanos ni los cuenta en el resumen', async () => {
+    const withOrphan = addOrigin(tripWithOrigin(), {
+      id: '00000000-0000-4000-8000-000000080002' as OriginId,
+      name: 'Lima',
+    });
+    if (!withOrphan.ok) throw new Error(withOrphan.error.code);
+    const { el } = await setup(withOrphan.value);
+    const cards = Array.from(el.querySelectorAll('[data-testid=groups-origin-list] > li'));
+    expect(cards.map((c) => c.querySelector('h4')?.textContent?.trim())).toEqual([
+      'Bogotá',
+      'Madrid',
+      'Sin origen',
+    ]);
+    expect(el.querySelector('[data-testid=groups-summary]')?.textContent).toContain('1 origen');
   });
 
   it('crea un grupo personalizado, lo edita y lo elimina con confirmación', async () => {

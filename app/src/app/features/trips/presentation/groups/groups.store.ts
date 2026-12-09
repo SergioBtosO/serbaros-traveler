@@ -7,6 +7,7 @@ import { RemoveGroup, SaveGroup } from '../../application/group.use-cases';
 import { RouteStopsReader, type RouteStopOption } from '../../application/route-stops-reader';
 import { autoOriginGroups } from '../../domain/auto-origin-groups';
 import type { Group, GroupType } from '../../domain/group';
+import { LIVES_AT_DESTINATION } from '../../domain/member';
 import type { Trip } from '../../domain/trip';
 import { tripErrorMessage } from '../trip-messages';
 
@@ -35,7 +36,16 @@ export class GroupsStore {
   readonly members = computed(() =>
     (this.trip()?.members ?? []).filter((m) => m.status !== 'inactive'),
   );
-  readonly origins = computed(() => this.trip()?.origins ?? []);
+  readonly origins = computed(() => {
+    const trip = this.trip();
+    if (!trip) return [];
+    const activeOriginIds = new Set(
+      trip.members
+        .filter((m) => m.status !== 'inactive' && m.livesIn && m.livesIn !== LIVES_AT_DESTINATION)
+        .map((m) => m.livesIn),
+    );
+    return trip.origins.filter((o) => activeOriginIds.has(o.id));
+  });
   readonly custom = computed(() => this.trip()?.groups ?? []);
   readonly auto = computed(() => {
     const trip = this.trip();

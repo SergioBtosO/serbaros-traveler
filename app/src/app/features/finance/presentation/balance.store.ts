@@ -146,7 +146,7 @@ export class BalanceStore {
   resetExchangeRates(): Promise<string | null> {
     return this.run(
       (tripId) => this.resetRatesUc.execute(tripId),
-      () => 'Tasas restablecidas a la tabla de referencia (legacy-2026-11)',
+      () => 'Tasas restablecidas a la tabla de referencia',
     );
   }
 

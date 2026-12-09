@@ -53,6 +53,7 @@
               z-button
               type="button"
               zSize="sm"
+              class="hidden lg:inline-flex"
               data-testid="fund-contribute-btn"
               [zDisabled]="view.contributors.length === 0 || store.busy()"
               (click)="contributeOpen.set(true)"
@@ -112,7 +113,7 @@
                   @if (view.statement.unallocatedDeficit.amountMinor > 0) {
                     No hay aportes previos: registra quién adelantó el dinero («cubre déficit»).
                   } @else {
-                    Se imputa proporcionalmente en los saldos (D-15). Puedes registrar el reintegro.
+                    Se imputa proporcionalmente en los saldos. Puedes registrar el reintegro.
                   }
                 </p>
               </div>

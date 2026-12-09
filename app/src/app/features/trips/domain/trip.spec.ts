@@ -237,7 +237,7 @@ describe('Trip: contraste con el fixture v4 (viaje A, sintético)', () => {
     expect(balanceHeadcount(trip.members)).toBe(4);
   });
 
-  it('AutoOriginGroups: por origen, destino y sin origen', () => {
+  it('AutoOriginGroups: por origen, destino y sin origen (omite orígenes huérfanos)', () => {
     const groups = autoOriginGroups(trip, 'Roma');
     const [t1, t2, t3, t4] = legacyA.tripMeta.travelers.map((t) => idOf.get(t.id));
     expect(groups).toEqual([
@@ -255,6 +255,13 @@ describe('Trip: contraste con el fixture v4 (viaje A, sintético)', () => {
       },
       { kind: 'destination', name: 'Roma', memberIds: [t3] },
     ]);
+
+    const withOrphan = addOrigin(trip, {
+      id: '00000000-0000-4000-8000-000000080099' as OriginId,
+      name: 'Berlín',
+    });
+    if (!withOrphan.ok) throw new Error(withOrphan.error.code);
+    expect(autoOriginGroups(withOrphan.value, 'Roma')).toEqual(groups);
   });
 
   it('D-07: withoutPersonalData quita la PII del integrante', () => {

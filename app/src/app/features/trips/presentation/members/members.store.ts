@@ -17,6 +17,8 @@ import {
   UpdateMember,
 } from '../../application/member.use-cases';
 import type { AttendanceStatus, Member, MemberFieldsConfig } from '../../domain/member';
+import { LIVES_AT_DESTINATION } from '../../domain/member';
+import type { Origin } from '../../domain/origin';
 import type { MemberInput, Trip } from '../../domain/trip';
 import { tripErrorMessage } from '../trip-messages';
 import { STATUS_LABELS } from './member-labels';
@@ -27,6 +29,48 @@ type LoadState = 'loading' | 'ready' | 'missing' | 'error';
  * Estado de la pantalla de Integrantes (TV1-029, P11) con Signals. Solo invoca casos de uso. Los
  * cambios se encadenan para que dos clics seguidos no choquen al guardar (O2).
  */
+export interface SuggestedOriginPill {
+  readonly id: OriginId | typeof LIVES_AT_DESTINATION;
+  readonly label: string;
+  readonly count: number;
+  readonly isMajority: boolean;
+}
+
+/**
+ * Calcula los orígenes activos del viaje ordenados por frecuencia entre integrantes activos,
+ * marcando el mayoritario para sugerirlo en un toque al crear un integrante.
+ */
+export function suggestGroupOrigins(
+  members: readonly Member[],
+  origins: readonly Origin[],
+  destinationName: string,
+): readonly SuggestedOriginPill[] {
+  const counts = new Map<OriginId | typeof LIVES_AT_DESTINATION, number>();
+  for (const m of members) {
+    if (m.status === 'inactive' || !m.livesIn) continue;
+    counts.set(m.livesIn, (counts.get(m.livesIn) ?? 0) + 1);
+  }
+  const list: Omit<SuggestedOriginPill, 'isMajority'>[] = [];
+  for (const origin of origins) {
+    const count = counts.get(origin.id) ?? 0;
+    if (count > 0) list.push({ id: origin.id, label: origin.name, count });
+  }
+  const destCount = counts.get(LIVES_AT_DESTINATION) ?? 0;
+  if (destCount > 0) {
+    list.push({
+      id: LIVES_AT_DESTINATION,
+      label: destinationName || 'El destino',
+      count: destCount,
+    });
+  }
+  list.sort((a, b) => b.count - a.count);
+  const topCount = list[0]?.count ?? 0;
+  return list.map((item, i) => ({
+    ...item,
+    isMajority: i === 0 && topCount > 0,
+  }));
+}
+
 @Injectable()
 export class MembersStore {
   private readonly getTrip = inject(GetTripQuery);
@@ -52,6 +96,10 @@ export class MembersStore {
   readonly origins = computed(() => this.trip()?.origins ?? []);
   /** Paradas de la ruta de agenda (C2), para el recorrido de cada persona (C11). */
   readonly stops = signal<readonly RouteStopOption[]>([]);
+  /** Orígenes ya usados en el viaje ordenados por frecuencia (para sugerencia de 1 toque). */
+  readonly suggestedOrigins = computed(() =>
+    suggestGroupOrigins(this.members(), this.origins(), this.stops()[0]?.name ?? ''),
+  );
   readonly fieldsConfig = computed(() => this.trip()?.fieldsConfig ?? null);
   readonly membersMax = computed(() => this.trip()?.definition.membersMax ?? 0);
   /** Integrantes activos (los de baja no cuentan para el máximo, RN-03). */

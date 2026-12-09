@@ -1,4 +1,4 @@
-<div class="flex w-full min-w-0 flex-col gap-4 p-4 md:p-6">
+<div class="flex w-full min-w-0 flex-col gap-4 p-4 tabular-nums md:p-6">
   <section aria-labelledby="bookings-title" class="flex flex-col gap-3">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div>
@@ -28,7 +28,7 @@
             >
               <ng-icon name="lucideRefreshCw" aria-hidden="true" /> Sincronizar ruta
             </button>
-            <button z-button type="button" zSize="sm" (click)="add()">
+            <button z-button type="button" zSize="sm" class="hidden lg:inline-flex" (click)="add()">
               <ng-icon name="lucidePlus" aria-hidden="true" /> Nueva reserva
             </button>
           </div>

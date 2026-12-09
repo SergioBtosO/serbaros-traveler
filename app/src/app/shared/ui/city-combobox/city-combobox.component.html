@@ -1,6 +1,13 @@
-<form class="flex gap-2" role="search" (submit)="onSubmit($event)">
+<form class="relative" role="search" (submit)="onSubmit($event)">
   <label [attr.for]="inputId()" class="sr-only">{{ label() }}</label>
-  <div class="relative min-w-0 flex-1">
+  <div class="relative min-w-0">
+    <button
+      type="submit"
+      class="text-muted-foreground hover:text-foreground absolute inset-y-0 start-1 my-auto flex size-7 items-center justify-center rounded-md"
+      aria-label="Buscar"
+    >
+      <ng-icon name="lucideSearch" class="size-4!" aria-hidden="true" />
+    </button>
     <input
       z-input
       [id]="inputId()"
@@ -11,7 +18,7 @@
       [attr.aria-expanded]="showDropdown()"
       [attr.placeholder]="placeholder()"
       autocomplete="off"
-      class="w-full pe-8"
+      class="w-full ps-9 pe-8"
       [attr.maxlength]="maxLength()"
       [value]="query()"
       (input)="onInput($any($event.target).value)"
@@ -29,9 +36,6 @@
       </button>
     }
   </div>
-  <button z-button type="submit" zType="outline" class="min-h-9 shrink-0 md:min-h-8">
-    <ng-icon name="lucideSearch" aria-hidden="true" /> Buscar
-  </button>
 </form>
 
 @let search = searchState();

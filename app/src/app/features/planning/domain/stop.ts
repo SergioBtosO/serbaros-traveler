@@ -50,12 +50,18 @@ export const DEFAULT_STOP_NIGHTS = 2;
 export const defaultNightsWhenMissing = (index: number): number =>
   index === 0 ? 0 : DEFAULT_STOP_NIGHTS;
 
-/** Por debajo de esta distancia a la parada anterior, el transporte sugerido es el auto (RN-27). */
-export const CAR_THRESHOLD_KM = 450;
+/** Por debajo de esta distancia a la parada anterior, el transporte sugerido es el auto. */
+export const CAR_THRESHOLD_KM = 90;
+/** Hasta esta distancia a la parada anterior, el transporte sugerido es el tren. */
+export const TRAIN_THRESHOLD_KM = 450;
 
-/** Transporte sugerido (RN-27): avión, o auto si la parada anterior está a menos de 450 km. */
+/** Transporte sugerido por distancia: < 90 km auto, 90–450 km tren, > 450 km avión. */
 export function suggestTransport(previous: GeoPoint | null, next: GeoPoint): TransportMode {
-  return previous && haversineKm(previous, next) < CAR_THRESHOLD_KM ? 'car' : 'plane';
+  if (!previous) return 'plane';
+  const km = haversineKm(previous, next);
+  if (km < CAR_THRESHOLD_KM) return 'car';
+  if (km <= TRAIN_THRESHOLD_KM) return 'train';
+  return 'plane';
 }
 
 export const isValidNights = (nights: number): boolean =>

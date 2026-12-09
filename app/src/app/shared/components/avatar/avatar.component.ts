@@ -99,7 +99,9 @@ export class ZardAvatarComponent {
 
   protected readonly fallbackClasses = computed(() => fallbackVariants());
 
-  protected readonly badgeClasses = computed(() => mergeClasses(avatarBadgeVariants, this.zBadgeClass()));
+  protected readonly badgeClasses = computed(() =>
+    mergeClasses(avatarBadgeVariants, this.zBadgeClass()),
+  );
 
   protected readonly imgSize = computed(() => AVATAR_IMAGE_SIZE[this.zSize()]);
 

@@ -9,6 +9,20 @@
     [attr.aria-busy]="status() === 'loading'"
   ></svg>
 
+  @if (origins().length > 0) {
+    <button
+      type="button"
+      class="bg-card/90 text-foreground border-border/80 hover:bg-muted absolute top-3 left-3 z-10 inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold shadow-md backdrop-blur-md transition-colors"
+      [class.border-primary]="showOriginMarkers()"
+      [class.text-primary]="showOriginMarkers()"
+      [attr.aria-pressed]="showOriginMarkers()"
+      data-testid="map-origins-toggle"
+      (click)="toggleOriginMarkers()"
+    >
+      🏠 Orígenes
+    </button>
+  }
+
   @if (tooltip(); as tip) {
     <!-- Solo para ratón y lápiz: la misma información está en la lista de países del Planificador. -->
     <div

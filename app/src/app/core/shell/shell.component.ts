@@ -40,6 +40,8 @@ import { NotificationBellComponent, NotificationsStore } from '@/features/notifi
 import { ProfileStore, SignOutDialogComponent, ThemeToggleComponent } from '@/features/profile/ui';
 import { AppUpdateBannerComponent } from '../app-update/app-update-banner.component';
 import { LocalStoreBannerComponent } from '../local-store/local-store-banner.component';
+import { ConnectivityService } from './connectivity.service';
+import { ContextualActionService } from '@/shared/ui/contextual-action.service';
 import { DASHBOARD_NAV, MOBILE_NAV } from './nav-items';
 
 /**
@@ -88,10 +90,13 @@ export default class ShellComponent implements OnInit {
   protected readonly heading = signal('');
   protected readonly inTripWorkspace = signal(false);
   protected readonly headerHidden = signal(false);
+  protected readonly isScrolled = signal(false);
 
   private readonly document = inject(DOCUMENT);
   private readonly router = inject(Router);
   protected readonly notifications = inject(NotificationsStore);
+  protected readonly contextualAction = inject(ContextualActionService);
+  protected readonly connectivity = inject(ConnectivityService);
   private readonly headingEl = viewChild.required<ElementRef<HTMLElement>>('headingEl');
   private readonly mainEl = viewChild.required<ElementRef<HTMLElement>>('main');
   private navigations = 0;
@@ -115,6 +120,7 @@ export default class ShellComponent implements OnInit {
         const samePage = page === this.lastPage;
         this.lastPage = page;
         if (++this.navigations > 1 && !samePage) {
+          this.isScrolled.set(false);
           queueMicrotask(() => this.headingEl().nativeElement.focus());
         }
       });
@@ -123,11 +129,12 @@ export default class ShellComponent implements OnInit {
     if (win) {
       let lastY = win.scrollY;
       const onScroll = () => {
+        const y = win.scrollY;
+        this.isScrolled.set(y > 24);
         if (win.innerWidth >= 1024) {
           if (this.headerHidden()) this.headerHidden.set(false);
           return;
         }
-        const y = win.scrollY;
         const delta = y - lastY;
         if (y <= 16) {
           this.headerHidden.set(false);
@@ -139,7 +146,30 @@ export default class ShellComponent implements OnInit {
         lastY = y;
       };
       win.addEventListener('scroll', onScroll, { passive: true });
-      inject(DestroyRef).onDestroy(() => win.removeEventListener('scroll', onScroll));
+      const onKeydown = (event: KeyboardEvent) => {
+        if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+        if (event.key.toLowerCase() !== 'n') return;
+        const target = event.target as HTMLElement | null;
+        const tag = target?.tagName;
+        if (
+          tag === 'INPUT' ||
+          tag === 'TEXTAREA' ||
+          tag === 'SELECT' ||
+          target?.isContentEditable
+        ) {
+          return;
+        }
+        if (this.document.querySelector('[role="dialog"]')) return;
+        if (this.contextualAction.trigger()) {
+          event.preventDefault();
+        }
+      };
+      win.addEventListener('keydown', onKeydown);
+      const destroyRef = inject(DestroyRef);
+      destroyRef.onDestroy(() => {
+        win.removeEventListener('scroll', onScroll);
+        win.removeEventListener('keydown', onKeydown);
+      });
     }
   }
 

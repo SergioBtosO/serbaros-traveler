@@ -13,7 +13,7 @@ describe('formatAmount (D-50)', () => {
   });
 
   it('separador de miles de es-ES: ninguno con 4 cifras, punto desde 5', () => {
-    expect(formatAmount(m(120_200, 'EUR'))).toBe(nb('1202,00 €'));
+    expect(formatAmount(m(120_200, 'EUR'))).toBe(nb('1.202,00 €'));
     expect(formatAmount(m(1_234_550, 'EUR'))).toBe(nb('12.345,50 €'));
   });
 

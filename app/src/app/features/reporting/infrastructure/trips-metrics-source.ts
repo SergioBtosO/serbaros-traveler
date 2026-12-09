@@ -42,6 +42,7 @@ export class TripsMetricsSource extends TripMetricsSource {
         nights: plan?.nights ?? 0,
         distanceKm: plan?.distanceKm ?? 0,
         travelers: trip.activeMembers,
+        travelerAvatars: trip.travelerAvatars ?? [],
         membersMin: trip.membersMin,
         membersMax: trip.membersMax,
         effectivePeople: trip.effectivePeople,

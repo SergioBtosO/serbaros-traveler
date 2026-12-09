@@ -17,13 +17,11 @@ export function tripDateLabel(start: LocalDate | null, end: LocalDate | null): s
 }
 
 /**
- * Importe compacto de las tarjetas de viaje (D-50): sin decimales («290 €», «1080 US$»,
- * «4.650.000 COP»). La conversión desde EUR usa la tabla `legacy-2026-11` solo para presentar.
+ * Importe de las tarjetas de viaje: 2 decimales en EUR y USD (incluyendo `,00`), 0 en COP.
+ * La conversión desde EUR usa la tabla `legacy-2026-11` solo para presentar.
  */
 export function formatTripAmount(eurCents: number, currency: DisplayCurrency): string {
-  return formatAmount(convertMoney({ amountMinor: eurCents, currency: 'EUR' }, currency), {
-    compact: true,
-  });
+  return formatAmount(convertMoney({ amountMinor: eurCents, currency: 'EUR' }, currency));
 }
 
 /** Integrantes de la tarjeta: «3 / 8 integrantes» o «Sin integrantes (2–8)». */
