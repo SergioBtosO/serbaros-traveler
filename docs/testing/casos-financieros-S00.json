@@ -29,7 +29,7 @@
       "v1Numbers": "Importes V1 como cadenas decimales exactas con 2 decimales y su moneda (Money en unidades menores, ADR-018).",
       "v1Rounding": "Aprobado (D-13): R1 Money escala 2; R2 conversión half-even a céntimos, una sola vez por importe (convertir antes de repartir); R3 céntimo sobrante uno a uno en orden de alta; R4 devolución o déficit del fondo por mayor resto, empates en orden de alta; R5 porcentajes enteros half-up; R6 tolerancia 0.50 EUR; R7 pre-rellenado exacto; R8 pantalla: 2 decimales en EUR y USD, 0 en COP.",
       "netSign": "net > 0: le deben; net < 0: debe.",
-      "v1Display": "Cadenas 'display' de V1 (D-50): locale es-ES con Intl y el símbolo detrás ('673,00 €', '116,13 US$', '500.000 COP'); EUR y USD con 2 decimales (sin separador de miles en 4 cifras), COP sin decimales. Etiquetas de saldo como el legacy: 'Le deben X' si net >= 0.50, 'Debe X' si net <= -0.50 y 'Saldado' en otro caso.",
+      "v1Display": "Cadenas 'display' de V1 (D-50, D-66): locale es-ES con Intl y el símbolo detrás ('673,00 €', '116,13 US$', '500.000 COP'); EUR y USD con 2 decimales y separador de miles siempre, también con 4 cifras ('1.202,00 €', D-66), COP sin decimales. Etiquetas de saldo como el legacy: 'Le deben X' si net >= 0.50, 'Debe X' si net <= -0.50 y 'Saldado' en otro caso.",
       "realVsForecast": "D-03 + D-14: gasto real = partida 'reserved' o 'paid' con pagador (integrante o fondo). Gasto previsto = partida 'pending' o sin pagador. Solo el real entra en los saldos, en la liquidación y en el KPI 'Real' de Reservas.",
       "fundFormula": "D-04 + D-15: saldo = pagado + aporte imputado − cuota + enviados − recibidos. Aporte imputado = aporte − parte proporcional del sobrante (sobrante = aportado − gastado real del fondo), con el fondo abierto o cerrado. Si el sobrante es negativo (déficit), la parte es negativa: el aportante cubre su proporción del déficit y la UI avisa."
     }
@@ -114,7 +114,7 @@
         "extraDayRate": "Tarifa de comida de la última parada (S2: 38.00 mid / 67.00 comfort) — D-17",
         "display": {
           "mid": "673,00 €",
-          "comfort": "1202,00 €",
+          "comfort": "1.202,00 €",
           "daysLabel": "6 días"
         }
       },
@@ -297,11 +297,11 @@
         },
         "display": {
           "groupLabel": "Meta del grupo (3 pers.)",
-          "groupValues": "2019,00 € / 3000,00 € (67 %)",
+          "groupValues": "2.019,00 € / 3.000,00 € (67 %)",
           "groupNote": "Disponible dentro de tu meta: 981,00 €",
           "personValues": "673,00 € / 650,00 € (104 %)",
           "personNote": "Excede tu meta estimada por 23,00 €",
-          "groupTotalCard": "2019,00 €"
+          "groupTotalCard": "2.019,00 €"
         }
       },
       "difference": "La meta de grupo pasa de 6 personas (máximo) a 3 (confirmados): de 127 % excedido a 67 %. La meta por persona pasa de 98 % a 104 % por D-02.",

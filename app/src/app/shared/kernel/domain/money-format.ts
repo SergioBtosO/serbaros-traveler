@@ -1,3 +1,6 @@
+/// <reference lib="es2023.intl" />
+// `useGrouping: 'always'` (Intl.NumberFormat v3) solo está tipado en es2023.intl; el resto del
+// proyecto sigue en ES2022.
 import type { Currency } from './currency';
 import { MONEY_SCALE, roundHalfEven, type Money } from './money';
 
@@ -22,7 +25,7 @@ function amountFormatter(currency: Currency, decimals: number): Intl.NumberForma
     formatter = new Intl.NumberFormat('es-ES', {
       style: 'currency',
       currency,
-      useGrouping: 'always' as unknown as boolean,
+      useGrouping: 'always',
       minimumFractionDigits: decimals,
       maximumFractionDigits: decimals,
     });
@@ -36,7 +39,9 @@ function amountFormatter(currency: Currency, decimals: number): Intl.NumberForma
  * «116,13 US$» y «500.000 COP». Dos decimales en EUR y USD; COP sin decimales (D-13, R8). Con
  * `compact`, sin decimales («290 €»), solo para el dashboard y las tarjetas. El espacio antes del
  * símbolo es el de no separación (U+00A0) que pone `Intl`, para que el importe no se parta. Siempre
- * usa separador de miles (`useGrouping: 'always'`, «1.202,00 €»). El redondeo a lo que se muestra es half-even (D-13) y se hace en enteros, antes de dar formato. Solo para presentar.
+ * usa separador de miles, también con 4 cifras («1.202,00 €», **D-66**, enmienda D-50). El redondeo
+ * a lo que se muestra es half-even (D-13) y se hace en enteros, antes de dar formato. Solo para
+ * presentar.
  */
 export function formatAmount(value: Money, options: AmountFormatOptions = {}): string {
   const decimals = options.compact ? 0 : DISPLAY_DECIMALS[value.currency];
