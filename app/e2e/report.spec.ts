@@ -1,4 +1,5 @@
 import { expect, test, type Download, type Page } from '@playwright/test';
+import { clickAddMember, submitMemberModal, submitTripModal } from './trip-modal';
 
 async function readDownloadBytes(download: Download): Promise<Uint8Array> {
   const stream = await download.createReadStream();
@@ -42,7 +43,7 @@ async function newTrip(page: Page, title: string) {
     .click();
   const modal = page.getByRole('dialog').filter({ hasText: 'Cuéntanos lo esencial para comenzar' });
   await modal.getByLabel('Título del viaje').fill(title);
-  await modal.getByRole('button', { name: 'Iniciar viaje' }).click();
+  await submitTripModal(modal, 'Iniciar viaje');
   await expect(page).toHaveURL(/\/viajes\/[0-9a-f-]{36}\/planificador$/);
 }
 
@@ -81,19 +82,21 @@ test('TV1-037: exportar Word, HTML, PNG y abrir PDF usando la ruta de agenda (D-
 
   // D-49: una segunda ruta vacía pasa a ser la de edición; la de agenda sigue siendo la 1.ª.
   const tabs = page.getByRole('tablist', { name: 'Rutas del viaje' }).getByRole('tab');
-  await page.getByRole('button', { name: 'Ruta vacía' }).click();
+  await page.getByRole('button', { name: 'Añadir ruta' }).click();
+  await page.getByRole('menuitem', { name: 'Nueva ruta vacía' }).click();
   await expect(tabs).toHaveCount(2);
   await expect(page.getByTestId('stop-list').locator('li')).toHaveCount(0);
-  await expect(tabs.first()).toContainText('Agenda');
+  await expect(tabs.first()).toContainText('Ruta de agenda');
 
   // Integrante con un dato personal (ciudad): el informe solo lleva nombre, rol y estado.
   const sections = page.getByRole('navigation', { name: 'Secciones del Planificador' });
   await sections.getByRole('link', { name: 'Integrantes' }).click();
-  await page.getByRole('button', { name: 'Añadir', exact: true }).click();
+  await clickAddMember(page);
   const form = page.getByRole('dialog').filter({ hasText: 'Añadir integrante' });
   await form.getByLabel('Nombre (obligatorio)').fill('Ana Informe');
+  await form.getByText('Datos opcionales').click();
   await form.getByLabel('Ciudad (opcional)').fill(PRIVATE_CITY);
-  await form.getByRole('button', { name: 'Guardar integrante' }).click();
+  await submitMemberModal(form);
   await expect(page.getByTestId('members-status')).toHaveText('Ana Informe añadido al viaje');
 
   const exportTrigger = page

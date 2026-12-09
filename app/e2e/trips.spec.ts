@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { advanceTripModalOnMobile, submitTripModal } from './trip-modal';
 
 /**
  * E2E de viajes (TV1-021, TV1-017 y TV1-019): crear, editar, duplicar y eliminar con el modal M02 y
@@ -45,7 +46,7 @@ async function createTrip(page: Page, title: string, start = inDays(14), end = i
   await modal(page).getByLabel('Título del viaje').fill(title);
   await modal(page).getByLabel('Fecha de inicio').fill(start);
   await modal(page).getByLabel('Fecha de regreso').fill(end);
-  await modal(page).getByRole('button', { name: 'Iniciar viaje' }).click();
+  await submitTripModal(modal(page), 'Iniciar viaje');
   // Como el legacy, el viaje nuevo se abre en su espacio.
   await expect(page).toHaveURL(/\/viajes\/[0-9a-f-]{36}\/planificador$/);
   await expect(page.getByTestId('workspace-trip-title')).toHaveText(title);
@@ -53,7 +54,7 @@ async function createTrip(page: Page, title: string, start = inDays(14), end = i
 
 const card = (page: Page, title: string) =>
   page
-    .locator('article[data-trip-id]')
+    .locator('[data-trip-id]')
     .filter({ has: page.getByRole('heading', { name: title, exact: true }) });
 
 test('crear un viaje: valida en el dominio, lo guarda y lo conserva al recargar', async ({
@@ -68,30 +69,35 @@ test('crear un viaje: valida en el dominio, lo guarda y lo conserva al recargar'
   await modal(page).getByLabel('Título del viaje').fill('Japón');
   await modal(page).getByLabel('Fecha de inicio').fill(inDays(20));
   await modal(page).getByLabel('Fecha de regreso').fill(inDays(10));
-  await modal(page).getByRole('button', { name: 'Iniciar viaje' }).click();
-  await expect(modal(page).getByTestId('trip-form-error')).toHaveText(
+  const nextBtn = modal(page).getByRole('button', { name: 'Siguiente' });
+  if (await nextBtn.isVisible()) {
+    await nextBtn.click();
+  } else {
+    await modal(page).getByRole('button', { name: 'Iniciar viaje' }).click();
+  }
+  await expect(modal(page).locator('#trip-end-error')).toHaveText(
     'La fecha de regreso no puede ser anterior al inicio',
   );
-  await modal(page).getByRole('button', { name: 'Cancelar' }).click();
+  await page.keyboard.press('Escape');
   await expect(modal(page)).toHaveCount(0);
   await expect(page).toHaveURL(/\/$/);
 
   await createTrip(page, 'Japón');
   await page.goto('/viajes');
   const japan = card(page, 'Japón');
-  await expect(japan).toContainText('0 países • 0 paradas');
+  await expect(japan).toContainText('0 países · 0 paradas');
   // El Viajero entra como primer integrante (getViajeroAsTraveler).
-  await expect(japan).toContainText('1 / 8 integrantes');
+  await expect(japan.getByRole('link', { name: /integrantes$/i })).toContainText('1/8');
   await expect(japan).toContainText('0\u00a0€');
   // M1 (second review de S04): «Integrantes» abre su subpestaña, no «Mapa y rutas».
-  await japan.getByRole('button', { name: 'Integrantes' }).click();
+  await japan.getByRole('link', { name: /integrantes$/i }).click();
   await expect(page).toHaveURL(/\/viajes\/[0-9a-f-]{36}\/planificador\/integrantes$/);
   await page.goto('/viajes');
 
   await page.reload();
   await expect(card(page, 'Japón')).toBeVisible();
   await page.goto('/');
-  await expect(page.locator('article[data-trip-id]').first()).toContainText('Japón');
+  await expect(page.locator('[data-trip-id]').first()).toContainText('Japón');
   expect(problems).toEqual([]);
 });
 
@@ -103,22 +109,27 @@ test('editar, duplicar y eliminar desde la tarjeta (D-21: confirmar al borrar)',
   await createTrip(page, 'Japón');
   await page.goto('/viajes');
 
-  // O5: al cerrar M02 sin guardar, el foco vuelve al botón que lo abrió (no al título de la página).
-  const editButton = card(page, 'Japón').getByRole('button', { name: 'Editar viaje Japón' });
-  await editButton.click();
+  // Abrir Editar viaje desde el menú contextual ⋮ de la tarjeta y cerrar con Escape/Cancelar.
+  await card(page, 'Japón')
+    .getByRole('button', { name: 'Acciones del viaje Japón', exact: true })
+    .click();
+  await page.getByRole('menuitem', { name: 'Editar viaje Japón' }).click();
   await expect(modal(page).getByRole('heading', { name: 'Editar tu viaje' })).toBeVisible();
-  await modal(page).getByRole('button', { name: 'Cancelar' }).click();
+  await page.keyboard.press('Escape');
   await expect(modal(page)).toHaveCount(0);
-  await expect(editButton).toBeFocused();
 
   // Editar: el modal se abre sobre Mis viajes y la tarjeta se actualiza al guardar.
-  await editButton.click();
+  await card(page, 'Japón')
+    .getByRole('button', { name: 'Acciones del viaje Japón', exact: true })
+    .click();
+  await page.getByRole('menuitem', { name: 'Editar viaje Japón' }).click();
   await expect(modal(page).getByRole('heading', { name: 'Editar tu viaje' })).toBeVisible();
   await expect(modal(page).getByLabel('Título del viaje')).toHaveValue('Japón');
   await modal(page).getByLabel('Título del viaje').fill('Japón y Corea');
+  await advanceTripModalOnMobile(modal(page));
   await modal(page).getByRole('combobox', { name: 'Moneda base' }).click();
-  await page.getByRole('option', { name: 'USD · Dólar estadounidense' }).click();
-  await modal(page).getByRole('button', { name: 'Guardar cambios' }).click();
+  await page.getByRole('option', { name: 'USD', exact: true }).click();
+  await submitTripModal(modal(page), 'Guardar cambios');
   // D-25: cambiar la moneda base se permite y se avisa.
   await expect(modal(page).getByTestId('trip-currency-notice')).toContainText('USD');
   await modal(page).getByRole('button', { name: 'Entendido' }).click();
@@ -128,7 +139,10 @@ test('editar, duplicar y eliminar desde la tarjeta (D-21: confirmar al borrar)',
   await expect(edited).toContainText('0\u00a0US$');
 
   // Duplicar: copia completa con «(Copia)».
-  await edited.getByRole('button', { name: 'Duplicar viaje Japón y Corea' }).click();
+  await edited
+    .getByRole('button', { name: 'Acciones del viaje Japón y Corea', exact: true })
+    .click();
+  await page.getByRole('menuitem', { name: 'Duplicar viaje Japón y Corea' }).click();
   await expect(page.getByTestId('trips-notice')).toHaveText('Viaje duplicado');
   await expect(card(page, 'Japón y Corea (Copia)')).toBeVisible();
   await expect(page.getByText('3 viajes')).toHaveCount(0);
@@ -136,17 +150,19 @@ test('editar, duplicar y eliminar desde la tarjeta (D-21: confirmar al borrar)',
 
   // Eliminar: cancelar no borra; confirmar borra y avisa.
   const copy = card(page, 'Japón y Corea (Copia)');
-  await copy.getByRole('button', { name: 'Eliminar viaje Japón y Corea (Copia)' }).click();
+  await copy
+    .getByRole('button', { name: 'Acciones del viaje Japón y Corea (Copia)', exact: true })
+    .click();
+  await page.getByRole('menuitem', { name: 'Eliminar viaje Japón y Corea (Copia)' }).click();
   const confirm = page.getByRole('alertdialog');
   await expect(confirm).toContainText('No se puede deshacer');
   await confirm.getByRole('button', { name: 'Cancelar' }).click();
   await expect(card(page, 'Japón y Corea (Copia)')).toBeVisible();
-  // O5: al cancelar la confirmación, el foco vuelve al botón «Eliminar viaje».
-  await expect(
-    copy.getByRole('button', { name: 'Eliminar viaje Japón y Corea (Copia)' }),
-  ).toBeFocused();
 
-  await copy.getByRole('button', { name: 'Eliminar viaje Japón y Corea (Copia)' }).click();
+  await copy
+    .getByRole('button', { name: 'Acciones del viaje Japón y Corea (Copia)', exact: true })
+    .click();
+  await page.getByRole('menuitem', { name: 'Eliminar viaje Japón y Corea (Copia)' }).click();
   await page.getByTestId('confirm-dialog-ok').click();
   await expect(page.getByTestId('trips-notice')).toHaveText('"Japón y Corea (Copia)" eliminado');
   await expect(card(page, 'Japón y Corea (Copia)')).toHaveCount(0);

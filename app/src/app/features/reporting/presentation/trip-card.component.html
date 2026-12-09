@@ -33,15 +33,10 @@
     [attr.data-trip-id]="t.id"
   >
     <div
-      class="relative flex h-[172px] cursor-pointer flex-col justify-between gap-2.5 overflow-hidden p-3.5"
+      class="relative flex h-[172px] flex-col justify-between gap-2.5 overflow-hidden p-3.5"
       [class.bg-muted]="!cover()"
       [class.text-white]="cover()"
       [attr.data-has-cover]="cover() ? true : null"
-      tabindex="0"
-      role="button"
-      (click)="openPrimary()"
-      (keydown.enter)="openPrimary()"
-      (keydown.space)="$event.preventDefault(); openPrimary()"
     >
       @if (cover(); as blob) {
         <tr-blob-image
@@ -53,7 +48,13 @@
           aria-hidden="true"
         ></div>
       }
-      <div class="relative flex items-center justify-between gap-2">
+      <button
+        type="button"
+        class="focus-visible:ring-ring/50 absolute inset-0 z-0 cursor-pointer outline-none focus-visible:ring-3 focus-visible:ring-inset"
+        [attr.aria-label]="'Abrir ' + (t.title || 'viaje')"
+        (click)="openPrimary()"
+      ></button>
+      <div class="pointer-events-none relative z-10 flex items-center justify-between gap-2">
         <z-badge
           zType="outline"
           data-testid="cover-glass-pill"
@@ -82,7 +83,7 @@
           [zDropdownMenu]="tripActionsMenu"
           zTrigger="click"
           data-testid="cover-glass-pill"
-          class="shrink-0 rounded-full border backdrop-blur-md"
+          class="pointer-events-auto shrink-0 rounded-full border backdrop-blur-md"
           [class]="
             cover()
               ? 'border-white/15 bg-black/45 text-white hover:bg-black/65'
@@ -124,7 +125,7 @@
         </z-dropdown-menu-content>
       </div>
 
-      <div class="relative flex items-end justify-between gap-2">
+      <div class="pointer-events-none relative z-10 flex items-end justify-between gap-2">
         <div class="min-w-0 flex-1">
           <h3 class="truncate text-base font-extrabold">{{ t.title || 'Viaje sin título' }}</h3>
           <p
@@ -144,13 +145,12 @@
         <a
           data-testid="cover-glass-pill"
           [routerLink]="['/viajes', t.id, 'planificador', 'integrantes']"
-          class="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-1 text-[11px] font-semibold tabular-nums backdrop-blur-md transition-colors"
+          class="pointer-events-auto inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-1 text-[11px] font-semibold tabular-nums backdrop-blur-md transition-colors"
           [class]="
             cover()
               ? 'border-white/15 bg-black/50 text-white hover:bg-black/70'
               : 'border-border bg-background/85 text-foreground hover:bg-muted'
           "
-          [attr.aria-label]="'Integrantes: ' + t.travelers + ' de ' + t.membersMax"
           [title]="avatarTooltip()"
           (click)="$event.stopPropagation()"
         >
@@ -175,6 +175,7 @@
             </span>
           }
           <span>{{ t.travelers }}/{{ t.membersMax }}</span>
+          <span class="sr-only"> integrantes</span>
         </a>
       </div>
     </div>

@@ -19,7 +19,6 @@
               type="button"
               role="tab"
               class="focus-visible:ring-ring/50 inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold whitespace-nowrap outline-none focus-visible:ring-3 md:min-h-8"
-              [class.pe-1]="route.editing"
               [class.text-foreground]="route.editing"
               [class.text-muted-foreground]="!route.editing"
               [attr.aria-selected]="route.editing"
@@ -42,54 +41,54 @@
               }
               <span>{{ route.name }}</span>
             </button>
-
-            @if (route.editing) {
-              <button
-                z-button
-                type="button"
-                zType="ghost"
-                zSize="icon"
-                zDropdown
-                [zDropdownMenu]="routeMenu"
-                zTrigger="click"
-                class="me-1 size-7 shrink-0 rounded-full"
-                [attr.aria-label]="'Acciones de ' + route.name"
-                data-testid="route-actions-btn"
-              >
-                <ng-icon name="lucideMoreVertical" class="size-3.5!" aria-hidden="true" />
-              </button>
-              <z-dropdown-menu-content #routeMenu="zDropdownMenuContent" zAlign="center">
-                <z-dropdown-menu-item (click)="startRename()">
-                  <ng-icon name="lucidePencil" aria-hidden="true" />
-                  Renombrar ruta
-                </z-dropdown-menu-item>
-                @if (!route.agenda) {
-                  <z-dropdown-menu-item (click)="useForAgenda()">
-                    <ng-icon name="lucideCalendarCheck" aria-hidden="true" />
-                    Usar para la Agenda
-                  </z-dropdown-menu-item>
-                }
-                @if (store.canAddRoute()) {
-                  <z-dropdown-menu-item (click)="store.createRoute('copy')">
-                    <ng-icon name="lucideCopy" aria-hidden="true" />
-                    Duplicar ruta
-                  </z-dropdown-menu-item>
-                }
-                @if (store.routes().length > 1) {
-                  <z-dropdown-menu-separator />
-                  <z-dropdown-menu-item
-                    class="text-destructive focus:text-destructive"
-                    (click)="askDelete()"
-                  >
-                    <ng-icon name="lucideTrash2" aria-hidden="true" />
-                    Eliminar ruta
-                  </z-dropdown-menu-item>
-                }
-              </z-dropdown-menu-content>
-            }
           </div>
         }
       </div>
+
+      @if (store.editingRouteCard(); as editingRoute) {
+        <button
+          z-button
+          type="button"
+          zType="outline"
+          zSize="icon"
+          zDropdown
+          [zDropdownMenu]="routeMenu"
+          zTrigger="click"
+          class="size-9 shrink-0 rounded-full md:size-8"
+          [attr.aria-label]="'Acciones de ' + editingRoute.name"
+          data-testid="route-actions-btn"
+        >
+          <ng-icon name="lucideMoreVertical" class="size-3.5!" aria-hidden="true" />
+        </button>
+        <z-dropdown-menu-content #routeMenu="zDropdownMenuContent" zAlign="center">
+          <z-dropdown-menu-item (click)="startRename()">
+            <ng-icon name="lucidePencil" aria-hidden="true" />
+            Renombrar ruta
+          </z-dropdown-menu-item>
+          @if (!editingRoute.agenda) {
+            <z-dropdown-menu-item (click)="useForAgenda()">
+              <ng-icon name="lucideCalendarCheck" aria-hidden="true" />
+              Usar para la Agenda
+            </z-dropdown-menu-item>
+          }
+          @if (store.canAddRoute()) {
+            <z-dropdown-menu-item (click)="store.createRoute('copy')">
+              <ng-icon name="lucideCopy" aria-hidden="true" />
+              Duplicar ruta
+            </z-dropdown-menu-item>
+          }
+          @if (store.routes().length > 1) {
+            <z-dropdown-menu-separator />
+            <z-dropdown-menu-item
+              class="text-destructive focus:text-destructive"
+              (click)="askDelete()"
+            >
+              <ng-icon name="lucideTrash2" aria-hidden="true" />
+              Eliminar ruta
+            </z-dropdown-menu-item>
+          }
+        </z-dropdown-menu-content>
+      }
 
       @if (store.canAddRoute()) {
         <button

@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { submitTripModal } from './trip-modal';
 
 async function startAs(page: Page, name: string, theme: 'obsidian' | 'daylight' = 'obsidian') {
   await page.addInitScript((t) => {
@@ -16,7 +17,7 @@ async function createTrip(page: Page, title: string): Promise<string> {
   await page.goto('/viajes/nuevo');
   const modal = page.getByRole('dialog').filter({ hasText: 'Cuéntanos lo esencial para comenzar' });
   await modal.getByLabel('Título del viaje').fill(title);
-  await modal.getByRole('button', { name: 'Iniciar viaje' }).click();
+  await submitTripModal(modal, 'Iniciar viaje');
   await expect(page).toHaveURL(/\/viajes\/[0-9a-f-]{36}\/planificador$/);
   return page.url().replace(/\/planificador$/, '');
 }
@@ -65,12 +66,11 @@ for (const theme of ['obsidian', 'daylight'] as const) {
     await expectNoSeriousA11yViolations(page, `/ (${theme})`);
 
     const tripBase = await createTrip(page, 'Viaje Accesible');
-    await expect(page.getByTestId('world-map').locator('[data-country]')).toHaveCount(177, {
-      timeout: 15_000,
-    });
+    await expect(page.getByLabel('Buscar ciudad')).toBeVisible();
     await expectNoSeriousA11yViolations(page, `planificador (${theme})`);
 
     const routes: [string, string][] = [
+      [`${tripBase}/planificador/mapa`, 'mapa'],
       [`${tripBase}/planificador/integrantes`, 'integrantes'],
       [`${tripBase}/planificador/presupuesto`, 'presupuesto'],
       [`${tripBase}/reservas`, 'reservas'],

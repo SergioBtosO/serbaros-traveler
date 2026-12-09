@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { submitTripModal } from './trip-modal';
 
 /**
  * E2E del respaldo v6 (adenda S05 de ADR-005, D-46): lo creado en V1 en la Agenda sale en el archivo
@@ -37,7 +38,7 @@ async function tripWithRoute(page: Page): Promise<string> {
     .click();
   const modal = page.getByRole('dialog').filter({ hasText: 'Cuéntanos lo esencial para comenzar' });
   await modal.getByLabel('Título del viaje').fill('Respaldo de prueba');
-  await modal.getByRole('button', { name: 'Iniciar viaje' }).click();
+  await submitTripModal(modal, 'Iniciar viaje');
   await expect(page).toHaveURL(/\/viajes\/[0-9a-f-]{36}\/planificador$/);
   const status = page.getByTestId('planner-status');
   for (const [query, name] of [
@@ -57,7 +58,12 @@ async function tripWithRoute(page: Page): Promise<string> {
 
 async function addRatedEntry(page: Page, agendaUrl: string) {
   await page.goto(agendaUrl);
-  await page.getByTestId('agenda-add-entry').click();
+  await page
+    .getByTestId('agenda-add-entry')
+    .or(page.getByRole('button', { name: 'Actividad', exact: true }))
+    .filter({ visible: true })
+    .first()
+    .click();
   const entryDialog = page.getByRole('dialog', { name: 'Nueva actividad del día' });
   await entryDialog.getByLabel('Título').fill('Museo del Prado');
   await entryDialog.getByLabel('Lugar').fill('Madrid');
@@ -68,6 +74,7 @@ async function addRatedEntry(page: Page, agendaUrl: string) {
   await rateDialog.getByTestId('experience-rating-4').check();
   await rateDialog.getByRole('button', { name: 'Guardar calificación' }).click();
   await expect(rateDialog).toBeHidden();
+  await page.getByRole('tab', { name: 'Resumen' }).click();
   await expect(page.getByTestId('agenda-rating')).toContainText('4 ★');
 }
 
@@ -134,8 +141,9 @@ test('respaldo v6: la agenda de V1 sale una vez y se importa como copia sin dupl
   // Abrir la Agenda de la copia no vuelve a consumir nada ni duplica.
   await page.goto(`/viajes/${copy.id}/agenda`);
   await expect(page.getByTestId('agenda-title')).toHaveText('Agenda');
-  await expect(page.getByTestId('agenda-rating')).toContainText('4 ★');
   await expect(page.getByTestId('agenda-day-items').getByText('Museo del Prado')).toHaveCount(1);
+  await page.getByRole('tab', { name: 'Resumen' }).click();
+  await expect(page.getByTestId('agenda-rating')).toContainText('4 ★');
   const third = await downloadBackup(page);
   for (const trip of third.file.trips) expect(entryTitles(trip)).toEqual(['Museo del Prado']);
   expect(errors).toEqual([]);

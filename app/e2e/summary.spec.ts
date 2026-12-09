@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { advanceTripModalOnMobile, submitTripModal } from './trip-modal';
 
 /**
  * E2E del Resumen del Planificador (P08, cierre de S04, D-38): estado temporal (RN-08), preparación
@@ -24,7 +25,7 @@ test('P08: Resumen con cuenta regresiva, preparación 0/3 y definición', async 
     .click();
   const modal = page.getByRole('dialog').filter({ hasText: 'Cuéntanos lo esencial para comenzar' });
   await modal.getByLabel('Título del viaje').fill('Resumen de prueba');
-  await modal.getByRole('button', { name: 'Iniciar viaje' }).click();
+  await submitTripModal(modal, 'Iniciar viaje');
   await expect(page).toHaveURL(/\/viajes\/[0-9a-f-]{36}\/planificador$/);
 
   const sections = page.getByRole('navigation', { name: 'Secciones del Planificador' });
@@ -40,12 +41,13 @@ test('P08: Resumen con cuenta regresiva, preparación 0/3 y definición', async 
   const editModal = page.getByRole('dialog').filter({ hasText: 'Editar tu viaje' });
   await page.getByRole('link', { name: 'Configurar' }).click();
   await expect(editModal).toBeVisible();
-  await editModal.getByRole('button', { name: 'Por grupo' }).click();
+  await advanceTripModalOnMobile(editModal);
+  await editModal.getByRole('radio', { name: 'Por grupo' }).click();
   await editModal.getByLabel('Importe').fill('3000');
   await editModal.getByRole('button', { name: 'Guardar cambios' }).click();
   await expect(editModal).toHaveCount(0);
   await expect(page).toHaveURL(/\/planificador\/resumen$/);
-  await expect(page.getByTestId('summary-definition')).toContainText('3000,00\u00a0€ / grupo');
+  await expect(page.getByTestId('summary-definition')).toContainText('3.000,00\u00a0€ / grupo');
 
   await page.getByRole('button', { name: 'Editar ruta' }).click();
   await expect(page).toHaveURL(/\/planificador$/);

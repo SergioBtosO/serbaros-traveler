@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { submitTripModal } from './trip-modal';
 
 /**
  * E2E de la Agenda (TV1-033, P21–P24, M09, M10): el calendario sale de la ruta de agenda y empieza en la
@@ -24,7 +25,7 @@ async function tripWithRoute(page: Page): Promise<string> {
     .click();
   const modal = page.getByRole('dialog').filter({ hasText: 'Cuéntanos lo esencial para comenzar' });
   await modal.getByLabel('Título del viaje').fill('Agenda de prueba');
-  await modal.getByRole('button', { name: 'Iniciar viaje' }).click();
+  await submitTripModal(modal, 'Iniciar viaje');
   await expect(page).toHaveURL(/\/viajes\/[0-9a-f-]{36}\/planificador$/);
   const status = page.getByTestId('planner-status');
   for (const [query, name] of [
@@ -62,7 +63,12 @@ test('TV1-033: calendario de la ruta de agenda, entradas, calificación y borrad
   await expect(items).toContainText('Check-in');
 
   // M09: nueva actividad a las 10:00 por defecto.
-  await page.getByTestId('agenda-add-entry').click();
+  await page
+    .getByTestId('agenda-add-entry')
+    .or(page.getByRole('button', { name: 'Actividad', exact: true }))
+    .filter({ visible: true })
+    .first()
+    .click();
   const entryDialog = page.getByRole('dialog', { name: 'Nueva actividad del día' });
   await expect(entryDialog.getByLabel('Hora')).toHaveValue('10:00');
   await entryDialog.getByLabel('Título').fill('Museo del Prado');
@@ -80,12 +86,15 @@ test('TV1-033: calendario de la ruta de agenda, entradas, calificación y borrad
   await rateDialog.getByLabel('Reseña').fill('Imprescindible');
   await rateDialog.getByRole('button', { name: 'Guardar calificación' }).click();
   await expect(rateDialog).toBeHidden();
+  await page.getByRole('tab', { name: 'Resumen' }).click();
   await expect(page.getByTestId('agenda-rating')).toContainText('4 ★');
   await expect(page.getByTestId('agenda-progress')).not.toHaveText('0 %');
 
   // Persiste tras recargar (IndexedDB).
   await page.reload();
+  await page.getByRole('tab', { name: 'Resumen' }).click();
   await expect(page.getByTestId('agenda-rating')).toContainText('4 ★');
+  await page.getByRole('tab', { name: 'Hoy / Día' }).click();
   await expect(page.getByTestId('agenda-day-items')).toContainText('Museo del Prado');
 
   // Calificaciones (P24).
@@ -127,6 +136,7 @@ test('TV1-033: calendario de la ruta de agenda, entradas, calificación y borrad
   await page.getByRole('button', { name: 'Eliminar Museo del Prado' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Eliminar actividad' }).click();
   await expect(page.getByTestId('agenda-day-items')).not.toContainText('Museo del Prado');
+  await page.getByRole('tab', { name: 'Resumen' }).click();
   await expect(page.getByTestId('agenda-rating')).toHaveText('—');
 
   expect(errors).toEqual([]);

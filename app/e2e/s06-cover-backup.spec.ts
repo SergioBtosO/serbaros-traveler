@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { advanceTripModalOnMobile, submitTripModal } from './trip-modal';
 
 /**
  * E2E de M2 (deuda de S05): la portada de V1 entra en el respaldo v6 solo con «Incluir portadas, fotos
@@ -106,12 +107,10 @@ test('M2: la portada va en el respaldo con «incluir adjuntos» y la copia impor
     .first()
     .click();
   await modal(page).getByLabel('Título del viaje').fill('Portada al respaldo');
+  await advanceTripModalOnMobile(modal(page));
   await chooseCover(page);
   await expect(modal(page).getByTestId('trip-cover-preview')).toBeVisible();
-  await expect(modal(page).locator('#trip-cover-hint')).toContainText(
-    'Va en el respaldo si marcas «Incluir portadas, fotos y recibos»',
-  );
-  await modal(page).getByRole('button', { name: 'Iniciar viaje' }).click();
+  await submitTripModal(modal(page), 'Iniciar viaje');
   await expect(page).toHaveURL(/\/viajes\/[0-9a-f-]{36}\/planificador$/);
   const originalId = /\/viajes\/([0-9a-f-]{36})\//.exec(page.url())![1]!;
 

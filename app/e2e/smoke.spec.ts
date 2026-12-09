@@ -271,16 +271,16 @@ test('móvil: la cabecera cabe en una fila y la navegación va por la barra infe
   test.skip(!isMobile, 'Cabecera y barra inferior de móvil.');
   await startAs(page, 'Viajera E2E');
   const header = page.locator('header').first();
-  // Cabecera única en móvil: logo de Traveler a la izquierda y campana + configuración a la derecha, en 48px.
+  // Cabecera única en móvil: logo de Traveler a la izquierda y campana + tema/perfil a la derecha, en 64px.
   const logoBox = await page.getByTestId('header-home-link').boundingBox();
   const bellBox = await page.getByTestId('notification-bell').boundingBox();
-  const configBox = await page.getByRole('button', { name: 'Configuración' }).boundingBox();
+  const themeBox = await header.getByRole('button', { name: /Cambiar a tema/ }).boundingBox();
   expect(logoBox).not.toBeNull();
   expect(bellBox).not.toBeNull();
-  expect(configBox).not.toBeNull();
-  expect(logoBox!.x).toBeLessThan(bellBox!.x);
-  expect(bellBox!.x).toBeLessThan(configBox!.x);
-  expect((await header.boundingBox())!.height).toBeLessThanOrEqual(56);
+  expect(themeBox).not.toBeNull();
+  expect(logoBox!.x).toBeLessThan(themeBox!.x);
+  expect(themeBox!.x).toBeLessThan(bellBox!.x);
+  expect((await header.boundingBox())!.height).toBeLessThanOrEqual(64);
   // Sin desbordamiento horizontal.
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,

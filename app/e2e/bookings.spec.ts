@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { submitTripModal } from './trip-modal';
 
 /**
  * E2E de Reservas (TV1-031/032, P15–P20): puerta con aprobación sin 3/3 tras confirmar (D-42),
@@ -23,7 +24,7 @@ async function newTrip(page: Page, title: string) {
     .click();
   const modal = page.getByRole('dialog').filter({ hasText: 'Cuéntanos lo esencial para comenzar' });
   await modal.getByLabel('Título del viaje').fill(title);
-  await modal.getByRole('button', { name: 'Iniciar viaje' }).click();
+  await submitTripModal(modal, 'Iniciar viaje');
   await expect(page).toHaveURL(/\/viajes\/[0-9a-f-]{36}\/planificador$/);
 }
 
@@ -113,8 +114,10 @@ test('TV1-031/032: puerta, generación, partidas y cambio de ruta de agenda', as
 
   // D-43: con trabajo, cambiar la ruta de agenda pide confirmación y solo invalida la ruta.
   await page.goto(plannerUrl);
-  await page.getByRole('button', { name: 'Ruta vacía' }).click();
-  await page.getByRole('button', { name: 'Usar para la agenda' }).click();
+  await page.getByRole('button', { name: 'Añadir ruta' }).click();
+  await page.getByRole('menuitem', { name: 'Nueva ruta vacía' }).click();
+  await page.getByTestId('route-actions-btn').click();
+  await page.getByRole('menuitem', { name: 'Usar para la Agenda' }).click();
   const agenda = page.getByRole('alertdialog');
   await expect(agenda).toContainText('tendrás que volver a aprobarla en Reservas');
   await agenda.getByRole('button', { name: 'Cambiar ruta de agenda' }).click();

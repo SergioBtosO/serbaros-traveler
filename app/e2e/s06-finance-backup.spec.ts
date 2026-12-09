@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { clickAddMember, clickNewBooking, submitMemberModal, submitTripModal } from './trip-modal';
 
 /**
  * E2E de B2 · Respaldo de finanzas (ADR-005, D-46, D-48, D-50):
@@ -46,7 +47,7 @@ async function newTrip(page: Page, title: string) {
     .click();
   const modal = page.getByRole('dialog').filter({ hasText: 'Cuéntanos lo esencial para comenzar' });
   await modal.getByLabel('Título del viaje').fill(title);
-  await modal.getByRole('button', { name: 'Iniciar viaje' }).click();
+  await submitTripModal(modal, 'Iniciar viaje');
   await expect(page).toHaveURL(/\/viajes\/[0-9a-f-]{36}\/planificador$/);
 }
 
@@ -85,10 +86,10 @@ test('respaldo v6 de finanzas: pagos con recibo, tasas y fondo se importan como 
 
   // 1. Añadir segundo integrante.
   await page.goto(membersUrl);
-  await page.getByRole('button', { name: 'Añadir', exact: true }).click();
+  await clickAddMember(page);
   const memberDialog = page.getByRole('dialog').filter({ hasText: 'Añadir integrante' });
   await memberDialog.getByLabel('Nombre (obligatorio)').fill('Luis Finanzas');
-  await memberDialog.getByRole('button', { name: 'Guardar integrante' }).click();
+  await submitMemberModal(memberDialog);
   await expect(page.getByTestId('members-status')).toContainText('Luis Finanzas añadido al viaje');
 
   // 2. Aprobar Reservas y añadir dos gastos: 100 € por Viajera Finanzas y 60 € por Fondo común.
@@ -99,7 +100,7 @@ test('respaldo v6 de finanzas: pagos con recibo, tasas y fondo se importan como 
     .click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Aprobar igualmente' }).click();
 
-  await page.getByRole('button', { name: 'Nueva reserva' }).click();
+  await clickNewBooking(page);
   let bookingDialog = page.getByRole('dialog').filter({ hasText: 'Reserva de alojamiento' });
   await bookingDialog.getByLabel('Nombre / Proveedor (obligatorio)').fill('Hotel Centro');
   await bookingDialog.getByLabel('Costo real total').fill('100');
@@ -107,7 +108,7 @@ test('respaldo v6 de finanzas: pagos con recibo, tasas y fondo se importan como 
   await bookingDialog.getByRole('button', { name: 'Guardar reserva' }).click();
   await expect(page.getByTestId('bookings-status')).toContainText('Reserva añadida');
 
-  await page.getByRole('button', { name: 'Nueva reserva' }).click();
+  await clickNewBooking(page);
   bookingDialog = page.getByRole('dialog').filter({ hasText: 'Reserva de alojamiento' });
   await bookingDialog.getByLabel('Nombre / Proveedor (obligatorio)').fill('Excursión');
   await bookingDialog.getByLabel('Costo real total').fill('60');
@@ -118,7 +119,12 @@ test('respaldo v6 de finanzas: pagos con recibo, tasas y fondo se importan como 
   // 3. En Balance: aportar al fondo (100 €), cerrarlo, fijar tasas propias y registrar un pago parcial con PDF.
   await page.goto(balanceUrl);
   await page.getByRole('tab', { name: 'Fondo común' }).click();
-  await page.getByTestId('fund-contribute-btn').click();
+  await page
+    .getByTestId('fund-contribute-btn')
+    .or(page.getByRole('button', { name: 'Aporte', exact: true }))
+    .filter({ visible: true })
+    .first()
+    .click();
   const contribDialog = page.getByRole('dialog').filter({ hasText: 'Aportar al fondo común' });
   await contribDialog.locator('#fund-contrib-member').selectOption({ label: 'Viajera Finanzas' });
   await contribDialog.locator('#fund-contrib-amount').fill('100');
@@ -153,6 +159,7 @@ test('respaldo v6 de finanzas: pagos con recibo, tasas y fondo se importan como 
   await payDialog.getByTestId('payment-submit').click();
   await expect(page.getByTestId('payment-row')).toHaveCount(1);
 
+  await page.getByRole('tab', { name: 'Resumen' }).click();
   const actualBefore = await page.getByTestId('bal-kpi-actual').innerText();
   const pendingBefore = await page.getByTestId('bal-kpi-pending').innerText();
   const fundBefore = await page.getByTestId('bal-kpi-fund').innerText();
@@ -180,15 +187,17 @@ test('respaldo v6 de finanzas: pagos con recibo, tasas y fondo se importan como 
 
   // 5. Abrir Balance de la copia: mismos KPIs, pago con su recibo, fondo cerrado y tasas propias.
   await page.goto(`/viajes/${copy.id}/balance`);
-  await expect(page.getByTestId('bal-kpi-actual')).toHaveText(actualBefore);
-  await expect(page.getByTestId('bal-kpi-pending')).toHaveText(pendingBefore);
-  await expect(page.getByTestId('bal-kpi-fund')).toHaveText(fundBefore);
   await expect(page.getByTestId('payment-row')).toHaveCount(1);
 
   await page.getByTestId('payment-receipt-btn').click();
   const receiptDialog = page.getByRole('dialog').filter({ hasText: 'recibo-b2.pdf' });
   await expect(receiptDialog).toBeVisible();
   await receiptDialog.getByRole('button', { name: 'Cerrar' }).click();
+
+  await page.getByRole('tab', { name: 'Resumen' }).click();
+  await expect(page.getByTestId('bal-kpi-actual')).toHaveText(actualBefore);
+  await expect(page.getByTestId('bal-kpi-pending')).toHaveText(pendingBefore);
+  await expect(page.getByTestId('bal-kpi-fund')).toHaveText(fundBefore);
 
   await page.getByRole('tab', { name: 'Fondo común' }).click();
   await expect(page.getByTestId('fund-status-badge')).toHaveText('Cerrado');

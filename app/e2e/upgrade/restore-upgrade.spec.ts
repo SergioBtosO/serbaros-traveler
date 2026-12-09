@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { submitTripModal } from '../trip-modal';
 import savedMapV2 from '../../../docs/testing/fixtures/legacy/localstorage-saved-map-v2.json';
 import savedMapV3 from '../../../docs/testing/fixtures/legacy/localstorage-saved-map-v3.json';
 
@@ -44,7 +45,7 @@ test('TV1-040a: instalación limpia restaura export-unificado, export-un-viaje-v
 
   // Verificar que los viajes restaurados están en /viajes sin sobrescrituras silenciosas.
   await page.goto('/viajes');
-  const cards = page.locator('article[data-trip-id]');
+  const cards = page.locator('[data-trip-id]');
   await expect(cards.first()).toBeVisible();
   expect(await cards.count()).toBeGreaterThanOrEqual(2);
 });
@@ -59,13 +60,18 @@ test('TV1-040a: upgrade de IndexedDB desde v6 a v7 conserva todos los registros'
   await page.goto('/viajes/nuevo');
   const modal = page.getByRole('dialog').filter({ hasText: 'Cuéntanos lo esencial para comenzar' });
   await modal.getByLabel('Título del viaje').fill('Viaje Migrado v6');
-  await modal.getByRole('button', { name: 'Iniciar viaje' }).click();
+  await submitTripModal(modal, 'Iniciar viaje');
   await expect(page).toHaveURL(/\/viajes\/[0-9a-f-]{36}\/planificador$/);
   const tripId = page.url().match(/\/viajes\/([0-9a-f-]{36})\/planificador$/)![1]!;
 
   await page.goto(`/viajes/${tripId}/balance`);
   await page.getByRole('tab', { name: 'Fondo común' }).click();
-  await page.getByTestId('fund-contribute-btn').click();
+  await page
+    .getByTestId('fund-contribute-btn')
+    .or(page.getByRole('button', { name: 'Aporte', exact: true }))
+    .filter({ visible: true })
+    .first()
+    .click();
   const contribDialog = page.getByRole('dialog').filter({ hasText: 'Aportar al fondo común' });
   await contribDialog.locator('#fund-contrib-member').selectOption({ label: 'Viajera Upgrade' });
   await contribDialog.locator('#fund-contrib-amount').fill('50');

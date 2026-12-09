@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { submitTripModal } from './trip-modal';
 
 const NOMINATIM = 'https://nominatim.openstreetmap.org';
 
@@ -14,11 +15,19 @@ async function startInPlanner(page: Page) {
   await modal.getByLabel('Título del viaje').fill('Ruta Geocoding');
   await modal.getByLabel('Fecha de inicio').fill('2027-06-01');
   await modal.getByLabel('Fecha de regreso').fill('2027-06-05');
-  await modal.getByRole('button', { name: 'Iniciar viaje' }).click();
+  await submitTripModal(modal, 'Iniciar viaje');
   await expect(page).toHaveURL(/\/viajes\/[0-9a-f-]{36}\/planificador$/);
+  await page
+    .getByRole('navigation', { name: 'Secciones del Planificador' })
+    .getByRole('link', { name: 'Mapa' })
+    .click();
   await expect(page.getByTestId('world-map').locator('[data-country]')).toHaveCount(177, {
     timeout: 15000,
   });
+  await page
+    .getByRole('navigation', { name: 'Secciones del Planificador' })
+    .getByRole('link', { name: 'Rutas' })
+    .click();
 }
 
 test('TV1-038b: caché IndexedDB de 30 días responde offline sin repetir petición a Nominatim', async ({
@@ -52,9 +61,7 @@ test('TV1-038b: caché IndexedDB de 30 días responde offline sin repetir petici
 
   // Recargar y cortar la red: la consulta normalizada «cusco» debe salir desde IndexedDB.
   await page.reload();
-  await expect(page.getByTestId('world-map').locator('[data-country]')).toHaveCount(177, {
-    timeout: 15000,
-  });
+  await expect(page.getByLabel('Buscar ciudad')).toBeVisible({ timeout: 15000 });
   await context.setOffline(true);
 
   await page.getByLabel('Buscar ciudad').fill('  CUSCO ');
