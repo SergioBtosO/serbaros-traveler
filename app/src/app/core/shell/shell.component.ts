@@ -20,6 +20,7 @@ import {
 } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
+  lucideArrowUp,
   lucideBell,
   lucideChartColumn,
   lucideChevronDown,
@@ -68,6 +69,7 @@ import { DASHBOARD_NAV, MOBILE_NAV } from './nav-items';
   ],
   viewProviders: [
     provideIcons({
+      lucideArrowUp,
       lucideHouse,
       lucidePlane,
       lucideWallet,
@@ -180,6 +182,15 @@ export default class ShellComponent implements OnInit {
   protected skipToContent(event: Event): void {
     event.preventDefault();
     this.mainEl().nativeElement.focus();
+  }
+
+  protected scrollToTop(): void {
+    const win = this.document.defaultView;
+    if (win) {
+      const reduced = win.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+      win.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+    }
+    this.mainEl().nativeElement.focus({ preventScroll: true });
   }
 
   /** URL de la página principal, sin outlets secundarios (el modal). */

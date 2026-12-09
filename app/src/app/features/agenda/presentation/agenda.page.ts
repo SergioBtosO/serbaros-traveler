@@ -32,6 +32,7 @@ import { ReviewsPanelComponent } from './reviews-panel/reviews-panel.component';
 import { WeekGridComponent } from './week-grid/week-grid.component';
 
 const VIEWS: readonly { value: AgendaView; label: string }[] = [
+  { value: 'summary', label: 'Resumen' },
   { value: 'day', label: 'Hoy / Día' },
   { value: 'week', label: 'Semana' },
   { value: 'month', label: 'Mes' },

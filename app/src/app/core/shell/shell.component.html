@@ -101,7 +101,7 @@
           </span>
         </a>
       }
-      <span class="hidden lg:inline-flex">
+      <span class="-order-1 inline-flex lg:order-none">
         <tr-theme-toggle />
       </span>
       <button
@@ -157,6 +157,24 @@
     <tr-brand-logo variant="full" [height]="36" decorative />
     <span>© 2026 Serbaros Developing Technology</span>
   </footer>
+
+  <button
+    type="button"
+    class="bg-card/90 border-border/80 text-foreground hover:bg-muted focus-visible:ring-ring fixed end-4 bottom-[calc(80px+env(safe-area-inset-bottom))] z-30 inline-flex size-11 items-center justify-center rounded-full border p-0 shadow-lg backdrop-blur-md transition-all duration-200 focus-visible:ring-2 focus-visible:outline-none lg:end-6 lg:bottom-6"
+    [class]="
+      isScrolled()
+        ? 'visible translate-y-0 opacity-100'
+        : 'pointer-events-none invisible translate-y-3 opacity-0'
+    "
+    [disabled]="!isScrolled()"
+    [attr.aria-hidden]="isScrolled() ? null : true"
+    aria-label="Volver arriba"
+    title="Volver arriba"
+    data-testid="back-to-top-button"
+    (click)="scrollToTop()"
+  >
+    <ng-icon name="lucideArrowUp" class="size-5!" aria-hidden="true" />
+  </button>
 
   @if (!inTripWorkspace()) {
     <div

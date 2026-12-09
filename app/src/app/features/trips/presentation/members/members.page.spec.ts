@@ -245,6 +245,16 @@ describe('MembersPage (TV1-029, P11)', () => {
     expect(route()).toContain('Kioto');
     expect(route()).toContain('1 de 2 paradas');
     expect(route()).toContain('La parada donde deja la ruta no está después de Kioto');
+
+    // Al quitar la personalización y guardar, se limpian las paradas personalizadas y desaparece el aviso.
+    byLabel('Editar a Integrante de prueba').click();
+    await settle();
+    document.querySelector<HTMLInputElement>('input[role="switch"]')!.click();
+    await settle();
+    button('Guardar integrante').click();
+    await settle();
+    expect(route()).toContain('Ruta completa');
+    expect(route()).not.toContain('La parada donde deja la ruta no está después de');
   });
 
   it('quita el transporte previo si vive en el inicio de la ruta y muestra Local en su tarjeta', async () => {

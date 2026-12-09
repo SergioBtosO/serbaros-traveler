@@ -24,7 +24,7 @@ import type { ScheduleDay, ScheduleItem } from '../domain/schedule-builder';
 import { serializeScheduleItemKey } from '../domain/schedule-item-key';
 import { agendaErrorMessage } from './agenda-labels';
 
-export type AgendaView = 'day' | 'week' | 'month' | 'reviews';
+export type AgendaView = 'summary' | 'day' | 'week' | 'month' | 'reviews';
 type LoadState = 'loading' | 'ready' | 'missing' | 'error';
 
 /**

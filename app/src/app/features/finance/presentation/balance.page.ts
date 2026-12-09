@@ -68,6 +68,7 @@ export class BalancePage {
   private readonly contextualAction = inject(ContextualActionService);
 
   protected readonly tabs: readonly { id: BalanceTab; label: string }[] = [
+    { id: 'summary', label: 'Resumen' },
     { id: 'settle', label: 'Liquidar' },
     { id: 'control', label: 'Control de gastos' },
     { id: 'fund', label: 'Fondo común' },
@@ -112,6 +113,11 @@ export class BalancePage {
         Exclude<BalanceTab, 'fund'>,
         { label: string; disabled: boolean; action: () => void }
       > = {
+        summary: {
+          label: 'Pago',
+          disabled: !bal.canRegisterPayment,
+          action: () => this.openPayment(),
+        },
         settle: {
           label: 'Pago',
           disabled: !bal.canRegisterPayment,

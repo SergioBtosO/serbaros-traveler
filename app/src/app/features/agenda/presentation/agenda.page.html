@@ -81,40 +81,6 @@
           </div>
         </header>
 
-        @if (store.view() !== 'reviews') {
-          <dl class="grid grid-cols-2 gap-2 lg:grid-cols-4" data-testid="agenda-kpis">
-            <div class="bg-card rounded-xl border p-3">
-              <dt class="text-muted-foreground text-xs">Días</dt>
-              <dd class="text-lg font-bold">{{ a.schedule.days.length }} días</dd>
-              <dd class="text-muted-foreground text-xs">
-                {{ a.schedule.totalNights }} noches en ruta
-              </dd>
-            </div>
-            <div class="bg-card rounded-xl border p-3">
-              <dt class="text-muted-foreground text-xs">Avance</dt>
-              <dd class="text-lg font-bold" data-testid="agenda-progress">
-                {{ a.progress.percent }} %
-              </dd>
-              <dd class="text-muted-foreground text-xs">
-                {{ a.progress.done }} / {{ a.progress.total }} completados
-              </dd>
-            </div>
-            <div class="bg-card rounded-xl border p-3">
-              <dt class="text-muted-foreground text-xs">Actividades</dt>
-              <dd class="text-lg font-bold">{{ a.progress.activities }}</dd>
-            </div>
-            <div class="bg-card rounded-xl border p-3">
-              <dt class="text-muted-foreground text-xs">Nota media</dt>
-              <dd class="text-lg font-bold" data-testid="agenda-rating">
-                {{ a.progress.averageRating !== null ? a.progress.averageRating + ' ★' : '—' }}
-              </dd>
-              <dd class="text-muted-foreground text-xs">
-                {{ a.progress.ratings }} notas · {{ a.progress.photos }} fotos
-              </dd>
-            </div>
-          </dl>
-        }
-
         @if (a.schedule.warnings.length) {
           <ul class="flex flex-col gap-1" data-testid="agenda-warnings">
             @for (w of a.schedule.warnings; track $index) {
@@ -158,6 +124,75 @@
           [attr.aria-labelledby]="'agenda-tab-' + store.view()"
         >
           @switch (store.view()) {
+            @case ('summary') {
+              <div class="flex flex-col gap-4">
+                <dl class="grid grid-cols-2 gap-2 lg:grid-cols-4" data-testid="agenda-kpis">
+                  <div class="bg-card rounded-xl border p-3">
+                    <dt class="text-muted-foreground text-xs">Días</dt>
+                    <dd class="text-lg font-bold">{{ a.schedule.days.length }} días</dd>
+                    <dd class="text-muted-foreground text-xs">
+                      {{ a.schedule.totalNights }} noches en ruta
+                    </dd>
+                  </div>
+                  <div class="bg-card rounded-xl border p-3">
+                    <dt class="text-muted-foreground text-xs">Avance</dt>
+                    <dd class="text-lg font-bold" data-testid="agenda-progress">
+                      {{ a.progress.percent }} %
+                    </dd>
+                    <dd class="text-muted-foreground text-xs">
+                      {{ a.progress.done }} / {{ a.progress.total }} completados
+                    </dd>
+                  </div>
+                  <div class="bg-card rounded-xl border p-3">
+                    <dt class="text-muted-foreground text-xs">Actividades</dt>
+                    <dd class="text-lg font-bold">{{ a.progress.activities }}</dd>
+                  </div>
+                  <div class="bg-card rounded-xl border p-3">
+                    <dt class="text-muted-foreground text-xs">Nota media</dt>
+                    <dd class="text-lg font-bold" data-testid="agenda-rating">
+                      {{
+                        a.progress.averageRating !== null ? a.progress.averageRating + ' ★' : '—'
+                      }}
+                    </dd>
+                    <dd class="text-muted-foreground text-xs">
+                      {{ a.progress.ratings }} notas · {{ a.progress.photos }} fotos
+                    </dd>
+                  </div>
+                </dl>
+
+                <section
+                  aria-label="Resumen de la agenda"
+                  class="bg-card flex flex-col gap-3 rounded-xl border p-4"
+                  data-testid="agenda-summary-card"
+                >
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 class="font-heading text-base font-semibold">Progreso del itinerario</h3>
+                      <p class="text-muted-foreground text-xs">
+                        {{ dates() }} · {{ a.stops }} {{ a.stops === 1 ? 'parada' : 'paradas' }}
+                        @if (a.routeName) {
+                          · Ruta de agenda: {{ a.routeName }}
+                        }
+                      </p>
+                    </div>
+                    <span class="text-sm font-semibold">{{ a.progress.percent }} %</span>
+                  </div>
+                  <div
+                    class="bg-muted h-2 w-full overflow-hidden rounded-full"
+                    role="progressbar"
+                    [attr.aria-valuenow]="a.progress.percent"
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                    aria-label="Avance de actividades"
+                  >
+                    <div
+                      class="bg-primary h-full transition-all"
+                      [style.width.%]="a.progress.percent"
+                    ></div>
+                  </div>
+                </section>
+              </div>
+            }
             @case ('day') {
               <tr-day-timeline
                 (addEntry)="addEntry($event)"

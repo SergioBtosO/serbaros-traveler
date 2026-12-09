@@ -90,7 +90,7 @@ export const DIALOG_DURATION = 100;
     '[attr.aria-labelledby]': 'zLabelledBy()',
     '[attr.aria-describedby]': 'zDescribedBy()',
     '[class]': 'classes()',
-    '[style.width]': 'zWidth() || null',
+    '[style.--z-dialog-width]': 'zWidth() || null',
     '[style.--z-dialog-duration.ms]': 'zDuration()',
   },
   exportAs: 'zDialogPanel',

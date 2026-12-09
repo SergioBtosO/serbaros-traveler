@@ -42,9 +42,12 @@ export class ThemeStore {
 
   private apply(theme: ThemeName): void {
     const root = this.document.documentElement;
+    const scheme = theme === 'daylight' ? 'light' : 'dark';
     root.setAttribute('data-theme', theme);
     root.classList.toggle('dark', theme === 'obsidian');
+    root.style.colorScheme = scheme;
     // La barra del navegador móvil sigue al tema elegido, no al del sistema (segunda opinión S01, m6).
+    this.document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', scheme);
     this.document
       .querySelector('meta[name="theme-color"]')
       ?.setAttribute('content', THEME_COLOR[theme]);

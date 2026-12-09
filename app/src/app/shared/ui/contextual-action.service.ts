@@ -61,6 +61,7 @@ export class ContextualActionService {
     if (/^\/viajes\/[^/]+\/planificador\/integrantes$/.test(path)) return 'planner-members';
     if (/^\/viajes\/[^/]+\/planificador\/grupos$/.test(path)) return 'planner-groups';
     if (/^\/viajes\/[^/]+\/planificador\/presupuesto$/.test(path)) return 'planner-budget';
+    if (/^\/viajes\/[^/]+\/planificador\/mapa$/.test(path)) return 'planner-routes';
     if (/^\/viajes\/[^/]+\/planificador\/?$/.test(path)) return 'planner-routes';
     if (/^\/viajes\/[^/]+\/reservas/.test(path)) return 'bookings';
     if (/^\/viajes\/[^/]+\/agenda/.test(path)) return 'agenda';

@@ -457,6 +457,24 @@ export class MemberFormDialogComponent {
     this.form.update((form) => ({ ...form, itinerary: { ...form.itinerary, returnTo: value } }));
   }
 
+  protected setCustomRoute(enabled: boolean): void {
+    this.customRoute.set(enabled);
+    if (enabled) return;
+    this.returnToQuery.set('');
+    this.returnToSearch.set(IDLE_CITY_SEARCH);
+    this.form.update((form) => ({
+      ...form,
+      itinerary: {
+        ...form.itinerary,
+        joinStopId: null,
+        leaveStopId: null,
+        returnTo: '',
+        departureMode: form.itinerary.arrivalMode,
+      },
+    }));
+    this.clearUnneededModes();
+  }
+
   private clearUnneededModes(): void {
     const needArrival = this.needsArrivalTransport();
     const needDeparture = this.needsDepartureTransport();

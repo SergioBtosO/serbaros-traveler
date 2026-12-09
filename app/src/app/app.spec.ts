@@ -249,6 +249,41 @@ describe('App: rutas y shell', () => {
     expect(mobileLogo?.getAttribute('viewBox')).toBe('-4 2.17 341.77 95.83');
   });
 
+  it('el botón de tema en la cabecera es visible en móvil a la izquierda de notificaciones', async () => {
+    const { go } = await boot();
+    const root = await go('/');
+    const header = root.querySelector('[data-testid="global-header"]');
+    const themeToggle = header?.querySelector('tr-theme-toggle');
+    const wrapper = themeToggle?.parentElement;
+    expect(themeToggle).not.toBeNull();
+    expect(wrapper?.classList.contains('hidden')).toBe(false);
+    expect(wrapper?.classList.contains('inline-flex')).toBe(true);
+    expect(wrapper?.classList.contains('-order-1')).toBe(true);
+    expect(wrapper?.classList.contains('lg:order-none')).toBe(true);
+  });
+
+  it('el botón de volver arriba se habilita al hacer scroll y sube al principio', async () => {
+    const { harness, go } = await boot();
+    const root = await go('/');
+    const btn = root.querySelector<HTMLButtonElement>('[data-testid="back-to-top-button"]')!;
+    expect(btn).not.toBeNull();
+    expect(btn.getAttribute('aria-hidden')).toBe('true');
+    expect(btn.disabled).toBe(true);
+
+    Object.defineProperty(window, 'scrollY', { value: 120, configurable: true });
+    window.dispatchEvent(new Event('scroll'));
+    harness.detectChanges();
+
+    expect(btn.getAttribute('aria-hidden')).toBeNull();
+    expect(btn.disabled).toBe(false);
+
+    const scrollToSpy = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+    btn.click();
+    expect(scrollToSpy).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }));
+    scrollToSpy.mockRestore();
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
+  });
+
   it('RN-65: renombrar el Viajero en /perfil actualiza al integrante enlazado en sus viajes', async () => {
     const base = sampleTrip(1);
     const trip = {

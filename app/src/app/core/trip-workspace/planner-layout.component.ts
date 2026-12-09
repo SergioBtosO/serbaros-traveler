@@ -39,6 +39,7 @@ export default class PlannerLayoutComponent {
   protected readonly tabs = [
     { path: 'resumen', label: 'Resumen' },
     { path: './', label: 'Rutas' },
+    { path: 'mapa', label: 'Mapa' },
     { path: 'integrantes', label: 'Integrantes' },
     { path: 'grupos', label: 'Grupos' },
     { path: 'presupuesto', label: 'Presupuesto' },

@@ -131,8 +131,8 @@ async function render() {
 }
 
 describe('AgendaPage (P21–P24)', () => {
-  it('abre en hoy, con indicadores y el aviso de la fecha de regreso (D-44)', async () => {
-    const { el } = await render();
+  it('abre en hoy, con indicadores en Resumen y el aviso de la fecha de regreso (D-44)', async () => {
+    const { el, settle, tab } = await render();
     expect(el.querySelector('[data-testid="agenda-title"]')?.textContent).toContain('Agenda');
     expect(el.querySelector('[data-testid="agenda-day-title"]')?.textContent).toContain('Día 2');
     expect(el.querySelector('[data-testid="agenda-warnings"]')?.textContent).toContain(
@@ -141,17 +141,22 @@ describe('AgendaPage (P21–P24)', () => {
     expect(el.querySelector('[data-testid="agenda-day-items"]')?.textContent).toContain(
       'Hotel Chiado',
     );
+    tab('Resumen').click();
+    await settle();
     expect(el.querySelector('[data-testid="agenda-progress"]')?.textContent).toContain('0 %');
+    expect(el.querySelector('[data-testid="agenda-summary-card"]')).not.toBeNull();
   });
 
   it('marcar como hecho actualiza el avance', async () => {
-    const { el, settle } = await render();
+    const { el, settle, tab } = await render();
     const box = el.querySelector<HTMLInputElement>('[data-testid="agenda-item"] input')!;
     box.checked = true;
     box.dispatchEvent(new Event('change'));
     await settle();
-    expect(el.querySelector('[data-testid="agenda-progress"]')?.textContent).toContain('20 %');
     expect(el.querySelector('[data-testid="agenda-status"]')?.textContent).toContain('hecho');
+    tab('Resumen').click();
+    await settle();
+    expect(el.querySelector('[data-testid="agenda-progress"]')?.textContent).toContain('20 %');
   });
 
   it('las pestañas siguen el patrón tabs: una sola enfocable y flechas para moverse', async () => {

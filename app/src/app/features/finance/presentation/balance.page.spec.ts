@@ -236,8 +236,13 @@ describe('BalancePage (P25, P26, M05, D-48, D-50)', () => {
     const { fixture, settle } = await renderBalance();
     const el = fixture.nativeElement as HTMLElement;
 
+    (el.querySelector('[data-tab="summary"]') as HTMLButtonElement).click();
+    await settle();
     expect(el.querySelector('[data-testid="bal-kpi-actual"]')?.textContent).toContain('100,00');
     expect(el.querySelector('[data-testid="bal-kpi-pending"]')?.textContent).toContain('50,00');
+    expect(el.querySelector('[data-testid="balance-summary-card"]')).not.toBeNull();
+    (el.querySelector('[data-tab="settle"]') as HTMLButtonElement).click();
+    await settle();
     expect(el.querySelector('[data-testid="transfer-card"]')?.textContent).toContain('Luis');
 
     // Abrir M05 desde la transferencia sugerida: pre-rellena 50.00.
@@ -311,6 +316,8 @@ describe('BalancePage (P25, P26, M05, D-48, D-50)', () => {
     const { fixture, settle } = await renderBalance();
     const el = fixture.nativeElement as HTMLElement;
 
+    (el.querySelector('[data-tab="summary"]') as HTMLButtonElement).click();
+    await settle();
     expect(el.querySelector('[data-testid="bal-kpi-fund"]')?.textContent).toContain('0,00');
 
     (el.querySelector('[data-tab="fund"]') as HTMLButtonElement).click();
@@ -325,6 +332,8 @@ describe('BalancePage (P25, P26, M05, D-48, D-50)', () => {
     (document.querySelector('[data-testid="fund-contrib-submit"]') as HTMLButtonElement).click();
     await settle();
 
+    (el.querySelector('[data-tab="summary"]') as HTMLButtonElement).click();
+    await settle();
     expect(el.querySelector('[data-testid="bal-kpi-fund"]')?.textContent).toContain('80,00');
 
     (el.querySelector('[data-tab="subgroups"]') as HTMLButtonElement).click();

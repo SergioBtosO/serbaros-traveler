@@ -18,7 +18,7 @@ import type { PaymentId, PaymentInput } from '../domain/payment';
 import { financeErrorMessage } from './balance-labels';
 
 export type BalanceLoadState = 'loading' | 'ready' | 'missing' | 'error';
-export type BalanceTab = 'settle' | 'control' | 'fund' | 'subgroups';
+export type BalanceTab = 'summary' | 'settle' | 'control' | 'fund' | 'subgroups';
 
 /**
  * Estado reactivo de la pantalla Balance (P25, P26, M05 y tasas D-48). Solo invoca casos de uso y

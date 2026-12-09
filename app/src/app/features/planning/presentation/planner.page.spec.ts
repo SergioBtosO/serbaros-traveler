@@ -224,15 +224,9 @@ async function setup(
 }
 
 describe('PlannerPage · limpieza y mapa sin países pintados', () => {
-  it('no pasa países pintados al mapa en Mapa y rutas', async () => {
-    const plan = samplePlan(1);
-    const { models } = await setup(plan);
-    expect([...models.at(-1)!.paintedCountries.keys()]).toEqual([]);
-  });
-
   it('M01: «Limpiar paradas» pide confirmación y vacía las paradas de la ruta en edición', async () => {
     const plan = samplePlan(1);
-    const { models, el, settle, saved } = await setup(plan);
+    const { store, el, settle, saved } = await setup(plan);
     el.querySelector<HTMLButtonElement>('[data-testid=clear-map]')!.click();
     await settle();
     expect(document.body.textContent).toContain('¿Limpiar paradas de la ruta?');
@@ -241,7 +235,7 @@ describe('PlannerPage · limpieza y mapa sin países pintados', () => {
     await settle();
     const after = await saved();
     expect(after.routes[0]!.stops).toEqual([]);
-    expect(models.at(-1)!.stops).toEqual([]);
+    expect(store.mapStops()).toEqual([]);
     expect(el.querySelector('[data-testid=planner-status]')?.textContent).toContain(
       'restablecidos',
     );
@@ -287,7 +281,7 @@ describe('PlannerPage · apertura del plan (M1, segunda revisión de S04)', () =
   });
 
   it('si el atlas falla (también de forma síncrona), el siguiente open() lo vuelve a pedir', async () => {
-    let failures = 2; // la del mapa y la del Planificador
+    let failures = 1;
     const loader = vi.fn((): Promise<readonly CountryShape[]> => {
       if (failures-- > 0) throw new Error('sin red');
       return Promise.resolve(SHAPES);
@@ -304,7 +298,7 @@ describe('PlannerPage · apertura del plan (M1, segunda revisión de S04)', () =
 
 describe('PlannerPage · paradas (TV1-027)', () => {
   it('sugiere de la lista rápida al escribir y añade la parada con su pin y su país (RN-30)', async () => {
-    const { geocoder, type, button, settle, status, stopNames, models, saved } = await setup(null);
+    const { geocoder, type, button, settle, status, stopNames, store, saved } = await setup(null);
     await type('#city-search', 'mad');
     expect(geocoder.calls.at(-1)).toEqual(['mad', 'popular']);
     button('+ Añadir').click();
@@ -312,7 +306,7 @@ describe('PlannerPage · paradas (TV1-027)', () => {
 
     expect(status()).toBe('Madrid añadida (Parada #1)');
     expect(stopNames()).toEqual(['Madrid']);
-    expect(models.at(-1)?.stops.map((s) => s.label)).toEqual(['Madrid']);
+    expect(store.mapStops().map((s) => s.label)).toEqual(['Madrid']);
     const plan = await saved();
     expect(editingRoute(plan).stops[0].place).toMatchObject({ name: 'Madrid', countryKey: '724' });
     // En Mapa y rutas no se pintan países automáticamente al añadir paradas.
@@ -344,7 +338,7 @@ describe('PlannerPage · paradas (TV1-027)', () => {
   });
 
   it('marca la ciudad que ya está en la ruta y la añade como 2.ª vez (RN-26)', async () => {
-    const { type, button, settle, status, el, models } = await setup(null);
+    const { type, button, settle, status, el, store } = await setup(null);
     for (const label of ['+ Añadir', 'Repetir']) {
       await type('#city-search', 'mad');
       button(label).click();
@@ -353,7 +347,7 @@ describe('PlannerPage · paradas (TV1-027)', () => {
     expect(status()).toBe('Madrid añadida de nuevo (Parada #2)');
     expect(el.querySelector('[data-testid=stop-list]')?.textContent).toContain('2.ª vez');
     // Comparten pin, con anillo y los dos números.
-    expect(models.at(-1)?.stops).toMatchObject([{ label: 'Madrid (1,2)', repeated: true }]);
+    expect(store.mapStops()).toMatchObject([{ label: 'Madrid (1,2)', repeated: true }]);
   });
 
   it('reordena, cambia las noches y quita paradas de la ruta del plan', async () => {
@@ -532,22 +526,19 @@ describe('PlannerPage · rutas y tramos (TV1-028)', () => {
 
 describe('PlannerPage · líneas de ruta (TV1-028)', () => {
   it('pasa al mapa los tramos conectados con el estilo de la ruta; «Ver ruta» los quita', async () => {
-    const { el, models, settle, saved } = await setup();
-    expect(models.at(-1)?.legs.map((l) => l.tooltip.title)).toEqual([
-      'Tokio → Kioto',
-      'Kioto → Seúl',
-    ]);
+    const { el, store, settle, saved } = await setup();
+    expect(store.mapLegs().map((l) => l.tooltip.title)).toEqual(['Tokio → Kioto', 'Kioto → Seúl']);
     const showRoutes = Array.from(el.querySelectorAll<HTMLLabelElement>('label'))
       .find((l) => l.textContent?.includes('Ver ruta'))!
       .querySelector('input')!;
     showRoutes.click();
     await settle();
-    expect(models.at(-1)?.legs).toEqual([]);
+    expect(store.mapLegs()).toEqual([]);
     expect((await saved()).routeStyle.showRoutes).toBe(false);
   });
 
   it('«Ajustar línea» cambia el trazado y el color, y los guarda en el plan', async () => {
-    const { el, button, models, settle, saved } = await setup();
+    const { el, button, store, settle, saved } = await setup();
     button('Ajustar línea').click();
     await settle();
     expect(button('Ajustar línea').getAttribute('aria-expanded')).toBe('true');
@@ -555,25 +546,25 @@ describe('PlannerPage · líneas de ruta (TV1-028)', () => {
     selects[0].value = 'straight';
     selects[0].dispatchEvent(new Event('change'));
     await settle();
-    expect(models.at(-1)?.routeStyle.curveStyle).toBe('straight');
+    expect(store.mapRouteStyle().curveStyle).toBe('straight');
 
     selects[2].value = 'transport';
     selects[2].dispatchEvent(new Event('change'));
     await settle();
     const plan = await saved();
     expect(plan.routeStyle).toMatchObject({ curveStyle: 'straight', colorMode: 'transport' });
-    expect(models.at(-1)?.legs.map((l) => l.color)).toEqual(['#14b8a6', '#38bdf8']);
+    expect(store.mapLegs().map((l) => l.color)).toEqual(['#14b8a6', '#38bdf8']);
   });
 
   it('el deslizador previsualiza al arrastrar y guarda al soltar', async () => {
-    const { el, button, models, settle, saved } = await setup();
+    const { el, button, store, settle, saved } = await setup();
     button('Ajustar línea').click();
     await settle();
     const width = el.querySelector<HTMLInputElement>('#route-style-panel input[type=range]')!;
     width.value = '4';
     width.dispatchEvent(new Event('input'));
     await settle();
-    expect(models.at(-1)?.routeStyle.width).toBe(4);
+    expect(store.mapRouteStyle().width).toBe(4);
     expect((await saved()).routeStyle.width).toBe(2.2);
     width.dispatchEvent(new Event('change'));
     await settle();
@@ -592,46 +583,29 @@ describe('PlannerPage · orígenes y chips rápidos (TV1-029)', () => {
     await o.update('' as never, originId, null, [o.members[0]!.id]);
   };
 
-  it('muestra siempre los orígenes en el mapa y el toggle «Orígenes» muestra u oculta el resumen', async () => {
-    const { el, settle, models } = await setup(samplePlan(1), (o) =>
-      addOriginWithResident(o, {
-        name: 'Bogotá',
-        countryName: 'Colombia',
-        point: { lat: 4.71, lon: -74.07 },
-      }),
-    );
-    expect(models.at(-1)?.origins).toMatchObject([{ label: 'Bogotá' }]);
-    expect(el.querySelector('[data-testid=map-origins-list]')).not.toBeNull();
-    el.querySelector<HTMLButtonElement>('[data-testid=toggle-origins]')!.click();
-    await settle();
-    expect(models.at(-1)?.origins).toMatchObject([{ label: 'Bogotá' }]);
-    expect(el.querySelector('[data-testid=map-origins-list]')).toBeNull();
-  });
-
   it('marca con icono doble color (isOrigin) una parada que coincide con un origen y muestra Local', async () => {
-    const { models } = await setup(samplePlan(1), (o) =>
+    const { store } = await setup(samplePlan(1), (o) =>
       addOriginWithResident(o, {
         name: 'Tokio',
         countryName: 'Japón',
         point: { lat: 35.68, lon: 139.69 },
       }),
     );
-    const tokioStop = models.at(-1)?.stops.find((s) => s.label === 'Tokio');
+    const tokioStop = store.mapStops().find((s) => s.label === 'Tokio');
     expect(tokioStop?.isOrigin).toBe(true);
-    expect(models.at(-1)?.origins[0]?.membersSummary).toBe('Ana · Local');
+    expect(store.mapOrigins()[0]?.membersSummary).toBe('Ana · Local');
   });
 
   it('no muestra orígenes huérfanos (sin integrantes asignados) en el mapa, resumen ni paradas', async () => {
-    const { el, models } = await setup(samplePlan(1), (o) =>
+    const { store } = await setup(samplePlan(1), (o) =>
       o.add('' as never, {
         name: 'Tokio',
         countryName: 'Japón',
         point: { lat: 35.68, lon: 139.69 },
       }),
     );
-    expect(models.at(-1)?.origins).toEqual([]);
-    expect(el.querySelector('[data-testid=map-origins-strip]')).toBeNull();
-    const tokioStop = models.at(-1)?.stops.find((s) => s.label === 'Tokio');
+    expect(store.mapOrigins()).toEqual([]);
+    const tokioStop = store.mapStops().find((s) => s.label === 'Tokio');
     expect(tokioStop?.isOrigin).toBeUndefined();
   });
 
@@ -664,7 +638,7 @@ describe('PlannerPage · orígenes y chips rápidos (TV1-029)', () => {
   });
 
   it('al eliminar la parada de destino, conserva la ciudad como origen real para quienes vivían allí', async () => {
-    const { byLabel, settle, stopNames, origins, models } = await setup(samplePlan(1), (o) =>
+    const { byLabel, settle, stopNames, origins, store } = await setup(samplePlan(1), (o) =>
       o.update('' as never, 'destination', null, [o.members[0]!.id]),
     );
     byLabel('Quitar Tokio').click();
@@ -672,6 +646,6 @@ describe('PlannerPage · orígenes y chips rápidos (TV1-029)', () => {
     expect(stopNames()).toEqual(['Kioto', 'Seúl']);
     expect(origins.origins.map((o) => o.name)).toEqual(['Tokio']);
     expect(origins.members[0]!.livesIn).toBe(origins.origins[0]!.id);
-    expect(models.at(-1)?.origins).toMatchObject([{ label: 'Tokio' }]);
+    expect(store.mapOrigins()).toMatchObject([{ label: 'Tokio' }]);
   });
 });
