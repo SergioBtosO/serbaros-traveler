@@ -37,6 +37,7 @@ import { ZardAvatarComponent } from '@/shared/components/avatar';
 import { ZardButtonComponent } from '@/shared/components/button';
 import { ZardDropdownImports } from '@/shared/components/dropdown';
 import { BrandLogoComponent } from '@/shared/ui/brand-logo.component';
+import { SerbarosLogoComponent } from '@/shared/ui/serbaros-logo.component';
 import { NotificationBellComponent, NotificationsStore } from '@/features/notifications/ui';
 import { ProfileStore, SignOutDialogComponent, ThemeToggleComponent } from '@/features/profile/ui';
 import { AppUpdateBannerComponent } from '../app-update/app-update-banner.component';
@@ -63,6 +64,7 @@ import { DASHBOARD_NAV, MOBILE_NAV } from './nav-items';
     NotificationBellComponent,
     SignOutDialogComponent,
     ThemeToggleComponent,
+    SerbarosLogoComponent,
     BrandLogoComponent,
     AppUpdateBannerComponent,
     LocalStoreBannerComponent,

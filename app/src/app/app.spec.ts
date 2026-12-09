@@ -245,14 +245,15 @@ describe('App: rutas y shell', () => {
     expect(text(root.querySelector('[role="alert"] h2'))).toBe('Este viaje no existe');
   });
 
-  it('la cabecera incluye el logo completo en escritorio y el compacto en móvil', async () => {
+  it('la cabecera usa el logo compacto del kit 2027: 76 px en escritorio y 56 px en móvil', async () => {
     const { go } = await boot();
     const root = await go('/');
     const desktopLogo = root.querySelector('[data-testid="header-desktop-home-link"] svg');
     const mobileLogo = root.querySelector('[data-testid="header-home-link"] svg');
-    expect(desktopLogo?.getAttribute('viewBox')).toBe('-4 2.17 427.2 98.95');
-    expect(desktopLogo?.getAttribute('height')).toBe('68');
-    expect(mobileLogo?.getAttribute('viewBox')).toBe('-4 2.17 341.77 95.83');
+    expect(desktopLogo?.getAttribute('viewBox')).toBe('31 30 821 318');
+    expect(desktopLogo?.getAttribute('height')).toBe('76');
+    expect(desktopLogo?.querySelector('[data-part="endoso"]')).toBeNull();
+    expect(mobileLogo?.getAttribute('viewBox')).toBe('31 30 821 318');
   });
 
   it('el botón de tema en la cabecera es visible en móvil a la izquierda de notificaciones', async () => {

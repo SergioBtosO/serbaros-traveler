@@ -285,7 +285,7 @@ export class MemberFormDialogComponent {
         ? Boolean(this.form().name.trim())
         : Boolean(this.form().personalData[key]?.trim());
     if (filled) {
-      return 'border-[#2DD4BF]/55 focus-visible:border-[#2DD4BF] focus-visible:ring-[#2DD4BF]/25';
+      return 'border-[#10D9B5]/55 focus-visible:border-[#10D9B5] focus-visible:ring-[#10D9B5]/25';
     }
     return 'border-border';
   }
