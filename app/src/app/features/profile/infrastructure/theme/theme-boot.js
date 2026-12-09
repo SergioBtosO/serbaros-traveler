@@ -21,5 +21,5 @@
   var metaColorScheme = document.querySelector('meta[name="color-scheme"]');
   if (metaColorScheme) metaColorScheme.setAttribute('content', scheme);
   var meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', theme === 'daylight' ? '#F7F5F0' : '#09090B');
+  if (meta) meta.setAttribute('content', theme === 'daylight' ? '#F8FAFC' : '#080D1A');
 })();

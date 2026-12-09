@@ -61,18 +61,20 @@ El límite del logo completo lo marca "by Serbaros". Por debajo de 260 px de anc
 
 ## 5. Colores
 
-Cada color tiene un tono para fondo claro y otro para fondo oscuro. El contraste es el del color sobre el fondo de su tema; el mínimo para texto es 4,5:1 y para gráficos 3:1.
+Desde el 9-dic-2026 la interfaz usa la paleta del kit 2027 (sección 14). Cada color tiene un tono para fondo claro y otro para fondo oscuro. El Aqua Splash #10D9B5 y el Energy Orange #FF9800 solo tienen 1,8:1 y 2,2:1 sobre blanco, así que en tema claro se usan sus versiones oscuras. El contraste es el del color sobre el fondo de su tema; el mínimo para texto es 4,5:1 y para gráficos 3:1.
 
 | Papel | Tema claro | Contraste | Tema oscuro | Contraste |
 | --- | --- | --- | --- | --- |
-| Maleta y texto | Azul marino #16233F · RGB 22, 35, 63 | 14,3:1 | Marfil #F4F1EA · RGB 244, 241, 234 | 17,6:1 |
-| Pin | Teal #0F766E · RGB 15, 118, 110 | 5,0:1 | Turquesa #2DD4BF · RGB 45, 212, 191 | 10,7:1 |
-| Ruta y avión | Oro #A97A2B · RGB 169, 122, 43 | 3,5:1 | Oro claro #E3B865 · RGB 227, 184, 101 | 10,7:1 |
-| "by Serbaros" | Piedra #57534E · RGB 87, 83, 78 | 7,0:1 | Zinc #A1A1AA · RGB 161, 161, 170 | 7,8:1 |
-| Fondo | Lino #F7F5F0 · RGB 247, 245, 240 | — | Obsidiana #09090B · RGB 9, 9, 11 | — |
+| Texto (`--tr-ink`) | Azul Profundo #080D1A · RGB 8, 13, 26 | 18,5:1 | Blanco #FFFFFF | 19,4:1 |
+| Acento (`--tr-acc`): botones, enlaces, foco | Aqua oscuro #0B7A68 · RGB 11, 122, 104 | 5,0:1 | Aqua Splash #10D9B5 · RGB 16, 217, 181 | 10,7:1 |
+| Destacado (`--tr-gold`) | Naranja oscuro #A06000 · RGB 160, 96, 0 | 4,8:1 | Energy Orange #FF9800 · RGB 255, 152, 0 | 9,0:1 |
+| Texto secundario (`--tr-muted`) | Pizarra #5C6878 · RGB 92, 104, 120 | 5,4:1 | Gris azulado #94A3B8 · RGB 148, 163, 184 | 7,6:1 |
+| Fondo (`--tr-bg`) | Nieve #F8FAFC · RGB 248, 250, 252 | — | Azul Profundo #080D1A | — |
 
-- **Icono de app:** fondo azul marino #16233F, con la maleta en lino y el pin, la ruta y el avión en sus tonos del tema oscuro.
-- **El oro de tema claro (3,5:1) es solo para gráficos.** Nunca se usa para texto.
+- **Superficies del tema oscuro:** tarjetas #0F1626, superficies secundarias #172033, bordes #1F2A3D y menú lateral #0B1220.
+- **Superficies del tema claro:** tarjetas blancas, superficies secundarias #EEF2F6, bordes #DDE3EA y acento suave #E2F7F2.
+- **Logo:** usa siempre los colores del kit (`--tr-logo-*`), no los tonos oscuros de la interfaz.
+- **Icono de app:** icono del kit en blanco sobre Azul Profundo #080D1A (sección 14).
 - **En la app**, los colores del logo viven en las variables CSS `--tr-ink`, `--tr-acc`, `--tr-gold`, `--tr-bg` y `--tr-muted`, una serie por tema.
 
 ## 6. Tipografía
@@ -133,7 +135,7 @@ Cualquiera de estos cambios rompe la T o la legibilidad del logo:
 | --- | --- | --- | --- |
 | Cabecera | Logo compacto, un solo SVG con colores por tema; al pulsarlo lleva al inicio. En la app V1, en móvil va siempre el símbolo T (32 px) para que la cabecera quepa en una fila | 46 px de alto en móvil y logo completo de 52 px desde 640 px; 60 px desde tableta (v33) | Aplicado |
 | Pestaña del navegador e icono de iPhone | Favicon simplificado e icono de app | 16–32 px y 180 px | Aplicado |
-| Barra del navegador móvil | Color de fondo del tema: #F7F5F0 o #09090B | — | Aplicado |
+| Barra del navegador móvil | Color de fondo del tema: #F8FAFC o #080D1A | — | Aplicado |
 | Títulos de cada vista | Rubik Bold 700 | — | Aplicado |
 | Portada (sin Viajero) | Logo completo en la barra superior y en el pie; titular en Rubik Bold | 52 px arriba (60 px desde tableta), 40 px en el pie | Aplicado |
 | Bienvenida dentro de la app | "Hola, {nombre}" con el nombre del Viajero | — | Aplicado |
@@ -169,7 +171,7 @@ Desde la v32 la app tiene una navegación fija en móvil y un menú del Viajero 
 | Barra inferior en móvil | Siempre 4 destinos y en este orden: Inicio · Viajes · Notificaciones · Perfil. Icono arriba y texto debajo | 64 px de alto; el activo en el acento del tema |
 | Pestañas de cada vista en móvil | Bajo el encabezado, como píldoras que se deslizan en horizontal | 36 px de alto, texto de 12 px |
 | Menú del Viajero (iPad y escritorio) | Avatar con iniciales y nombre; abre Mi perfil, Mis viajes, Notificaciones y Cerrar sesión | Avatar de 28 px |
-| Avatar del Viajero | Dos iniciales en Rubik Bold sobre el acento, esquinas al 25 % | Claro: #0F766E con texto blanco. Oscuro: #2DD4BF con texto #09090B. 28 px en el menú, 64 px en Perfil |
+| Avatar del Viajero | Dos iniciales en Rubik Bold sobre el acento, esquinas al 25 % | Claro: #0B7A68 con texto blanco. Oscuro: #10D9B5 con texto #080D1A. 28 px en el menú, 64 px en Perfil |
 | Aviso de notificaciones | Círculo con el número de pendientes sin ver; "9+" desde 10 | #E11D48 con texto blanco, 16–18 px |
 | Ancho de página (iPad y escritorio) | Contenido hasta 1760 px o el 96 % de la pantalla; en Rutas el mapa ocupa la columna derecha | Márgenes de 20 a 48 px |
 | Mapa en móvil | Oculto por defecto; "Previsualizar en mapa" lo abre a pantalla completa y "Cerrar mapa" lo cierra | Botones de 44 px |
@@ -228,16 +230,16 @@ Todo va en el paquete traveler-by-serbaros-marca.zip (66 archivos). Los SVG son 
 
 ## 14. Kit de marca 2027 (v3)
 
-Dic 9, 2026. El paquete traveler-by-serbaros-brand-kit-2027-v3.zip es una variante del logo distinta de la descrita en las secciones 1 a 13.
+Dic 9, 2026. El paquete traveler-by-serbaros-brand-kit-2027-v3.zip es una variante del logo distinta de la descrita en las secciones 1 a 4. Las secciones 1 a 4, 7 y 13 describen todavía la marca anterior.
 
 **En la app (desde el 9-dic-2026):** el logo (`tr-brand-logo`), el favicon, el icono de iPhone y los iconos PWA son ya los del kit 2027. Los colores del logo van en las variables `--tr-logo-*`, separadas de las de la interfaz.
 
-**Diferencias con la marca de la app**
+**Diferencias con la marca anterior**
 
-| Aspecto | Marca de la app (secciones 1–13) | Kit 2027 |
+| Aspecto | Marca anterior (hasta el 9-dic-2026) | Kit 2027 |
 | --- | --- | --- |
 | Ruta | Dorado, en trazos | Naranja continua, con curva |
-| Colores | Azul marino #16233F, marfil, teal y oro (sección 5) | Azul Profundo #080D1A, blanco #FFFFFF, negro #000000, Aqua Splash #10D9B5 y Energy Orange #FF9800 |
+| Colores | Azul marino #16233F, marfil, teal y oro (antigua sección 5) | Azul Profundo #080D1A, blanco #FFFFFF, negro #000000, Aqua Splash #10D9B5 y Energy Orange #FF9800 |
 | "by Serbaros" | Piedra #57534E y zinc #A1A1AA | #5C6878 sobre claro, #94A3B8 sobre oscuro y #475569 en la versión negra |
 | "raveler" | Rubik Bold 700 | Inter ExtraBold 800, con −0,02 em de espaciado |
 | "by Serbaros" y eslogan | Inter Medium 500 | Inter Regular 400 |
@@ -270,8 +272,8 @@ El kit añade profundidad al exportar sobre fondo. El logo no cambia.
 - **Con profundidad:** JPG sobre fondo, imágenes para redes, apple-touch-icon y android-chrome. También 01\_svg/con-profundidad/ y 02\_png\_transparente\_sombra/.
 - **Siempre planos:** los SVG de 01\_svg/color y 01\_svg/unicolor, los PNG de 02\_png\_transparente y los favicons .ico. Se usan para impresión, rotulación y tamaños pequeños.
 - Los SVG con profundidad usan filtros SVG. Para imprimir se usan los planos.
-- Este tratamiento se usa solo en este kit. La marca de la app sigue la regla 7 de la sección 8.
+- En la interfaz de la app el logo va plano: este tratamiento es solo para las piezas del kit (regla 7 de la sección 8).
 
 El registro completo de cambios está en CAMBIOS-v3.md, dentro del paquete.
 
-**Pendiente:** la paleta de la interfaz (variables `--tr-*` de la sección 5) sigue siendo la de la marca anterior.
+**Paleta de la interfaz:** desde el 9-dic-2026 las variables `--tr-*` usan la paleta del kit (sección 5). El informe exportado usa los tonos del tema claro.

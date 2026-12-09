@@ -21,10 +21,10 @@
       </span>
     </div>
     <div class="grid grid-cols-2 gap-1.5" aria-hidden="true">
-      <div class="h-1 rounded-full bg-[#2DD4BF] transition-colors duration-200"></div>
+      <div class="h-1 rounded-full bg-[#10D9B5] transition-colors duration-200"></div>
       <div
         class="h-1 rounded-full transition-colors duration-200"
-        [class]="mobileStep() === 2 ? 'bg-[#2DD4BF]' : 'bg-border'"
+        [class]="mobileStep() === 2 ? 'bg-[#10D9B5]' : 'bg-border'"
       ></div>
     </div>
   </div>
@@ -40,7 +40,7 @@
     <div class="flex min-w-0 flex-col gap-4" [class.max-[599px]:hidden]="mobileStep() !== 1">
       <div class="flex flex-col gap-1.5">
         <label for="member-name" class="text-sm font-medium">
-          Nombre <span class="text-[#2DD4BF]" aria-hidden="true">*</span>
+          Nombre <span class="text-[#10D9B5]" aria-hidden="true">*</span>
         </label>
         <input
           #nameInput
@@ -72,7 +72,7 @@
           @for (field of requiredFields(); track field) {
             <div class="flex flex-col gap-1.5">
               <label [attr.for]="'member-' + field" class="text-sm font-medium">
-                {{ labels[field] }} <span class="text-[#2DD4BF]" aria-hidden="true">*</span
+                {{ labels[field] }} <span class="text-[#10D9B5]" aria-hidden="true">*</span
                 ><span class="sr-only"> (obligatorio)</span>
               </label>
               <input
@@ -110,7 +110,7 @@
           <label for="member-role" class="text-sm font-medium">Rol</label>
           <select
             id="member-role"
-            class="border-border bg-background min-h-11 rounded-xl border px-3 text-base outline-none focus-visible:border-[#2DD4BF] focus-visible:ring-2 focus-visible:ring-[#2DD4BF]/25 min-[600px]:text-sm"
+            class="border-border bg-background min-h-11 rounded-xl border px-3 text-base outline-none focus-visible:border-[#10D9B5] focus-visible:ring-2 focus-visible:ring-[#10D9B5]/25 min-[600px]:text-sm"
             (change)="patch({ role: $any($event.target).value })"
           >
             @for (option of roles; track option.value) {
@@ -144,7 +144,7 @@
                   class="min-h-9 truncate rounded-lg px-2 text-xs font-medium transition-all duration-150"
                   [class]="
                     form().status === option.value
-                      ? 'bg-[#2DD4BF]/15 text-[#2DD4BF] ring-1 ring-[#2DD4BF]/60'
+                      ? 'bg-[#10D9B5]/15 text-[#10D9B5] ring-1 ring-[#10D9B5]/60'
                       : 'text-muted-foreground hover:text-foreground'
                   "
                   [attr.aria-checked]="form().status === option.value"
@@ -170,7 +170,7 @@
             <span>Datos opcionales</span>
             <span class="flex items-center gap-2">
               @if (filledOptionalCount() > 0) {
-                <span class="rounded-full bg-[#2DD4BF]/15 px-2 py-0.5 text-[11px] text-[#2DD4BF]">
+                <span class="rounded-full bg-[#10D9B5]/15 px-2 py-0.5 text-[11px] text-[#10D9B5]">
                   {{ filledOptionalCount() }}
                 </span>
               }
@@ -224,7 +224,7 @@
               @if (destination()) {
                 <button
                   type="button"
-                  class="min-h-8 text-xs font-medium text-[#2DD4BF] hover:underline"
+                  class="min-h-8 text-xs font-medium text-[#10D9B5] hover:underline"
                   (click)="setLivesInDestination()"
                 >
                   Vive en {{ destination() }}
@@ -255,7 +255,7 @@
                     class="inline-flex min-h-8 items-center gap-1 rounded-full border px-2.5 text-xs font-medium transition-colors"
                     [class]="
                       pill.isMajority
-                        ? 'border-[#2DD4BF]/50 bg-[#2DD4BF]/10 text-[#0f766e] hover:bg-[#2DD4BF]/20 dark:text-[#2DD4BF]'
+                        ? 'border-[#10D9B5]/50 bg-[#10D9B5]/10 text-[#0B7A68] hover:bg-[#10D9B5]/20 dark:text-[#10D9B5]'
                         : 'border-border bg-muted/60 text-foreground hover:bg-muted'
                     "
                     (click)="selectSuggestedOrigin(pill.id, pill.label)"
@@ -427,12 +427,12 @@
         <span>Personalizar ida, vuelta o ruta parcial</span>
         <span
           aria-hidden="true"
-          class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors duration-150 peer-focus-visible:ring-2 peer-focus-visible:ring-[#2DD4BF]/50"
-          [class]="customRoute() ? 'border-[#2DD4BF] bg-[#2DD4BF]' : 'border-border bg-muted'"
+          class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors duration-150 peer-focus-visible:ring-2 peer-focus-visible:ring-[#10D9B5]/50"
+          [class]="customRoute() ? 'border-[#10D9B5] bg-[#10D9B5]' : 'border-border bg-muted'"
         >
           <span
             class="inline-block size-3.5 rounded-full transition-transform duration-150"
-            [class]="customRoute() ? 'translate-x-4 bg-[#09090b]' : 'bg-foreground translate-x-0.5'"
+            [class]="customRoute() ? 'translate-x-4 bg-[#080D1A]' : 'bg-foreground translate-x-0.5'"
           ></span>
         </span>
       </label>
@@ -458,7 +458,7 @@
       @if (mobileStep() === 1) {
         <button
           type="button"
-          class="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#2DD4BF] px-4 text-sm font-semibold text-[#09090b] transition-colors hover:bg-[#10B981]"
+          class="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#10D9B5] px-4 text-sm font-semibold text-[#080D1A] transition-colors hover:bg-[#0EC4A3]"
           (click)="nextStep()"
         >
           <span>Siguiente</span>
@@ -478,7 +478,7 @@
         <button
           type="submit"
           form="member-form"
-          class="flex min-h-11 flex-1 items-center justify-center rounded-xl bg-[#2DD4BF] px-4 text-sm font-semibold text-[#09090b] transition-colors hover:bg-[#10B981] disabled:opacity-50"
+          class="flex min-h-11 flex-1 items-center justify-center rounded-xl bg-[#10D9B5] px-4 text-sm font-semibold text-[#080D1A] transition-colors hover:bg-[#0EC4A3] disabled:opacity-50"
           [disabled]="busy()"
         >
           Guardar integrante
@@ -494,7 +494,7 @@
       <button
         type="submit"
         form="member-form"
-        class="flex min-h-11 items-center justify-center rounded-xl bg-[#2DD4BF] px-5 text-sm font-semibold text-[#09090b] transition-colors hover:bg-[#10B981] disabled:opacity-50"
+        class="flex min-h-11 items-center justify-center rounded-xl bg-[#10D9B5] px-5 text-sm font-semibold text-[#080D1A] transition-colors hover:bg-[#0EC4A3] disabled:opacity-50"
         [disabled]="busy()"
       >
         Guardar integrante

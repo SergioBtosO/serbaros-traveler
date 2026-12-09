@@ -239,11 +239,11 @@ test('el tema se aplica antes de Angular, persiste con la clave legacy y colorea
   const themeColor = page.locator('meta[name="theme-color"]');
   await expect(html).toHaveAttribute('data-theme', 'obsidian');
   await expect(html).toHaveClass(/dark/);
-  await expect(themeColor).toHaveAttribute('content', '#09090B');
+  await expect(themeColor).toHaveAttribute('content', '#080D1A');
 
   await page.getByRole('button', { name: 'Cambiar a tema claro' }).click();
   await expect(html).toHaveAttribute('data-theme', 'daylight');
-  await expect(themeColor).toHaveAttribute('content', '#F7F5F0');
+  await expect(themeColor).toHaveAttribute('content', '#F8FAFC');
   expect(await page.evaluate(() => localStorage.getItem('serbaros_traveler_theme_v1'))).toBe(
     'daylight',
   );
@@ -253,7 +253,7 @@ test('el tema se aplica antes de Angular, persiste con la clave legacy y colorea
   await page.reload();
   await expect(html).toHaveAttribute('data-theme', 'daylight');
   await expect(html).not.toHaveClass(/dark/);
-  await expect(themeColor).toHaveAttribute('content', '#F7F5F0');
+  await expect(themeColor).toHaveAttribute('content', '#F8FAFC');
   await page.unroute(/main-.*\.js$/);
 
   expect(problems.filter((p) => !p.includes('net::ERR_FAILED'))).toEqual([]);

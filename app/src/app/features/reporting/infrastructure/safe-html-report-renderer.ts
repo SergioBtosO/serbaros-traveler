@@ -45,7 +45,7 @@ const STYLES = css`
     margin: 0 auto;
   }
   .header {
-    border-bottom: 3px solid #a97a2b;
+    border-bottom: 3px solid #a06000;
     padding-bottom: 14px;
     margin-bottom: 20px;
   }
@@ -54,12 +54,12 @@ const STYLES = css`
     font-weight: 800;
     letter-spacing: 1px;
     text-transform: uppercase;
-    color: #a97a2b;
+    color: #a06000;
   }
   .trip-title {
     font-size: 20px;
     font-weight: 800;
-    color: #16233f;
+    color: #080d1a;
     margin: 8px 0 0 0;
   }
   .subtitle {
@@ -128,8 +128,8 @@ const STYLES = css`
     font-size: 15px;
     text-transform: uppercase;
     letter-spacing: 0.7px;
-    color: #0f766e;
-    border-left: 4px solid #a97a2b;
+    color: #0b7a68;
+    border-left: 4px solid #a06000;
     padding-left: 10px;
     margin: 22px 0 10px 0;
     page-break-after: avoid;
@@ -165,7 +165,7 @@ const STYLES = css`
     break-inside: avoid;
   }
   table.data-table th {
-    background: #16233f;
+    background: #080d1a;
     color: #ffffff;
     padding: 8px 10px;
     text-align: left;

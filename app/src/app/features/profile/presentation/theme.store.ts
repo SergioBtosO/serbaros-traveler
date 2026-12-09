@@ -7,7 +7,7 @@ import { toggleTheme, type ThemeName } from '../domain/theme';
  * Color de la barra del navegador por tema: el fondo del tema (manual de marca §5,
  * `--tr-bg` en traveler-tokens.css). Debe coincidir con theme-boot.js.
  */
-export const THEME_COLOR: Record<ThemeName, string> = { obsidian: '#09090B', daylight: '#F7F5F0' };
+export const THEME_COLOR: Record<ThemeName, string> = { obsidian: '#080D1A', daylight: '#F8FAFC' };
 
 /**
  * Estado de UI del tema con Signals. Invoca los casos de uso y refleja el tema en <html>

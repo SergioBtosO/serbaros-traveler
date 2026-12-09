@@ -292,7 +292,7 @@ export class TripFormDialogComponent implements OnInit {
       return 'border-red-400/75 focus-visible:border-red-400 focus-visible:ring-red-400/25';
     }
     if (this.isFieldValid(field)) {
-      return 'border-[#2DD4BF]/55 focus-visible:border-[#2DD4BF] focus-visible:ring-[#2DD4BF]/25';
+      return 'border-[#10D9B5]/55 focus-visible:border-[#10D9B5] focus-visible:ring-[#10D9B5]/25';
     }
     return 'border-border';
   }
