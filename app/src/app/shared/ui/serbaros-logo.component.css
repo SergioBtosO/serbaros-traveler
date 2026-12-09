@@ -1,0 +1,22 @@
+/* Colores de Serbaros 2.0.0 por tema: Tema_3 Light en claro y versión transparente en oscuro. */
+.sb-wordmark {
+  fill: #ffffff;
+}
+.sb-sub {
+  fill: #48bacd;
+}
+.sb-claro {
+  display: none;
+}
+:host-context([data-theme='daylight']) .sb-wordmark {
+  fill: #0a1437;
+}
+:host-context([data-theme='daylight']) .sb-sub {
+  fill: #208392;
+}
+:host-context([data-theme='daylight']) .sb-claro {
+  display: inline;
+}
+:host-context([data-theme='daylight']) .sb-oscuro {
+  display: none;
+}

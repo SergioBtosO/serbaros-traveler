@@ -60,6 +60,16 @@ describe('BrandLogoComponent', () => {
     }
   });
 
+  it('aplica la sombra al dibujo y a «raveler», pero no a «by Serbaros»', () => {
+    const { svg } = render({ variant: 'full', height: 112 });
+    const filterId = svg.querySelector('filter')?.getAttribute('id');
+    expect(filterId).toMatch(/^tr-logo-sombra-\d+$/);
+    const shadowed = svg.querySelector(`g[filter="url(#${filterId})"]`);
+    expect(shadowed?.querySelector('[data-part="raveler"]')).not.toBeNull();
+    expect(shadowed?.querySelector('[data-part="endoso"]')).toBeNull();
+    expect(svg.querySelector('[data-part="endoso"]')).not.toBeNull();
+  });
+
   it('omite el atributo height cuando es null y añade clases responsivas', () => {
     const { svg } = render({
       variant: 'full',

@@ -11,3 +11,7 @@
 .f-muted {
   fill: var(--tr-logo-muted);
 }
+.sombra {
+  flood-color: var(--tr-logo-shadow);
+  flood-opacity: var(--tr-logo-shadow-opacity);
+}

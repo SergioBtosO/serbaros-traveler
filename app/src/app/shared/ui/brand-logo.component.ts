@@ -9,6 +9,19 @@ import {
 export type BrandLogoVariant = 'compact' | 'full' | 'mark' | 'mark-small';
 
 /** Cajas ajustadas al dibujo del kit 2027 v3, con 4 unidades de aire (logo: 882 × 378; icono: 839 × 839). */
+let nextShadowId = 0;
+
+/**
+ * Sombra en unidades del viewBox, pensada para verse a 48–112 px de alto (el icono está dibujado al doble de escala).
+ * Color y opacidad por tema en --tr-logo-shadow y --tr-logo-shadow-opacity.
+ */
+const SHADOWS: Record<BrandLogoVariant, { dy: number; blur: number }> = {
+  full: { dy: 7, blur: 8 },
+  compact: { dy: 7, blur: 8 },
+  mark: { dy: 14, blur: 16 },
+  'mark-small': { dy: 14, blur: 16 },
+};
+
 const VIEW_BOXES: Record<BrandLogoVariant, string> = {
   full: '31 30 821 318',
   compact: '31 30 821 318',
@@ -28,6 +41,7 @@ const VIEW_BOXES: Record<BrandLogoVariant, string> = {
  *   - `compact`: icono + «raveler», desde 40 px de alto. Cabeceras y pies.
  *   - `mark`: solo el icono, desde 48 px.
  *   - `mark-small`: el mismo icono, entre 16 y 48 px (el kit 2027 no tiene versión simplificada).
+ * - **Sombra:** suave en el dibujo y «raveler» (manual §14); «by Serbaros» va sin sombra.
  * - **Escalado:** por la altura (`height`, o `svgClass` si cambia con el ancho), nunca deformado.
  * - **Accesibilidad:** con `decorative`, el nombre lo da el enlace que lo contiene.
  */
@@ -45,6 +59,9 @@ export class BrandLogoComponent {
   readonly decorative = input(false, { transform: booleanAttribute });
 
   protected readonly viewBox = computed(() => VIEW_BOXES[this.variant()]);
+  protected readonly shadow = computed(() => SHADOWS[this.variant()]);
+  protected readonly shadowId = `tr-logo-sombra-${++nextShadowId}`;
+  protected readonly shadowUrl = `url(#${this.shadowId})`;
   protected readonly hasWordmark = computed(() => {
     const v = this.variant();
     return v === 'compact' || v === 'full';

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { BrandLogoComponent } from '@/shared/ui/brand-logo.component';
+import { SerbarosLogoComponent } from '@/shared/ui/serbaros-logo.component';
 import { ThemeToggleComponent } from './theme-toggle.component';
 import { ProfileStore } from './profile.store';
 import { profileErrorMessage } from './profile-messages';
@@ -17,7 +18,12 @@ interface Feature {
  */
 @Component({
   selector: 'tr-onboarding-page',
-  imports: [TravelerNameFormComponent, ThemeToggleComponent, BrandLogoComponent],
+  imports: [
+    TravelerNameFormComponent,
+    ThemeToggleComponent,
+    BrandLogoComponent,
+    SerbarosLogoComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './onboarding.page.html',
 })

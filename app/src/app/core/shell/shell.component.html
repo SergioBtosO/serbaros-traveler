@@ -14,22 +14,22 @@
     class="bg-background/75 sticky top-0 z-30 flex h-16 flex-wrap items-center gap-x-2.5 gap-y-2 px-4 backdrop-blur-md transition-transform duration-200 lg:bg-background/95 lg:border-border/80 lg:h-[84px] lg:translate-y-0 lg:flex-nowrap lg:gap-x-4 lg:border-b lg:px-8 lg:shadow-sm"
     [class]="headerHidden() ? '-translate-y-full lg:translate-y-0' : 'translate-y-0'"
   >
-    <!-- Logo compacto (kit 2027): en móvil 48 px; en tablet horizontal y escritorio (lg+) 64 px. Con el kit 2027, "by Serbaros" solo se lee desde 96 px de alto (manual §14). -->
+    <!-- Logo compacto (kit 2027): en móvil 56 px; en tablet horizontal y escritorio (lg+) 76 px. Con el kit 2027, "by Serbaros" solo se lee desde 96 px de alto (manual §14). -->
     <a
       routerLink="/"
-      class="flex h-12 shrink-0 items-center lg:hidden"
+      class="flex h-14 shrink-0 items-center lg:hidden"
       aria-label="Traveler, ir al inicio"
       data-testid="header-home-link"
     >
-      <tr-brand-logo variant="compact" [height]="null" svgClass="h-12" decorative />
+      <tr-brand-logo variant="compact" [height]="null" svgClass="h-14" decorative />
     </a>
     <a
       routerLink="/"
-      class="hidden h-16 shrink-0 items-center lg:flex"
+      class="hidden h-[76px] shrink-0 items-center lg:flex"
       aria-label="Traveler, ir al inicio"
       data-testid="header-desktop-home-link"
     >
-      <tr-brand-logo variant="compact" [height]="64" decorative />
+      <tr-brand-logo variant="compact" [height]="76" decorative />
     </a>
 
     <!-- Espaciador en móvil y tablet vertical; en lg+ lo ocupa el menú centrado. -->
@@ -154,7 +154,7 @@
   <footer
     class="text-muted-foreground mt-auto hidden items-center gap-3 border-t px-6 py-3 text-xs lg:flex lg:px-8"
   >
-    <tr-brand-logo variant="compact" [height]="40" decorative />
+    <tr-serbaros-logo [height]="40" decorative />
     <span>© 2026 Serbaros Developing Technology</span>
   </footer>
 

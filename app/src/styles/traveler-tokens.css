@@ -26,6 +26,8 @@
   --tr-logo-route: #ff9800;
   --tr-logo-pin: #10d9b5;
   --tr-logo-muted: #5c6878;
+  --tr-logo-shadow: #080d1a;
+  --tr-logo-shadow-opacity: 0.28;
 
   --background: var(--tr-bg);
   --foreground: var(--tr-ink);
@@ -78,6 +80,8 @@
   --tr-logo-route: #ff9800;
   --tr-logo-pin: #10d9b5;
   --tr-logo-muted: #94a3b8;
+  --tr-logo-shadow: #000000;
+  --tr-logo-shadow-opacity: 0.7;
 
   --background: var(--tr-bg);
   --foreground: var(--tr-ink);

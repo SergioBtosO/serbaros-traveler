@@ -139,7 +139,7 @@ Cualquiera de estos cambios rompe la T o la legibilidad del logo:
 | Títulos de cada vista | Rubik Bold 700 | — | Aplicado |
 | Portada (sin Viajero) | Logo completo en la barra superior y en el pie; titular en Rubik Bold | 52 px arriba (60 px desde tableta), 40 px en el pie | Aplicado |
 | Bienvenida dentro de la app | "Hola, {nombre}" con el nombre del Viajero | — | Aplicado |
-| Pie global | Logo completo + "© 2026 Serbaros Developing Technology". En la app V1 el menú lateral no lleva pie | 36 px de alto | Aplicado |
+| Pie global | Logo de Serbaros 2.0.0 + "© 2026 Serbaros Developing Technology" (sección 14). En la app V1 el menú lateral no lleva pie | 40 px de alto | Aplicado |
 | Menú lateral (app V1) | Logo completo; símbolo T simplificado al replegarlo | 48 px de alto; T de 26 px | Aplicado en V1 |
 | Carga del mapa | Símbolo T con la ruta animada; se queda quieto con "reducir movimiento" | 80 px | Aplicado |
 | Informe exportado (Word, PDF, web) | Logo completo, título del viaje y colores de marca | 44 px de alto | Aplicado |
@@ -253,9 +253,13 @@ En el kit 2027, "by Serbaros" mide alrededor del 10 % de la altura del logo. Por
 
 | Versión en la app | Qué incluye | Mínimo en pantalla | Dónde se usa |
 | --- | --- | --- | --- |
-| `full` | Icono + "raveler" + "by Serbaros" | 96 px de alto | Pie de la portada |
-| `compact` | Icono + "raveler" | 40 px de alto | Cabeceras (48 px en móvil, 64 px desde lg), pie global y portada |
+| `full` | Icono + "raveler" + "by Serbaros" | 96 px de alto | Reservado para piezas grandes |
+| `compact` | Icono + "raveler" | 48 px de alto | Cabecera (56 px en móvil, 76 px desde lg) y portada (64 px, 76 px desde md) |
 | `mark` y `mark-small` | Solo el icono (el kit no tiene versión simplificada) | 16 px | Iconos pequeños |
+
+**Sombra en la app:** el logo lleva la sombra suave del kit en el dibujo y en "raveler": Azul Profundo al 28 % en tema claro y negro al 70 % en oscuro, en las variables `--tr-logo-shadow` y `--tr-logo-shadow-opacity`. "by Serbaros" va sin sombra.
+
+**Pies de página:** llevan el logo horizontal de Serbaros 2.0.0 (`tr-serbaros-logo`) en lugar del de Traveler: 40 px de alto en el pie global y 48 px en la portada, junto a "© 2026 Serbaros Developing Technology". Usa el isotipo PNG oficial de cada tema y el wordmark "SERBAROS · DEVELOPING TECHNOLOGY" en Mohave convertido en trazos, con las medidas y colores de Tema_3_Light; el eslogan se omite porque no se lee a ese tamaño.
 
 **Iconos de la app:** el icono es el del kit en blanco sobre Azul Profundo #080D1A, con el foco de luz. El favicon .ico va sin efectos y recortado al contenido. El icono enmascarable deja el dibujo dentro del círculo seguro del 80 %.
 
@@ -272,7 +276,7 @@ El kit añade profundidad al exportar sobre fondo. El logo no cambia.
 - **Con profundidad:** JPG sobre fondo, imágenes para redes, apple-touch-icon y android-chrome. También 01\_svg/con-profundidad/ y 02\_png\_transparente\_sombra/.
 - **Siempre planos:** los SVG de 01\_svg/color y 01\_svg/unicolor, los PNG de 02\_png\_transparente y los favicons .ico. Se usan para impresión, rotulación y tamaños pequeños.
 - Los SVG con profundidad usan filtros SVG. Para imprimir se usan los planos.
-- En la interfaz de la app el logo va plano: este tratamiento es solo para las piezas del kit (regla 7 de la sección 8).
+- En la interfaz de la app el logo lleva solo la sombra suave, sin el foco de luz (ver "Sombra en la app").
 
 El registro completo de cambios está en CAMBIOS-v3.md, dentro del paquete.
 
