@@ -2,7 +2,9 @@
 
 Todos los cambios notables de **Traveler by Serbaros** se documentan en este archivo siguiendo [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [Versionado Semántico](https://semver.org/lang/es/).
 
-## [1.0.0] - 2026-12-03
+## [1.0.0] - Sin publicar
+
+> Candidata del 10-dic-2026 (ronda 11 del PO, `D-63`..`D-73`). La fecha se fija al crear el tag `v1.0.0`, que requiere aprobación explícita.
 
 Primera versión estable **V1 (Local-First Web/PWA)** construida con Angular 22, TypeScript strict, Zard UI, Tailwind CSS v4, Dexie/IndexedDB, D3/TopoJSON y arquitectura Hexagonal + DDD ligero (`TV1-001`..`TV1-040`, `TVA-001`..`TVA-005`).
 
@@ -29,6 +31,12 @@ Primera versión estable **V1 (Local-First Web/PWA)** construida con Angular 22,
   - Service Worker Angular (`@angular/service-worker`), `manifest.webmanifest`, aviso no intrusivo de actualización (`AppUpdatePort`, `D-57`), caché IndexedDB de 30 días para Nominatim (`Dexie v7`) y *kill switch* `/config/features.json`.
   - Auditoría WCAG 2.1 AA (`@axe-core/playwright`) en `obsidian` y `daylight`, navegación por teclado y responsive (`360`, `768`, `1280` px).
   - E2E de recorrido completo (online, móvil y offline SW), restore/upgrades (`IndexedDB v6 → v7`, `SW N → N+1`), runbook de restore, configuración Netlify + CSP (`netlify.toml`) y versión `1.0.0` visible en Perfil / *Acerca de*.
+- **Rediseño UX, marca 2027 y estado borrador (`S07`, `D-63`..`D-73`):**
+  - Rediseño UX S07-1 (`D-63`): «Mis viajes» como inicio, dock de acciones contextuales, cabecera plegable, combobox de ciudades, Planificador por pestañas (Resumen, Rutas, Mapa, Integrantes, Grupos, Presupuesto) y avatares en las tarjetas de viaje; pincel y lista de países en la pestaña Mapa (`D-68`).
+  - Marca 2027: isotipos y paleta nuevos, precacheados para uso offline (`D-64`).
+  - `P05` Estadísticas: países visitados y por visitar, KPIs globales y mapa (`D-67`).
+  - Puerta de aprobación única (3/3) en Reservas, Agenda y Balance; en «Borrador provisional» el Balance solo simula y no registra pagos, aportes ni liquidaciones (`D-70`).
+  - Importes con separador de miles siempre: `1.202,00 €` (`D-66`).
 
 ### Privacidad y seguridad
 
@@ -38,5 +46,5 @@ Primera versión estable **V1 (Local-First Web/PWA)** construida con Angular 22,
 
 ### Limitaciones conocidas y hoja de ruta (`V1.1` / `V2`, `D-56`)
 
-- **Pospuesto a `V1.1`:** desglose por persona en la sección financiera de informes (`D-54`), tarjetas de hospedaje/comida/transporte en `P04`, vista `P05` Estadísticas, actividad reciente en `P06` Notificaciones, portada en tarjetas recientes de `P02` y trayectos propios `ownleg_*` en reservas.
+- **Pospuesto a `V1.1`:** desglose por persona en la sección financiera de informes (`D-54`), tarjetas de hospedaje/comida/transporte en `P04`, actividad reciente en `P06` Notificaciones, portada en tarjetas recientes de `P02` y trayectos propios `ownleg_*` en reservas.
 - **Pospuesto a `V2` / `V2.x` / `V3`:** backend NestJS + PostgreSQL + OIDC, sincronización multi-dispositivo y app móvil nativa Capacitor.

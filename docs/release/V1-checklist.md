@@ -8,12 +8,12 @@
 
 - [x] `app/package.json` y `app/package-lock.json` en versión `1.0.0`.
 - [x] Versión `1.0.0` visible en **Mi perfil → Acerca de** (`data-testid="app-version"`).
-- [x] `CHANGELOG.md` en raíz con historias `TV1-001`..`TV1-040`, privacidad y limitaciones `D-56`.
+- [x] `CHANGELOG.md` en raíz con historias `TV1-001`..`TV1-040`, ronda 11 (`D-63`..`D-73`), privacidad y limitaciones `D-56` (sin `P05`, que entra en V1 por `D-67`).
 - [x] `netlify.toml` en raíz sincronizado con `app/tools/csp.mjs` (`node app/tools/check-netlify-csp.mjs` OK).
 - [x] `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm run arch`, `npm run arch:selftest`, `npm run check:cases` — todos OK.
-- [x] `npm run test:ci` — 158 archivos / 1193 tests en verde.
-- [x] `npm run build` — bundle inicial dentro de `ADR-023` (≤ 650 kB raw / ≤ 180 kB transferido).
-- [x] `npm run e2e` — suite completa en verde (incluye recorrido integrado offline, `@axe-core/playwright`, responsive `360`/`768`/`1280` px y upgrade `IndexedDB` + `SW N → N+1`).
+- [x] `npm run test:ci` — 165 archivos / 1232 tests en verde (10-dic-2026, tras la ronda 11).
+- [x] `npm run build` — bundle inicial **576,67 kB** raw / **136,87 kB** transferido, dentro de `ADR-023` (≤ 650 kB raw / ≤ 180 kB transferido).
+- [x] `npm run e2e` — suite completa en verde (10-dic-2026: 131 passed y 5 omitidos por proyecto; sin `skip` incondicionales) (incluye recorrido integrado offline, `@axe-core/playwright`, responsive `360`/`768`/`1280` px y upgrade `IndexedDB` + `SW N → N+1`).
 - [x] `npm audit --omit=dev` — `0` vulnerabilidades en runtime.
 
 ---
@@ -61,6 +61,8 @@ Pasos de validación UAT:
 
 ## 5. Publicación y Puerta `V1 → V2` (solo tras aprobación explícita del PO)
 
+- [x] Ronda 11 del PO (`D-63`..`D-73`) aprobada el 10-dic-2026 y sus condiciones aplicadas en `chore/S07-release-v1`: E2E de `TV1-027` reactivado (`D-68`), E2E de `P05` (`D-67`), tests de `RN-27` (`D-65`), fixtures `D-66` y puerta única `D-70`.
+- [ ] PR #66 (`fix/onboarding-anclas`) fusionado con CI en verde antes del tag (`D-72`).
 - [ ] Luz verde explícita del PO tras `D-60` y `D-62`.
 - [ ] Merge de `chore/S07-release-v1` en `main` y ejecución de cierre `T9` (`chore/S07-cierre`).
 - [ ] Crear tag anotado `git tag -a v1.0.0 -m "Release Traveler V1.0.0"` y GitHub Release.

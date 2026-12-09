@@ -14,6 +14,8 @@
 
 > Nota: `main` queda en `428,80 kB` raw (< ~560 kB), por lo que no ha sido necesario diferir `CanvasImageCompressor` (`[O2]`).
 
+**Remedición tras la ronda 11 (10-dic-2026, `chore/S07-release-v1`):** inicial **576,67 kB** raw (`main` 426,37 kB, `styles` 150,30 kB) y **136,87 kB** transferidos. Sigue dentro de 650 kB y 180 kB. El aumento de `styles` viene del rediseño S07-1 y la marca 2027 (`D-63`/`D-64`) y queda registrado en `ADR-023`.
+
 ---
 
 ## 2. Rendimiento móvil (emulación `Pixel 7`, `serve-dist.mjs` con CSP activa)
@@ -39,6 +41,7 @@ Medición real con `PerformanceObserver` sobre el build de producción servido c
   - `geocodeCache` (Dexie `v7`, TTL 30 días) guarda solo consultas de ciudades normalizadas y coordenadas públicas, sin PII, y se limpia en «Borrar todos los datos».
   - Los fixtures y E2E usan exclusivamente datos sintéticos (`@example.com`, `X000000nT`), verificado por el job `Guardarraíles del repositorio` en CI.
 - **Sin cookies:** verificado en `e2e/smoke.spec.ts` (`context.cookies() === []`).
+- **Avatares de integrantes en las tarjetas de viaje (`D-71`, 10-dic-2026):** muestran nombre, iniciales y color de hasta 4 integrantes activos. El nombre no es PII protegida (documento, nacimiento, teléfono y correo sí lo son). Revisado en el código: `travelerAvatars` solo lo producen `list-trip-summaries.query.ts` y `trips-metrics-source.ts` y solo lo pinta `trip-card.component`. No entra en informes (Word, HTML, PDF o PNG), respaldos ni logs.
 
 ---
 
