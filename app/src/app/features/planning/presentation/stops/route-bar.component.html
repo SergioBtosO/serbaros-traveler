@@ -31,7 +31,11 @@
               @if (route.agenda) {
                 <ng-icon
                   name="lucideCalendarCheck"
-                  class="size-3.5! text-amber-600 dark:text-amber-400"
+                  class="size-3.5!"
+                  [class.text-emerald-600]="store.agendaRouteApproved()"
+                  [class.dark:text-emerald-400]="store.agendaRouteApproved()"
+                  [class.text-amber-600]="!store.agendaRouteApproved()"
+                  [class.dark:text-amber-400]="!store.agendaRouteApproved()"
                   aria-hidden="true"
                 />
                 <span class="sr-only">Ruta de agenda: </span>

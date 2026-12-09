@@ -21,6 +21,7 @@ import {
   lucideMap,
   lucidePlus,
   lucideScale,
+  lucideSettings,
   lucideTicket,
 } from '@ng-icons/lucide';
 import { TripExportMenuComponent } from '@/features/reporting/ui';
@@ -58,6 +59,7 @@ type TripHeader = { kind: 'loading' } | { kind: 'missing' } | { kind: 'ready'; t
       lucideTicket,
       lucideCalendarDays,
       lucideScale,
+      lucideSettings,
       lucidePlus,
     }),
   ],

@@ -43,6 +43,8 @@ export interface TripMetrics {
    * finance (`GetFinanceSummariesQuery`).
    */
   readonly actualSpentEurCents: number;
+  /** `true` si la ruta está aprobada en Reservas (`approved || routeApproved`). */
+  readonly routeApproved?: boolean;
 }
 
 /** Monedas en que se muestran importes (RN-04). */

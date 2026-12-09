@@ -7,29 +7,29 @@
 
 <div
   class="flex min-h-dvh w-full min-w-0 flex-col"
-  [style.--tr-mobile-header-offset]="headerHidden() ? '0px' : '3rem'"
+  [style.--tr-mobile-header-offset]="headerHidden() ? '0px' : '4rem'"
 >
   <header
     data-testid="global-header"
-    class="bg-background/75 sticky top-0 z-30 flex h-12 flex-wrap items-center gap-x-2.5 gap-y-2 px-4 backdrop-blur-md transition-transform duration-200 lg:bg-background/95 lg:border-border/80 lg:h-[68px] lg:translate-y-0 lg:flex-nowrap lg:gap-x-4 lg:border-b lg:px-8 lg:shadow-sm"
+    class="bg-background/75 sticky top-0 z-30 flex h-16 flex-wrap items-center gap-x-2.5 gap-y-2 px-4 backdrop-blur-md transition-transform duration-200 lg:bg-background/95 lg:border-border/80 lg:h-[84px] lg:translate-y-0 lg:flex-nowrap lg:gap-x-4 lg:border-b lg:px-8 lg:shadow-sm"
     [class]="headerHidden() ? '-translate-y-full lg:translate-y-0' : 'translate-y-0'"
   >
     <!-- En móvil y tablet vertical va el logo compacto; en tablet horizontal y escritorio (lg+) el logo completo. -->
     <a
       routerLink="/"
-      class="flex h-10 shrink-0 items-center lg:hidden"
+      class="flex h-12 shrink-0 items-center lg:hidden"
       aria-label="Traveler, ir al inicio"
       data-testid="header-home-link"
     >
-      <tr-brand-logo variant="compact" [height]="null" svgClass="h-8" decorative />
+      <tr-brand-logo variant="compact" [height]="null" svgClass="h-12" decorative />
     </a>
     <a
       routerLink="/"
-      class="hidden h-11 shrink-0 items-center lg:flex"
+      class="hidden h-16 shrink-0 items-center lg:flex"
       aria-label="Traveler, ir al inicio"
       data-testid="header-desktop-home-link"
     >
-      <tr-brand-logo variant="full" [height]="48" decorative />
+      <tr-brand-logo variant="full" [height]="68" decorative />
     </a>
 
     <!-- Espaciador en móvil y tablet vertical; en lg+ lo ocupa el menú centrado. -->

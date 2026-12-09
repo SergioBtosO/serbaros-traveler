@@ -103,7 +103,7 @@
           zSize="sm"
           data-testid="balance-approve-route-btn"
           class="ms-auto shrink-0"
-          (click)="approveOpen.set(true)"
+          (click)="openApprovalModal()"
         >
           Aprobar en Reservas →
         </button>
@@ -343,53 +343,22 @@
     }
   </z-dialog>
 
-  @if (store.balance(); as bal) {
-    <z-dialog
-      [zVisible]="approveOpen()"
-      (zVisibleChange)="approveOpen.set($event)"
-      zWidth="min(32rem, calc(100vw - 2rem))"
-    >
-      <z-dialog-header>
-        <z-dialog-title zTitle="Aprobar ruta en Reservas" />
-        <z-dialog-description
-          zDescription="Confirma los datos de la ruta actual para generar las partidas reales y sincronizar Agenda y Balance."
-        />
-      </z-dialog-header>
-      <div class="flex flex-col gap-2 py-2 text-sm">
-        <div class="bg-muted/40 flex flex-col gap-1 rounded-xl border p-3">
-          <p class="font-semibold">{{ store.routeSummary()?.routeName || 'Ruta actual' }}</p>
-          <p class="text-muted-foreground text-xs">
-            @if (store.routeSummary(); as rs) {
-              {{ rs.stops }} {{ rs.stops === 1 ? 'parada' : 'paradas' }} · {{ rs.nights }}
-              {{ rs.nights === 1 ? 'noche' : 'noches' }} ·
-            }
-            {{ bal.members.length }}
-            {{ bal.members.length === 1 ? 'integrante' : 'integrantes' }}
-          </p>
-        </div>
-      </div>
-      <z-dialog-footer>
-        <button z-button type="button" zType="outline" (click)="approveOpen.set(false)">
-          Cancelar
-        </button>
-        <button
-          z-button
-          type="button"
-          data-testid="balance-confirm-approve-btn"
-          [zDisabled]="store.approvingRoute()"
-          (click)="confirmApproveRoute()"
-        >
-          {{ store.approvingRoute() ? 'Aprobando…' : 'Aprobar ruta' }}
-        </button>
-      </z-dialog-footer>
-    </z-dialog>
+  @if (tripId(); as id) {
+    <tr-approval-gate-dialog
+      [(visible)]="approveOpen"
+      [tripId]="id"
+      [snapshot]="store.gateSnapshot()"
+      [busy]="store.approvingRoute()"
+      (toggleCheck)="store.toggleGateCheck($event.check, $event.value)"
+      (approved)="confirmApproveRoute()"
+    />
   }
 
   @if (store.approvalNotice(); as toast) {
     <div
       role="status"
       data-testid="balance-approval-toast"
-      class="bg-card/95 border-primary/40 fixed bottom-24 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-full border px-4 py-2 text-sm font-medium shadow-lg backdrop-blur-md lg:bottom-6"
+      class="bg-card/95 border-primary/40 fixed bottom-24 left-1/2 z-40 flex w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-sm font-medium shadow-lg backdrop-blur-md lg:bottom-6"
     >
       <span>{{ toast }}</span>
       <button
@@ -397,6 +366,7 @@
         type="button"
         zType="ghost"
         zSize="sm"
+        class="shrink-0"
         aria-label="Cerrar aviso"
         (click)="store.clearApprovalNotice()"
       >

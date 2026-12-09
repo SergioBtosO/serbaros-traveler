@@ -251,7 +251,7 @@ describe('App: rutas y shell', () => {
     const desktopLogo = root.querySelector('[data-testid="header-desktop-home-link"] svg');
     const mobileLogo = root.querySelector('[data-testid="header-home-link"] svg');
     expect(desktopLogo?.getAttribute('viewBox')).toBe('-4 2.17 427.2 98.95');
-    expect(desktopLogo?.getAttribute('height')).toBe('48');
+    expect(desktopLogo?.getAttribute('height')).toBe('68');
     expect(mobileLogo?.getAttribute('viewBox')).toBe('-4 2.17 341.77 95.83');
   });
 

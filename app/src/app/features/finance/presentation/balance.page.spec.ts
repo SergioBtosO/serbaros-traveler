@@ -191,6 +191,17 @@ async function renderBalance(approved = true) {
         useValue: {
           isApproved: async () => isApproved,
           routeSummary: async () => ({ routeName: 'Ruta Norte', stops: 2, nights: 3 }),
+          gateSnapshot: async () => ({
+            routeApproved: true,
+            budgetApproved: true,
+            membersConfirmed: true,
+            routeName: 'Ruta Norte',
+            stopsCount: 2,
+            legsCount: 1,
+            estimateLabel: '300 € / pers',
+            confirmedCount: 2,
+            hasDates: true,
+          }),
           approve: async () => {
             isApproved = true;
             return ok(2);
@@ -357,7 +368,7 @@ describe('BalancePage (P25, P26, M05, D-48, D-50)', () => {
     );
   });
 
-  it('muestra Borrador provisional con ~ en importes, Cuota est. y aprueba la ruta desde el modal', async () => {
+  it('muestra Borrador provisional con ~ en importes, Cuota est. y aprueba desde Aprobación antes de reservar', async () => {
     const { fixture, settle } = await renderBalance(false);
     const el = fixture.nativeElement as HTMLElement;
 
@@ -378,9 +389,8 @@ describe('BalancePage (P25, P26, M05, D-48, D-50)', () => {
 
     (el.querySelector('[data-testid="balance-approve-route-btn"]') as HTMLButtonElement).click();
     await settle();
-    (
-      document.querySelector('[data-testid="balance-confirm-approve-btn"]') as HTMLButtonElement
-    ).click();
+    expect(document.querySelector('[data-testid="approval-gate-modal"]')).not.toBeNull();
+    (document.querySelector('[data-testid="gate-modal-approve-btn"]') as HTMLButtonElement).click();
     await settle();
 
     expect(el.querySelector('[data-testid="balance-provisional-badge"]')).toBeNull();

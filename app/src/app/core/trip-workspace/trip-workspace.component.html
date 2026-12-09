@@ -60,12 +60,30 @@
 
   <!-- Título grande + metadatos -->
   <div class="relative z-10 order-4 min-w-0 flex-1 lg:flex-initial">
-    <p
-      class="font-display truncate text-lg font-bold lg:text-2xl"
-      data-testid="workspace-trip-title"
-    >
-      {{ header().kind === 'missing' ? 'Este viaje no existe' : title() }}
-    </p>
+    <div class="flex min-w-0 items-center gap-1.5">
+      <p
+        class="font-display truncate text-lg font-bold lg:text-2xl"
+        data-testid="workspace-trip-title"
+      >
+        {{ header().kind === 'missing' ? 'Este viaje no existe' : title() }}
+      </p>
+      @if (header().kind === 'ready') {
+        <a
+          [routerLink]="['/', { outlets: { modal: ['editar-viaje', tripId()] } }]"
+          class="inline-flex size-8 shrink-0 items-center justify-center rounded-full transition-colors"
+          [class]="
+            cover()
+              ? 'text-white/85 hover:bg-white/15 hover:text-white'
+              : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+          "
+          aria-label="Configurar o editar viaje"
+          title="Editar viaje"
+          data-testid="workspace-edit-gear"
+        >
+          <ng-icon name="lucideSettings" class="size-4!" aria-hidden="true" />
+        </a>
+      }
+    </div>
     @if (tripMeta()) {
       <p
         class="truncate text-xs lg:text-sm"
@@ -213,10 +231,25 @@
   </a>
 
   <div class="relative z-10 min-w-0 flex-1 lg:flex-initial">
-    <div class="flex items-center gap-2">
+    <div class="flex items-center gap-1.5">
       <p class="font-display truncate text-sm font-bold lg:text-base">
         {{ header().kind === 'missing' ? 'Este viaje no existe' : title() }}
       </p>
+      @if (header().kind === 'ready') {
+        <a
+          [routerLink]="['/', { outlets: { modal: ['editar-viaje', tripId()] } }]"
+          class="inline-flex size-7 shrink-0 items-center justify-center rounded-full transition-colors"
+          [class]="
+            cover()
+              ? 'text-white/85 hover:bg-white/15 hover:text-white'
+              : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+          "
+          aria-label="Configurar o editar viaje"
+          title="Editar viaje"
+        >
+          <ng-icon name="lucideSettings" class="size-3.5!" aria-hidden="true" />
+        </a>
+      }
       @if (!connectivity.isOnline()) {
         <span
           class="inline-flex shrink-0 items-center rounded-full border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-medium text-amber-200"

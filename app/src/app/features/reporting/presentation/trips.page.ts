@@ -53,7 +53,8 @@ export class TripsPage implements OnInit {
   protected readonly count = computed(() => this.store.trips().length);
   protected readonly filterCounts = computed(() => {
     const trips = this.store.trips();
-    const upcoming = trips.filter((t) => Boolean(t.startDate || t.endDate)).length;
+    const isDraft = (t: TripMetrics) => t.routeApproved === false || (!t.startDate && !t.endDate);
+    const upcoming = trips.filter((t) => !isDraft(t)).length;
     const draft = trips.length - upcoming;
     return { all: trips.length, upcoming, draft };
   });
@@ -76,13 +77,14 @@ export class TripsPage implements OnInit {
   protected readonly filtered = computed(() => {
     const today = this.clock?.today() ?? (new Date().toISOString().slice(0, 10) as LocalDate);
     const mode = this.filter();
+    const isDraft = (t: TripMetrics) => t.routeApproved === false || (!t.startDate && !t.endDate);
     const byMode = this.store.trips().filter((t) => {
-      if (mode === 'upcoming') return Boolean(t.startDate || t.endDate);
-      if (mode === 'draft') return !t.startDate && !t.endDate;
+      if (mode === 'upcoming') return !isDraft(t);
+      if (mode === 'draft') return isDraft(t);
       return true;
     });
     const priorityOf = (t: TripMetrics): number => {
-      if (!t.startDate && !t.endDate) return 2; // borradores sin fechas
+      if (isDraft(t)) return 2; // borradores (sin fechas o sin ruta aprobada)
       if (t.startDate && t.startDate <= today && (!t.endDate || t.endDate >= today)) return 0; // en curso
       if (t.startDate && t.startDate > today) return 1; // próximos
       return 3; // pasados

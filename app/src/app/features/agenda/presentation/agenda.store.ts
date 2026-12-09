@@ -4,6 +4,10 @@ import type { DomainError } from '@/shared/kernel/domain/domain-error';
 import type { AgendaEntryId, FileId, TripId } from '@/shared/kernel/domain/ids';
 import type { Result } from '@/shared/kernel/domain/result';
 import type { LocalDate } from '@/shared/kernel/domain/time';
+import type {
+  ApprovalGateCheckKey,
+  ApprovalGateSnapshot,
+} from '@/shared/kernel/application/approval-gate';
 import {
   AddAgendaEntry,
   RemoveAgendaEntry,
@@ -53,6 +57,7 @@ export class AgendaStore {
   readonly agenda = signal<TripAgenda | null>(null);
   readonly state = signal<LoadState>('loading');
   readonly routeApproved = signal(true);
+  readonly gateSnapshot = signal<ApprovalGateSnapshot | null>(null);
   readonly approvingRoute = signal(false);
   readonly approvalNotice = signal<string | null>(null);
   readonly view = signal<AgendaView>('day');
@@ -96,6 +101,11 @@ export class AgendaStore {
     await this.reload(true);
   }
 
+  async refresh(): Promise<void> {
+    await this.reload(false);
+    if (this.gateSnapshot() !== null) await this.loadGateSnapshot();
+  }
+
   private async reload(initial = false): Promise<void> {
     const tripId = this.tripId;
     if (!tripId) return;
@@ -116,6 +126,20 @@ export class AgendaStore {
     } catch {
       if (this.tripId === tripId) this.state.set('error');
     }
+  }
+
+  async loadGateSnapshot(): Promise<void> {
+    const tripId = this.tripId;
+    if (!tripId || !this.approvalReader?.gateSnapshot) return;
+    const snap = await this.approvalReader.gateSnapshot(tripId);
+    if (this.tripId === tripId) this.gateSnapshot.set(snap);
+  }
+
+  async toggleGateCheck(check: ApprovalGateCheckKey, value: boolean): Promise<void> {
+    const tripId = this.tripId;
+    if (!tripId || !this.approvalReader?.toggleGateCheck) return;
+    await this.approvalReader.toggleGateCheck(tripId, check, value);
+    await Promise.all([this.loadGateSnapshot(), this.reload(false)]);
   }
 
   async approveRoute(): Promise<boolean> {

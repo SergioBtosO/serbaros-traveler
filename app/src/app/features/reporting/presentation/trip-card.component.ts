@@ -93,7 +93,7 @@ export class TripCardComponent {
   protected readonly temporal = computed(() => {
     const t = this.trip();
     const today = this.clock?.today() ?? (new Date().toISOString().slice(0, 10) as LocalDate);
-    if (!t.startDate && !t.endDate) {
+    if (t.routeApproved === false || (!t.startDate && !t.endDate)) {
       return { kind: 'draft' as const, label: '📝 Borrador', highlight: false };
     }
     if (t.startDate && t.startDate <= today && (!t.endDate || t.endDate >= today)) {

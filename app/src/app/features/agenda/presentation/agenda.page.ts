@@ -6,18 +6,18 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, NavigationEnd, Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucidePlus } from '@ng-icons/lucide';
-import { map } from 'rxjs';
+import { filter, map } from 'rxjs';
 import { ContextualActionService } from '@/shared/ui/contextual-action.service';
 import { ZardBadgeComponent } from '@/shared/components/badge';
 import { ZardButtonComponent } from '@/shared/components/button';
 import { ZardCardComponent } from '@/shared/components/card';
-import { ZardDialogImports } from '@/shared/components/dialog/dialog.imports';
 import type { AgendaEntryId, TripId } from '@/shared/kernel/domain/ids';
 import type { LocalDate } from '@/shared/kernel/domain/time';
+import { ApprovalGateDialogComponent } from '@/shared/ui/approval-gate-dialog.component';
 import { ConfirmDialogComponent } from '@/shared/ui/confirm-dialog.component';
 import type { AgendaEntry } from '../domain/agenda-entry';
 import type { ScheduleItem } from '../domain/schedule-builder';
@@ -51,6 +51,7 @@ const VIEWS: readonly { value: AgendaView; label: string }[] = [
   selector: 'tr-agenda-page',
   imports: [
     AgendaPhotoLightboxComponent,
+    ApprovalGateDialogComponent,
     ConfirmDialogComponent,
     DayTimelineComponent,
     EntryDialogComponent,
@@ -63,7 +64,6 @@ const VIEWS: readonly { value: AgendaView; label: string }[] = [
     ZardBadgeComponent,
     ZardButtonComponent,
     ZardCardComponent,
-    ...ZardDialogImports,
   ],
   viewProviders: [provideIcons({ lucidePlus })],
   providers: [AgendaStore],
@@ -73,6 +73,7 @@ const VIEWS: readonly { value: AgendaView; label: string }[] = [
 export class AgendaPage {
   protected readonly store = inject(AgendaStore);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly contextualAction = inject(ContextualActionService);
   protected readonly views = VIEWS;
   protected readonly warningMessage = warningMessage;
@@ -91,6 +92,7 @@ export class AgendaPage {
   protected readonly approveOpen = signal(false);
   protected readonly checklistCollapsed = signal(false);
   protected readonly checklistWasPending = signal(false);
+  protected readonly checklistDismissed = signal(false);
 
   protected readonly agenda = computed(() => this.store.agenda());
   protected readonly hasDates = computed(() => {
@@ -104,7 +106,9 @@ export class AgendaPage {
     (this.agenda()?.schedule.warnings ?? []).filter((w) => w.kind !== 'no-start-date'),
   );
   protected readonly showChecklist = computed(
-    () => this.checklistPending() || this.checklistWasPending() || this.extraWarnings().length > 0,
+    () =>
+      !this.checklistDismissed() &&
+      (this.checklistPending() || this.checklistWasPending() || this.extraWarnings().length > 0),
   );
   protected readonly dates = computed(() => {
     const trip = this.agenda()?.trip;
@@ -145,6 +149,21 @@ export class AgendaPage {
         this.checklistWasPending.set(true);
       }
     });
+    this.router.events
+      .pipe(
+        filter((e): e is NavigationEnd => e instanceof NavigationEnd),
+        takeUntilDestroyed(),
+      )
+      .subscribe((e) => {
+        if (!e.urlAfterRedirects.includes('(modal:')) {
+          void this.store.refresh();
+        }
+      });
+  }
+
+  protected openApprovalModal(): void {
+    this.approveOpen.set(true);
+    void this.store.loadGateSnapshot();
   }
 
   protected async confirmApproveRoute(): Promise<void> {

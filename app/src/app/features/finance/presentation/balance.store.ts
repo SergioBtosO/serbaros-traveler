@@ -2,6 +2,10 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import type { DomainError } from '@/shared/kernel/domain/domain-error';
 import type { FileId, MemberId, TripId } from '@/shared/kernel/domain/ids';
 import type { Result } from '@/shared/kernel/domain/result';
+import type {
+  ApprovalGateCheckKey,
+  ApprovalGateSnapshot,
+} from '@/shared/kernel/application/approval-gate';
 import {
   ResetTripExchangeRates,
   SetTripExchangeRates,
@@ -44,6 +48,7 @@ export class BalanceStore {
   readonly state = signal<BalanceLoadState>('loading');
   readonly routeApproved = signal(true);
   readonly routeSummary = signal<BalanceRouteSummary | null>(null);
+  readonly gateSnapshot = signal<ApprovalGateSnapshot | null>(null);
   readonly approvingRoute = signal(false);
   readonly approvalNotice = signal<string | null>(null);
   readonly balance = signal<TripBalance | null>(null);
@@ -134,6 +139,20 @@ export class BalanceStore {
     } catch {
       this.error.set('No se pudo recargar el balance.');
     }
+  }
+
+  async loadGateSnapshot(): Promise<void> {
+    const tripId = this.tripId;
+    if (!tripId || !this.approvalReader?.gateSnapshot) return;
+    const snap = await this.approvalReader.gateSnapshot(tripId);
+    if (this.tripId === tripId) this.gateSnapshot.set(snap);
+  }
+
+  async toggleGateCheck(check: ApprovalGateCheckKey, value: boolean): Promise<void> {
+    const tripId = this.tripId;
+    if (!tripId || !this.approvalReader?.toggleGateCheck) return;
+    await this.approvalReader.toggleGateCheck(tripId, check, value);
+    await Promise.all([this.loadGateSnapshot(), this.reload()]);
   }
 
   async approveRoute(): Promise<boolean> {

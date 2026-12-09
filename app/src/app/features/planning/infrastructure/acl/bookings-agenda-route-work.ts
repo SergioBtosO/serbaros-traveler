@@ -20,4 +20,9 @@ export class BookingsAgendaRouteWork extends AgendaRouteWork {
     ]);
     return Boolean(booking?.approved || (booking?.items ?? 0) > 0 || (agenda?.entries ?? 0) > 0);
   }
+
+  override async isApproved(tripId: TripId): Promise<boolean> {
+    const [booking] = await this.bookings.execute([tripId]);
+    return Boolean(booking?.approved || booking?.routeApproved);
+  }
 }

@@ -111,6 +111,17 @@ async function render(approved = true) {
         provide: AgendaApprovalReader,
         useValue: {
           isApproved: async () => isApproved,
+          gateSnapshot: async () => ({
+            routeApproved: true,
+            budgetApproved: true,
+            membersConfirmed: true,
+            routeName: 'Ruta 1',
+            stopsCount: 2,
+            legsCount: 1,
+            estimateLabel: '300 € / pers',
+            confirmedCount: 2,
+            hasDates: true,
+          }),
           approve: async () => {
             isApproved = true;
             return ok(2);
@@ -270,7 +281,7 @@ describe('AgendaPage (P21–P24)', () => {
     expect(entries.rows.size).toBe(0);
   });
 
-  it('muestra Borrador provisional, checklist unificado y aprueba la ruta directamente', async () => {
+  it('muestra Borrador provisional, checklist unificado y abre Aprobación antes de reservar', async () => {
     const { el, settle } = await render(false);
     expect(el.querySelector('[data-testid="agenda-provisional-badge"]')?.textContent).toContain(
       'Borrador provisional',
@@ -284,9 +295,8 @@ describe('AgendaPage (P21–P24)', () => {
 
     el.querySelector<HTMLButtonElement>('[data-testid="agenda-approve-route-btn"]')!.click();
     await settle();
-    document
-      .querySelector<HTMLButtonElement>('[data-testid="agenda-confirm-approve-btn"]')!
-      .click();
+    expect(document.querySelector('[data-testid="approval-gate-modal"]')).not.toBeNull();
+    document.querySelector<HTMLButtonElement>('[data-testid="gate-modal-approve-btn"]')!.click();
     await settle();
 
     expect(el.querySelector('[data-testid="agenda-provisional-badge"]')).toBeNull();
@@ -296,5 +306,9 @@ describe('AgendaPage (P21–P24)', () => {
     expect(el.querySelector('[data-testid="agenda-approval-toast"]')?.textContent).toContain(
       'Ruta aprobada · Datos sincronizados en Agenda y Balance',
     );
+
+    el.querySelector<HTMLButtonElement>('[data-testid="agenda-checklist-dismiss"]')!.click();
+    await settle();
+    expect(el.querySelector('[data-testid="agenda-provisional-notice"]')).toBeNull();
   });
 });

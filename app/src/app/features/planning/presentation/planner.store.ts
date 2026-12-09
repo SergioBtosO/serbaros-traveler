@@ -151,6 +151,7 @@ export class PlannerStore {
   /** Último cambio, para la región `aria-live` (legacy `showToast`). */
   readonly announcement = signal('');
   readonly error = signal<string | null>(null);
+  readonly agendaRouteApproved = signal(false);
 
   readonly painted = computed<PaintedCountries>(() => this.plan()?.paintedCountries ?? {});
   /** Paradas de la ruta en edición (C2). */
@@ -391,8 +392,14 @@ export class PlannerStore {
       () => undefined,
     );
     try {
-      const plan = await this.getPlan.execute(tripId);
-      if (this.tripId === tripId) this.plan.set(plan);
+      const [plan, approved] = await Promise.all([
+        this.getPlan.execute(tripId),
+        this.agendaRouteWork.isApproved(tripId),
+      ]);
+      if (this.tripId === tripId) {
+        this.plan.set(plan);
+        this.agendaRouteApproved.set(approved);
+      }
     } catch {
       if (this.tripId === tripId) {
         this.plan.set(null);

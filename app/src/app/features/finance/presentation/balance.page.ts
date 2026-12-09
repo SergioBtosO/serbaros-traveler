@@ -7,11 +7,11 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideDownload, lucidePlus, lucideSlidersHorizontal } from '@ng-icons/lucide';
-import { map } from 'rxjs';
+import { filter, map } from 'rxjs';
 import { ContextualActionService } from '@/shared/ui/contextual-action.service';
 import { ZardBadgeComponent } from '@/shared/components/badge';
 import { ZardButtonComponent } from '@/shared/components/button';
@@ -19,6 +19,7 @@ import { ZardDialogImports } from '@/shared/components/dialog/dialog.imports';
 import type { TripId } from '@/shared/kernel/domain/ids';
 import type { Money } from '@/shared/kernel/domain/money';
 import { formatAmount } from '@/shared/kernel/domain/money-format';
+import { ApprovalGateDialogComponent } from '@/shared/ui/approval-gate-dialog.component';
 import { ConfirmDialogComponent } from '@/shared/ui/confirm-dialog.component';
 import { ObjectUrls } from '@/shared/ui/lightbox/object-urls';
 import type { Payment } from '../domain/payment';
@@ -45,6 +46,7 @@ interface ReceiptPreview {
   selector: 'tr-balance-page',
   imports: [
     ...ZardDialogImports,
+    ApprovalGateDialogComponent,
     ConfirmDialogComponent,
     ExchangeRatesDialogComponent,
     ExpenseControlPanelComponent,
@@ -107,6 +109,17 @@ export class BalancePage {
       const id = this.tripId();
       if (id) void this.store.open(id as TripId);
     });
+    this.router.events
+      .pipe(
+        filter((e): e is NavigationEnd => e instanceof NavigationEnd),
+        takeUntilDestroyed(),
+      )
+      .subscribe((e) => {
+        if (!e.urlAfterRedirects.includes('(modal:')) {
+          void this.store.reload();
+          if (this.store.gateSnapshot() !== null) void this.store.loadGateSnapshot();
+        }
+      });
     effect((onCleanup) => {
       const bal = this.store.balance();
       if (this.store.state() !== 'ready' || !bal) return;
@@ -220,6 +233,11 @@ export class BalancePage {
     a.download = current.name;
     a.rel = 'noopener';
     a.click();
+  }
+
+  protected openApprovalModal(): void {
+    this.approveOpen.set(true);
+    void this.store.loadGateSnapshot();
   }
 
   protected async confirmApproveRoute(): Promise<void> {

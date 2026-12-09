@@ -10,7 +10,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideAlertCircle,
@@ -130,6 +130,7 @@ export class TripFormDialogComponent implements OnInit {
   readonly tripId = input<string | undefined>(undefined);
 
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly createTrip = inject(CreateTrip);
   private readonly updateDefinition = inject(UpdateTripDefinition);
   private readonly getTrip = inject(GetTripQuery);
@@ -201,11 +202,12 @@ export class TripFormDialogComponent implements OnInit {
   private nextPage: readonly string[] | undefined;
 
   protected readonly isEdit = computed(() => this.tripId() !== undefined);
+  protected readonly datesOnly = this.route.snapshot.url?.[0]?.path === 'definir-fechas';
   protected readonly heading = computed(() =>
-    this.isEdit() ? 'Editar tu viaje' : 'Define tu viaje',
+    this.datesOnly ? 'Definir fechas' : this.isEdit() ? 'Editar tu viaje' : 'Define tu viaje',
   );
   protected readonly submitLabel = computed(() =>
-    this.isEdit() ? 'Guardar cambios' : 'Iniciar viaje',
+    this.datesOnly ? 'Guardar fechas' : this.isEdit() ? 'Guardar cambios' : 'Iniciar viaje',
   );
 
   constructor() {
@@ -226,7 +228,18 @@ export class TripFormDialogComponent implements OnInit {
         return;
       }
       this.editing.set(trip);
-      this.form.set(tripFormFrom(trip.definition));
+      const initialForm = tripFormFrom(trip.definition);
+      if (this.datesOnly && initialForm.datesPending) {
+        const defaults = emptyTripForm(this.clock.today());
+        this.form.set({
+          ...initialForm,
+          datesPending: false,
+          startDate: initialForm.startDate || defaults.startDate,
+          endDate: initialForm.endDate || defaults.endDate,
+        });
+      } else {
+        this.form.set(initialForm);
+      }
       const cover = await this.getTripCover.execute(trip);
       if (cover && this.coverDraft.kind === 'preset') {
         this.selectedPreset.set(null);

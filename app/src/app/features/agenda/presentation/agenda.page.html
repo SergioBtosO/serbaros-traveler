@@ -125,16 +125,31 @@
                   </span>
                 }
               </div>
-              <button
-                z-button
-                type="button"
-                zType="ghost"
-                zSize="sm"
-                data-testid="agenda-checklist-toggle"
-                (click)="checklistCollapsed.set(!checklistCollapsed())"
-              >
-                {{ checklistCollapsed() ? 'Ver ajustes' : 'Ocultar detalle' }}
-              </button>
+              <div class="flex items-center gap-1">
+                <button
+                  z-button
+                  type="button"
+                  zType="ghost"
+                  zSize="sm"
+                  data-testid="agenda-checklist-toggle"
+                  (click)="checklistCollapsed.set(!checklistCollapsed())"
+                >
+                  {{ checklistCollapsed() ? 'Ver ajustes' : 'Ocultar detalle' }}
+                </button>
+                @if (!checklistPending()) {
+                  <button
+                    z-button
+                    type="button"
+                    zType="ghost"
+                    zSize="sm"
+                    data-testid="agenda-checklist-dismiss"
+                    aria-label="Quitar aviso de itinerario listo"
+                    (click)="checklistDismissed.set(true)"
+                  >
+                    Quitar
+                  </button>
+                }
+              </div>
             </div>
 
             @if (!checklistCollapsed()) {
@@ -162,7 +177,7 @@
                       z-button
                       [zType]="hasDates() ? 'ghost' : 'outline'"
                       zSize="sm"
-                      [routerLink]="['/', { outlets: { modal: ['editar-viaje', id] } }]"
+                      [routerLink]="['/', { outlets: { modal: ['definir-fechas', id] } }]"
                     >
                       {{ hasDates() ? 'Editar' : 'Definir fechas →' }}
                     </a>
@@ -198,7 +213,7 @@
                       zType="outline"
                       zSize="sm"
                       data-testid="agenda-approve-route-btn"
-                      (click)="approveOpen.set(true)"
+                      (click)="openApprovalModal()"
                     >
                       Revisar y aprobar →
                     </button>
@@ -349,60 +364,22 @@
   (confirmed)="remove()"
 />
 
-@if (agenda(); as a) {
-  <z-dialog
-    [zVisible]="approveOpen()"
-    (zVisibleChange)="approveOpen.set($event)"
-    zWidth="min(32rem, calc(100vw - 2rem))"
-  >
-    <z-dialog-header>
-      <z-dialog-title zTitle="Aprobar ruta para Reservas" />
-      <z-dialog-description
-        zDescription="Confirma los datos de la ruta de agenda para generar las partidas en Reservas y sincronizar Agenda y Balance."
-      />
-    </z-dialog-header>
-    <div class="flex flex-col gap-2 py-2 text-sm">
-      <div class="bg-muted/40 flex flex-col gap-1 rounded-xl border p-3">
-        <p class="font-semibold">{{ a.routeName || 'Ruta de agenda' }}</p>
-        <p class="text-muted-foreground text-xs">
-          {{ a.stops }} {{ a.stops === 1 ? 'parada' : 'paradas' }} · {{ a.schedule.totalNights }}
-          {{ a.schedule.totalNights === 1 ? 'noche' : 'noches' }} · {{ dates() }}
-        </p>
-      </div>
-      @if (!hasDates() && tripId(); as id) {
-        <p class="text-xs text-amber-700 dark:text-amber-300">
-          Antes de aprobar la ruta necesitas definir las fechas de salida y regreso.
-          <a
-            class="font-semibold underline underline-offset-2"
-            [routerLink]="['/', { outlets: { modal: ['editar-viaje', id] } }]"
-            (click)="approveOpen.set(false)"
-            >Definir fechas →</a
-          >
-        </p>
-      }
-    </div>
-    <z-dialog-footer>
-      <button z-button type="button" zType="outline" (click)="approveOpen.set(false)">
-        Cancelar
-      </button>
-      <button
-        z-button
-        type="button"
-        data-testid="agenda-confirm-approve-btn"
-        [zDisabled]="!hasDates() || store.approvingRoute()"
-        (click)="confirmApproveRoute()"
-      >
-        {{ store.approvingRoute() ? 'Aprobando…' : 'Aprobar ruta' }}
-      </button>
-    </z-dialog-footer>
-  </z-dialog>
+@if (tripId(); as id) {
+  <tr-approval-gate-dialog
+    [(visible)]="approveOpen"
+    [tripId]="id"
+    [snapshot]="store.gateSnapshot()"
+    [busy]="store.approvingRoute()"
+    (toggleCheck)="store.toggleGateCheck($event.check, $event.value)"
+    (approved)="confirmApproveRoute()"
+  />
 }
 
 @if (store.approvalNotice(); as toast) {
   <div
     role="status"
     data-testid="agenda-approval-toast"
-    class="bg-card/95 border-primary/40 fixed bottom-24 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-full border px-4 py-2 text-sm font-medium shadow-lg backdrop-blur-md lg:bottom-6"
+    class="bg-card/95 border-primary/40 fixed bottom-24 left-1/2 z-40 flex w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-sm font-medium shadow-lg backdrop-blur-md lg:bottom-6"
   >
     <span>{{ toast }}</span>
     <button
@@ -410,6 +387,7 @@
       type="button"
       zType="ghost"
       zSize="sm"
+      class="shrink-0"
       aria-label="Cerrar aviso"
       (click)="store.clearApprovalNotice()"
     >
