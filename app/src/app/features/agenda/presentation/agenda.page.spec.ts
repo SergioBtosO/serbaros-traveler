@@ -8,7 +8,10 @@ import { FixedClock } from '@/shared/kernel/testing/fixed-clock';
 import { ImmediateTransactionRunner } from '@/shared/kernel/testing/immediate-transaction-runner';
 import { InMemoryFileStorage } from '@/shared/kernel/testing/in-memory-file-storage';
 import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-generator';
-import { AgendaApprovalReader } from '../application/agenda-approval-reader';
+import {
+  RouteApprovalCommands,
+  RouteApprovalReader,
+} from '@/shared/kernel/application/approval-gate';
 import {
   AddAgendaEntry,
   RemoveAgendaEntry,
@@ -108,7 +111,7 @@ async function render(approved = true) {
       },
       { provide: GetExperiencePhoto, useValue: new GetExperiencePhoto(files) },
       {
-        provide: AgendaApprovalReader,
+        provide: RouteApprovalReader,
         useValue: {
           isApproved: async () => isApproved,
           gateSnapshot: async () => ({
@@ -122,11 +125,17 @@ async function render(approved = true) {
             confirmedCount: 2,
             hasDates: true,
           }),
+        } satisfies RouteApprovalReader,
+      },
+      {
+        provide: RouteApprovalCommands,
+        useValue: {
+          toggleGateCheck: async () => undefined,
           approve: async () => {
             isApproved = true;
             return ok(2);
           },
-        },
+        } satisfies RouteApprovalCommands,
       },
       {
         provide: ActivatedRoute,

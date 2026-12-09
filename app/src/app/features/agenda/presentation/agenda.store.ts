@@ -4,9 +4,11 @@ import type { DomainError } from '@/shared/kernel/domain/domain-error';
 import type { AgendaEntryId, FileId, TripId } from '@/shared/kernel/domain/ids';
 import type { Result } from '@/shared/kernel/domain/result';
 import type { LocalDate } from '@/shared/kernel/domain/time';
-import type {
-  ApprovalGateCheckKey,
-  ApprovalGateSnapshot,
+import {
+  RouteApprovalCommands,
+  RouteApprovalReader,
+  type ApprovalGateCheckKey,
+  type ApprovalGateSnapshot,
 } from '@/shared/kernel/application/approval-gate';
 import {
   AddAgendaEntry,
@@ -20,7 +22,6 @@ import {
   SetExperiencePhoto,
   UpdateExperience,
 } from '../application/experience.use-cases';
-import { AgendaApprovalReader } from '../application/agenda-approval-reader';
 import { GetTripAgendaQuery, type TripAgenda } from '../application/get-trip-agenda.query';
 import type { AgendaEntry, AgendaEntryDraft } from '../domain/agenda-entry';
 import type { Experience, ExperiencePatch } from '../domain/experience';
@@ -49,14 +50,16 @@ export class AgendaStore {
   private readonly setExperiencePhoto = inject(SetExperiencePhoto);
   private readonly removeExperiencePhoto = inject(RemoveExperiencePhoto);
   private readonly getPhoto = inject(GetExperiencePhoto);
-  private readonly approvalReader = inject(AgendaApprovalReader, { optional: true });
+  private readonly approvalReader = inject(RouteApprovalReader);
+  private readonly approvalCommands = inject(RouteApprovalCommands);
 
   private tripId: TripId | null = null;
 
   readonly today = signal<LocalDate>(this.clock.today());
   readonly agenda = signal<TripAgenda | null>(null);
   readonly state = signal<LoadState>('loading');
-  readonly routeApproved = signal(true);
+  /** D-70: «no aprobado» hasta que la puerta de Reservas diga lo contrario. */
+  readonly routeApproved = signal(false);
   readonly gateSnapshot = signal<ApprovalGateSnapshot | null>(null);
   readonly approvingRoute = signal(false);
   readonly approvalNotice = signal<string | null>(null);
@@ -112,7 +115,7 @@ export class AgendaStore {
     try {
       const [agenda, approved] = await Promise.all([
         this.getAgenda.execute(tripId),
-        this.approvalReader ? this.approvalReader.isApproved(tripId) : Promise.resolve(true),
+        this.approvalReader.isApproved(tripId),
       ]);
       if (this.tripId !== tripId) return;
       this.routeApproved.set(approved);
@@ -130,25 +133,25 @@ export class AgendaStore {
 
   async loadGateSnapshot(): Promise<void> {
     const tripId = this.tripId;
-    if (!tripId || !this.approvalReader?.gateSnapshot) return;
+    if (!tripId) return;
     const snap = await this.approvalReader.gateSnapshot(tripId);
     if (this.tripId === tripId) this.gateSnapshot.set(snap);
   }
 
   async toggleGateCheck(check: ApprovalGateCheckKey, value: boolean): Promise<void> {
     const tripId = this.tripId;
-    if (!tripId || !this.approvalReader?.toggleGateCheck) return;
-    await this.approvalReader.toggleGateCheck(tripId, check, value);
+    if (!tripId) return;
+    await this.approvalCommands.toggleGateCheck(tripId, check, value);
     await Promise.all([this.loadGateSnapshot(), this.reload(false)]);
   }
 
   async approveRoute(): Promise<boolean> {
     const tripId = this.tripId;
-    if (!tripId || !this.approvalReader?.approve || this.approvingRoute()) return false;
+    if (!tripId || this.approvingRoute()) return false;
     this.approvingRoute.set(true);
     this.error.set(null);
     try {
-      const result = await this.approvalReader.approve(tripId);
+      const result = await this.approvalCommands.approve(tripId);
       if (this.tripId !== tripId) return false;
       if (!result.ok) {
         this.error.set(result.error.message);

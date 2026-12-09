@@ -9,6 +9,10 @@ import { ActivityLog } from '@/shared/kernel/application/activity-log';
 import { Clock } from '@/shared/kernel/application/clock';
 import { ExchangeRateProvider } from '@/shared/kernel/application/exchange-rate-provider';
 import { IdGenerator } from '@/shared/kernel/application/id-generator';
+import {
+  RouteApprovalCommands,
+  RouteApprovalReader,
+} from '@/shared/kernel/application/approval-gate';
 import { TransactionRunner } from '@/shared/kernel/application/transaction-runner';
 import {
   ApproveBookingGate,
@@ -38,6 +42,10 @@ import {
 } from './application/bookings.queries';
 import { BookingsWorkspace } from './application/bookings-workspace';
 import { InvalidateRouteApproval } from './application/invalidate-route-approval.use-case';
+import {
+  BookingsRouteApprovalCommands,
+  BookingsRouteApprovalReader,
+} from './application/route-approval';
 import { LegacyBookingPayloadReader } from './application/legacy-booking-payload-reader';
 import { HasMemberBookingsQuery } from './application/member-booking-references.query';
 import { ListScheduleBookingItemsQuery } from './application/schedule-booking-items.query';
@@ -188,6 +196,18 @@ export function provideBookingsFeature(): EnvironmentProviders {
       useFactory: (g: BookingGateRepository, i: BookingItemRepository) =>
         new RepositoryRemoveTripBookings(g, i),
       deps: [BookingGateRepository, BookingItemRepository],
+    },
+    // D-70: la puerta de Reservas, leída y accionada desde Agenda y Balance con la misma regla.
+    {
+      provide: RouteApprovalReader,
+      useFactory: (o: GetBookingsOverviewQuery) => new BookingsRouteApprovalReader(o),
+      deps: [GetBookingsOverviewQuery],
+    },
+    {
+      provide: RouteApprovalCommands,
+      useFactory: (s: SetGateCheck, a: ApproveBookingGate) =>
+        new BookingsRouteApprovalCommands(s, a),
+      deps: [SetGateCheck, ApproveBookingGate],
     },
     {
       provide: InvalidateRouteApproval,

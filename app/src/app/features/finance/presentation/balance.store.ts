@@ -2,18 +2,20 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import type { DomainError } from '@/shared/kernel/domain/domain-error';
 import type { FileId, MemberId, TripId } from '@/shared/kernel/domain/ids';
 import type { Result } from '@/shared/kernel/domain/result';
-import type {
-  ApprovalGateCheckKey,
-  ApprovalGateSnapshot,
+import {
+  RouteApprovalCommands,
+  RouteApprovalReader,
+  type ApprovalGateCheckKey,
+  type ApprovalGateSnapshot,
 } from '@/shared/kernel/application/approval-gate';
 import {
   ResetTripExchangeRates,
   SetTripExchangeRates,
 } from '../application/exchange-rate.use-cases';
 import {
-  BalanceApprovalReader,
+  BalanceRouteSummaryReader,
   type BalanceRouteSummary,
-} from '../application/balance-approval-reader';
+} from '../application/balance-route-summary-reader';
 import type { FinanceMember } from '../application/finance-ports';
 import { GetTripBalanceQuery, type TripBalance } from '../application/get-trip-balance.query';
 import {
@@ -26,6 +28,10 @@ import type { PaymentId, PaymentInput } from '../domain/payment';
 import { financeErrorMessage } from './balance-labels';
 
 export type BalanceLoadState = 'loading' | 'ready' | 'missing' | 'error';
+
+/** D-70: aviso cuando se intenta registrar dinero con la ruta en borrador. */
+export const DRAFT_LOCKED_MESSAGE =
+  'La ruta está en borrador: apruébala en Reservas para registrar pagos, aportes o liquidaciones.';
 export type BalanceTab = 'summary' | 'settle' | 'control' | 'fund' | 'subgroups';
 
 /**
@@ -40,13 +46,16 @@ export class BalanceStore {
   private readonly getReceipt = inject(GetPaymentReceipt);
   private readonly setRatesUc = inject(SetTripExchangeRates);
   private readonly resetRatesUc = inject(ResetTripExchangeRates);
-  private readonly approvalReader = inject(BalanceApprovalReader, { optional: true });
+  private readonly approvalReader = inject(RouteApprovalReader);
+  private readonly approvalCommands = inject(RouteApprovalCommands);
+  private readonly routeSummaryReader = inject(BalanceRouteSummaryReader);
 
   private tripId: TripId | null = null;
   private queue: Promise<unknown> = Promise.resolve();
 
   readonly state = signal<BalanceLoadState>('loading');
-  readonly routeApproved = signal(true);
+  /** D-70: «no aprobado» hasta que la puerta de Reservas diga lo contrario. */
+  readonly routeApproved = signal(false);
   readonly routeSummary = signal<BalanceRouteSummary | null>(null);
   readonly gateSnapshot = signal<ApprovalGateSnapshot | null>(null);
   readonly approvingRoute = signal(false);
@@ -61,6 +70,14 @@ export class BalanceStore {
   readonly pairwiseMemberId = signal<'all' | MemberId>('all');
   readonly categoryFilter = signal<'all' | ExpenseCategory>('all');
   readonly payerFilter = signal<'all' | '__fund__' | MemberId>('all');
+
+  /**
+   * D-70: en «Borrador provisional» Balance solo simula. No se registran pagos, aportes ni
+   * liquidaciones hasta aprobar la ruta en la puerta de Reservas.
+   */
+  readonly canRegisterPayment = computed(
+    () => Boolean(this.balance()?.canRegisterPayment) && this.routeApproved(),
+  );
 
   readonly members = computed(() => this.balance()?.members ?? []);
   readonly activeMembers = computed(() => this.members().filter((m) => m.status !== 'inactive'));
@@ -102,10 +119,8 @@ export class BalanceStore {
     try {
       const [data, approved, summary] = await Promise.all([
         this.query.execute(tripId),
-        this.approvalReader ? this.approvalReader.isApproved(tripId) : Promise.resolve(true),
-        this.approvalReader?.routeSummary
-          ? this.approvalReader.routeSummary(tripId)
-          : Promise.resolve(null),
+        this.approvalReader.isApproved(tripId),
+        this.routeSummaryReader.routeSummary(tripId),
       ]);
       if (this.tripId !== tripId) return;
       this.routeApproved.set(approved);
@@ -127,10 +142,8 @@ export class BalanceStore {
     try {
       const [data, approved, summary] = await Promise.all([
         this.query.execute(this.tripId),
-        this.approvalReader ? this.approvalReader.isApproved(this.tripId) : Promise.resolve(true),
-        this.approvalReader?.routeSummary
-          ? this.approvalReader.routeSummary(this.tripId)
-          : Promise.resolve(null),
+        this.approvalReader.isApproved(this.tripId),
+        this.routeSummaryReader.routeSummary(this.tripId),
       ]);
       this.routeApproved.set(approved);
       this.routeSummary.set(summary);
@@ -143,25 +156,25 @@ export class BalanceStore {
 
   async loadGateSnapshot(): Promise<void> {
     const tripId = this.tripId;
-    if (!tripId || !this.approvalReader?.gateSnapshot) return;
+    if (!tripId) return;
     const snap = await this.approvalReader.gateSnapshot(tripId);
     if (this.tripId === tripId) this.gateSnapshot.set(snap);
   }
 
   async toggleGateCheck(check: ApprovalGateCheckKey, value: boolean): Promise<void> {
     const tripId = this.tripId;
-    if (!tripId || !this.approvalReader?.toggleGateCheck) return;
-    await this.approvalReader.toggleGateCheck(tripId, check, value);
+    if (!tripId) return;
+    await this.approvalCommands.toggleGateCheck(tripId, check, value);
     await Promise.all([this.loadGateSnapshot(), this.reload()]);
   }
 
   async approveRoute(): Promise<boolean> {
     const tripId = this.tripId;
-    if (!tripId || !this.approvalReader?.approve || this.approvingRoute()) return false;
+    if (!tripId || this.approvingRoute()) return false;
     this.approvingRoute.set(true);
     this.error.set(null);
     try {
-      const result = await this.approvalReader.approve(tripId);
+      const result = await this.approvalCommands.approve(tripId);
       if (this.tripId !== tripId) return false;
       if (!result.ok) {
         this.error.set(result.error.message);
@@ -193,6 +206,7 @@ export class BalanceStore {
     payment: PaymentInput,
     receipt: { readonly file: Blob; readonly name: string } | null,
   ): Promise<string | null> {
+    if (!this.routeApproved()) return Promise.resolve(DRAFT_LOCKED_MESSAGE);
     return this.run(
       (tripId) => this.registerPay.execute({ tripId, payment, receipt }),
       () => (payment.type === 'partial' ? 'Pago parcial registrado' : 'Pago registrado con éxito'),

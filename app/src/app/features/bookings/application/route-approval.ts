@@ -1,51 +1,33 @@
-import { inject, Injectable } from '@angular/core';
 import {
-  ApproveBookingGate,
-  GetBookingsOverviewQuery,
-  SetGateCheck,
-} from '@/features/bookings/public-api';
-import { GetAgendaRoutePlanQuery } from '@/features/planning/public-api';
+  RouteApprovalCommands,
+  RouteApprovalReader,
+  type ApprovalGateCheckKey,
+  type ApprovalGateSnapshot,
+} from '@/shared/kernel/application/approval-gate';
 import type { DomainError } from '@/shared/kernel/domain/domain-error';
 import type { TripId } from '@/shared/kernel/domain/ids';
 import { formatAmount } from '@/shared/kernel/domain/money-format';
 import type { Result } from '@/shared/kernel/domain/result';
-import type {
-  ApprovalGateCheckKey,
-  ApprovalGateSnapshot,
-} from '@/shared/kernel/application/approval-gate';
-import {
-  BalanceApprovalReader,
-  type BalanceRouteSummary,
-} from '../../application/balance-approval-reader';
+import type { ApproveBookingGate, SetGateCheck } from './booking.use-cases';
+import type { GetBookingsOverviewQuery } from './bookings.queries';
 
-@Injectable()
-export class BookingsBalanceApprovalReader extends BalanceApprovalReader {
-  private readonly overview = inject(GetBookingsOverviewQuery);
-  private readonly setCheck = inject(SetGateCheck);
-  private readonly approveGate = inject(ApproveBookingGate);
-  private readonly routePlan = inject(GetAgendaRoutePlanQuery, { optional: true });
+/**
+ * **D-70**: lectura de la puerta de Reservas para Agenda y Balance. Una sola regla en los tres
+ * contextos: aprobada si la puerta se aprobó o si sus tres comprobaciones están hechas.
+ */
+export class BookingsRouteApprovalReader extends RouteApprovalReader {
+  constructor(private readonly overview: GetBookingsOverviewQuery) {
+    super();
+  }
 
   async isApproved(tripId: TripId): Promise<boolean> {
-    const data = await this.overview.execute(tripId);
-    const gate = data.state.gate;
+    const { gate } = (await this.overview.execute(tripId)).state;
     return Boolean(
       gate.approved || (gate.routeApproved && gate.budgetApproved && gate.membersConfirmed),
     );
   }
 
-  override async routeSummary(tripId: TripId): Promise<BalanceRouteSummary | null> {
-    if (!this.routePlan) return null;
-    const plan = await this.routePlan.execute(tripId);
-    if (!plan) return null;
-    const nights = plan.stops.reduce((acc, s) => acc + s.nights, 0);
-    return {
-      routeName: plan.routeName,
-      stops: plan.stops.length,
-      nights,
-    };
-  }
-
-  override async gateSnapshot(tripId: TripId): Promise<ApprovalGateSnapshot | null> {
+  async gateSnapshot(tripId: TripId): Promise<ApprovalGateSnapshot | null> {
     const data = await this.overview.execute(tripId);
     const stops = data.plan?.stops ?? [];
     const estimateMinor = stops.reduce(
@@ -68,8 +50,18 @@ export class BookingsBalanceApprovalReader extends BalanceApprovalReader {
       hasDates: Boolean(data.trip?.startDate && data.trip?.endDate),
     };
   }
+}
 
-  override async toggleGateCheck(
+/** **D-70**: las mismas acciones que la puerta de Reservas, con sus mismos casos de uso. */
+export class BookingsRouteApprovalCommands extends RouteApprovalCommands {
+  constructor(
+    private readonly setCheck: SetGateCheck,
+    private readonly approveGate: ApproveBookingGate,
+  ) {
+    super();
+  }
+
+  async toggleGateCheck(
     tripId: TripId,
     check: ApprovalGateCheckKey,
     value: boolean,
@@ -77,7 +69,7 @@ export class BookingsBalanceApprovalReader extends BalanceApprovalReader {
     await this.setCheck.execute({ tripId, check, value });
   }
 
-  override approve(tripId: TripId): Promise<Result<number, DomainError>> {
+  approve(tripId: TripId): Promise<Result<number, DomainError>> {
     return this.approveGate.execute({ tripId });
   }
 }

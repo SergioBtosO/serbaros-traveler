@@ -17,7 +17,11 @@ import { ImmediateTransactionRunner } from '@/shared/kernel/testing/immediate-tr
 import { InMemoryFileStorage } from '@/shared/kernel/testing/in-memory-file-storage';
 import { RecordingActivityLog } from '@/shared/kernel/testing/recording-activity-log';
 import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-generator';
-import { BalanceApprovalReader } from '../application/balance-approval-reader';
+import {
+  RouteApprovalCommands,
+  RouteApprovalReader,
+} from '@/shared/kernel/application/approval-gate';
+import { BalanceRouteSummaryReader } from '../application/balance-route-summary-reader';
 import {
   ResetTripExchangeRates,
   SetTripExchangeRates,
@@ -187,10 +191,15 @@ async function renderBalance(approved = true) {
       { provide: GetTripGroupsQuery, useValue: new GetTripGroupsQuery(fundTrips, fundLegacy) },
       { provide: GetTripBalanceQuery, useValue: balanceQuery },
       {
-        provide: BalanceApprovalReader,
+        provide: BalanceRouteSummaryReader,
+        useValue: {
+          routeSummary: async () => ({ routeName: 'Ruta Norte', stops: 2, nights: 3 }),
+        } satisfies BalanceRouteSummaryReader,
+      },
+      {
+        provide: RouteApprovalReader,
         useValue: {
           isApproved: async () => isApproved,
-          routeSummary: async () => ({ routeName: 'Ruta Norte', stops: 2, nights: 3 }),
           gateSnapshot: async () => ({
             routeApproved: true,
             budgetApproved: true,
@@ -202,11 +211,17 @@ async function renderBalance(approved = true) {
             confirmedCount: 2,
             hasDates: true,
           }),
+        } satisfies RouteApprovalReader,
+      },
+      {
+        provide: RouteApprovalCommands,
+        useValue: {
+          toggleGateCheck: async () => undefined,
           approve: async () => {
             isApproved = true;
             return ok(2);
           },
-        },
+        } satisfies RouteApprovalCommands,
       },
       {
         provide: RegisterPayment,
@@ -387,6 +402,18 @@ describe('BalancePage (P25, P26, M05, D-48, D-50)', () => {
     await settle();
     expect(el.textContent).toContain('Cuota est.');
 
+    // D-70: en borrador Balance solo simula; no se registran pagos, aportes ni liquidaciones.
+    const payBtn = () => el.querySelector('[data-testid="balance-register-payment-btn"]');
+    expect(payBtn()?.hasAttribute('disabled')).toBe(true);
+    (el.querySelector('[data-tab="fund"]') as HTMLButtonElement).click();
+    await settle();
+    // (El botón de reintegro del déficit solo aparece si hay déficit; también lleva `locked()`.)
+    for (const id of ['fund-contribute-btn', 'fund-toggle-close-btn']) {
+      expect(el.querySelector(`[data-testid="${id}"]`)?.hasAttribute('disabled'), id).toBe(true);
+    }
+    (el.querySelector('[data-tab="settle"]') as HTMLButtonElement).click();
+    await settle();
+
     (el.querySelector('[data-testid="balance-approve-route-btn"]') as HTMLButtonElement).click();
     await settle();
     expect(document.querySelector('[data-testid="approval-gate-modal"]')).not.toBeNull();
@@ -395,6 +422,7 @@ describe('BalancePage (P25, P26, M05, D-48, D-50)', () => {
 
     expect(el.querySelector('[data-testid="balance-provisional-badge"]')).toBeNull();
     expect(el.querySelector('[data-testid="balance-provisional-notice"]')).toBeNull();
+    expect(payBtn()?.hasAttribute('disabled')).toBe(false);
     expect(el.querySelector('[data-testid="balance-subtitle"]')?.textContent).not.toContain(
       'Simulado sobre',
     );

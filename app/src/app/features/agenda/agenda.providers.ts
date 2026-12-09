@@ -10,7 +10,6 @@ import {
   UpdateAgendaEntry,
 } from './application/agenda-entry.use-cases';
 import { AgendaMigrationLog } from './application/agenda-migration-log';
-import { AgendaApprovalReader } from './application/agenda-approval-reader';
 import { AgendaRouteReader, AgendaTripReader } from './application/agenda-readers';
 import { AgendaEntryRepository, ExperienceRepository } from './application/agenda-repositories';
 import {
@@ -33,7 +32,6 @@ import {
   RemoveTripAgenda,
   RemoveTripAgendaWithRepositories,
 } from './application/trip-agenda.use-cases';
-import { BookingsAgendaApprovalReader } from './infrastructure/acl/bookings-agenda-approval-reader';
 import { BookingsBookingItemsReader } from './infrastructure/acl/bookings-booking-items-reader';
 import {
   PlanningAgendaRouteReader,
@@ -65,7 +63,6 @@ export function provideAgendaFeature(): EnvironmentProviders {
     { provide: RestoreTripAgenda, useClass: RepositoryRestoreTripAgenda },
     { provide: AgendaTripReader, useClass: TripsAgendaTripReader },
     { provide: AgendaRouteReader, useClass: PlanningAgendaRouteReader },
-    { provide: AgendaApprovalReader, useClass: BookingsAgendaApprovalReader },
     { provide: BookingItemsReader, useClass: BookingsBookingItemsReader },
     { provide: LegacyAgendaPayloadReader, useClass: PendingPayloadAgendaReader },
     {

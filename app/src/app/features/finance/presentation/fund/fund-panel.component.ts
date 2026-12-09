@@ -61,6 +61,8 @@ export class FundPanelComponent {
   protected readonly originLabels = CONTRIBUTION_ORIGIN_LABELS;
 
   readonly tripId = input.required<TripId>();
+  /** D-70: con la ruta en borrador no se registran aportes, déficit ni cierre del fondo. */
+  readonly locked = input(false);
   readonly changed = output<void>();
 
   protected readonly contributeOpen = signal(false);
@@ -88,7 +90,7 @@ export class FundPanelComponent {
       const cleanup = this.contextualAction.register({
         scope: 'balance',
         label: 'Aporte',
-        disabled: view.contributors.length === 0 || this.store.busy(),
+        disabled: this.locked() || view.contributors.length === 0 || this.store.busy(),
         action: () => this.contributeOpen.set(true),
       });
       onCleanup(cleanup);

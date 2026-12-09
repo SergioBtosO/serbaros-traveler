@@ -226,7 +226,7 @@
                   z-button
                   type="button"
                   zSize="sm"
-                  [zDisabled]="!bal.canRegisterPayment"
+                  [zDisabled]="!store.canRegisterPayment()"
                   data-testid="transfer-register-payment"
                   (click)="
                     registerPayment.emit({

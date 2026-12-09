@@ -131,12 +131,12 @@ export class BalancePage {
       > = {
         summary: {
           label: 'Pago',
-          disabled: !bal.canRegisterPayment,
+          disabled: !this.store.canRegisterPayment(),
           action: () => this.openPayment(),
         },
         settle: {
           label: 'Pago',
-          disabled: !bal.canRegisterPayment,
+          disabled: !this.store.canRegisterPayment(),
           action: () => this.openPayment(),
         },
         control: {
@@ -187,6 +187,7 @@ export class BalancePage {
   }
 
   protected openPayment(draft: PaymentDraft = {}): void {
+    if (!this.store.canRegisterPayment()) return; // D-70: en borrador no se registran pagos.
     this.paymentDraft.set(draft);
     this.paymentOpen.set(true);
   }
