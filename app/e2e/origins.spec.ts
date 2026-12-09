@@ -81,6 +81,8 @@ test('TV1-029: orígenes, quién vive allí, convertir una parada y el recorrido
   await page.getByRole('button', { name: 'Editar a Viajera Origen' }).click();
   const m08 = page.getByRole('dialog').filter({ hasText: 'Editar a Viajera Origen' });
   const nextM08 = m08.getByRole('button', { name: 'Siguiente' });
+  // isVisible() no espera: primero el diálogo abierto; en móvil el formulario va en dos pasos.
+  await expect(m08.locator('#member-name')).toBeVisible();
   if (await nextM08.isVisible()) {
     await nextM08.click();
   }
@@ -116,6 +118,7 @@ test('TV1-029: orígenes, quién vive allí, convertir una parada y el recorrido
   await page.getByRole('button', { name: 'Editar a Viajera Origen' }).click();
   const form = page.getByRole('dialog').filter({ hasText: 'Editar a Viajera Origen' });
   const nextForm = form.getByRole('button', { name: 'Siguiente' });
+  await expect(form.locator('#member-name')).toBeVisible();
   if (await nextForm.isVisible()) {
     await nextForm.click();
   }

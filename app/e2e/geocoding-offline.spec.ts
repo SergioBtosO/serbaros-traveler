@@ -57,7 +57,8 @@ test('TV1-038b: caché IndexedDB de 30 días responde offline sin repetir petici
   const results = page.getByTestId('city-results');
   await expect(results).toContainText('Cusco');
   await expect(results).toContainText('colaboradores de OpenStreetMap');
-  expect(nominatimCalls).toHaveLength(1);
+  // La lista local puede mostrar «Cusco» antes de que llegue la respuesta: esperar a la petición.
+  await expect.poll(() => nominatimCalls.length).toBe(1);
 
   // Recargar y cortar la red: la consulta normalizada «cusco» debe salir desde IndexedDB.
   await page.reload();
