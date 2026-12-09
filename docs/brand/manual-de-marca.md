@@ -120,7 +120,7 @@ Cualquiera de estos cambios rompe la T o la legibilidad del logo:
 4. Curvar o inclinar la ruta. La barra de la T debe quedar recta.
 5. Reescribir "raveler" o "by Serbaros" con otra fuente.
 6. Poner "by Serbaros" debajo, encima o delante del nombre.
-7. Añadir sombras, degradados, contornos o efectos 3D.
+7. Añadir sombras, degradados, contornos o efectos 3D. Única excepción: la profundidad documentada del kit 2027 (sección 14), y solo en sus archivos.
 8. Colocarlo sobre fotos o fondos con poco contraste sin una capa de color debajo.
 9. Usar el logo completo por debajo de 36 px de alto (D-29) o el símbolo detallado por debajo de 48 px.
 10. Escribir el nombre como "Serbaros Traveler" o "TRAVELER" en mayúsculas.
@@ -225,3 +225,53 @@ Todo va en el paquete traveler-by-serbaros-marca.zip (66 archivos). Los SVG son 
 | ui/avatar/ | Avatar del Viajero con iniciales en Rubik Bold, claro y oscuro: SVG y PNG de 256 px |
 
 **Nomenclatura:** traveler-\[pieza\]-\[variante\]-\[tema\].\[formato\], en minúsculas y con guiones; por ejemplo, traveler-logo-compact-dark.svg. Los archivos de plataforma mantienen el nombre que exige cada sistema (favicon.ico, apple-touch-icon.png, ic\_launcher, AppIcon).
+
+## 14. Kit de marca 2027 (v3)
+
+Dic 9, 2026. El paquete traveler-by-serbaros-brand-kit-2027-v3.zip es una variante del logo distinta de la descrita en las secciones 1 a 13.
+
+**En la app (desde el 9-dic-2026):** el logo (`tr-brand-logo`), el favicon, el icono de iPhone y los iconos PWA son ya los del kit 2027. Los colores del logo van en las variables `--tr-logo-*`, separadas de las de la interfaz.
+
+**Diferencias con la marca de la app**
+
+| Aspecto | Marca de la app (secciones 1–13) | Kit 2027 |
+| --- | --- | --- |
+| Ruta | Dorado, en trazos | Naranja continua, con curva |
+| Colores | Azul marino #16233F, marfil, teal y oro (sección 5) | Azul Profundo #080D1A, blanco #FFFFFF, negro #000000, Aqua Splash #10D9B5 y Energy Orange #FF9800 |
+| "by Serbaros" | Piedra #57534E y zinc #A1A1AA | #5C6878 sobre claro, #94A3B8 sobre oscuro y #475569 en la versión negra |
+| "raveler" | Rubik Bold 700 | Inter ExtraBold 800, con −0,02 em de espaciado |
+| "by Serbaros" y eslogan | Inter Medium 500 | Inter Regular 400 |
+| Versiones | Completo, compacto, símbolo T y simplificado | Icono, logo horizontal y logo con eslogan; color y unicolor; azul, blanco y negro |
+
+El eslogan del kit es "Planifica, reserva y reparte los gastos de tus viajes en grupo." Todo el texto va convertido en trazos.
+
+**Versiones en la app y tamaños mínimos**
+
+En el kit 2027, "by Serbaros" mide alrededor del 10 % de la altura del logo. Por eso cambian los mínimos de la sección 4 y la decisión D-29:
+
+| Versión en la app | Qué incluye | Mínimo en pantalla | Dónde se usa |
+| --- | --- | --- | --- |
+| `full` | Icono + "raveler" + "by Serbaros" | 96 px de alto | Pie de la portada |
+| `compact` | Icono + "raveler" | 40 px de alto | Cabeceras (48 px en móvil, 64 px desde lg), pie global y portada |
+| `mark` y `mark-small` | Solo el icono (el kit no tiene versión simplificada) | 16 px | Iconos pequeños |
+
+**Iconos de la app:** el icono es el del kit en blanco sobre Azul Profundo #080D1A, con el foco de luz. El favicon .ico va sin efectos y recortado al contenido. El icono enmascarable deja el dibujo dentro del círculo seguro del 80 %.
+
+**Profundidad**
+
+El kit añade profundidad al exportar sobre fondo. El logo no cambia.
+
+| Fondo | Tratamiento |
+| --- | --- |
+| Claro | Sombra suave hacia abajo en Azul Profundo #080D1A al 22 % |
+| Oscuro (#080D1A) | Foco de luz radial #1C3A5E al 75 % detrás del logo, más una sombra negra al 70 % |
+
+- "by Serbaros" y el eslogan nunca llevan sombra.
+- **Con profundidad:** JPG sobre fondo, imágenes para redes, apple-touch-icon y android-chrome. También 01\_svg/con-profundidad/ y 02\_png\_transparente\_sombra/.
+- **Siempre planos:** los SVG de 01\_svg/color y 01\_svg/unicolor, los PNG de 02\_png\_transparente y los favicons .ico. Se usan para impresión, rotulación y tamaños pequeños.
+- Los SVG con profundidad usan filtros SVG. Para imprimir se usan los planos.
+- Este tratamiento se usa solo en este kit. La marca de la app sigue la regla 7 de la sección 8.
+
+El registro completo de cambios está en CAMBIOS-v3.md, dentro del paquete.
+
+**Pendiente:** la paleta de la interfaz (variables `--tr-*` de la sección 5) sigue siendo la de la marca anterior.

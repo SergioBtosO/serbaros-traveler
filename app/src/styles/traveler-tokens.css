@@ -21,6 +21,12 @@
   --tr-bg: #f7f5f0;
   --tr-muted: #57534e;
 
+  /* Logo del kit 2027 v3 (manual §14): versión color azul. */
+  --tr-logo-ink: #080d1a;
+  --tr-logo-route: #ff9800;
+  --tr-logo-pin: #10d9b5;
+  --tr-logo-muted: #5c6878;
+
   --background: var(--tr-bg);
   --foreground: var(--tr-ink);
   --card: #ffffff;
@@ -66,6 +72,12 @@
   --tr-gold: #e3b865;
   --tr-bg: #09090b;
   --tr-muted: #a1a1aa;
+
+  /* Logo del kit 2027 v3 (manual §14): versión color blanco. */
+  --tr-logo-ink: #ffffff;
+  --tr-logo-route: #ff9800;
+  --tr-logo-pin: #10d9b5;
+  --tr-logo-muted: #94a3b8;
 
   --background: var(--tr-bg);
   --foreground: var(--tr-ink);
