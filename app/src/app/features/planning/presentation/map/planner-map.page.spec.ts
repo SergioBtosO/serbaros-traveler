@@ -156,9 +156,10 @@ async function setup(
 }
 
 describe('PlannerMapPage · pestaña Mapa', () => {
-  it('no pasa países pintados al mapa y muestra las paradas de la ruta', async () => {
+  it('pasa al mapa los países pintados (D-68) y muestra las paradas de la ruta', async () => {
     const { models } = await setup(samplePlan(1));
-    expect([...models.at(-1)!.paintedCountries.keys()]).toEqual([]);
+    // RN-30: las paradas de Japón y Corea del Sur pintan su país al añadirse.
+    expect([...models.at(-1)!.paintedCountries.keys()].sort()).toEqual(['392', '410']);
     expect(models.at(-1)!.stops.map((s) => s.label)).toEqual(['Tokio', 'Kioto', 'Seúl']);
   });
 

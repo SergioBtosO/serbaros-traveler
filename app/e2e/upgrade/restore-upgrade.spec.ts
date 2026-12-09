@@ -64,6 +64,14 @@ test('TV1-040a: upgrade de IndexedDB desde v6 a v7 conserva todos los registros'
   await expect(page).toHaveURL(/\/viajes\/[0-9a-f-]{36}\/planificador$/);
   const tripId = page.url().match(/\/viajes\/([0-9a-f-]{36})\/planificador$/)![1]!;
 
+  // D-70: en borrador el Balance solo simula; se aprueba la ruta en Reservas antes de aportar.
+  await page.goto(`/viajes/${tripId}/reservas`);
+  await page
+    .getByTestId('booking-gate')
+    .getByRole('button', { name: 'Aprobar y empezar a reservar' })
+    .click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Aprobar igualmente' }).click();
+  await expect(page.getByTestId('bookings-pill')).toContainText('Reservas en curso');
   await page.goto(`/viajes/${tripId}/balance`);
   await page.getByRole('tab', { name: 'Fondo común' }).click();
   await page
@@ -175,6 +183,14 @@ test('TV1-040a: upgrade de IndexedDB desde v6 a v7 conserva todos los registros'
   await page.goto('/viajes');
   await expect(page.getByRole('heading', { name: 'Viaje Migrado v6', exact: true })).toBeVisible();
 
+  // D-70: en borrador el Balance solo simula; se aprueba la ruta en Reservas antes de aportar.
+  await page.goto(`/viajes/${tripId}/reservas`);
+  await page
+    .getByTestId('booking-gate')
+    .getByRole('button', { name: 'Aprobar y empezar a reservar' })
+    .click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Aprobar igualmente' }).click();
+  await expect(page.getByTestId('bookings-pill')).toContainText('Reservas en curso');
   await page.goto(`/viajes/${tripId}/balance`);
   await page.getByRole('tab', { name: 'Fondo común' }).click();
   await expect(page.getByTestId('fund-available')).toContainText('50,00');
