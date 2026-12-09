@@ -311,7 +311,7 @@
         </fieldset>
 
         <fieldset
-          class="flex flex-col gap-2"
+          class="flex min-w-0 flex-col gap-2"
           data-testid="trip-cover"
           [attr.aria-busy]="coverBusy()"
         >
@@ -393,30 +393,27 @@
             />
           </div>
 
-          <!-- Portadas por defecto en WebP local -->
+          <!-- Portadas por defecto en WebP local (carrusel horizontal panorámico) -->
           <div
-            class="grid max-h-36 grid-cols-4 gap-2 overflow-y-auto pr-1"
-            role="group"
+            class="no-scrollbar flex w-full min-w-0 snap-x snap-mandatory flex-nowrap items-center gap-2.5 overflow-x-auto px-1 pt-1 pb-2 pr-4 [mask-image:linear-gradient(to_right,#000_88%,transparent_100%)]"
+            role="radiogroup"
             aria-label="Portadas por defecto"
           >
             @for (preset of defaultCovers; track preset.id) {
               <button
                 type="button"
-                class="group relative min-h-11 min-w-11 overflow-hidden rounded-lg border transition-all duration-150 focus-visible:ring-2 focus-visible:ring-[#2DD4BF] focus-visible:outline-none"
+                role="radio"
+                class="group relative h-[66px] w-[116px] shrink-0 snap-start overflow-hidden rounded-xl border transition-all duration-150 focus-visible:ring-2 focus-visible:ring-[#2DD4BF] focus-visible:outline-none"
                 [class]="
                   selectedPreset() === preset.id
-                    ? 'border-2 border-[#2DD4BF] ring-1 ring-[#2DD4BF]/40'
+                    ? 'ring-offset-background border-teal-500 ring-2 ring-teal-500 ring-offset-2 dark:border-teal-400 dark:ring-teal-400'
                     : 'border-border opacity-80 hover:opacity-100'
                 "
-                [attr.aria-pressed]="selectedPreset() === preset.id"
+                [attr.aria-checked]="selectedPreset() === preset.id"
                 [attr.aria-label]="'Usar portada ' + preset.label"
                 (click)="selectPresetCover(preset)"
               >
-                <img
-                  [src]="preset.url"
-                  [alt]="preset.label"
-                  class="aspect-[16/10] w-full object-cover"
-                />
+                <img [src]="preset.url" [alt]="preset.label" class="size-full object-cover" />
                 <span
                   class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent px-1 py-0.5 text-[10px] font-medium text-white"
                 >

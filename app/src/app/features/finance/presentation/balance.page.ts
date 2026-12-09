@@ -13,6 +13,7 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideDownload, lucidePlus, lucideSlidersHorizontal } from '@ng-icons/lucide';
 import { map } from 'rxjs';
 import { ContextualActionService } from '@/shared/ui/contextual-action.service';
+import { ZardBadgeComponent } from '@/shared/components/badge';
 import { ZardButtonComponent } from '@/shared/components/button';
 import { ZardDialogImports } from '@/shared/components/dialog/dialog.imports';
 import type { TripId } from '@/shared/kernel/domain/ids';
@@ -52,6 +53,7 @@ interface ReceiptPreview {
     NgIcon,
     PaymentDialogComponent,
     SettlePanelComponent,
+    ZardBadgeComponent,
     ZardButtonComponent,
   ],
   viewProviders: [provideIcons({ lucideDownload, lucidePlus, lucideSlidersHorizontal })],
@@ -81,6 +83,7 @@ export class BalancePage {
   protected readonly toDeletePayment = signal<Payment | null>(null);
   protected readonly deleteOpen = signal(false);
   protected readonly receiptPreview = signal<ReceiptPreview | null>(null);
+  protected readonly approveOpen = signal(false);
 
   protected readonly tripId = toSignal(
     this.route.paramMap.pipe(
@@ -217,5 +220,10 @@ export class BalancePage {
     a.download = current.name;
     a.rel = 'noopener';
     a.click();
+  }
+
+  protected async confirmApproveRoute(): Promise<void> {
+    const ok = await this.store.approveRoute();
+    if (ok) this.approveOpen.set(false);
   }
 }

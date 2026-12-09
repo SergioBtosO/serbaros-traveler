@@ -9,6 +9,7 @@ import {
   ResetTripExchangeRates,
   SetTripExchangeRates,
 } from './application/exchange-rate.use-cases';
+import { BalanceApprovalReader } from './application/balance-approval-reader';
 import { ExpenseSource } from './application/expense-source';
 import {
   FinanceTripReader,
@@ -34,6 +35,7 @@ import {
   WorkspaceHasMemberFinanceReferencesQuery,
 } from './application/trip-finance.use-cases';
 import { FINANCE_FUND_PROVIDERS } from './finance-fund.providers';
+import { BookingsBalanceApprovalReader } from './infrastructure/acl/bookings-balance-approval-reader';
 import { BookingsExpenseSource } from './infrastructure/acl/bookings-expense-source';
 import { PendingPayloadFinanceReader } from './infrastructure/acl/pending-payload-finance-reader';
 import { TripsFinanceTripReader } from './infrastructure/acl/trips-finance-trip-reader';
@@ -55,6 +57,7 @@ import {
 export function provideFinanceFeature(): EnvironmentProviders {
   return makeEnvironmentProviders([
     { provide: ExpenseSource, useClass: BookingsExpenseSource },
+    { provide: BalanceApprovalReader, useClass: BookingsBalanceApprovalReader },
     { provide: LegacyFinancePayloadReader, useClass: PendingPayloadFinanceReader },
     { provide: FinanceTripReader, useClass: TripsFinanceTripReader },
     { provide: PaymentRepository, useClass: DexiePaymentRepository },

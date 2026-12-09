@@ -155,19 +155,19 @@
           (click)="$event.stopPropagation()"
         >
           @if (avatarSlots().length) {
-            <span class="flex items-center gap-1" aria-hidden="true">
+            <span class="flex items-center -space-x-1.5" aria-hidden="true">
               @for (slot of avatarSlots(); track $index) {
                 <z-avatar
                   zSize="sm"
                   [zFallback]="slot.initials"
-                  class="size-5! text-[9px]! font-bold"
+                  class="size-5! text-[9px]! font-bold ring-1 ring-black/40 dark:ring-[#141d1b]"
                   [style.--muted]="slot.color || null"
                   [style.--muted-foreground]="slot.color ? '#09090b' : null"
                 />
               }
               @if (extraAvatars() > 0) {
                 <span
-                  class="bg-muted text-foreground inline-flex size-5 items-center justify-center rounded-full text-[9px] font-bold"
+                  class="bg-muted text-foreground inline-flex size-5 items-center justify-center rounded-full text-[9px] font-bold ring-1 ring-black/40 dark:ring-[#141d1b]"
                 >
                   +{{ extraAvatars() }}
                 </span>
@@ -228,32 +228,35 @@
           <a
             z-button
             zType="outline"
-            class="h-[42px] w-[42px] shrink-0 rounded-[13px] p-0"
+            class="h-[42px] w-[42px] shrink-0 rounded-[13px] p-0 lg:w-auto lg:gap-1 lg:px-2 lg:text-[11px]"
             aria-label="Reservas"
             title="Reservas"
             [routerLink]="['/viajes', t.id, 'reservas']"
           >
             <ng-icon name="lucideCalendarCheck" class="size-4! shrink-0" aria-hidden="true" />
+            <span class="hidden lg:inline">Reservas</span>
           </a>
           <a
             z-button
             zType="outline"
-            class="h-[42px] w-[42px] shrink-0 rounded-[13px] p-0"
+            class="h-[42px] w-[42px] shrink-0 rounded-[13px] p-0 lg:w-auto lg:gap-1 lg:px-2 lg:text-[11px]"
             aria-label="Planificador"
             title="Planificador"
             [routerLink]="['/viajes', t.id, 'planificador']"
           >
             <ng-icon name="lucideMap" class="size-4! shrink-0" aria-hidden="true" />
+            <span class="hidden lg:inline">Mapa</span>
           </a>
           <a
             z-button
             zType="outline"
-            class="h-[42px] w-[42px] shrink-0 rounded-[13px] p-0"
+            class="h-[42px] w-[42px] shrink-0 rounded-[13px] p-0 lg:w-auto lg:gap-1 lg:px-2 lg:text-[11px]"
             aria-label="Balance"
             title="Balance"
             [routerLink]="['/viajes', t.id, 'balance']"
           >
             <ng-icon name="lucideScale" class="size-4! shrink-0" aria-hidden="true" />
+            <span class="hidden lg:inline">Balance</span>
           </a>
         } @else {
           <a
@@ -267,32 +270,35 @@
           <a
             z-button
             zType="outline"
-            class="h-[42px] w-[42px] shrink-0 rounded-[13px] p-0"
+            class="h-[42px] w-[42px] shrink-0 rounded-[13px] p-0 lg:w-auto lg:gap-1 lg:px-2 lg:text-[11px]"
             aria-label="Reservas"
             title="Reservas"
             [routerLink]="['/viajes', t.id, 'reservas']"
           >
             <ng-icon name="lucideCalendarCheck" class="size-4! shrink-0" aria-hidden="true" />
+            <span class="hidden lg:inline">Reservas</span>
           </a>
           <a
             z-button
             zType="outline"
-            class="h-[42px] w-[42px] shrink-0 rounded-[13px] p-0"
+            class="h-[42px] w-[42px] shrink-0 rounded-[13px] p-0 lg:w-auto lg:gap-1 lg:px-2 lg:text-[11px]"
             aria-label="Agenda"
             title="Agenda"
             [routerLink]="['/viajes', t.id, 'agenda']"
           >
             <ng-icon name="lucideCalendarDays" class="size-4! shrink-0" aria-hidden="true" />
+            <span class="hidden lg:inline">Agenda</span>
           </a>
           <a
             z-button
             zType="outline"
-            class="h-[42px] w-[42px] shrink-0 rounded-[13px] p-0"
+            class="h-[42px] w-[42px] shrink-0 rounded-[13px] p-0 lg:w-auto lg:gap-1 lg:px-2 lg:text-[11px]"
             aria-label="Balance"
             title="Balance"
             [routerLink]="['/viajes', t.id, 'balance']"
           >
             <ng-icon name="lucideScale" class="size-4! shrink-0" aria-hidden="true" />
+            <span class="hidden lg:inline">Balance</span>
           </a>
         }
       </div>

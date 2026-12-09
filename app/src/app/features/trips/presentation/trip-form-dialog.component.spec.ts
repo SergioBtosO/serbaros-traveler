@@ -74,7 +74,7 @@ describe('TripFormDialogComponent (M02)', () => {
       '[data-testid="trip-cover-preview"] img',
     ) as HTMLImageElement | null;
 
-    expect(playaBtn?.getAttribute('aria-pressed')).toBe('true');
+    expect(playaBtn?.getAttribute('aria-checked')).toBe('true');
     expect(previewImg?.getAttribute('src')).toBe('/assets/covers/playa.webp');
     expect(
       document.body.querySelectorAll('[aria-label="Portadas por defecto"] button'),
@@ -138,7 +138,7 @@ describe('TripFormDialogComponent (M02)', () => {
     montanaBtn.click();
     fixture.detectChanges();
 
-    expect(montanaBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(montanaBtn.getAttribute('aria-checked')).toBe('true');
     const previewImg = document.body.querySelector(
       '[data-testid="trip-cover-preview"] img',
     ) as HTMLImageElement;
@@ -152,7 +152,7 @@ describe('TripFormDialogComponent (M02)', () => {
     await new Promise((r) => setTimeout(r, 20));
     fixture.detectChanges();
 
-    expect(montanaBtn.getAttribute('aria-pressed')).toBe('false');
+    expect(montanaBtn.getAttribute('aria-checked')).toBe('false');
     const removeBtn = document.body.querySelector(
       '[data-testid="trip-cover-remove"]',
     ) as HTMLButtonElement;
@@ -161,7 +161,7 @@ describe('TripFormDialogComponent (M02)', () => {
     // Quitar foto propia restaura la portada por defecto activa (Montaña)
     removeBtn.click();
     fixture.detectChanges();
-    expect(montanaBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(montanaBtn.getAttribute('aria-checked')).toBe('true');
     expect(document.body.querySelector('[data-testid="trip-cover-remove"]')).toBeNull();
   });
 

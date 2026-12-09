@@ -32,11 +32,29 @@
   <section aria-labelledby="balance-title" class="flex flex-col gap-3">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div>
-        <h2 id="balance-title" class="font-display text-lg font-bold">Balance</h2>
+        <div class="flex flex-wrap items-center gap-2">
+          <h2 id="balance-title" class="font-display text-lg font-bold">Balance</h2>
+          @if (store.state() === 'ready' && !store.routeApproved()) {
+            <z-badge
+              zType="secondary"
+              data-testid="balance-provisional-badge"
+              class="gap-1.5 border border-amber-500/35 bg-amber-500/10 text-amber-800 dark:border-amber-400/35 dark:bg-amber-400/15 dark:text-amber-300"
+            >
+              <span
+                class="size-1.5 rounded-full bg-amber-500 dark:bg-amber-400"
+                aria-hidden="true"
+              ></span>
+              Borrador provisional
+            </z-badge>
+          }
+        </div>
         @if (store.balance(); as bal) {
           <p class="text-muted-foreground text-sm" data-testid="balance-subtitle">
             {{ bal.members.length }} integrantes • {{ bal.expenses.length }} gastos • Moneda:
             {{ bal.displayCurrency }} · Tasas: {{ bal.table.version }}
+            @if (!store.routeApproved()) {
+              · Simulado sobre {{ store.routeSummary()?.routeName || 'ruta actual' }}
+            }
           </p>
         }
       </div>
@@ -71,6 +89,26 @@
     <p role="status" class="text-muted-foreground min-h-5 text-sm" data-testid="balance-status">
       {{ store.announcement() }}
     </p>
+    @if (store.state() === 'ready' && !store.routeApproved()) {
+      <div
+        role="status"
+        data-testid="balance-provisional-notice"
+        class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/40 bg-amber-500/[0.06] px-3.5 py-2.5 text-sm dark:border-amber-400/30 dark:bg-amber-400/[0.06]"
+      >
+        <span> Los cálculos reflejan la ruta actual hasta que se apruebe en Reservas. </span>
+        <button
+          z-button
+          type="button"
+          zType="outline"
+          zSize="sm"
+          data-testid="balance-approve-route-btn"
+          class="ms-auto shrink-0"
+          (click)="approveOpen.set(true)"
+        >
+          Aprobar en Reservas →
+        </button>
+      </div>
+    }
     @if (store.error(); as error) {
       <p role="alert" class="text-destructive text-sm" data-testid="balance-error">{{ error }}</p>
     }
@@ -96,16 +134,26 @@
                   <div class="bg-card rounded-xl border p-3.5">
                     <p class="text-muted-foreground text-xs uppercase">Gasto real</p>
                     <p class="mt-1 text-lg font-bold" data-testid="bal-kpi-actual">
+                      @if (!store.routeApproved()) {
+                        <span class="text-amber-600 dark:text-amber-300">~ </span>
+                      }
                       {{ formatEur(bal.totals.actual) }}
                     </p>
                     <p class="text-muted-foreground text-xs">
-                      Previsto: {{ formatEur(bal.totals.planned) }}
+                      Previsto:
+                      @if (!store.routeApproved()) {
+                        <span class="text-amber-600 dark:text-amber-300">~ </span>
+                      }
+                      {{ formatEur(bal.totals.planned) }}
                     </p>
                   </div>
 
                   <div class="bg-card rounded-xl border p-3.5">
                     <p class="text-muted-foreground text-xs uppercase">Pendiente liquidar</p>
                     <p class="mt-1 text-lg font-bold" data-testid="bal-kpi-pending">
+                      @if (!store.routeApproved()) {
+                        <span class="text-amber-600 dark:text-amber-300">~ </span>
+                      }
                       {{ formatEur(bal.settlement.pending) }}
                     </p>
                     <p class="text-muted-foreground text-xs">
@@ -294,4 +342,66 @@
       </z-dialog-footer>
     }
   </z-dialog>
+
+  @if (store.balance(); as bal) {
+    <z-dialog
+      [zVisible]="approveOpen()"
+      (zVisibleChange)="approveOpen.set($event)"
+      zWidth="min(32rem, calc(100vw - 2rem))"
+    >
+      <z-dialog-header>
+        <z-dialog-title zTitle="Aprobar ruta en Reservas" />
+        <z-dialog-description
+          zDescription="Confirma los datos de la ruta actual para generar las partidas reales y sincronizar Agenda y Balance."
+        />
+      </z-dialog-header>
+      <div class="flex flex-col gap-2 py-2 text-sm">
+        <div class="bg-muted/40 flex flex-col gap-1 rounded-xl border p-3">
+          <p class="font-semibold">{{ store.routeSummary()?.routeName || 'Ruta actual' }}</p>
+          <p class="text-muted-foreground text-xs">
+            @if (store.routeSummary(); as rs) {
+              {{ rs.stops }} {{ rs.stops === 1 ? 'parada' : 'paradas' }} · {{ rs.nights }}
+              {{ rs.nights === 1 ? 'noche' : 'noches' }} ·
+            }
+            {{ bal.members.length }}
+            {{ bal.members.length === 1 ? 'integrante' : 'integrantes' }}
+          </p>
+        </div>
+      </div>
+      <z-dialog-footer>
+        <button z-button type="button" zType="outline" (click)="approveOpen.set(false)">
+          Cancelar
+        </button>
+        <button
+          z-button
+          type="button"
+          data-testid="balance-confirm-approve-btn"
+          [zDisabled]="store.approvingRoute()"
+          (click)="confirmApproveRoute()"
+        >
+          {{ store.approvingRoute() ? 'Aprobando…' : 'Aprobar ruta' }}
+        </button>
+      </z-dialog-footer>
+    </z-dialog>
+  }
+
+  @if (store.approvalNotice(); as toast) {
+    <div
+      role="status"
+      data-testid="balance-approval-toast"
+      class="bg-card/95 border-primary/40 fixed bottom-24 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-full border px-4 py-2 text-sm font-medium shadow-lg backdrop-blur-md lg:bottom-6"
+    >
+      <span>{{ toast }}</span>
+      <button
+        z-button
+        type="button"
+        zType="ghost"
+        zSize="sm"
+        aria-label="Cerrar aviso"
+        (click)="store.clearApprovalNotice()"
+      >
+        ×
+      </button>
+    </div>
+  }
 </div>

@@ -158,6 +158,7 @@
   [data-testid='planner-subnav'],
   [data-testid='agenda-subnav'],
   [data-testid='trips-search-pill'],
+  [data-testid='trips-notice'],
   [data-testid='app-update-toast'],
   [data-testid='cover-glass-pill'],
   [role='dialog'],
@@ -175,6 +176,7 @@
   :root[data-theme='obsidian'] [data-testid='planner-subnav'],
   :root[data-theme='obsidian'] [data-testid='agenda-subnav'],
   :root[data-theme='obsidian'] [data-testid='trips-search-pill'],
+  :root[data-theme='obsidian'] [data-testid='trips-notice'],
   :root[data-theme='obsidian'] [data-testid='cover-glass-pill'],
   :root.dark [data-testid='floating-pill-dock'],
   :root.dark [data-testid='global-floating-pill-dock'],
@@ -183,6 +185,7 @@
   :root.dark [data-testid='planner-subnav'],
   :root.dark [data-testid='agenda-subnav'],
   :root.dark [data-testid='trips-search-pill'],
+  :root.dark [data-testid='trips-notice'],
   :root.dark [data-testid='cover-glass-pill'] {
     background-color: #141c1a !important;
     border-color: rgba(255, 255, 255, 0.24) !important;

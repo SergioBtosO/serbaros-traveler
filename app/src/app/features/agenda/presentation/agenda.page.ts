@@ -12,7 +12,10 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucidePlus } from '@ng-icons/lucide';
 import { map } from 'rxjs';
 import { ContextualActionService } from '@/shared/ui/contextual-action.service';
+import { ZardBadgeComponent } from '@/shared/components/badge';
 import { ZardButtonComponent } from '@/shared/components/button';
+import { ZardCardComponent } from '@/shared/components/card';
+import { ZardDialogImports } from '@/shared/components/dialog/dialog.imports';
 import type { AgendaEntryId, TripId } from '@/shared/kernel/domain/ids';
 import type { LocalDate } from '@/shared/kernel/domain/time';
 import { ConfirmDialogComponent } from '@/shared/ui/confirm-dialog.component';
@@ -57,7 +60,10 @@ const VIEWS: readonly { value: AgendaView; label: string }[] = [
     ReviewsPanelComponent,
     RouterLink,
     WeekGridComponent,
+    ZardBadgeComponent,
     ZardButtonComponent,
+    ZardCardComponent,
+    ...ZardDialogImports,
   ],
   viewProviders: [provideIcons({ lucidePlus })],
   providers: [AgendaStore],
@@ -82,8 +88,24 @@ export class AgendaPage {
   protected readonly photoOpen = signal(false);
   protected readonly photos = signal<readonly AgendaPhoto[]>([]);
   protected readonly photoStart = signal(0);
+  protected readonly approveOpen = signal(false);
+  protected readonly checklistCollapsed = signal(false);
+  protected readonly checklistWasPending = signal(false);
 
   protected readonly agenda = computed(() => this.store.agenda());
+  protected readonly hasDates = computed(() => {
+    const trip = this.agenda()?.trip;
+    return Boolean(trip?.startDate && trip?.endDate);
+  });
+  protected readonly checklistPending = computed(
+    () => !this.store.routeApproved() || !this.hasDates(),
+  );
+  protected readonly extraWarnings = computed(() =>
+    (this.agenda()?.schedule.warnings ?? []).filter((w) => w.kind !== 'no-start-date'),
+  );
+  protected readonly showChecklist = computed(
+    () => this.checklistPending() || this.checklistWasPending() || this.extraWarnings().length > 0,
+  );
   protected readonly dates = computed(() => {
     const trip = this.agenda()?.trip;
     return trip?.startDate && trip.endDate
@@ -118,6 +140,16 @@ export class AgendaPage {
       });
       onCleanup(cleanup);
     });
+    effect(() => {
+      if (this.store.state() === 'ready' && this.checklistPending()) {
+        this.checklistWasPending.set(true);
+      }
+    });
+  }
+
+  protected async confirmApproveRoute(): Promise<void> {
+    const ok = await this.store.approveRoute();
+    if (ok) this.approveOpen.set(false);
   }
 
   protected onPrimaryAction(): void {

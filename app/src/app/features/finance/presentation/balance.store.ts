@@ -6,6 +6,10 @@ import {
   ResetTripExchangeRates,
   SetTripExchangeRates,
 } from '../application/exchange-rate.use-cases';
+import {
+  BalanceApprovalReader,
+  type BalanceRouteSummary,
+} from '../application/balance-approval-reader';
 import type { FinanceMember } from '../application/finance-ports';
 import { GetTripBalanceQuery, type TripBalance } from '../application/get-trip-balance.query';
 import {
@@ -32,11 +36,16 @@ export class BalanceStore {
   private readonly getReceipt = inject(GetPaymentReceipt);
   private readonly setRatesUc = inject(SetTripExchangeRates);
   private readonly resetRatesUc = inject(ResetTripExchangeRates);
+  private readonly approvalReader = inject(BalanceApprovalReader, { optional: true });
 
   private tripId: TripId | null = null;
   private queue: Promise<unknown> = Promise.resolve();
 
   readonly state = signal<BalanceLoadState>('loading');
+  readonly routeApproved = signal(true);
+  readonly routeSummary = signal<BalanceRouteSummary | null>(null);
+  readonly approvingRoute = signal(false);
+  readonly approvalNotice = signal<string | null>(null);
   readonly balance = signal<TripBalance | null>(null);
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
@@ -86,8 +95,16 @@ export class BalanceStore {
     this.state.set('loading');
     this.error.set(null);
     try {
-      const data = await this.query.execute(tripId);
+      const [data, approved, summary] = await Promise.all([
+        this.query.execute(tripId),
+        this.approvalReader ? this.approvalReader.isApproved(tripId) : Promise.resolve(true),
+        this.approvalReader?.routeSummary
+          ? this.approvalReader.routeSummary(tripId)
+          : Promise.resolve(null),
+      ]);
       if (this.tripId !== tripId) return;
+      this.routeApproved.set(approved);
+      this.routeSummary.set(summary);
       if (!data) {
         this.balance.set(null);
         this.state.set('missing');
@@ -103,12 +120,46 @@ export class BalanceStore {
   async reload(): Promise<void> {
     if (!this.tripId) return;
     try {
-      const data = await this.query.execute(this.tripId);
+      const [data, approved, summary] = await Promise.all([
+        this.query.execute(this.tripId),
+        this.approvalReader ? this.approvalReader.isApproved(this.tripId) : Promise.resolve(true),
+        this.approvalReader?.routeSummary
+          ? this.approvalReader.routeSummary(this.tripId)
+          : Promise.resolve(null),
+      ]);
+      this.routeApproved.set(approved);
+      this.routeSummary.set(summary);
       if (data) this.balance.set(data);
       else this.state.set('missing');
     } catch {
       this.error.set('No se pudo recargar el balance.');
     }
+  }
+
+  async approveRoute(): Promise<boolean> {
+    const tripId = this.tripId;
+    if (!tripId || !this.approvalReader?.approve || this.approvingRoute()) return false;
+    this.approvingRoute.set(true);
+    this.error.set(null);
+    try {
+      const result = await this.approvalReader.approve(tripId);
+      if (this.tripId !== tripId) return false;
+      if (!result.ok) {
+        this.error.set(result.error.message);
+        return false;
+      }
+      this.routeApproved.set(true);
+      await this.reload();
+      this.approvalNotice.set('Ruta aprobada · Datos sincronizados en Agenda y Balance');
+      this.announcement.set('Ruta aprobada en Reservas.');
+      return true;
+    } finally {
+      this.approvingRoute.set(false);
+    }
+  }
+
+  clearApprovalNotice(): void {
+    this.approvalNotice.set(null);
   }
 
   memberOf(id: MemberId): FinanceMember | null {

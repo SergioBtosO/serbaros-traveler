@@ -11,11 +11,13 @@ import { TransactionRunner } from '@/shared/kernel/application/transaction-runne
 import { LEGACY_2026_11 } from '@/shared/kernel/domain/exchange-rates';
 import type { BookingItemId, GroupId, MemberId, TripId } from '@/shared/kernel/domain/ids';
 import type { Money } from '@/shared/kernel/domain/money';
+import { ok } from '@/shared/kernel/domain/result';
 import { FixedClock } from '@/shared/kernel/testing/fixed-clock';
 import { ImmediateTransactionRunner } from '@/shared/kernel/testing/immediate-transaction-runner';
 import { InMemoryFileStorage } from '@/shared/kernel/testing/in-memory-file-storage';
 import { RecordingActivityLog } from '@/shared/kernel/testing/recording-activity-log';
 import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-generator';
+import { BalanceApprovalReader } from '../application/balance-approval-reader';
 import {
   ResetTripExchangeRates,
   SetTripExchangeRates,
@@ -69,7 +71,8 @@ const ITEM_1 = '00000000-0000-4000-8000-000000000301' as BookingItemId;
 const ITEM_2 = '00000000-0000-4000-8000-000000000302' as BookingItemId;
 const eur = (amountMinor: number): Money => ({ amountMinor, currency: 'EUR' });
 
-async function renderBalance() {
+async function renderBalance(approved = true) {
+  let isApproved = approved;
   const clock = new FixedClock('2026-11-30T10:00:00.000Z');
   const ids = new SequentialIdGenerator();
   const tx = new ImmediateTransactionRunner();
@@ -183,6 +186,17 @@ async function renderBalance() {
       },
       { provide: GetTripGroupsQuery, useValue: new GetTripGroupsQuery(fundTrips, fundLegacy) },
       { provide: GetTripBalanceQuery, useValue: balanceQuery },
+      {
+        provide: BalanceApprovalReader,
+        useValue: {
+          isApproved: async () => isApproved,
+          routeSummary: async () => ({ routeName: 'Ruta Norte', stops: 2, nights: 3 }),
+          approve: async () => {
+            isApproved = true;
+            return ok(2);
+          },
+        },
+      },
       {
         provide: RegisterPayment,
         useValue: new RegisterPayment(
@@ -340,6 +354,42 @@ describe('BalancePage (P25, P26, M05, D-48, D-50)', () => {
     await settle();
     expect(el.querySelector('[data-testid="balance-group-card"]')?.textContent).toContain(
       'Pareja Norte',
+    );
+  });
+
+  it('muestra Borrador provisional con ~ en importes, Cuota est. y aprueba la ruta desde el modal', async () => {
+    const { fixture, settle } = await renderBalance(false);
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.querySelector('[data-testid="balance-provisional-badge"]')?.textContent).toContain(
+      'Borrador provisional',
+    );
+    expect(el.querySelector('[data-testid="balance-subtitle"]')?.textContent).toContain(
+      'Simulado sobre Ruta Norte',
+    );
+
+    (el.querySelector('[data-tab="summary"]') as HTMLButtonElement).click();
+    await settle();
+    expect(el.querySelector('[data-testid="bal-kpi-actual"]')?.textContent).toContain('~');
+
+    (el.querySelector('[data-tab="settle"]') as HTMLButtonElement).click();
+    await settle();
+    expect(el.textContent).toContain('Cuota est.');
+
+    (el.querySelector('[data-testid="balance-approve-route-btn"]') as HTMLButtonElement).click();
+    await settle();
+    (
+      document.querySelector('[data-testid="balance-confirm-approve-btn"]') as HTMLButtonElement
+    ).click();
+    await settle();
+
+    expect(el.querySelector('[data-testid="balance-provisional-badge"]')).toBeNull();
+    expect(el.querySelector('[data-testid="balance-provisional-notice"]')).toBeNull();
+    expect(el.querySelector('[data-testid="balance-subtitle"]')?.textContent).not.toContain(
+      'Simulado sobre',
+    );
+    expect(el.querySelector('[data-testid="balance-approval-toast"]')?.textContent).toContain(
+      'Ruta aprobada · Datos sincronizados en Agenda y Balance',
     );
   });
 });

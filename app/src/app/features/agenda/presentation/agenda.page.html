@@ -45,14 +45,37 @@
 
         <header class="flex scroll-mt-28 flex-wrap items-end justify-between gap-3 lg:scroll-mt-44">
           <div>
-            <h2 id="agenda-title" class="font-display text-lg font-bold" data-testid="agenda-title">
-              Agenda
-            </h2>
+            <div class="flex flex-wrap items-center gap-2">
+              <h2
+                id="agenda-title"
+                class="font-display text-lg font-bold"
+                data-testid="agenda-title"
+              >
+                Agenda
+              </h2>
+              @if (!store.routeApproved()) {
+                <z-badge
+                  zType="secondary"
+                  data-testid="agenda-provisional-badge"
+                  class="gap-1.5 border border-amber-500/35 bg-amber-500/10 text-amber-800 dark:border-amber-400/35 dark:bg-amber-400/15 dark:text-amber-300"
+                >
+                  <span
+                    class="size-1.5 rounded-full bg-amber-500 dark:bg-amber-400"
+                    aria-hidden="true"
+                  ></span>
+                  Borrador provisional
+                </z-badge>
+              }
+            </div>
             <p class="text-muted-foreground text-sm" data-testid="agenda-subtitle">
               {{ dates() }} · {{ a.stops }} {{ a.stops === 1 ? 'parada' : 'paradas' }} ·
               {{ a.schedule.days.length }} días programados
               @if (a.routeName) {
-                · Ruta de agenda: {{ a.routeName }}
+                @if (!store.routeApproved()) {
+                  · Borrador sobre {{ a.routeName }}
+                } @else {
+                  · Ruta de agenda: {{ a.routeName }}
+                }
               }
             </p>
           </div>
@@ -81,23 +104,120 @@
           </div>
         </header>
 
-        @if (a.schedule.warnings.length) {
-          <ul class="flex flex-col gap-1" data-testid="agenda-warnings">
-            @for (w of a.schedule.warnings; track $index) {
-              <li
-                class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/60 bg-amber-500/10 px-3 py-2 text-sm"
-              >
-                <span>{{ warningMessage(w) }}</span>
-                @if (w.kind === 'no-start-date' && tripId(); as id) {
-                  <a
-                    class="ms-auto shrink-0 text-xs font-semibold underline underline-offset-2"
-                    [routerLink]="['/', { outlets: { modal: ['editar-viaje', id] } }]"
-                    >Definir fechas →</a
-                  >
+        @if (showChecklist()) {
+          <z-card
+            role="status"
+            data-testid="agenda-provisional-notice"
+            class="border-amber-500/40 bg-amber-500/[0.06] p-3.5 dark:border-amber-400/30 dark:bg-amber-400/[0.06]"
+          >
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-sm font-semibold">
+                  {{
+                    checklistPending()
+                      ? 'Pendiente para cerrar el itinerario'
+                      : '✅ Completado · Itinerario listo'
+                  }}
+                </span>
+                @if (!checklistPending()) {
+                  <span class="text-muted-foreground text-xs">
+                    {{ dates() }} · {{ a.routeName || 'Ruta aprobada' }}
+                  </span>
                 }
-              </li>
+              </div>
+              <button
+                z-button
+                type="button"
+                zType="ghost"
+                zSize="sm"
+                data-testid="agenda-checklist-toggle"
+                (click)="checklistCollapsed.set(!checklistCollapsed())"
+              >
+                {{ checklistCollapsed() ? 'Ver ajustes' : 'Ocultar detalle' }}
+              </button>
+            </div>
+
+            @if (!checklistCollapsed()) {
+              <div class="mt-3 flex flex-col gap-2 border-t border-amber-500/20 pt-3">
+                <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <div class="flex flex-col">
+                    <span class="font-medium">
+                      @if (hasDates()) {
+                        ✅
+                      } @else {
+                        •
+                      }
+                      Definir fechas de salida y regreso
+                    </span>
+                    <span class="text-muted-foreground text-xs">
+                      @if (hasDates()) {
+                        Completado · {{ dates() }}
+                      } @else {
+                        Necesario para calcular los días del calendario y aprobar reservas.
+                      }
+                    </span>
+                  </div>
+                  @if (tripId(); as id) {
+                    <a
+                      z-button
+                      [zType]="hasDates() ? 'ghost' : 'outline'"
+                      zSize="sm"
+                      [routerLink]="['/', { outlets: { modal: ['editar-viaje', id] } }]"
+                    >
+                      {{ hasDates() ? 'Editar' : 'Definir fechas →' }}
+                    </a>
+                  }
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <div class="flex flex-col">
+                    <span class="font-medium">
+                      @if (store.routeApproved()) {
+                        ✅
+                      } @else {
+                        •
+                      }
+                      Aprobar ruta para Reservas
+                    </span>
+                    <span class="text-muted-foreground text-xs">
+                      @if (store.routeApproved()) {
+                        Completado · {{ a.routeName || 'Ruta aprobada' }}
+                      } @else {
+                        Genera las partidas reales en Reservas y sincroniza Balance.
+                      }
+                    </span>
+                  </div>
+                  @if (store.routeApproved()) {
+                    <a z-button zType="ghost" zSize="sm" [routerLink]="['..', 'reservas']">
+                      Ver estado
+                    </a>
+                  } @else {
+                    <button
+                      z-button
+                      type="button"
+                      zType="outline"
+                      zSize="sm"
+                      data-testid="agenda-approve-route-btn"
+                      (click)="approveOpen.set(true)"
+                    >
+                      Revisar y aprobar →
+                    </button>
+                  }
+                </div>
+
+                @if (extraWarnings().length) {
+                  <ul
+                    data-testid="agenda-warnings"
+                    class="mt-1 flex flex-col gap-1 border-t border-amber-500/20 pt-2 text-xs"
+                  >
+                    @for (w of extraWarnings(); track $index) {
+                      <li class="text-amber-800 dark:text-amber-200">{{ warningMessage(w) }}</li>
+                    }
+                  </ul>
+                }
+              </div>
             }
-          </ul>
+          </z-card>
         }
         @if (store.legacyNotice(); as notice) {
           <p role="alert" class="rounded-lg border border-amber-500/60 px-3 py-2 text-sm">
@@ -228,3 +348,72 @@
   confirmLabel="Eliminar actividad"
   (confirmed)="remove()"
 />
+
+@if (agenda(); as a) {
+  <z-dialog
+    [zVisible]="approveOpen()"
+    (zVisibleChange)="approveOpen.set($event)"
+    zWidth="min(32rem, calc(100vw - 2rem))"
+  >
+    <z-dialog-header>
+      <z-dialog-title zTitle="Aprobar ruta para Reservas" />
+      <z-dialog-description
+        zDescription="Confirma los datos de la ruta de agenda para generar las partidas en Reservas y sincronizar Agenda y Balance."
+      />
+    </z-dialog-header>
+    <div class="flex flex-col gap-2 py-2 text-sm">
+      <div class="bg-muted/40 flex flex-col gap-1 rounded-xl border p-3">
+        <p class="font-semibold">{{ a.routeName || 'Ruta de agenda' }}</p>
+        <p class="text-muted-foreground text-xs">
+          {{ a.stops }} {{ a.stops === 1 ? 'parada' : 'paradas' }} · {{ a.schedule.totalNights }}
+          {{ a.schedule.totalNights === 1 ? 'noche' : 'noches' }} · {{ dates() }}
+        </p>
+      </div>
+      @if (!hasDates() && tripId(); as id) {
+        <p class="text-xs text-amber-700 dark:text-amber-300">
+          Antes de aprobar la ruta necesitas definir las fechas de salida y regreso.
+          <a
+            class="font-semibold underline underline-offset-2"
+            [routerLink]="['/', { outlets: { modal: ['editar-viaje', id] } }]"
+            (click)="approveOpen.set(false)"
+            >Definir fechas →</a
+          >
+        </p>
+      }
+    </div>
+    <z-dialog-footer>
+      <button z-button type="button" zType="outline" (click)="approveOpen.set(false)">
+        Cancelar
+      </button>
+      <button
+        z-button
+        type="button"
+        data-testid="agenda-confirm-approve-btn"
+        [zDisabled]="!hasDates() || store.approvingRoute()"
+        (click)="confirmApproveRoute()"
+      >
+        {{ store.approvingRoute() ? 'Aprobando…' : 'Aprobar ruta' }}
+      </button>
+    </z-dialog-footer>
+  </z-dialog>
+}
+
+@if (store.approvalNotice(); as toast) {
+  <div
+    role="status"
+    data-testid="agenda-approval-toast"
+    class="bg-card/95 border-primary/40 fixed bottom-24 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-full border px-4 py-2 text-sm font-medium shadow-lg backdrop-blur-md lg:bottom-6"
+  >
+    <span>{{ toast }}</span>
+    <button
+      z-button
+      type="button"
+      zType="ghost"
+      zSize="sm"
+      aria-label="Cerrar aviso"
+      (click)="store.clearApprovalNotice()"
+    >
+      ×
+    </button>
+  </div>
+}

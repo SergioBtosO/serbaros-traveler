@@ -11,6 +11,7 @@
  *   (C3, D-14, D-18).
  */
 export type { BookingCategory, BookingStatus } from './domain/booking-vocabulary';
+export { ApproveBookingGate } from './application/booking.use-cases';
 export {
   GetBookingSummariesQuery,
   type BookingSummary,

@@ -52,6 +52,7 @@ import { ManualLocalStoreStatus } from '@/shared/kernel/testing/manual-local-sto
 import { RecordingActivityLog } from '@/shared/kernel/testing/recording-activity-log';
 import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-generator';
 import { routes } from './app.routes';
+import { approveGate, newBookingGate } from '@/features/bookings/domain/booking-gate';
 import { ImageCompressor } from '@/shared/kernel/application/image-compressor';
 import {
   AgendaEntryRepository,
@@ -73,7 +74,11 @@ import type { Routes } from '@angular/router';
  * Las rutas reales, pero la ruta diferida del shell carga sus features con dobles en memoria al
  * final de sus `providers` (el último proveedor de un token gana).
  */
-function withTestShell(appRoutes: Routes, trips: InMemoryTripRepository): Routes {
+function withTestShell(
+  appRoutes: Routes,
+  trips: InMemoryTripRepository,
+  gates: InMemoryBookingGateRepository,
+): Routes {
   return appRoutes.map((route) =>
     route.path === '' && route.loadChildren
       ? {
@@ -84,7 +89,7 @@ function withTestShell(appRoutes: Routes, trips: InMemoryTripRepository): Routes
               { provide: TripRepository, useValue: trips },
               { provide: TripPlanRepository, useValue: new InMemoryTripPlanRepository() },
               // Reservas (S05): partidas y puerta en memoria, sin payload legacy pendiente.
-              { provide: BookingGateRepository, useValue: new InMemoryBookingGateRepository() },
+              { provide: BookingGateRepository, useValue: gates },
               { provide: BookingItemRepository, useValue: new InMemoryBookingItemRepository() },
               { provide: LegacyBookingPayloadReader, useClass: StubLegacyBookingPayloadReader },
               { provide: TransactionRunner, useClass: ImmediateTransactionRunner },
@@ -118,12 +123,13 @@ function withTestShell(appRoutes: Routes, trips: InMemoryTripRepository): Routes
 async function boot(
   profile = SAMPLE_PROFILE as typeof SAMPLE_PROFILE | null,
   trips = new InMemoryTripRepository(),
+  gates = new InMemoryBookingGateRepository(),
 ) {
   localStorage.clear();
   const repository = new InMemoryTravelerProfileRepository(profile);
   TestBed.configureTestingModule({
     providers: [
-      provideRouter(withTestShell(routes, trips), withComponentInputBinding()),
+      provideRouter(withTestShell(routes, trips, gates), withComponentInputBinding()),
       provideZard(),
       provideProfileFeature(),
       { provide: TravelerProfileRepository, useValue: repository },
@@ -299,5 +305,30 @@ describe('App: rutas y shell', () => {
     root.querySelector<HTMLFormElement>('form')!.dispatchEvent(new Event('submit'));
     await new Promise((resolve) => setTimeout(resolve));
     expect((await trips.get(trip.id))?.members[0].name).toBe('Nombre Nuevo');
+  });
+
+  it('sin ruta aprobada muestra Agenda y Balance con aviso de borrador provisional', async () => {
+    const trip = sampleTrip(1);
+    const gates = new InMemoryBookingGateRepository();
+    const { harness, go } = await boot(SAMPLE_PROFILE, new InMemoryTripRepository([trip]), gates);
+    const settle = async () => {
+      for (let i = 0; i < 4; i++) {
+        await new Promise((resolve) => setTimeout(resolve));
+        harness.detectChanges();
+      }
+    };
+
+    const agendaDraft = await go(`/viajes/${trip.id}/agenda`);
+    await settle();
+    expect(agendaDraft.querySelector('[data-testid="agenda-provisional-notice"]')).not.toBeNull();
+
+    const balanceDraft = await go(`/viajes/${trip.id}/balance`);
+    await settle();
+    expect(balanceDraft.querySelector('[data-testid="balance-provisional-notice"]')).not.toBeNull();
+
+    await gates.save(approveGate(newBookingGate(trip.id, '2026-12-09T00:00:00Z' as never)));
+    const agendaApproved = await go(`/viajes/${trip.id}/agenda`);
+    await settle();
+    expect(agendaApproved.querySelector('[data-testid="agenda-provisional-notice"]')).toBeNull();
   });
 });

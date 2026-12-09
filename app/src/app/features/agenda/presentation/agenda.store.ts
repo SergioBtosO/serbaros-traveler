@@ -16,6 +16,7 @@ import {
   SetExperiencePhoto,
   UpdateExperience,
 } from '../application/experience.use-cases';
+import { AgendaApprovalReader } from '../application/agenda-approval-reader';
 import { GetTripAgendaQuery, type TripAgenda } from '../application/get-trip-agenda.query';
 import type { AgendaEntry, AgendaEntryDraft } from '../domain/agenda-entry';
 import type { Experience, ExperiencePatch } from '../domain/experience';
@@ -44,12 +45,16 @@ export class AgendaStore {
   private readonly setExperiencePhoto = inject(SetExperiencePhoto);
   private readonly removeExperiencePhoto = inject(RemoveExperiencePhoto);
   private readonly getPhoto = inject(GetExperiencePhoto);
+  private readonly approvalReader = inject(AgendaApprovalReader, { optional: true });
 
   private tripId: TripId | null = null;
 
   readonly today = signal<LocalDate>(this.clock.today());
   readonly agenda = signal<TripAgenda | null>(null);
   readonly state = signal<LoadState>('loading');
+  readonly routeApproved = signal(true);
+  readonly approvingRoute = signal(false);
+  readonly approvalNotice = signal<string | null>(null);
   readonly view = signal<AgendaView>('day');
   readonly selectedDate = signal<LocalDate>(this.clock.today());
   readonly weekStart = signal<LocalDate>(startOfWeek(this.clock.today()));
@@ -95,8 +100,12 @@ export class AgendaStore {
     const tripId = this.tripId;
     if (!tripId) return;
     try {
-      const agenda = await this.getAgenda.execute(tripId);
+      const [agenda, approved] = await Promise.all([
+        this.getAgenda.execute(tripId),
+        this.approvalReader ? this.approvalReader.isApproved(tripId) : Promise.resolve(true),
+      ]);
       if (this.tripId !== tripId) return;
+      this.routeApproved.set(approved);
       this.agenda.set(agenda);
       this.state.set(agenda ? 'ready' : 'missing');
       if (agenda && initial) {
@@ -107,6 +116,32 @@ export class AgendaStore {
     } catch {
       if (this.tripId === tripId) this.state.set('error');
     }
+  }
+
+  async approveRoute(): Promise<boolean> {
+    const tripId = this.tripId;
+    if (!tripId || !this.approvalReader?.approve || this.approvingRoute()) return false;
+    this.approvingRoute.set(true);
+    this.error.set(null);
+    try {
+      const result = await this.approvalReader.approve(tripId);
+      if (this.tripId !== tripId) return false;
+      if (!result.ok) {
+        this.error.set(result.error.message);
+        return false;
+      }
+      this.routeApproved.set(true);
+      await this.reload();
+      this.approvalNotice.set('Ruta aprobada · Datos sincronizados en Agenda y Balance');
+      this.announcement.set('Ruta aprobada en Reservas.');
+      return true;
+    } finally {
+      this.approvingRoute.set(false);
+    }
+  }
+
+  clearApprovalNotice(): void {
+    this.approvalNotice.set(null);
   }
 
   experienceOf(item: ScheduleItem): Experience | undefined {

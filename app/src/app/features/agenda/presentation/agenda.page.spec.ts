@@ -3,10 +3,12 @@ import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import { Clock } from '@/shared/kernel/application/clock';
 import type { StopId, TripId } from '@/shared/kernel/domain/ids';
+import { ok } from '@/shared/kernel/domain/result';
 import { FixedClock } from '@/shared/kernel/testing/fixed-clock';
 import { ImmediateTransactionRunner } from '@/shared/kernel/testing/immediate-transaction-runner';
 import { InMemoryFileStorage } from '@/shared/kernel/testing/in-memory-file-storage';
 import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-generator';
+import { AgendaApprovalReader } from '../application/agenda-approval-reader';
 import {
   AddAgendaEntry,
   RemoveAgendaEntry,
@@ -37,7 +39,8 @@ import { AgendaPage } from './agenda.page';
 
 const T = 't1' as TripId;
 
-async function render() {
+async function render(approved = true) {
+  let isApproved = approved;
   const clock = new FixedClock('2027-06-02T09:00:00.000Z');
   const ids = new SequentialIdGenerator();
   const tx = new ImmediateTransactionRunner();
@@ -104,6 +107,16 @@ async function render() {
         useValue: new RemoveExperiencePhoto(experiences, files, tx, clock),
       },
       { provide: GetExperiencePhoto, useValue: new GetExperiencePhoto(files) },
+      {
+        provide: AgendaApprovalReader,
+        useValue: {
+          isApproved: async () => isApproved,
+          approve: async () => {
+            isApproved = true;
+            return ok(2);
+          },
+        },
+      },
       {
         provide: ActivatedRoute,
         useValue: {
@@ -255,5 +268,33 @@ describe('AgendaPage (P21–P24)', () => {
     document.querySelector<HTMLButtonElement>('[data-testid="confirm-dialog-ok"]')!.click();
     await settle();
     expect(entries.rows.size).toBe(0);
+  });
+
+  it('muestra Borrador provisional, checklist unificado y aprueba la ruta directamente', async () => {
+    const { el, settle } = await render(false);
+    expect(el.querySelector('[data-testid="agenda-provisional-badge"]')?.textContent).toContain(
+      'Borrador provisional',
+    );
+    expect(el.querySelector('[data-testid="agenda-subtitle"]')?.textContent).toContain(
+      'Borrador sobre',
+    );
+    expect(el.querySelector('[data-testid="agenda-provisional-notice"]')?.textContent).toContain(
+      'Pendiente para cerrar el itinerario',
+    );
+
+    el.querySelector<HTMLButtonElement>('[data-testid="agenda-approve-route-btn"]')!.click();
+    await settle();
+    document
+      .querySelector<HTMLButtonElement>('[data-testid="agenda-confirm-approve-btn"]')!
+      .click();
+    await settle();
+
+    expect(el.querySelector('[data-testid="agenda-provisional-badge"]')).toBeNull();
+    expect(el.querySelector('[data-testid="agenda-provisional-notice"]')?.textContent).toContain(
+      'Completado',
+    );
+    expect(el.querySelector('[data-testid="agenda-approval-toast"]')?.textContent).toContain(
+      'Ruta aprobada · Datos sincronizados en Agenda y Balance',
+    );
   });
 });

@@ -72,7 +72,7 @@ export class SettlePanelComponent {
     if (st === 'owes') {
       return `Debe ${this.formatEur({ amountMinor: -m.net.amountMinor, currency: m.net.currency })}`;
     }
-    return 'Saldado';
+    return this.store.routeApproved() ? 'Saldado' : 'Proyectado';
   }
 
   protected netPaymentsOf(m: MemberBalance): Money {
