@@ -38,7 +38,7 @@
     },
     {
       "name": "lazy-chunks",
-      "installMode": "lazy",
+      "installMode": "prefetch",
       "updateMode": "prefetch",
       "resources": {
         "files": ["/chunk-*.js", "/chunk-*.css"]
