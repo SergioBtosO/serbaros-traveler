@@ -44,5 +44,17 @@
         "files": ["/chunk-*.js", "/chunk-*.css"]
       }
     }
+  ],
+  "dataGroups": [
+    {
+      "name": "runtime-environment",
+      "urls": ["/config/environment.json"],
+      "cacheConfig": {
+        "strategy": "freshness",
+        "maxSize": 1,
+        "maxAge": "30d",
+        "timeout": "3s"
+      }
+    }
   ]
 }
