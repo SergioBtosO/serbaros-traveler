@@ -1,0 +1,21 @@
+# Deploy en Coolify — Traveler by Serbaros
+
+Configuración para desplegar la aplicación Angular (V1) en Coolify en tres entornos independientes sobre el mismo VPS:
+
+| Entorno | Rama Git | Compose en Coolify | Build Angular |
+|---|---|---|---|
+| **Production** | `main` | `deploy/coolify/docker-compose.production.yml` | `--configuration=production` |
+| **Staging** | `staging` | `deploy/coolify/docker-compose.staging.yml` | `--configuration=production` |
+| **Development** | `development` | `deploy/coolify/docker-compose.development.yml` | `--configuration=development` |
+
+## Qué incluye esta configuración
+- [Dockerfile](Dockerfile): build multi-stage (Node 22 + `npm ci` + `ng build`) servido por `nginx:1.27-alpine` en el puerto `80`.
+- [nginx.conf](nginx.conf) y [security-headers.conf](security-headers.conf): replican las cabeceras de seguridad (CSP, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`), las políticas `Cache-Control` para PWA (`index.html`, `ngsw.json`, `ngsw-worker.js`, `manifest.webmanifest`, `config/features.json` sin caché; bundles con hash `immutable`), el fallback SPA (`try_files $uri $uri/ /index.html`) y el endpoint `GET /healthz`.
+- `.dockerignore`: evita enviar `node_modules`, `dist`, `docs`, `legacy`, `planning` y artefactos de test al contexto de build.
+
+## Pasos en Coolify (por cada entorno)
+1. Crea un recurso **Docker Compose** (o **Dockerfile** si prefieres pasar `ANGULAR_CONFIGURATION` como build arg) conectado al repositorio `SergioBtosO/serbaros-traveler`.
+2. Selecciona la rama correspondiente (`main`, `staging` o `development`) y activa **Auto Deploy** (Webhook de GitHub).
+3. Indica el **Docker Compose Location** del entorno (`deploy/coolify/docker-compose.<entorno>.yml`) y **Base Directory** `/` (o en modo Dockerfile: `deploy/coolify/Dockerfile` con `Build Context` `/`).
+4. Asigna el dominio HTTPS de cada entorno en Coolify (p. ej. `traveler.serbaros.com`, `staging.traveler.serbaros.com`, `dev.traveler.serbaros.com`) apuntando al puerto interno `80`.
+5. Configura el **Healthcheck** HTTP hacia `/healthz` (puerto `80`, código `200`).
