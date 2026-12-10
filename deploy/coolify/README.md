@@ -9,7 +9,7 @@ Configuración para desplegar la aplicación Angular (V1) en Coolify en tres ent
 | **Development** | `development` | `deploy/coolify/docker-compose.development.yml` | `--configuration=development` |
 
 ## Qué incluye esta configuración
-- [Dockerfile](Dockerfile): build multi-stage (Node 22 + `npm ci` + `ng build`) servido por `nginx:1.27-alpine` en el puerto `80`.
+- [Dockerfile](Dockerfile): build multi-stage (Node 24, como `app/.nvmrc`, + `npm ci` + `ng build`) servido por `nginx:1.27-alpine` en el puerto `80`.
 - [nginx.conf](nginx.conf) y [security-headers.conf](security-headers.conf): replican las cabeceras de seguridad (CSP, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`), las políticas `Cache-Control` para PWA (`index.html`, `ngsw.json`, `ngsw-worker.js`, `manifest.webmanifest`, `config/features.json` sin caché; bundles con hash `immutable`), el fallback SPA (`try_files $uri $uri/ /index.html`) y el endpoint `GET /healthz`.
 - `.dockerignore`: evita enviar `node_modules`, `dist`, `docs`, `legacy`, `planning` y artefactos de test al contexto de build.
 

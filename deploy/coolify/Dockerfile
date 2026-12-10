@@ -1,9 +1,12 @@
 # syntax=docker/dockerfile:1
 
-ARG NODE_VERSION=22-alpine
-ARG ANGULAR_CONFIGURATION=production
+# Node 24, como app/.nvmrc y "engines" de app/package.json: con engine-strict=true
+# (app/.npmrc) `npm ci` falla con otra versión mayor.
+ARG NODE_VERSION=24-alpine
 
 FROM node:${NODE_VERSION} AS builder
+# Un ARG declarado antes del primer FROM no llega a las etapas: se declara aquí.
+ARG ANGULAR_CONFIGURATION=production
 WORKDIR /workspace/app
 
 COPY app/package.json app/package-lock.json ./
