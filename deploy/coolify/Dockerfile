@@ -27,6 +27,9 @@ RUN if [ "$APP_ENV" = "production" ]; then \
     fi
 COPY deploy/coolify/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=builder /workspace/app/dist/serbaros-traveler/browser /usr/share/nginx/html
+# Entorno que lee la app para la franja de color (verde en development, naranja en staging).
+# En /config/: sin precaché del Service Worker y servido sin caché por nginx.
+RUN printf '{"environment":"%s"}\n' "$APP_ENV" > /usr/share/nginx/html/config/environment.json
 
 EXPOSE 80
 

@@ -55,7 +55,8 @@ createServer(async (req, res) => {
     rel === '/ngsw.json' ||
     rel === '/ngsw-worker.js' ||
     rel === '/manifest.webmanifest' ||
-    rel === '/config/features.json';
+    rel === '/config/features.json' ||
+    rel === '/config/environment.json';
   res
     .writeHead(200, {
       ...headers,
