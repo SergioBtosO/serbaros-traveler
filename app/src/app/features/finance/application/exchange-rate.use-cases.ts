@@ -85,7 +85,7 @@ export class ResetTripExchangeRates {
       await this.activity
         .record(tripId, {
           category: 'balance',
-          text: 'Tasas del viaje restablecidas a la tabla de referencia (legacy-2026-11)',
+          text: 'Tasas del viaje restablecidas a la tabla de referencia',
         })
         .catch(() => undefined);
       return ok(undefined);

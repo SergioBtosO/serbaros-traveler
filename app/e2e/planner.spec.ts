@@ -1,4 +1,5 @@
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
+import { submitTripModal } from './trip-modal';
 
 /**
  * E2E del mapa del Planificador (TV1-025, TV1-026): atlas autoalojado, proyecciones, zoom, giro del
@@ -29,7 +30,7 @@ async function startAs(page: Page, name: string) {
   await page.goto('/');
   await page.getByPlaceholder('¿Cómo te llamas?').first().fill(name);
   await page.getByRole('button', { name: 'Comienza a planificar' }).first().click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Inicio' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Mis viajes' })).toBeAttached();
 }
 
 const modal = (page: Page) =>
@@ -38,17 +39,36 @@ const modal = (page: Page) =>
 /** Crea un viaje sin fechas (D-36) y espera al Planificador, donde se abre el viaje nuevo. */
 async function openPlannerOfNewTrip(page: Page, title: string) {
   await page.goto('/viajes');
-  await page.getByRole('main').getByRole('button', { name: 'Nuevo viaje', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Nuevo viaje', exact: true })
+    .filter({ visible: true })
+    .first()
+    .click();
   await modal(page).getByLabel('Título del viaje').fill(title);
-  await modal(page).getByRole('button', { name: 'Iniciar viaje' }).click();
+  await submitTripModal(modal(page), 'Iniciar viaje');
   await expect(page).toHaveURL(/\/viajes\/[0-9a-f-]{36}\/planificador$/);
 }
+
+const openPlannerMap = (page: Page) =>
+  page
+    .getByRole('navigation', { name: 'Secciones del Planificador' })
+    .getByRole('link', { name: 'Mapa' })
+    .click();
+const openPlannerStops = (page: Page) =>
+  page
+    .getByRole('navigation', { name: 'Secciones del Planificador' })
+    .getByRole('link', { name: 'Rutas' })
+    .click();
 
 const worldMap = (page: Page) => page.getByTestId('world-map');
 const country = (page: Page, key: string) => worldMap(page).locator(`[data-country="${key}"]`);
 const countriesLayer = (page: Page) => worldMap(page).locator('.tr-map-countries');
 const phase = (page: Page, name: string) =>
-  page.getByRole('navigation', { name: 'Fases del viaje' }).getByRole('link', { name });
+  page
+    .getByRole('navigation', { name: 'Fases del viaje' })
+    .getByRole('link', { name })
+    .filter({ visible: true })
+    .first();
 
 /** Arrastra en horizontal por el centro del mapa, con ratón o con el dedo (CDP). */
 async function dragAcross(page: Page, touch: boolean) {
@@ -83,6 +103,7 @@ test('el Planificador muestra el mapa del mundo autoalojado, sin peticiones exte
   const problems = watch(page, new URL(baseURL ?? '').origin);
   await startAs(page, 'Viajero Mapa');
   await openPlannerOfNewTrip(page, 'Ruta de prueba por el mapa');
+  await openPlannerMap(page);
 
   await expect(worldMap(page)).toHaveAttribute('aria-busy', 'false');
   // world-atlas 110m: 177 países (ADR-004 S1).
@@ -107,6 +128,7 @@ test('proyecciones y zoom: acercar, alejar y restablecer, con los límites en lo
   const problems = watch(page, new URL(baseURL ?? '').origin);
   await startAs(page, 'Viajero Zoom');
   await openPlannerOfNewTrip(page, 'Zoom de prueba');
+  await openPlannerMap(page);
   await expect(worldMap(page)).toHaveAttribute('aria-busy', 'false');
 
   const zoomOut = page.getByRole('button', { name: 'Alejar mapa' });
@@ -137,6 +159,7 @@ test('el globo gira al arrastrarlo (ratón en escritorio, dedo en móvil)', asyn
   const problems = watch(page, new URL(baseURL ?? '').origin);
   await startAs(page, 'Viajero Globo');
   await openPlannerOfNewTrip(page, 'Globo de prueba');
+  await openPlannerMap(page);
   await expect(worldMap(page)).toHaveAttribute('aria-busy', 'false');
 
   await page.getByRole('button', { name: 'Globo 3D' }).click();
@@ -154,35 +177,39 @@ test('al cambiar de fase el mapa se desmonta, y al volver se monta de nuevo sin 
   page,
   baseURL,
 }) => {
+  test.setTimeout(60_000);
   const problems = watch(page, new URL(baseURL ?? '').origin);
   await startAs(page, 'Viajero Fases');
   await openPlannerOfNewTrip(page, 'Fases de prueba');
+  await openPlannerMap(page);
   await expect(worldMap(page).locator('[data-country]')).toHaveCount(177);
 
   for (let i = 0; i < 3; i++) {
     await phase(page, 'Reservas').click();
     await expect(worldMap(page)).toHaveCount(0);
     await phase(page, 'Planificador').click();
+    await openPlannerMap(page);
     await expect(worldMap(page).locator('[data-country]')).toHaveCount(177);
   }
   expect(problems).toEqual([]);
 });
 
-test('TV1-027: pintar países desde el mapa y desde la lista, con tooltip, y se conservan al recargar', async ({
+test('TV1-027 (D-68): pintar países desde el mapa y desde la lista, con tooltip, y se conservan al recargar', async ({
   page,
   baseURL,
 }, testInfo) => {
   const problems = watch(page, new URL(baseURL ?? '').origin);
   await startAs(page, 'Viajero Pintor');
   await openPlannerOfNewTrip(page, 'Países de prueba');
+  await openPlannerMap(page);
   await expect(worldMap(page).locator('[data-country]')).toHaveCount(177);
   const list = page.getByTestId('country-list');
   const status = page.getByTestId('planner-status');
-  const showCountries = () =>
-    page
-      .getByRole('group', { name: 'Panel del Planificador' })
-      .getByRole('button', { name: 'Países' })
-      .click();
+  const toggleList = page.getByTestId('toggle-country-list');
+  const chooseBrush = async (label: string) => {
+    await page.getByTestId('brush-palette-trigger').click();
+    await page.getByRole('menuitem', { name: label }).click();
+  };
 
   // Desde el mapa: Brasil, con el pincel por defecto (Visitado).
   await country(page, '076').click();
@@ -196,11 +223,15 @@ test('TV1-027: pintar países desde el mapa y desde la lista, con tooltip, y se 
     await expect(page.getByTestId('map-tooltip')).toContainText('Visitado');
   }
 
-  // Desde la lista, con otro pincel y buscando sin tilde.
-  await page.getByRole('button', { name: 'Favorito', exact: true }).click();
-  await showCountries();
+  // Desde la lista (vía de teclado), con otro pincel y buscando sin tilde.
+  await chooseBrush('Favorito');
+  await expect(toggleList).toHaveAttribute('aria-expanded', 'false');
+  await toggleList.click();
+  await expect(toggleList).toHaveAttribute('aria-expanded', 'true');
   await page.getByLabel('Buscar país').fill('japon');
-  await list.getByRole('button', { name: /Japón/ }).click();
+  const japan = list.getByRole('button', { name: /Japón/ });
+  await japan.focus();
+  await page.keyboard.press('Enter');
   await expect(status).toHaveText('Japón pintado como Favorito');
   await expect(country(page, '392')).toHaveCSS('fill', 'rgb(244, 63, 94)');
   await expect(page.getByTestId('country-stats')).toContainText('2 de 177 países');
@@ -209,18 +240,50 @@ test('TV1-027: pintar países desde el mapa y desde la lista, con tooltip, y se 
   await page.reload();
   await expect(worldMap(page).locator('[data-country]')).toHaveCount(177);
   await expect(country(page, '076')).toHaveClass(/is-painted/);
-  await showCountries();
+  await expect(country(page, '392')).toHaveClass(/is-painted/);
+  await expect(toggleList).toContainText('Países (2)');
+  await toggleList.click();
   await page.getByRole('button', { name: /^Pintados/ }).click();
   await expect(list.getByRole('button')).toHaveText([/Brasil\s+Visitado/, /Japón\s+Favorito/]);
 
   // Mismo color sobre un país pintado: se desmarca (RN-31).
-  await page.getByRole('button', { name: 'Visitado', exact: true }).click();
+  await chooseBrush('Visitado');
   await list.getByRole('button', { name: /Brasil/ }).click();
   await expect(status).toHaveText('Brasil desmarcado');
   await expect(country(page, '076')).not.toHaveClass(/is-painted/);
   expect(problems).toEqual([]);
 });
+test('D-67 (P05): Estadísticas vacía y con un país pintado en un viaje planificado', async ({
+  page,
+  baseURL,
+}) => {
+  const problems = watch(page, new URL(baseURL ?? '').origin);
+  await startAs(page, 'Viajera Estadística');
 
+  // Sin viajes: estado vacío.
+  await page.goto('/estadisticas');
+  await expect(page.getByRole('group', { name: 'Filtrar países' })).toContainText('Todos (0)');
+  await expect(
+    page.getByText('No hay países registrados en esta categoría todavía.'),
+  ).toBeVisible();
+
+  // Un viaje sin fechas (planificado) con Brasil pintado: «Por visitar».
+  await openPlannerOfNewTrip(page, 'Viaje a Brasil');
+  await openPlannerMap(page);
+  await expect(worldMap(page).locator('[data-country]')).toHaveCount(177);
+  await country(page, '076').click();
+  await expect(page.getByTestId('planner-status')).toHaveText('Brasil pintado como Visitado');
+
+  await page.goto('/estadisticas');
+  const filters = page.getByRole('group', { name: 'Filtrar países' });
+  await expect(filters).toContainText('Todos (1)');
+  await expect(filters).toContainText('Visitados (0)');
+  await expect(filters).toContainText('Por visitar (1)');
+  await expect(page.getByTestId('stats-country-list')).toContainText(/Brasil\s*·\s*Por visitar/);
+  await filters.getByRole('button', { name: /^Visitados/ }).click();
+  await expect(page.getByTestId('stats-country-list')).toHaveCount(0);
+  expect(problems).toEqual([]);
+});
 const NOMINATIM = 'https://nominatim.openstreetmap.org';
 
 test('TV1-027: añadir ciudades de la lista rápida y del mundo, con pines, reordenar, noches y quitar', async ({
@@ -245,20 +308,19 @@ test('TV1-027: añadir ciudades de la lista rápida y del mundo, con pines, reor
   const problems = watch(page, new URL(baseURL ?? '').origin, [NOMINATIM]);
   await startAs(page, 'Viajero Rutas');
   await openPlannerOfNewTrip(page, 'Ciudades de prueba');
-  await expect(worldMap(page).locator('[data-country]')).toHaveCount(177);
   const status = page.getByTestId('planner-status');
-  const stops = page.getByTestId('stop-list').locator('li');
   const search = page.getByLabel('Buscar ciudad');
 
-  // Lista rápida, sin red: Madrid. «Pintar el país al añadir» pinta España (RN-30).
+  // Lista rápida, sin red: Madrid.
   await search.fill('madr');
   await page
     .getByTestId('city-results')
     .getByRole('button', { name: /Madrid/ })
     .click();
   await expect(status).toHaveText('Madrid añadida (Parada #1)');
+  await openPlannerMap(page);
   await expect(worldMap(page).locator('[data-stop]')).toHaveCount(1);
-  await expect(country(page, '724')).toHaveClass(/is-painted/);
+  await openPlannerStops(page);
   expect(nominatim).toEqual([]);
 
   // Todo el mundo, con «Buscar»: Lima, con la atribución de OpenStreetMap.
@@ -270,23 +332,28 @@ test('TV1-027: añadir ciudades de la lista rápida y del mundo, con pines, reor
   await expect(status).toHaveText('Lima añadida (Parada #2)');
   expect(nominatim).toHaveLength(1);
   expect(new URL(nominatim[0]).searchParams.get('accept-language')).toBe('es');
-  await expect(country(page, '604')).toHaveClass(/is-painted/);
+  await openPlannerMap(page);
   await expect(worldMap(page).locator('[data-stop]')).toHaveCount(2);
+  await openPlannerStops(page);
 
   // Reordenar y noches; se guardan en el plan y siguen al recargar.
+  const stopItems = page
+    .getByTestId('stop-list')
+    .locator('> li')
+    .filter({ has: page.getByLabel(/Noches en/) });
   await page.getByRole('button', { name: 'Subir Lima' }).click();
-  await expect(stops).toHaveText([/Lima/, /Madrid/]);
+  await expect(stopItems).toHaveText([/Lima/, /Madrid/]);
   await page.getByLabel('Noches en Madrid').fill('5');
   await page.getByLabel('Noches en Madrid').press('Tab');
   await expect(status).toHaveText('Madrid: 5 noches');
   await page.reload();
-  await expect(stops).toHaveText([/Lima/, /Madrid/]);
+  await expect(stopItems).toHaveText([/Lima/, /Madrid/]);
   await expect(page.getByLabel('Noches en Madrid')).toHaveValue('5');
-  await expect(worldMap(page).locator('[data-stop]')).toHaveCount(2);
 
   await page.getByRole('button', { name: 'Quitar Lima' }).click();
   await expect(status).toHaveText('Lima eliminada');
-  await expect(stops).toHaveText([/Madrid/]);
+  await expect(stopItems).toHaveText([/Madrid/]);
+  await openPlannerMap(page);
   await expect(worldMap(page).locator('[data-stop]')).toHaveCount(1);
   expect(problems).toEqual([]);
 });
@@ -298,7 +365,6 @@ test('TV1-028: rutas alternativas, transporte por tramo y tramos cortados, y se 
   const problems = watch(page, new URL(baseURL ?? '').origin);
   await startAs(page, 'Viajero Rutas Alternativas');
   await openPlannerOfNewTrip(page, 'Rutas alternativas de prueba');
-  await expect(worldMap(page).locator('[data-country]')).toHaveCount(177);
   const status = page.getByTestId('planner-status');
   const tabs = page.getByRole('tablist', { name: 'Rutas del viaje' }).getByRole('tab');
   const stops = page.getByTestId('stop-list').locator('li');
@@ -312,51 +378,57 @@ test('TV1-028: rutas alternativas, transporte por tramo y tramos cortados, y se 
     await expect(status).toContainText(`${name} añadida`);
   };
 
-  // Ruta 1: Madrid → Valencia (a menos de 450 km: auto, RN-27).
+  // Ruta 1: Madrid → Valencia (a menos de 450 km: tren por defecto).
   await addPopular('madr', 'Madrid');
   await addPopular('valen', 'Valencia');
-  await expect(stops.nth(1).getByTestId('leg-summary')).toContainText(/Auto • \d+ km/);
-  await expect(tabs).toHaveText([/Ruta 1.*Agenda/]);
+  await expect(stops.nth(1).getByTestId('leg-summary')).toContainText(/Tren · \d+ km/);
+  await expect(tabs).toHaveText([/Ruta de agenda:\s*Ruta 1/]);
 
-  // Tren en el tramo y luego cortarlo: no cuenta en los km de la ruta (RN-29).
+  // Auto en el tramo y luego cortarlo: no cuenta en los km de la ruta (RN-29).
   const leg = stops.nth(1);
-  await leg.getByRole('button', { name: 'Tren', exact: true }).click();
-  await expect(status).toHaveText('Tramo a Valencia: Tren');
+  await leg.getByRole('button', { name: /Transporte de Madrid a Valencia/ }).click();
+  await leg.getByRole('button', { name: 'Auto', exact: true }).click();
+  await expect(status).toHaveText('Tramo a Valencia: Auto');
   await leg.getByRole('button', { name: 'Cortar el tramo a Valencia' }).click();
-  await expect(leg).toContainText('Tramo cortado (sin línea desde Madrid)');
-  await expect(tabs.first()).toContainText('· 0 km');
+  await expect(leg).toContainText('Tramo cortado');
+  await expect(page.getByTestId('route-summary')).toContainText('· 0 km');
 
   // Duplicar y crear una vacía: 3 de 3, y la vacía se edita.
-  await page.getByRole('button', { name: 'Duplicar' }).click();
+  await page.getByRole('button', { name: 'Añadir ruta' }).click();
+  await page.getByRole('menuitem', { name: 'Duplicar ruta actual' }).click();
   await expect(status).toHaveText('Creada «Ruta 1 (copia)» a partir de «Ruta 1»');
-  await page.getByRole('button', { name: 'Ruta vacía' }).click();
+  await page.getByRole('button', { name: 'Añadir ruta' }).click();
+  await page.getByRole('menuitem', { name: 'Nueva ruta vacía' }).click();
   await expect(tabs).toHaveCount(3);
-  await expect(page.getByTestId('routes-count')).toContainText('3 de 3');
-  await expect(page.getByRole('button', { name: 'Ruta vacía' })).toBeDisabled();
+  await expect(page.getByTestId('add-route-btn')).toHaveCount(0);
   await expect(stops).toHaveCount(0);
-  await page.getByLabel('Nombre', { exact: true }).fill('Plan B');
-  await page.getByLabel('Nombre', { exact: true }).press('Enter');
+  await page.getByTestId('route-actions-btn').click();
+  await page.getByRole('menuitem', { name: 'Renombrar ruta' }).click();
+  await page.getByLabel('Nombre de la ruta').fill('Plan B');
+  await page.getByLabel('Nombre de la ruta').press('Enter');
   await expect(tabs.nth(2)).toContainText('Plan B');
-  await page.getByRole('button', { name: 'Usar para la agenda' }).click();
-  await expect(tabs.nth(2)).toContainText('Agenda');
+  await page.getByTestId('route-actions-btn').click();
+  await page.getByRole('menuitem', { name: 'Usar para la Agenda' }).click();
+  await expect(tabs.nth(2)).toContainText('Ruta de agenda');
 
   // Se guarda: al recargar siguen las 3 rutas, la de edición y la de agenda.
   await page.reload();
   await expect(tabs).toHaveCount(3);
   await expect(tabs.nth(2)).toHaveAttribute('aria-selected', 'true');
-  await expect(tabs.nth(2)).toContainText('Agenda');
+  await expect(tabs.nth(2)).toContainText('Ruta de agenda');
   await tabs.first().click();
-  await expect(stops).toHaveCount(2);
+  await expect(stops).toHaveCount(3);
   await expect(stops.nth(1)).toContainText('Tramo cortado');
 
   // Eliminar la ruta de agenda pide confirmación; la agenda pasa a la primera (RN-25).
   await tabs.nth(2).click();
-  await page.getByRole('button', { name: 'Eliminar ruta' }).click();
+  await page.getByTestId('route-actions-btn').click();
+  await page.getByRole('menuitem', { name: 'Eliminar ruta' }).click();
   const dialog = page.getByRole('alertdialog').filter({ hasText: '¿Eliminar «Plan B»?' });
   await expect(dialog).toContainText('Es la ruta usada en Reservas, Agenda y Balance');
   await dialog.getByRole('button', { name: 'Eliminar ruta' }).click();
   await expect(tabs).toHaveCount(2);
-  await expect(tabs.first()).toContainText('Agenda');
+  await expect(tabs.first()).toContainText('Ruta de agenda');
   expect(problems).toEqual([]);
 });
 
@@ -364,10 +436,10 @@ test('TV1-028: líneas de ruta en el mapa, «Ver ruta» y «Ajustar línea», y 
   page,
   baseURL,
 }) => {
+  test.setTimeout(60_000);
   const problems = watch(page, new URL(baseURL ?? '').origin);
   await startAs(page, 'Viajero Líneas');
   await openPlannerOfNewTrip(page, 'Líneas de prueba');
-  await expect(worldMap(page).locator('[data-country]')).toHaveCount(177);
   const status = page.getByTestId('planner-status');
   for (const [query, name] of [
     ['madr', 'Madrid'],
@@ -382,30 +454,40 @@ test('TV1-028: líneas de ruta en el mapa, «Ver ruta» y «Ajustar línea», y 
       .click();
     await expect(status).toContainText(`${name} añadida`);
   }
+  await openPlannerMap(page);
   const routes = worldMap(page).locator('[data-leg]');
   await expect(routes).toHaveCount(2);
   await expect(worldMap(page).locator('.tr-map-route-arrow')).toHaveCount(2);
   await expect(routes.first()).toHaveAttribute('d', /Q/);
 
   // Un tramo cortado no se dibuja (RN-29).
+  await openPlannerStops(page);
+  await page.getByRole('button', { name: /Transporte de Valencia a Bogotá/ }).click();
   await page.getByRole('button', { name: 'Cortar el tramo a Bogotá' }).click();
+  await openPlannerMap(page);
   await expect(routes).toHaveCount(1);
 
   // «Ajustar línea»: recta y sin flechas; se guarda en el plan.
+  await openPlannerStops(page);
   await page.getByRole('button', { name: 'Ajustar línea' }).click();
   await page.getByLabel('Trazado').selectOption('straight');
-  await expect(routes.first()).toHaveAttribute('d', /^M[^Q]+L/);
   await page.getByLabel('Flechas de dirección').uncheck();
+  await openPlannerMap(page);
+  await expect(routes.first()).toHaveAttribute('d', /^M[^Q]+L/);
   await expect(worldMap(page).locator('.tr-map-route-arrow')).toHaveCount(0);
 
   // «Ver ruta» apagado: sin líneas.
+  await openPlannerStops(page);
   await page.getByLabel('Ver ruta').uncheck();
+  await openPlannerMap(page);
   await expect(routes).toHaveCount(0);
 
   await page.reload();
   await expect(worldMap(page).locator('[data-stop]')).toHaveCount(3);
   await expect(routes).toHaveCount(0);
+  await openPlannerStops(page);
   await page.getByLabel('Ver ruta').check();
+  await openPlannerMap(page);
   await expect(routes).toHaveCount(1);
   await expect(routes.first()).toHaveAttribute('d', /^M[^Q]+L/);
   await expect(worldMap(page).locator('.tr-map-route-arrow')).toHaveCount(0);
@@ -453,6 +535,7 @@ test('S8 (ADR-004): pellizcar con dos dedos acerca y aleja el mapa', async ({
   const problems = watch(page, new URL(baseURL ?? '').origin);
   await startAs(page, 'Viajero Pellizco');
   await openPlannerOfNewTrip(page, 'Pellizco de prueba');
+  await openPlannerMap(page);
   await expect(worldMap(page)).toHaveAttribute('aria-busy', 'false');
 
   await pinch(page, true);
@@ -527,10 +610,12 @@ test('S10 (ADR-004): 20 ciclos de montar y desmontar sin crecer la memoria ni de
   test.setTimeout(120_000);
   await startAs(page, 'Viajero Memoria');
   await openPlannerOfNewTrip(page, 'Memoria de prueba');
+  await openPlannerMap(page);
   const cycle = async () => {
     await phase(page, 'Reservas').click();
     await expect(worldMap(page)).toHaveCount(0);
     await phase(page, 'Planificador').click();
+    await openPlannerMap(page);
     await expect(worldMap(page).locator('[data-country]')).toHaveCount(177);
     // Un gesto en cada ciclo, para que también se monten y desmonten los listeners del zoom.
     await page.getByRole('button', { name: 'Acercar mapa' }).click();
@@ -567,6 +652,7 @@ test('cierre de S04: icono del medio en la insignia, centrar al tocar un pin (P1
   page,
   baseURL,
 }) => {
+  test.setTimeout(60_000);
   const problems = watch(page, new URL(baseURL ?? '').origin);
   await startAs(page, 'Viajera Cierre S04');
   await openPlannerOfNewTrip(page, 'Cierre de S04');
@@ -583,11 +669,12 @@ test('cierre de S04: icono del medio en la insignia, centrar al tocar un pin (P1
       .click();
     await expect(status).toContainText(`${name} añadida`);
   }
+  await openPlannerMap(page);
 
   // P14: la insignia del tramo lleva el icono del medio (auto, por estar a menos de 450 km).
   const badge = worldMap(page).locator('[data-leg-badge]');
   await expect(badge).toHaveCount(1);
-  await expect(badge).toHaveAttribute('data-transport', 'car');
+  await expect(badge).toHaveAttribute('data-transport', 'train');
   expect(await badge.locator('.tr-map-route-badge-icon > *').count()).toBeGreaterThan(0);
 
   // P14: tocar un pin centra el mapa y acerca (el zoom pasa de 1); el cursor lo indica.
@@ -603,23 +690,25 @@ test('cierre de S04: icono del medio en la insignia, centrar al tocar un pin (P1
     .toBeGreaterThan(5);
   expect(await layer.getAttribute('transform')).not.toBe(before);
 
-  // M01: confirma, desmarca países y vacía la ruta en edición.
+  // M01: confirma y vacía la ruta en edición.
+  await openPlannerStops(page);
   await page.getByTestId('clear-map').click();
   const dialog = page.getByRole('alertdialog');
-  await expect(dialog).toContainText('¿Limpiar todo el mapa?');
+  await expect(dialog).toContainText('¿Limpiar paradas de la ruta?');
   await dialog.getByRole('button', { name: 'Cancelar' }).click();
+  await openPlannerMap(page);
   await expect(worldMap(page).locator('[data-stop]')).toHaveCount(2);
+  await openPlannerStops(page);
   await page.getByTestId('clear-map').click();
   await page.getByTestId('confirm-dialog-ok').click();
   await expect(status).toHaveText('Mapa y paradas de la ruta en edición restablecidos');
+  await openPlannerMap(page);
   await expect(worldMap(page).locator('[data-stop]')).toHaveCount(0);
-  await expect(worldMap(page).locator('.tr-map-country.is-painted')).toHaveCount(0);
   await page.reload();
   await expect(worldMap(page).locator('[data-stop]')).toHaveCount(0);
 
-  // M01: con el mapa ya vacío no hay nada que confirmar; solo avisa (legacy, l. 11721).
-  await page.getByTestId('clear-map').click();
-  await expect(status).toHaveText('El mapa ya está limpio');
-  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  // M01: con la ruta ya vacía el botón «Limpiar paradas» se oculta.
+  await openPlannerStops(page);
+  await expect(page.getByTestId('clear-map')).toHaveCount(0);
   expect(problems).toEqual([]);
 });

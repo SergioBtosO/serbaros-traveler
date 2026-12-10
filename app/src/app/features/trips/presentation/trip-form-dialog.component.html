@@ -2,271 +2,488 @@
   [zVisible]="visible()"
   (zVisibleChange)="onVisibleChange($event)"
   (zAfterClose)="afterClose()"
-  zWidth="min(48rem, calc(100vw - 2rem))"
+  [zWidth]="datesOnly ? 'min(440px, calc(100vw - 1.5rem))' : 'min(720px, calc(100vw - 1.5rem))'"
+  class="border-border bg-popover text-popover-foreground rounded-[20px] border [&_[data-slot=dialog-close]]:min-h-11 [&_[data-slot=dialog-close]]:min-w-11"
 >
   <z-dialog-header>
     <z-dialog-title [zTitle]="heading()" />
     <z-dialog-description
-      zDescription="Cuéntanos lo esencial para comenzar a organizar tu aventura."
+      [zDescription]="
+        datesOnly
+          ? 'Indica las fechas de inicio y regreso del viaje.'
+          : 'Cuéntanos lo esencial para comenzar a organizar tu aventura.'
+      "
     />
   </z-dialog-header>
 
   @if (loadError(); as message) {
-    <p role="alert" class="text-destructive text-sm">{{ message }}</p>
+    <p role="alert" class="text-sm text-red-400">{{ message }}</p>
   } @else {
-    <form
-      id="trip-form"
-      class="grid max-h-[65vh] gap-5 overflow-y-auto px-1 md:grid-cols-2"
-      novalidate
-      (submit)="submit($event)"
-    >
-      <div class="flex flex-col gap-4">
-        <div class="flex flex-col gap-1.5">
-          <label for="trip-title" class="text-sm font-medium">Título del viaje</label>
-          <input
-            z-input
-            id="trip-title"
-            name="title"
-            type="text"
-            required
-            placeholder="Ej. Japón"
-            [value]="form().title"
-            (input)="patch({ title: $any($event.target).value })"
-          />
+    @if (!datesOnly) {
+      <!-- Barra de progreso discreta solo en móvil (< 600px) -->
+      <div
+        class="flex flex-col gap-1.5 min-[600px]:hidden"
+        role="group"
+        aria-label="Progreso del formulario"
+      >
+        <div class="flex items-center justify-between text-xs">
+          <span class="text-muted-foreground font-medium">Paso {{ mobileStep() }} de 2</span>
+          <span class="text-muted-foreground">
+            {{ mobileStep() === 1 ? 'Datos del viaje' : 'Presupuesto y portada' }}
+          </span>
         </div>
-
-        <fieldset class="flex flex-col gap-2">
-          <legend class="mb-1 text-sm font-medium">Fechas estimadas</legend>
-          <div class="grid grid-cols-2 gap-2">
-            <div class="flex flex-col gap-1">
-              <label for="trip-start-date" class="text-muted-foreground text-xs"
-                >Fecha de inicio</label
-              >
-              <input
-                z-input
-                id="trip-start-date"
-                name="startDate"
-                type="date"
-                [value]="form().startDate"
-                (input)="patch({ startDate: $any($event.target).value })"
-              />
-            </div>
-            <div class="flex flex-col gap-1">
-              <label for="trip-end-date" class="text-muted-foreground text-xs"
-                >Fecha de regreso</label
-              >
-              <input
-                z-input
-                id="trip-end-date"
-                name="endDate"
-                type="date"
-                [value]="form().endDate"
-                (input)="patch({ endDate: $any($event.target).value })"
-              />
-            </div>
-          </div>
-          <p class="text-muted-foreground text-xs">
-            Déjalas vacías si aún no las sabes: el viaje queda con «Fechas por definir».
-          </p>
-        </fieldset>
-
-        <fieldset class="flex flex-col gap-2">
-          <legend class="mb-1 text-sm font-medium">Número de integrantes</legend>
-          <div class="grid grid-cols-2 gap-2">
-            @for (field of memberFields; track field.target) {
-              <div class="flex flex-col gap-1">
-                <label [for]="field.id" class="text-muted-foreground text-xs">{{
-                  field.label
-                }}</label>
-                <div class="flex items-center gap-1">
-                  <button
-                    z-button
-                    zType="outline"
-                    zSize="icon-sm"
-                    type="button"
-                    [attr.aria-label]="'Restar 1 al ' + field.label.toLowerCase()"
-                    (click)="step(field.target, -1)"
-                  >
-                    −
-                  </button>
-                  <input
-                    z-input
-                    type="number"
-                    min="1"
-                    max="99"
-                    class="text-center"
-                    [id]="field.id"
-                    [value]="field.target === 'min' ? form().membersMin : form().membersMax"
-                    (input)="setMembers(field.target, $any($event.target).valueAsNumber)"
-                  />
-                  <button
-                    z-button
-                    zType="outline"
-                    zSize="icon-sm"
-                    type="button"
-                    [attr.aria-label]="'Sumar 1 al ' + field.label.toLowerCase()"
-                    (click)="step(field.target, 1)"
-                  >
-                    +
-                  </button>
-                </div>
-              </div>
-            }
-          </div>
-        </fieldset>
-
-        <div class="flex flex-col gap-1.5">
-          <span id="trip-base-currency-label" class="text-sm font-medium">Moneda base</span>
-          <z-select
-            zLabel="Moneda base"
-            data-testid="trip-base-currency"
-            [zValue]="form().baseCurrency"
-            (zValueChange)="setBaseCurrency($event)"
-          >
-            @for (code of currencies; track code) {
-              <z-select-item [zValue]="code">{{ currencyLabels[code] }}</z-select-item>
-            }
-          </z-select>
-          <p class="text-muted-foreground text-xs">
-            Puedes cambiarla cuando quieras: te avisaremos de que los importes se recalculan.
-          </p>
+        <div class="grid grid-cols-2 gap-1.5" aria-hidden="true">
+          <div class="h-1 rounded-full bg-[#10D9B5] transition-colors duration-200"></div>
+          <div
+            class="h-1 rounded-full transition-colors duration-200"
+            [class]="mobileStep() === 2 ? 'bg-[#10D9B5]' : 'bg-border'"
+          ></div>
         </div>
       </div>
+    }
 
-      <div class="flex flex-col gap-4">
-        <fieldset class="flex flex-col gap-2">
-          <legend class="mb-1 text-sm font-medium">
-            Presupuesto estimado
-            <span class="text-muted-foreground font-normal">(opcional)</span>
-          </legend>
-          <div class="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Alcance">
-            @for (scope of scopes; track scope.value) {
+    <form
+      id="trip-form"
+      [class]="
+        datesOnly
+          ? 'grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto px-0.5'
+          : 'grid min-h-0 flex-1 gap-5 overflow-y-auto px-0.5 min-[600px]:grid-cols-[3fr_2fr] min-[600px]:gap-6'
+      "
+      novalidate
+      (submit)="submit($event)"
+      (keydown)="onFormKeydown($event)"
+    >
+      <!-- Columna izquierda (60% en >= 600px) / Paso 1 en móvil -->
+      <div
+        class="flex min-w-0 flex-col gap-4"
+        [class.max-[599px]:hidden]="!datesOnly && mobileStep() !== 1"
+      >
+        @if (!datesOnly) {
+          <div class="flex flex-col gap-1.5">
+            <label for="trip-title" class="text-sm font-medium">Título del viaje</label>
+            <input
+              #titleInput
+              z-input
+              id="trip-title"
+              name="title"
+              type="text"
+              required
+              enterkeyhint="next"
+              placeholder="Ej. Japón 2027"
+              class="min-h-11 transition-colors duration-150"
+              [class]="fieldBorderClass('title')"
+              [value]="form().title"
+              [attr.aria-invalid]="visibleError('title') ? 'true' : 'false'"
+              [attr.aria-describedby]="visibleError('title') ? 'trip-title-error' : null"
+              (input)="patch({ title: $any($event.target).value })"
+              (blur)="touch('title')"
+            />
+            @if (visibleError('title'); as msg) {
+              <p id="trip-title-error" class="flex items-center gap-1.5 text-xs text-red-400">
+                <ng-icon name="lucideAlertCircle" class="size-3.5 shrink-0" aria-hidden="true" />
+                <span>{{ msg }}</span>
+              </p>
+            }
+          </div>
+        }
+
+        <fieldset class="flex flex-col gap-1.5">
+          <div class="mb-1 flex items-center justify-between gap-2">
+            <legend class="text-sm font-medium">Fechas del viaje</legend>
+            @if (!datesOnly) {
               <button
-                z-button
                 type="button"
-                role="radio"
-                [zType]="form().budgetScope === scope.value ? 'default' : 'outline'"
-                [attr.aria-checked]="form().budgetScope === scope.value"
-                (click)="patch({ budgetScope: scope.value })"
+                role="switch"
+                id="trip-dates-pending"
+                class="flex min-h-11 items-center gap-2 rounded-lg px-1.5 text-xs font-medium transition-colors"
+                [attr.aria-checked]="form().datesPending"
+                (click)="toggleDatesPending()"
               >
-                {{ scope.label }}
+                <span class="text-muted-foreground">Pendiente de fechas</span>
+                <span
+                  aria-hidden="true"
+                  class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors duration-150"
+                  [class]="
+                    form().datesPending ? 'border-[#10D9B5] bg-[#10D9B5]' : 'border-border bg-muted'
+                  "
+                >
+                  <span
+                    class="inline-block size-3.5 rounded-full transition-transform duration-150"
+                    [class]="
+                      form().datesPending
+                        ? 'translate-x-4 bg-[#080D1A]'
+                        : 'bg-foreground translate-x-0.5'
+                    "
+                  ></span>
+                </span>
               </button>
             }
           </div>
-          <div class="grid grid-cols-2 gap-2">
-            <div class="flex flex-col gap-1">
-              <label for="trip-budget-amount" class="text-muted-foreground text-xs">Importe</label>
-              <input
-                z-input
-                id="trip-budget-amount"
-                name="budgetAmount"
-                type="number"
-                min="0"
-                step="0.01"
-                placeholder="3000.00"
-                [value]="form().budgetAmount"
-                (input)="patch({ budgetAmount: $any($event.target).value })"
-              />
-              <span class="text-muted-foreground text-xs" data-testid="trip-budget-formatted">{{
-                budgetPreviewFormatted()
-              }}</span>
-            </div>
-            <div class="flex flex-col gap-1">
-              <span class="text-muted-foreground text-xs">Moneda</span>
-              <z-select
-                zLabel="Moneda del presupuesto"
-                [zValue]="form().budgetCurrency"
-                (zValueChange)="setBudgetCurrency($event)"
-              >
-                @for (code of currencies; track code) {
-                  <z-select-item [zValue]="code">{{ code }}</z-select-item>
+          @if (form().datesPending) {
+            <p
+              class="border-border bg-background text-muted-foreground rounded-xl border px-3 py-2.5 text-xs"
+            >
+              Fechas por definir. Deberás indicarlas antes de aprobar el viaje para reservas.
+            </p>
+          } @else {
+            <div class="grid grid-cols-2 gap-3">
+              <div class="flex flex-col gap-1">
+                <label for="trip-start-date" class="text-muted-foreground text-xs"
+                  >Fecha de inicio</label
+                >
+                <input
+                  #startDateInput
+                  z-input
+                  id="trip-start-date"
+                  name="startDate"
+                  type="date"
+                  required
+                  class="min-h-11 px-2.5 text-xs transition-colors duration-150 min-[600px]:px-3 min-[600px]:text-sm"
+                  [class]="fieldBorderClass('startDate')"
+                  [value]="form().startDate"
+                  [attr.aria-invalid]="visibleError('startDate') ? 'true' : 'false'"
+                  [attr.aria-describedby]="visibleError('startDate') ? 'trip-start-error' : null"
+                  (input)="patch({ startDate: $any($event.target).value })"
+                  (blur)="touch('startDate')"
+                />
+                @if (visibleError('startDate'); as msg) {
+                  <p id="trip-start-error" class="flex items-center gap-1 text-xs text-red-400">
+                    <ng-icon
+                      name="lucideAlertCircle"
+                      class="size-3.5 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span>{{ msg }}</span>
+                  </p>
                 }
-              </z-select>
+              </div>
+
+              <div class="flex flex-col gap-1">
+                <label for="trip-end-date" class="text-muted-foreground text-xs"
+                  >Fecha de regreso</label
+                >
+                <input
+                  #endDateInput
+                  z-input
+                  id="trip-end-date"
+                  name="endDate"
+                  type="date"
+                  required
+                  class="min-h-11 px-2.5 text-xs transition-colors duration-150 min-[600px]:px-3 min-[600px]:text-sm"
+                  [class]="fieldBorderClass('endDate')"
+                  [value]="form().endDate"
+                  [attr.aria-invalid]="visibleError('endDate') ? 'true' : 'false'"
+                  [attr.aria-describedby]="visibleError('endDate') ? 'trip-end-error' : null"
+                  (input)="patch({ endDate: $any($event.target).value })"
+                  (blur)="touch('endDate')"
+                />
+                @if (visibleError('endDate'); as msg) {
+                  <p id="trip-end-error" class="flex items-center gap-1 text-xs text-red-400">
+                    <ng-icon
+                      name="lucideAlertCircle"
+                      class="size-3.5 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span>{{ msg }}</span>
+                  </p>
+                }
+              </div>
             </div>
-          </div>
+          }
         </fieldset>
 
-        <fieldset
-          class="flex flex-col gap-2"
-          data-testid="trip-cover"
-          [attr.aria-busy]="coverBusy()"
-        >
-          <legend class="mb-1 text-sm font-medium">
-            Portada
-            <span class="text-muted-foreground font-normal">(opcional)</span>
-          </legend>
-          @if (coverUrl(); as url) {
-            <button
-              type="button"
-              class="border-border overflow-hidden rounded-md border"
-              aria-label="Ver la portada a tamaño completo"
-              data-testid="trip-cover-preview"
-              (click)="coverViewerOpen.set(true)"
-            >
-              <img [src]="url" [alt]="coverAlt()" class="aspect-[16/10] w-full object-cover" />
-            </button>
-          }
-          <label for="trip-cover-file" class="text-muted-foreground text-xs">
-            {{ coverUrl() ? 'Cambiar la imagen' : 'Elegir una imagen' }}
-          </label>
-          <!--
-            Sin z-input: Zard escribe value en el host y un input file solo admite vaciarlo.
-            aria-disabled y no disabled mientras se prepara: disabled saca el foco a body (QA).
-          -->
-          <input
-            #coverFile
-            id="trip-cover-file"
-            class="file:bg-muted file:text-foreground text-sm file:mr-3 file:rounded-md file:border-0 file:px-3 file:py-1.5"
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            [attr.aria-describedby]="
-              coverError() ? 'trip-cover-hint trip-cover-error' : 'trip-cover-hint'
-            "
-            [attr.aria-invalid]="coverError() ? true : null"
-            [attr.aria-disabled]="coverBusy() || busy() ? true : null"
-            (click)="guardCoverPicker($event)"
-            (change)="onCoverSelected($event)"
-          />
-          @if (coverUrl()) {
-            <button
-              z-button
-              zType="outline"
-              zSize="sm"
-              type="button"
-              data-testid="trip-cover-remove"
-              [disabled]="coverBusy() || busy()"
-              (click)="removeCover()"
-            >
-              Quitar portada
-            </button>
-          }
-          <p id="trip-cover-hint" class="text-muted-foreground text-xs">
-            JPEG, PNG o WebP de hasta 15 MB. Se reduce a 1280×800 y se guarda en este navegador. Va
-            en el respaldo si marcas «Incluir portadas, fotos y recibos».
-          </p>
-          <!-- La región viva está siempre: solo cambia el texto, así los lectores la anuncian. -->
-          <p role="status" class="text-muted-foreground text-xs">
-            {{ coverBusy() ? 'Preparando la imagen…' : '' }}
-          </p>
-          @if (coverError(); as message) {
-            <p
-              id="trip-cover-error"
-              role="alert"
-              class="text-destructive text-sm"
-              data-testid="trip-cover-error"
-            >
-              {{ message }}
-            </p>
-          }
-        </fieldset>
+        @if (!datesOnly) {
+          <fieldset class="flex flex-col gap-1.5">
+            <legend class="mb-1 text-sm font-medium">Integrantes</legend>
+            <div class="grid grid-cols-2 gap-3">
+              @for (field of memberFields; track field.target) {
+                <div class="flex flex-col gap-1">
+                  <label [for]="field.id" class="text-muted-foreground text-xs">{{
+                    field.label
+                  }}</label>
+                  <div
+                    class="bg-background flex min-h-11 items-center overflow-hidden rounded-xl border transition-colors duration-150"
+                    [class]="fieldBorderClass(field.field)"
+                  >
+                    <button
+                      type="button"
+                      class="hover:bg-muted text-muted-foreground hover:text-foreground flex min-h-11 min-w-11 shrink-0 items-center justify-center text-base transition-colors"
+                      [attr.aria-label]="'Restar 1 al ' + field.label.toLowerCase()"
+                      (click)="step(field.target, -1)"
+                    >
+                      −
+                    </button>
+                    <input
+                      type="number"
+                      min="1"
+                      max="99"
+                      required
+                      class="min-h-11 w-full min-w-0 bg-transparent text-center text-sm font-bold outline-none"
+                      [id]="field.id"
+                      [value]="field.target === 'min' ? form().membersMin : form().membersMax"
+                      [attr.aria-invalid]="visibleError(field.field) ? 'true' : 'false'"
+                      [attr.aria-describedby]="
+                        visibleError(field.field) ? field.id + '-error' : null
+                      "
+                      (input)="setMembers(field.target, $any($event.target).valueAsNumber)"
+                      (blur)="touch(field.field)"
+                    />
+                    <button
+                      type="button"
+                      class="hover:bg-muted text-muted-foreground hover:text-foreground flex min-h-11 min-w-11 shrink-0 items-center justify-center text-base transition-colors"
+                      [attr.aria-label]="'Sumar 1 al ' + field.label.toLowerCase()"
+                      (click)="step(field.target, 1)"
+                    >
+                      +
+                    </button>
+                  </div>
+                  @if (visibleError(field.field); as msg) {
+                    <p
+                      [id]="field.id + '-error'"
+                      class="flex items-center gap-1 text-xs text-red-400"
+                    >
+                      <ng-icon
+                        name="lucideAlertCircle"
+                        class="size-3.5 shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span>{{ msg }}</span>
+                    </p>
+                  }
+                </div>
+              }
+            </div>
+          </fieldset>
+        }
       </div>
+
+      @if (!datesOnly) {
+        <!-- Columna derecha (40% en >= 600px) / Paso 2 en móvil -->
+        <div class="flex min-w-0 flex-col gap-4" [class.max-[599px]:hidden]="mobileStep() !== 2">
+          <fieldset class="flex flex-col gap-2">
+            <legend class="mb-1 text-sm font-medium">Presupuesto estimado</legend>
+            <div
+              class="border-border bg-background grid grid-cols-2 gap-1 rounded-xl border p-1"
+              role="radiogroup"
+              aria-label="Tipo de presupuesto"
+            >
+              @for (scope of scopes; track scope.value) {
+                <button
+                  type="button"
+                  role="radio"
+                  class="min-h-11 rounded-lg px-3 text-xs font-medium transition-all duration-150"
+                  [class]="
+                    form().budgetScope === scope.value
+                      ? 'bg-[#10D9B5]/15 text-[#10D9B5] ring-1 ring-[#10D9B5]/60'
+                      : 'text-muted-foreground hover:text-foreground'
+                  "
+                  [attr.aria-checked]="form().budgetScope === scope.value"
+                  (click)="patch({ budgetScope: scope.value })"
+                >
+                  {{ scope.label }}
+                </button>
+              }
+            </div>
+
+            <div class="flex flex-col gap-1">
+              <label for="trip-budget-amount" class="text-muted-foreground text-xs"
+                >Moneda e importe</label
+              >
+              <div
+                class="bg-background flex min-h-11 items-stretch overflow-hidden rounded-xl border transition-colors duration-150"
+                [class]="fieldBorderClass('budgetAmount')"
+              >
+                <div class="border-border flex shrink-0 items-center border-r">
+                  <z-select
+                    zAriaLabel="Moneda base"
+                    data-testid="trip-base-currency"
+                    class="min-h-11 border-0 bg-transparent"
+                    [zValue]="form().baseCurrency"
+                    (zValueChange)="setBaseCurrency($event)"
+                  >
+                    @for (code of currencies; track code) {
+                      <z-select-item [zValue]="code">{{ code }}</z-select-item>
+                    }
+                  </z-select>
+                </div>
+                <input
+                  #budgetInput
+                  id="trip-budget-amount"
+                  name="budgetAmount"
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  inputmode="decimal"
+                  placeholder="Sin meta (opcional)"
+                  class="min-h-11 w-full min-w-0 bg-transparent px-3 text-sm outline-none"
+                  [value]="form().budgetAmount"
+                  [attr.aria-invalid]="visibleError('budgetAmount') ? 'true' : 'false'"
+                  [attr.aria-describedby]="
+                    visibleError('budgetAmount') ? 'trip-budget-error' : null
+                  "
+                  (input)="patch({ budgetAmount: $any($event.target).value })"
+                  (blur)="touch('budgetAmount')"
+                />
+              </div>
+              @if (visibleError('budgetAmount'); as msg) {
+                <p id="trip-budget-error" class="flex items-center gap-1 text-xs text-red-400">
+                  <ng-icon name="lucideAlertCircle" class="size-3.5 shrink-0" aria-hidden="true" />
+                  <span>{{ msg }}</span>
+                </p>
+              }
+            </div>
+          </fieldset>
+
+          <fieldset
+            class="flex min-w-0 flex-col gap-2"
+            data-testid="trip-cover"
+            [attr.aria-busy]="coverBusy()"
+          >
+            <legend class="mb-1 text-sm font-medium">Portada</legend>
+
+            <!-- Zona táctil + Drag & Drop con vista previa inmediata -->
+            <div
+              #coverDropzone
+              tabindex="0"
+              class="border-border bg-background relative overflow-hidden rounded-xl border transition-all duration-150 outline-none focus-visible:ring-2 focus-visible:ring-[#10D9B5]/50"
+              [class]="
+                isDraggingCover()
+                  ? 'border-[#10D9B5] bg-[#10D9B5]/10'
+                  : visibleError('cover')
+                    ? 'border-red-400/75'
+                    : 'border-[#10D9B5]/45'
+              "
+              (dragover)="onCoverDragOver($event)"
+              (dragleave)="onCoverDragLeave($event)"
+              (drop)="onCoverDrop($event)"
+            >
+              @if (coverUrl(); as url) {
+                <button
+                  type="button"
+                  class="block w-full overflow-hidden focus-visible:outline-none"
+                  aria-label="Ver la portada a tamaño completo"
+                  data-testid="trip-cover-preview"
+                  (click)="coverViewerOpen.set(true)"
+                >
+                  <img
+                    [src]="url"
+                    [alt]="coverAlt()"
+                    class="aspect-[16/10] w-full object-cover transition-transform duration-200 hover:scale-[1.02]"
+                  />
+                </button>
+              }
+
+              <div
+                class="border-border flex items-center justify-between gap-2 border-t px-2.5 py-1.5"
+              >
+                <button
+                  type="button"
+                  class="text-muted-foreground hover:text-foreground flex min-h-11 flex-1 items-center gap-2 text-left text-xs transition-colors"
+                  [attr.aria-disabled]="coverBusy() || busy() ? true : null"
+                  (click)="triggerCoverPicker()"
+                >
+                  <ng-icon
+                    name="lucideImagePlus"
+                    class="size-4 shrink-0 text-[#10D9B5]"
+                    aria-hidden="true"
+                  />
+                  <span>Sube una foto de portada (máx. 15 MB)</span>
+                </button>
+                @if (hasCustomCover()) {
+                  <button
+                    type="button"
+                    data-testid="trip-cover-remove"
+                    class="text-muted-foreground hover:text-foreground flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg transition-colors"
+                    aria-label="Quitar foto subida y volver a la portada por defecto"
+                    [disabled]="coverBusy() || busy()"
+                    (click)="removeCustomCover()"
+                  >
+                    <ng-icon name="lucideTrash2" class="size-4" aria-hidden="true" />
+                  </button>
+                }
+              </div>
+
+              <input
+                #coverFile
+                id="trip-cover-file"
+                class="sr-only"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                [attr.aria-invalid]="coverError() ? true : null"
+                [attr.aria-describedby]="coverError() ? 'trip-cover-error' : null"
+                [attr.aria-disabled]="coverBusy() || busy() ? true : null"
+                (click)="guardCoverPicker($event)"
+                (change)="onCoverSelected($event)"
+              />
+            </div>
+
+            <!-- Portadas por defecto en WebP local (carrusel horizontal panorámico) -->
+            <div
+              class="no-scrollbar flex w-full min-w-0 snap-x snap-mandatory flex-nowrap items-center gap-2.5 overflow-x-auto px-1 pt-1 pb-2 pr-4 [mask-image:linear-gradient(to_right,#000_88%,transparent_100%)]"
+              role="radiogroup"
+              aria-label="Portadas por defecto"
+            >
+              @for (preset of defaultCovers; track preset.id) {
+                <button
+                  type="button"
+                  role="radio"
+                  class="group relative h-[66px] w-[116px] shrink-0 snap-start overflow-hidden rounded-xl border transition-all duration-150 focus-visible:ring-2 focus-visible:ring-[#10D9B5] focus-visible:outline-none"
+                  [class]="
+                    selectedPreset() === preset.id
+                      ? 'ring-offset-background border-teal-500 ring-2 ring-teal-500 ring-offset-2 dark:border-teal-400 dark:ring-teal-400'
+                      : 'border-border opacity-80 hover:opacity-100'
+                  "
+                  [attr.aria-checked]="selectedPreset() === preset.id"
+                  [attr.aria-label]="'Usar portada ' + preset.label"
+                  (click)="selectPresetCover(preset)"
+                >
+                  <img [src]="preset.url" [alt]="preset.label" class="size-full object-cover" />
+                  <span
+                    class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent px-1 py-0.5 text-[10px] font-medium text-white"
+                  >
+                    {{ preset.label }}
+                  </span>
+                  @if (selectedPreset() === preset.id) {
+                    <span
+                      class="absolute top-1 right-1 flex size-4 items-center justify-center rounded-full bg-[#10D9B5] text-[#080D1A]"
+                      aria-hidden="true"
+                    >
+                      <ng-icon name="lucideCheck" class="size-3" />
+                    </span>
+                  }
+                </button>
+              }
+            </div>
+
+            <p role="status" class="text-muted-foreground min-h-4 text-xs">
+              {{ coverBusy() ? 'Preparando la imagen…' : '' }}
+            </p>
+            @if (coverError(); as message) {
+              <p
+                id="trip-cover-error"
+                role="alert"
+                class="flex items-center gap-1.5 text-xs text-red-400"
+                data-testid="trip-cover-error"
+              >
+                <ng-icon name="lucideAlertCircle" class="size-3.5 shrink-0" aria-hidden="true" />
+                <span>{{ message }}</span>
+              </p>
+            }
+          </fieldset>
+        </div>
+      }
     </form>
 
     <tr-lightbox [images]="coverImages()" [(open)]="coverViewerOpen" [label]="coverAlt()" />
 
     @if (error(); as message) {
-      <p role="alert" class="text-destructive text-sm" data-testid="trip-form-error">
-        {{ message }}
+      <p
+        role="alert"
+        class="flex items-center gap-1.5 text-sm text-red-400"
+        data-testid="trip-form-error"
+      >
+        <ng-icon name="lucideAlertCircle" class="size-4 shrink-0" aria-hidden="true" />
+        <span>{{ message }}</span>
       </p>
     }
     @if (currencyNotice(); as notice) {
@@ -278,14 +495,85 @@
 
   <z-dialog-footer>
     @if (currencyNotice()) {
-      <button z-button type="button" (click)="close()">Entendido</button>
-    } @else {
-      <button z-button zType="outline" type="button" (click)="close()">Cancelar</button>
-      @if (!loadError()) {
-        <button z-button type="submit" form="trip-form" [disabled]="busy() || coverBusy()">
-          {{ submitLabel() }}
+      <button
+        z-button
+        type="button"
+        class="min-h-11 bg-[#10D9B5] font-semibold text-[#080D1A] hover:bg-[#0EC4A3]"
+        (click)="close()"
+      >
+        Entendido
+      </button>
+    } @else if (datesOnly) {
+      <div class="flex w-full items-center justify-end gap-2.5">
+        <button z-button zType="outline" type="button" class="min-h-11" (click)="close()">
+          Cancelar
         </button>
-      }
+        @if (!loadError()) {
+          <button
+            type="submit"
+            form="trip-form"
+            data-testid="trip-dates-submit"
+            class="flex min-h-11 items-center justify-center rounded-xl bg-[#10D9B5] px-5 text-sm font-semibold text-[#080D1A] transition-colors hover:bg-[#0EC4A3] disabled:opacity-50"
+            [disabled]="busy() || coverBusy()"
+          >
+            {{ submitLabel() }}
+          </button>
+        }
+      </div>
+    } @else {
+      <!-- Footer móvil (< 600px): sin botón Cancelar, solo wizard -->
+      <div class="flex w-full gap-2 min-[600px]:hidden">
+        @if (mobileStep() === 1) {
+          @if (!loadError()) {
+            <button
+              type="button"
+              class="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#10D9B5] px-4 text-sm font-semibold text-[#080D1A] transition-colors hover:bg-[#0EC4A3]"
+              (click)="nextStep()"
+            >
+              <span>Siguiente</span>
+              <ng-icon name="lucideArrowRight" class="size-4" aria-hidden="true" />
+            </button>
+          }
+        } @else {
+          <button
+            z-button
+            zType="outline"
+            type="button"
+            class="flex min-h-11 items-center justify-center gap-1.5"
+            (click)="prevStep()"
+          >
+            <ng-icon name="lucideArrowLeft" class="size-4" aria-hidden="true" />
+            <span>Volver</span>
+          </button>
+          @if (!loadError()) {
+            <button
+              type="submit"
+              form="trip-form"
+              class="flex min-h-11 flex-1 items-center justify-center rounded-xl bg-[#10D9B5] px-4 text-sm font-semibold text-[#080D1A] transition-colors hover:bg-[#0EC4A3] disabled:opacity-50"
+              [disabled]="busy() || coverBusy()"
+            >
+              {{ submitLabel() }}
+            </button>
+          }
+        }
+      </div>
+
+      <!-- Footer tablet y escritorio (>= 600px) -->
+      <div class="hidden w-full items-center justify-end gap-2.5 min-[600px]:flex">
+        <button z-button zType="outline" type="button" class="min-h-11" (click)="close()">
+          Cancelar
+        </button>
+        @if (!loadError()) {
+          <button
+            type="submit"
+            form="trip-form"
+            class="flex min-h-11 items-center justify-center rounded-xl bg-[#10D9B5] px-5 text-sm font-semibold text-[#080D1A] transition-colors hover:bg-[#0EC4A3] disabled:opacity-50"
+            [disabled]="busy() || coverBusy()"
+          >
+            {{ submitLabel() }}
+          </button>
+        }
+      </div>
     }
   </z-dialog-footer>
 </z-dialog>

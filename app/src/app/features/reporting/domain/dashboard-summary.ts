@@ -5,6 +5,11 @@ import type { Instant, LocalDate } from '@/shared/kernel/domain/time';
  * una proyección): las calculan trips, planning y finance y llegan por el puerto TripMetricsSource.
  * Importes en céntimos de euro (enteros); la conversión al mostrar usa `exchange-rates` en la UI.
  */
+export interface TripCountryRef {
+  readonly key: string;
+  readonly nameEs: string;
+}
+
 export interface TripMetrics {
   readonly id: string;
   readonly title: string;
@@ -12,11 +17,18 @@ export interface TripMetrics {
   readonly endDate: LocalDate | null;
   readonly updatedAt: Instant;
   readonly countryIds: readonly string[];
+  readonly countries?: readonly TripCountryRef[];
   readonly stops: number;
   readonly nights: number;
   readonly distanceKm: number;
   /** Integrantes registrados (sin las bajas). */
   readonly travelers: number;
+  /** Primeros avatares (nombre, iniciales y color) de integrantes activos. */
+  readonly travelerAvatars?: readonly {
+    readonly name?: string;
+    readonly initials: string;
+    readonly color: string;
+  }[];
   /** Rango de integrantes de la definición, para «Sin integrantes (2–8)» y «3 / 8 integrantes». */
   readonly membersMin: number;
   readonly membersMax: number;
@@ -31,6 +43,8 @@ export interface TripMetrics {
    * finance (`GetFinanceSummariesQuery`).
    */
   readonly actualSpentEurCents: number;
+  /** `true` si la ruta está aprobada en Reservas (`approved || routeApproved`). */
+  readonly routeApproved?: boolean;
 }
 
 /** Monedas en que se muestran importes (RN-04). */
@@ -78,6 +92,76 @@ export function summarizeDashboard(
     perPersonEurCents: sum((t) => t.perPersonEurCents),
     groupTotalEurCents: sum((t) => t.groupTotalEurCents),
     recent: trips.slice(0, RECENT_TRIPS_MAX),
+  };
+}
+
+export type GlobalCountryStatus = 'visited' | 'planned';
+
+export interface GlobalCountryStat {
+  readonly key: string;
+  readonly nameEs: string;
+  readonly status: GlobalCountryStatus;
+  readonly tripTitles: readonly string[];
+}
+
+export interface GlobalCountriesSummary {
+  readonly visitedCount: number;
+  readonly plannedCount: number;
+  readonly totalCount: number;
+  readonly worldPercent: number;
+  readonly countries: readonly GlobalCountryStat[];
+}
+
+/**
+ * Clasifica los países únicos de todos los viajes según su estado temporal:
+ * - «Visitado»: en al menos un viaje terminado (`endDate < today`).
+ * - «Por visitar»: en viajes pendientes o planificados (`endDate === null || endDate >= today`) sin viaje previo terminado.
+ */
+export function summarizeGlobalCountries(
+  trips: readonly TripMetrics[],
+  today: LocalDate,
+  worldCountries: number = WORLD_COUNTRIES_FALLBACK,
+): GlobalCountriesSummary {
+  const byKey = new Map<
+    string,
+    { nameEs: string; hasVisited: boolean; hasPlanned: boolean; tripTitles: string[] }
+  >();
+
+  for (const trip of trips) {
+    const finished = trip.endDate !== null && trip.endDate < today;
+    const refs: readonly TripCountryRef[] =
+      trip.countries ?? trip.countryIds.map((key) => ({ key, nameEs: key }));
+    for (const ref of refs) {
+      const entry = byKey.get(ref.key) ?? {
+        nameEs: ref.nameEs || ref.key,
+        hasVisited: false,
+        hasPlanned: false,
+        tripTitles: [],
+      };
+      if (finished) entry.hasVisited = true;
+      else entry.hasPlanned = true;
+      if (!entry.tripTitles.includes(trip.title)) entry.tripTitles.push(trip.title);
+      byKey.set(ref.key, entry);
+    }
+  }
+
+  const countries: GlobalCountryStat[] = [...byKey.entries()]
+    .map(([key, info]) => ({
+      key,
+      nameEs: info.nameEs,
+      status: (info.hasVisited ? 'visited' : 'planned') as GlobalCountryStatus,
+      tripTitles: info.tripTitles,
+    }))
+    .sort((a, b) => a.nameEs.localeCompare(b.nameEs, 'es'));
+
+  const visitedCount = countries.filter((c) => c.status === 'visited').length;
+  const plannedCount = countries.length - visitedCount;
+  return {
+    visitedCount,
+    plannedCount,
+    totalCount: countries.length,
+    worldPercent: worldCountries > 0 ? Math.round((visitedCount / worldCountries) * 100) : 0,
+    countries,
   };
 }
 

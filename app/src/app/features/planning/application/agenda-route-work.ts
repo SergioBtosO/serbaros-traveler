@@ -7,6 +7,8 @@ import type { TripId } from '@/shared/kernel/domain/ids';
  */
 export abstract class AgendaRouteWork {
   abstract hasWork(tripId: TripId): Promise<boolean>;
+
+  isApproved?(tripId: TripId): Promise<boolean>;
 }
 
 /**
@@ -22,6 +24,15 @@ export class HasAgendaRouteWorkQuery {
       return await this.work.hasWork(tripId);
     } catch {
       return true;
+    }
+  }
+
+  async isApproved(tripId: TripId): Promise<boolean> {
+    if (!this.work.isApproved) return false;
+    try {
+      return await this.work.isApproved(tripId);
+    } catch {
+      return false;
     }
   }
 }

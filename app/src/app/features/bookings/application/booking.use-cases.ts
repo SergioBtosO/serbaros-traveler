@@ -77,6 +77,9 @@ export class ApproveBookingGate {
 
   async execute(input: { tripId: TripId }): Promise<Result<number, DomainError>> {
     const context = await routeContext(this.routes, this.trips, input.tripId);
+    const trip = context.ok ? context.value.trip : await this.trips.read(input.tripId, []);
+    if (!trip) return err(BOOKING_ERRORS.tripNotFound());
+    if (!trip.startDate || !trip.endDate) return err(BOOKING_ERRORS.datesRequired());
     const result = await this.workspace.edit(
       input.tripId,
       ({ gate, items }) => {

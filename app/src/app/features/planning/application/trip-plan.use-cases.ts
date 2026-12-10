@@ -79,11 +79,17 @@ export class GetTripPlanQuery {
   }
 }
 
+export interface TripPlanCountrySummary {
+  readonly key: string;
+  readonly nameEs: string;
+}
+
 /** Resumen del plan de un viaje para otras features (dashboard, notificaciones). */
 export interface TripPlanSummary {
   readonly tripId: TripId;
-  /** Claves de los países pintados (RN-31). */
+  /** Claves de los países de la ruta de agenda y/o pintados (RN-31). */
   readonly countryKeys: readonly string[];
+  readonly countries?: readonly TripPlanCountrySummary[];
   /** Paradas, noches y km de la **ruta de agenda** (C2), sin los tramos cortados (RN-29). */
   readonly stops: number;
   readonly nights: number;
@@ -106,9 +112,27 @@ export class GetPlanSummariesQuery {
     const plans = await this.plans.getMany(tripIds);
     return plans.map((plan) => {
       const route = agendaRoute(plan);
+      const countryMap = new Map<string, string>();
+      for (const stop of route.stops) {
+        if (stop.place.countryKey && !countryMap.has(stop.place.countryKey)) {
+          countryMap.set(stop.place.countryKey, stop.place.countryNameEs || stop.place.countryKey);
+        }
+      }
+      for (const [key, painted] of Object.entries(plan.paintedCountries)) {
+        if (!countryMap.has(key)) {
+          countryMap.set(key, painted.nameEs || key);
+        }
+      }
+      const countries: TripPlanCountrySummary[] = [...countryMap.entries()].map(
+        ([key, nameEs]) => ({
+          key,
+          nameEs,
+        }),
+      );
       return {
         tripId: plan.tripId,
-        countryKeys: Object.keys(plan.paintedCountries),
+        countryKeys: [...countryMap.keys()],
+        countries,
         stops: route.stops.length,
         nights: routeNights(route),
         distanceKm: Math.round(routeDistanceKm(route)),

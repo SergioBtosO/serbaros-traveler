@@ -1,4 +1,16 @@
-import { ChangeDetectionStrategy, Component, effect, inject, input, signal } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  effect,
+  type ElementRef,
+  inject,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
@@ -7,13 +19,17 @@ import {
   lucideArrowLeft,
   lucideCalendarDays,
   lucideMap,
+  lucidePlus,
   lucideScale,
+  lucideSettings,
   lucideTicket,
 } from '@ng-icons/lucide';
 import { TripExportMenuComponent } from '@/features/reporting/ui';
 import { GetTripCoverQuery, GetTripQuery } from '@/features/trips/public-api';
 import { BlobImageComponent } from '@/shared/ui/lightbox/blob-image.component';
 import type { TripId } from '@/shared/kernel/domain/ids';
+import { ContextualActionService } from '@/shared/ui/contextual-action.service';
+import { ConnectivityService } from '../shell/connectivity.service';
 import { TRIP_PHASES } from '../shell/nav-items';
 
 type TripHeader = { kind: 'loading' } | { kind: 'missing' } | { kind: 'ready'; title: string };
@@ -37,7 +53,15 @@ type TripHeader = { kind: 'loading' } | { kind: 'missing' } | { kind: 'ready'; t
     TripExportMenuComponent,
   ],
   viewProviders: [
-    provideIcons({ lucideArrowLeft, lucideMap, lucideTicket, lucideCalendarDays, lucideScale }),
+    provideIcons({
+      lucideArrowLeft,
+      lucideMap,
+      lucideTicket,
+      lucideCalendarDays,
+      lucideScale,
+      lucideSettings,
+      lucidePlus,
+    }),
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './trip-workspace.component.html',
@@ -46,10 +70,19 @@ export default class TripWorkspaceComponent {
   /** Vinculado desde el parámetro `:tripId` (withComponentInputBinding). */
   readonly tripId = input.required<string>();
   protected readonly phases = TRIP_PHASES;
+  protected readonly contextualAction = inject(ContextualActionService);
+  protected readonly connectivity = inject(ConnectivityService);
+  private readonly document = inject(DOCUMENT);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly router = inject(Router);
   private readonly getTrip = inject(GetTripQuery);
   private readonly getCover = inject(GetTripCoverQuery);
   protected readonly header = signal<TripHeader>({ kind: 'loading' });
   protected readonly cover = signal<Blob | null>(null);
+  protected readonly tripMeta = signal('');
+  protected readonly isCompactVisible = signal(false);
+  protected readonly isScrolled = signal(false);
+  private readonly heroSentinel = viewChild<ElementRef<HTMLElement>>('heroSentinel');
   private coverFileId: string | null = null;
   private loads = 0;
   protected readonly title = () => {
@@ -60,12 +93,43 @@ export default class TripWorkspaceComponent {
   constructor() {
     // Recarga al cambiar de viaje y tras cada navegación (p. ej. al cerrar el modal de edición M02).
     effect(() => void this.load(this.tripId()));
-    inject(Router)
-      .events.pipe(
+    this.router.events
+      .pipe(
         filter((event) => event instanceof NavigationEnd),
         takeUntilDestroyed(),
       )
-      .subscribe(() => void this.load(this.tripId()));
+      .subscribe(() => {
+        this.isCompactVisible.set(false);
+        this.isScrolled.set(false);
+        void this.load(this.tripId());
+      });
+
+    afterNextRender(() => {
+      const win = this.document.defaultView;
+      if (!win) return;
+      const onScroll = () => {
+        this.isScrolled.set(win.scrollY > 24);
+      };
+      onScroll();
+      win.addEventListener('scroll', onScroll, { passive: true });
+      this.destroyRef.onDestroy(() => win.removeEventListener('scroll', onScroll));
+
+      const target = this.heroSentinel()?.nativeElement;
+      if (!target || typeof IntersectionObserver === 'undefined') return;
+      const globalHeaderPx = win.innerWidth >= 1024 ? 68 : 48;
+      const observer = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[0];
+          if (!entry) return;
+          this.isCompactVisible.set(
+            !entry.isIntersecting && entry.boundingClientRect.top < globalHeaderPx,
+          );
+        },
+        { rootMargin: `-${globalHeaderPx}px 0px 0px 0px`, threshold: 0 },
+      );
+      observer.observe(target);
+      this.destroyRef.onDestroy(() => observer.disconnect());
+    });
   }
 
   private async load(id: string): Promise<void> {
@@ -74,6 +138,22 @@ export default class TripWorkspaceComponent {
       const trip = await this.getTrip.execute(id as TripId);
       if (attempt !== this.loads) return;
       this.header.set(trip ? { kind: 'ready', title: trip.definition.title } : { kind: 'missing' });
+      if (trip) {
+        const { start, end } = trip.definition.dates;
+        const formatShort = (d: string) => {
+          const [y, m, day] = d.split('-');
+          return `${day}/${m}/${y}`;
+        };
+        const dates =
+          start && end ? `${formatShort(start)} – ${formatShort(end)}` : 'Fechas por definir';
+        const members =
+          trip.members.length > 0
+            ? `${trip.members.length} / ${trip.definition.membersMax} integrantes`
+            : `Sin integrantes (${trip.definition.membersMin}–${trip.definition.membersMax})`;
+        this.tripMeta.set(`${dates} · ${members} · ${trip.definition.baseCurrency}`);
+      } else {
+        this.tripMeta.set('');
+      }
       const fileId = trip?.definition.cover?.fileId ?? null;
       if (fileId === this.coverFileId) return;
       this.coverFileId = fileId;

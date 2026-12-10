@@ -1,6 +1,8 @@
+import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { BrandLogoComponent } from '@/shared/ui/brand-logo.component';
+import { SerbarosLogoComponent } from '@/shared/ui/serbaros-logo.component';
 import { ThemeToggleComponent } from './theme-toggle.component';
 import { ProfileStore } from './profile.store';
 import { profileErrorMessage } from './profile-messages';
@@ -17,13 +19,19 @@ interface Feature {
  */
 @Component({
   selector: 'tr-onboarding-page',
-  imports: [TravelerNameFormComponent, ThemeToggleComponent, BrandLogoComponent],
+  imports: [
+    TravelerNameFormComponent,
+    ThemeToggleComponent,
+    BrandLogoComponent,
+    SerbarosLogoComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './onboarding.page.html',
 })
 export class OnboardingPage {
   private readonly store = inject(ProfileStore);
   private readonly router = inject(Router);
+  private readonly document = inject(DOCUMENT);
   private readonly bottomForm = viewChild.required<TravelerNameFormComponent>('bottomForm');
 
   protected readonly error = signal<string | null>(null);
@@ -90,5 +98,22 @@ export class OnboardingPage {
   protected goToStart(event: Event): void {
     event.preventDefault();
     this.bottomForm().focus();
+  }
+
+  /**
+   * Salta a una sección de la portada sin salir de la página. Un `href="#…"` se resolvería contra
+   * `<base href="/">` (`/#…`) y recargaría la app desde la raíz; por eso se cancela la navegación y
+   * se desplaza a mano, respetando `prefers-reduced-motion`. El foco va al título para el lector de
+   * pantalla y el teclado.
+   */
+  protected goToSection(event: Event, headingId: string): void {
+    const heading = this.document.getElementById(headingId);
+    if (!heading) return;
+    event.preventDefault();
+    const reduce = this.document.defaultView?.matchMedia?.(
+      '(prefers-reduced-motion: reduce)',
+    ).matches;
+    heading.scrollIntoView?.({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+    heading.focus({ preventScroll: true });
   }
 }

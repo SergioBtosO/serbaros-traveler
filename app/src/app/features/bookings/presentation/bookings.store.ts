@@ -60,6 +60,9 @@ export class BookingsStore {
   readonly plan = computed(() => this.view()?.plan ?? null);
   readonly stops = computed(() => this.plan()?.stops ?? []);
   readonly members = computed(() => this.view()?.trip?.members ?? []);
+  readonly hasDates = computed(() =>
+    Boolean(this.view()?.trip?.startDate && this.view()?.trip?.endDate),
+  );
   readonly assignable = computed(() => this.members().filter((m) => m.status !== 'inactive'));
   readonly currency = computed(() => this.view()?.currency ?? 'EUR');
   readonly headcount = computed(() => this.view()?.headcount ?? 1);

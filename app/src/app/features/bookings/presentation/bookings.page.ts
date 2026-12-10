@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideClipboardCheck, lucidePlus, lucideRefreshCw } from '@ng-icons/lucide';
-import { map } from 'rxjs';
+import { filter, map } from 'rxjs';
+import { ContextualActionService } from '@/shared/ui/contextual-action.service';
 import { ZardButtonComponent } from '@/shared/components/button';
 import type { TripId } from '@/shared/kernel/domain/ids';
 import { ConfirmDialogComponent } from '@/shared/ui/confirm-dialog.component';
@@ -58,6 +59,8 @@ export class BookingsPage {
   protected readonly deleteOpen = signal(false);
 
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  protected readonly contextualAction = inject(ContextualActionService);
   /** `:tripId` de la ruta o de sus antecesoras (`viajes/:tripId/reservas`). */
   protected readonly tripId = toSignal(
     this.route.paramMap.pipe(
@@ -74,6 +77,35 @@ export class BookingsPage {
     effect(() => {
       const id = this.tripId();
       if (id) void this.store.open(id as TripId);
+    });
+    this.router.events
+      .pipe(
+        filter((e): e is NavigationEnd => e instanceof NavigationEnd),
+        takeUntilDestroyed(),
+      )
+      .subscribe((e) => {
+        if (!e.urlAfterRedirects.includes('(modal:')) {
+          const id = this.tripId();
+          if (id) void this.store.open(id as TripId);
+        }
+      });
+    effect((onCleanup) => {
+      if (this.store.state() !== 'ready' || !this.store.approved()) return;
+      const tab = this.tab();
+      const labels: Record<Tab, string> = {
+        overview: 'Reserva',
+        lodging: 'Alojamiento',
+        transport: 'Transporte',
+        activities: 'Actividad',
+        itinerary: 'Reserva',
+      };
+      const cleanup = this.contextualAction.register({
+        scope: 'bookings',
+        label: labels[tab],
+        disabled: false,
+        action: () => this.add(),
+      });
+      onCleanup(cleanup);
     });
   }
 

@@ -72,4 +72,38 @@ describe('SwUpdateAdapter (D-57)', () => {
     unrecoverable$.next({ type: 'UNRECOVERABLE_STATE', reason: 'hash mismatch' });
     expect(port.unrecoverable()).toBe(true);
   });
+
+  it('guarda el hash al activar y evita reaparecer tras recargar con el mismo hash', async () => {
+    sessionStorage.removeItem('tr_sw_reloaded_hash');
+    const first = setup(true);
+    first.versionUpdates$.next({
+      type: 'VERSION_READY',
+      currentVersion: { hash: 'v1' },
+      latestVersion: { hash: 'v2' },
+    });
+    expect(first.port.updateAvailable()).toBe(true);
+
+    await first.port.activateUpdate();
+    expect(sessionStorage.getItem('tr_sw_reloaded_hash')).toBe('v2');
+
+    // Simula nueva instancia tras recargar donde el SW vuelve a emitir el mismo latestVersion
+    TestBed.resetTestingModule();
+    const second = setup(true);
+    second.versionUpdates$.next({
+      type: 'VERSION_READY',
+      currentVersion: { hash: 'v1' },
+      latestVersion: { hash: 'v2' },
+    });
+    expect(second.port.updateAvailable()).toBe(false);
+
+    // Cuando la versión activa ya coincide con v2 y llega v3, limpia y muestra v3
+    second.versionUpdates$.next({
+      type: 'VERSION_READY',
+      currentVersion: { hash: 'v2' },
+      latestVersion: { hash: 'v3' },
+    });
+    expect(sessionStorage.getItem('tr_sw_reloaded_hash')).toBeNull();
+    expect(second.port.updateAvailable()).toBe(true);
+    sessionStorage.removeItem('tr_sw_reloaded_hash');
+  });
 });

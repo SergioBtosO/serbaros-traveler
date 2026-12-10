@@ -13,7 +13,7 @@ import { NotificationsStore } from './notifications.store';
   template: `
     <a
       routerLink="/notificaciones"
-      class="border-border/80 bg-card/70 hover:bg-muted relative inline-flex size-10 items-center justify-center rounded-xl border transition-colors"
+      class="border-border/80 bg-card/70 hover:bg-muted relative inline-flex size-11 items-center justify-center rounded-xl border transition-colors md:size-10"
       [attr.aria-label]="label()"
       data-testid="notification-bell"
     >

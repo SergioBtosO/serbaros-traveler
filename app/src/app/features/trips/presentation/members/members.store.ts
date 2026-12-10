@@ -1,8 +1,12 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import type { DomainError } from '@/shared/kernel/domain/domain-error';
-import type { MemberId, TripId } from '@/shared/kernel/domain/ids';
+import type { MemberId, OriginId, TripId } from '@/shared/kernel/domain/ids';
+import type { GeoPoint } from '@/shared/kernel/domain/geo-point';
+import { normalizeForComparison } from '@/shared/kernel/domain/text';
 import type { Result } from '@/shared/kernel/domain/result';
+import { TripCitySearch, type CitySearchResponse } from '../../application/city-search';
 import { GetTripQuery } from '../../application/get-trip.query';
+import { AddOrigin } from '../../application/origin.use-cases';
 import { RouteStopsReader, type RouteStopOption } from '../../application/route-stops-reader';
 import {
   AddMember,
@@ -13,6 +17,8 @@ import {
   UpdateMember,
 } from '../../application/member.use-cases';
 import type { AttendanceStatus, Member, MemberFieldsConfig } from '../../domain/member';
+import { LIVES_AT_DESTINATION } from '../../domain/member';
+import type { Origin } from '../../domain/origin';
 import type { MemberInput, Trip } from '../../domain/trip';
 import { tripErrorMessage } from '../trip-messages';
 import { STATUS_LABELS } from './member-labels';
@@ -23,6 +29,48 @@ type LoadState = 'loading' | 'ready' | 'missing' | 'error';
  * Estado de la pantalla de Integrantes (TV1-029, P11) con Signals. Solo invoca casos de uso. Los
  * cambios se encadenan para que dos clics seguidos no choquen al guardar (O2).
  */
+export interface SuggestedOriginPill {
+  readonly id: OriginId | typeof LIVES_AT_DESTINATION;
+  readonly label: string;
+  readonly count: number;
+  readonly isMajority: boolean;
+}
+
+/**
+ * Calcula los orígenes activos del viaje ordenados por frecuencia entre integrantes activos,
+ * marcando el mayoritario para sugerirlo en un toque al crear un integrante.
+ */
+export function suggestGroupOrigins(
+  members: readonly Member[],
+  origins: readonly Origin[],
+  destinationName: string,
+): readonly SuggestedOriginPill[] {
+  const counts = new Map<OriginId | typeof LIVES_AT_DESTINATION, number>();
+  for (const m of members) {
+    if (m.status === 'inactive' || !m.livesIn) continue;
+    counts.set(m.livesIn, (counts.get(m.livesIn) ?? 0) + 1);
+  }
+  const list: Omit<SuggestedOriginPill, 'isMajority'>[] = [];
+  for (const origin of origins) {
+    const count = counts.get(origin.id) ?? 0;
+    if (count > 0) list.push({ id: origin.id, label: origin.name, count });
+  }
+  const destCount = counts.get(LIVES_AT_DESTINATION) ?? 0;
+  if (destCount > 0) {
+    list.push({
+      id: LIVES_AT_DESTINATION,
+      label: destinationName || 'El destino',
+      count: destCount,
+    });
+  }
+  list.sort((a, b) => b.count - a.count);
+  const topCount = list[0]?.count ?? 0;
+  return list.map((item, i) => ({
+    ...item,
+    isMajority: i === 0 && topCount > 0,
+  }));
+}
+
 @Injectable()
 export class MembersStore {
   private readonly getTrip = inject(GetTripQuery);
@@ -33,6 +81,8 @@ export class MembersStore {
   private readonly removeMember = inject(RemoveMember);
   private readonly configureFields = inject(ConfigureMemberFields);
   private readonly routeStops = inject(RouteStopsReader);
+  private readonly addOrigin = inject(AddOrigin, { optional: true });
+  private readonly citySearch = inject(TripCitySearch, { optional: true });
 
   private tripId: TripId | null = null;
   private queue: Promise<unknown> = Promise.resolve();
@@ -46,6 +96,10 @@ export class MembersStore {
   readonly origins = computed(() => this.trip()?.origins ?? []);
   /** Paradas de la ruta de agenda (C2), para el recorrido de cada persona (C11). */
   readonly stops = signal<readonly RouteStopOption[]>([]);
+  /** Orígenes ya usados en el viaje ordenados por frecuencia (para sugerencia de 1 toque). */
+  readonly suggestedOrigins = computed(() =>
+    suggestGroupOrigins(this.members(), this.origins(), this.stops()[0]?.name ?? ''),
+  );
   readonly fieldsConfig = computed(() => this.trip()?.fieldsConfig ?? null);
   readonly membersMax = computed(() => this.trip()?.definition.membersMax ?? 0);
   /** Integrantes activos (los de baja no cuentan para el máximo, RN-03). */
@@ -122,6 +176,41 @@ export class MembersStore {
       (tripId) => this.configureFields.execute({ tripId, config }),
       () => 'Datos solicitados guardados',
     );
+  }
+
+  async searchCities(query: string, scope: 'popular' | 'world'): Promise<CitySearchResponse> {
+    if (!this.citySearch || !query.trim()) {
+      return { scope, status: 'idle', results: [] };
+    }
+    return this.citySearch.search(query, scope);
+  }
+
+  /**
+   * Busca un origen existente por nombre normalizado o lo crea con sus coordenadas reales.
+   * Garantiza una única fuente de verdad sin duplicados por escritura.
+   */
+  async ensureOrigin(place: {
+    readonly name: string;
+    readonly countryNameEs: string;
+    readonly point: GeoPoint | null;
+  }): Promise<OriginId | null> {
+    const key = normalizeForComparison(place.name);
+    const existing = this.origins().find((o) => normalizeForComparison(o.name) === key);
+    if (existing) return existing.id;
+    const tripId = this.tripId;
+    if (!tripId || !this.addOrigin) return null;
+    const res = await this.addOrigin.execute({
+      tripId,
+      name: place.name,
+      countryName: place.countryNameEs,
+      point: place.point,
+    });
+    if (!res.ok) {
+      this.error.set(tripErrorMessage(res.error));
+      return null;
+    }
+    this.trip.set(res.value.trip);
+    return res.value.originId;
   }
 
   private setStatus(

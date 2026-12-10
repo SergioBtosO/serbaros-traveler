@@ -5,6 +5,12 @@ import { effectiveHeadcount, registeredMembers } from '../domain/headcount-polic
 import type { Trip } from '../domain/trip';
 import type { TripRepository } from './trip-repository';
 
+export interface TravelerAvatarRef {
+  readonly name: string;
+  readonly initials: string;
+  readonly color: string;
+}
+
 /** Modelo de lectura ligero de `Trip` para reporting y notifications (m10): sin PII ni detalles. */
 export interface TripSummary {
   readonly id: TripId;
@@ -16,10 +22,18 @@ export interface TripSummary {
   readonly membersMin: number;
   readonly membersMax: number;
   readonly activeMembers: number;
+  readonly travelerAvatars?: readonly TravelerAvatarRef[];
   readonly effectivePeople: number;
   readonly hasOrigins: boolean;
   readonly membersWithoutOrigin: number;
   readonly unconfirmedMembers: number;
+}
+
+function memberInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
+  return `${parts[0]![0]!}${parts[parts.length - 1]![0]!}`.toUpperCase();
 }
 
 export function toTripSummary(trip: Trip): TripSummary {
@@ -34,6 +48,11 @@ export function toTripSummary(trip: Trip): TripSummary {
     membersMin: trip.definition.membersMin,
     membersMax: trip.definition.membersMax,
     activeMembers: active.length,
+    travelerAvatars: active.slice(0, 4).map((m) => ({
+      name: m.name,
+      initials: memberInitials(m.name),
+      color: m.color,
+    })),
     effectivePeople: effectiveHeadcount(trip.members, trip.definition.membersMin),
     hasOrigins: trip.origins.length > 0,
     membersWithoutOrigin: active.filter((m) => m.livesIn === null).length,

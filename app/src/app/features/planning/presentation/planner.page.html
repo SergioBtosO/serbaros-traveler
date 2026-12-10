@@ -1,88 +1,42 @@
-<section
-  aria-labelledby="planner-map-title"
-  class="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start"
->
-  <h2 id="planner-map-title" class="sr-only">Mapa del viaje</h2>
+<section aria-labelledby="planner-routes-title" class="flex min-w-0 flex-col gap-4">
+  <h2 id="planner-routes-title" class="sr-only">Rutas del viaje</h2>
 
-  <div class="flex min-w-0 flex-col gap-3">
-    <tr-brush-palette [brush]="store.brush()" (brushChange)="store.brush.set($event)" />
-    <tr-world-map
-      class="h-[55dvh] min-h-80 md:h-[calc(100dvh-19rem)]"
-      [paintedCountries]="store.paintedColors()"
-      [stops]="store.mapStops()"
-      [legs]="store.mapLegs()"
-      [routeStyle]="store.mapRouteStyle()"
-      [origins]="store.mapOrigins()"
-      [describeCountry]="store.describe"
-      (countryClicked)="store.paint($event)"
-    />
-    <p role="status" class="text-muted-foreground min-h-5 text-sm" data-testid="planner-status">
-      {{ store.announcement() }}
-    </p>
-    @if (store.error(); as error) {
-      <p role="alert" class="text-destructive text-sm">{{ error }}</p>
+  <tr-route-bar />
+
+  <div class="bg-card flex min-h-0 flex-col gap-3 rounded-xl border p-3">
+    <tr-route-stops class="flex flex-col" />
+
+    @if (store.stops().length > 0) {
+      <button
+        z-button
+        type="button"
+        zType="ghost"
+        zSize="sm"
+        class="text-destructive self-start"
+        data-testid="clear-map"
+        (click)="askClearMap()"
+      >
+        Limpiar paradas
+      </button>
     }
   </div>
 
-  <div
-    class="bg-card flex min-h-0 flex-col gap-3 rounded-xl border p-3 lg:max-h-[calc(100dvh-15rem)] lg:overflow-y-auto"
-  >
-    <div
-      role="group"
-      aria-label="Panel del Planificador"
-      class="bg-muted flex gap-1 rounded-lg p-1"
-    >
-      @for (option of panels; track option.id) {
-        <button
-          z-button
-          type="button"
-          zSize="sm"
-          class="min-h-9 flex-1 md:min-h-7"
-          [zType]="panel() === option.id ? 'secondary' : 'ghost'"
-          [attr.aria-pressed]="panel() === option.id"
-          (click)="panel.set(option.id)"
-        >
-          {{ option.label }}
-        </button>
-      }
-    </div>
-
-    @if (panel() === 'stops') {
-      <tr-route-stops class="flex flex-col" />
-    } @else {
-      <tr-country-list
-        class="flex min-h-0 flex-col"
-        [countries]="store.countries()"
-        [painted]="store.painted()"
-        [paintedCount]="store.paintedCount()"
-        [total]="store.total()"
-        [percent]="store.percent()"
-        (countryToggled)="store.paint($event)"
-      />
-    }
-
-    <button
-      z-button
-      type="button"
-      zType="ghost"
-      zSize="sm"
-      class="text-destructive self-start"
-      data-testid="clear-map"
-      (click)="askClearMap()"
-    >
-      Limpiar todo el mapa
-    </button>
-  </div>
+  <p role="status" class="text-muted-foreground min-h-5 text-sm" data-testid="planner-status">
+    {{ store.announcement() }}
+  </p>
+  @if (store.error(); as error) {
+    <p role="alert" class="text-destructive text-sm">{{ error }}</p>
+  }
 </section>
 
 <tr-confirm-dialog
   [(visible)]="confirmClear"
-  title="¿Limpiar todo el mapa?"
+  title="¿Limpiar paradas de la ruta?"
   [description]="
-    'Se desmarcarán todos los países pintados y se quitarán las paradas de la ruta en edición «' +
+    'Se quitarán todas las paradas de la ruta en edición «' +
     (store.editingRouteCard()?.name ?? '') +
     '». Las otras rutas, los orígenes y los integrantes no cambian.'
   "
-  confirmLabel="Sí, limpiar todo"
+  confirmLabel="Sí, limpiar"
   (confirmed)="store.clearMap()"
 />

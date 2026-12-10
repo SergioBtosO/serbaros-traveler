@@ -1,0 +1,232 @@
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { vi } from 'vitest';
+import { Clock } from '@/shared/kernel/application/clock';
+import { ImageCompressor } from '@/shared/kernel/application/image-compressor';
+import { FixedClock } from '@/shared/kernel/testing/fixed-clock';
+import { ImmediateTransactionRunner } from '@/shared/kernel/testing/immediate-transaction-runner';
+import { InMemoryFileStorage } from '@/shared/kernel/testing/in-memory-file-storage';
+import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-generator';
+import { CreateTrip } from '../application/create-trip.use-case';
+import { GetTripQuery } from '../application/get-trip.query';
+import { GetTripCoverQuery, SetTripCover } from '../application/set-trip-cover.use-case';
+import { UpdateTripDefinition } from '../application/update-trip-definition.use-case';
+import { InMemoryTripRepository } from '../testing/in-memory-trip-repository';
+import { FixedCurrentTravelerReader } from '../testing/trip-doubles';
+import { TripFormDialogComponent } from './trip-form-dialog.component';
+
+class FakeCompressor extends ImageCompressor {
+  async compress(image: Blob): Promise<Blob> {
+    return new Blob([image, '-compressed'], { type: 'image/jpeg' });
+  }
+}
+
+async function setup() {
+  const trips = new InMemoryTripRepository();
+  const files = new InMemoryFileStorage();
+  const clock = new FixedClock('2026-12-01T10:00:00.000Z');
+  const ids = new SequentialIdGenerator();
+  const tx = new ImmediateTransactionRunner();
+  const traveler = new FixedCurrentTravelerReader();
+  const compressor = new FakeCompressor();
+
+  const createTrip = new CreateTrip(trips, traveler, ids, clock);
+  const updateDefinition = new UpdateTripDefinition(trips, clock);
+  const getTrip = new GetTripQuery(trips);
+  const setTripCover = new SetTripCover(trips, files, compressor, ids, clock, tx);
+  const getTripCover = new GetTripCoverQuery(files, trips);
+
+  TestBed.configureTestingModule({
+    imports: [TripFormDialogComponent],
+    providers: [
+      provideRouter([]),
+      { provide: Clock, useValue: clock },
+      { provide: CreateTrip, useValue: createTrip },
+      { provide: UpdateTripDefinition, useValue: updateDefinition },
+      { provide: GetTripQuery, useValue: getTrip },
+      { provide: SetTripCover, useValue: setTripCover },
+      { provide: GetTripCoverQuery, useValue: getTripCover },
+    ],
+  });
+
+  const fixture = TestBed.createComponent(TripFormDialogComponent);
+  fixture.detectChanges();
+  await fixture.whenStable();
+  fixture.detectChanges();
+
+  return { fixture, trips, files };
+}
+
+describe('TripFormDialogComponent (M02)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.body.querySelectorAll('.cdk-overlay-container').forEach((el) => {
+      el.replaceChildren();
+    });
+  });
+
+  it('preselecciona la primera portada WebP por defecto al abrir para crear', async () => {
+    await setup();
+    const playaBtn = document.body.querySelector(
+      'button[aria-label="Usar portada Playa"]',
+    ) as HTMLButtonElement | null;
+    const previewImg = document.body.querySelector(
+      '[data-testid="trip-cover-preview"] img',
+    ) as HTMLImageElement | null;
+
+    expect(playaBtn?.getAttribute('aria-checked')).toBe('true');
+    expect(previewImg?.getAttribute('src')).toBe('/assets/covers/playa.webp');
+    expect(
+      document.body.querySelectorAll('[aria-label="Portadas por defecto"] button'),
+    ).toHaveLength(14);
+  });
+
+  it('bloquea el envío si falta el título y permite guardar sin meta cambiando la moneda', async () => {
+    const { fixture, trips } = await setup();
+    const form = document.body.querySelector('#trip-form') as HTMLFormElement;
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    fixture.detectChanges();
+
+    expect(document.body.querySelector('#trip-title-error')?.textContent).toContain(
+      'Escribe un título para el viaje.',
+    );
+    expect(document.body.querySelector('#trip-budget-error')).toBeNull();
+    expect(await trips.list()).toHaveLength(0);
+
+    const titleInput = document.body.querySelector('#trip-title') as HTMLInputElement;
+    titleInput.value = 'Escapada sin meta';
+    titleInput.dispatchEvent(new Event('input'));
+    (fixture.componentInstance as unknown as { setBaseCurrency(v: string): void }).setBaseCurrency(
+      'USD',
+    );
+    fixture.detectChanges();
+
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    await fixture.whenStable();
+    const list = await trips.list();
+    expect(list).toHaveLength(1);
+    expect(list[0]!.definition.baseCurrency).toBe('USD');
+    expect(list[0]!.definition.budgetGoal).toBeNull();
+  });
+
+  it('valida que el wizard móvil no avance al paso 2 si el paso 1 es inválido', async () => {
+    const { fixture } = await setup();
+    const nextBtn = Array.from(document.body.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Siguiente'),
+    )!;
+    nextBtn.click();
+    fixture.detectChanges();
+
+    expect(document.body.textContent).toContain('Paso 1 de 2');
+    expect(document.body.querySelector('#trip-title-error')).not.toBeNull();
+
+    const titleInput = document.body.querySelector('#trip-title') as HTMLInputElement;
+    titleInput.value = 'Japón 2027';
+    titleInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    nextBtn.click();
+    fixture.detectChanges();
+    expect(document.body.textContent).toContain('Paso 2 de 2');
+  });
+
+  it('permite cambiar entre portadas por defecto y restaurarlas al quitar una foto subida', async () => {
+    const { fixture } = await setup();
+    const montanaBtn = document.body.querySelector(
+      'button[aria-label="Usar portada Montaña"]',
+    ) as HTMLButtonElement;
+    montanaBtn.click();
+    fixture.detectChanges();
+
+    expect(montanaBtn.getAttribute('aria-checked')).toBe('true');
+    const previewImg = document.body.querySelector(
+      '[data-testid="trip-cover-preview"] img',
+    ) as HTMLImageElement;
+    expect(previewImg.getAttribute('src')).toBe('/assets/covers/montana.webp');
+
+    // Simular subida de foto propia
+    const fileInput = document.body.querySelector('#trip-cover-file') as HTMLInputElement;
+    const customFile = new File(['custom'], 'custom.png', { type: 'image/png' });
+    Object.defineProperty(fileInput, 'files', { value: [customFile], configurable: true });
+    fileInput.dispatchEvent(new Event('change'));
+    await new Promise((r) => setTimeout(r, 20));
+    fixture.detectChanges();
+
+    expect(montanaBtn.getAttribute('aria-checked')).toBe('false');
+    const removeBtn = document.body.querySelector(
+      '[data-testid="trip-cover-remove"]',
+    ) as HTMLButtonElement;
+    expect(removeBtn).not.toBeNull();
+
+    // Quitar foto propia restaura la portada por defecto activa (Montaña)
+    removeBtn.click();
+    fixture.detectChanges();
+    expect(montanaBtn.getAttribute('aria-checked')).toBe('true');
+    expect(document.body.querySelector('[data-testid="trip-cover-remove"]')).toBeNull();
+  });
+
+  it('crea el viaje y guarda la portada por defecto comprimida al enviar datos válidos', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(new Blob(['webp-bytes'], { type: 'image/webp' }), { status: 200 }),
+    );
+
+    const { fixture, trips, files } = await setup();
+
+    const titleInput = document.body.querySelector('#trip-title') as HTMLInputElement;
+    titleInput.value = 'Japón 2027';
+    titleInput.dispatchEvent(new Event('input'));
+
+    const budgetInput = document.body.querySelector('#trip-budget-amount') as HTMLInputElement;
+    budgetInput.value = '1500';
+    budgetInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    const form = document.body.querySelector('#trip-form') as HTMLFormElement;
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    await new Promise((r) => setTimeout(r, 40));
+    fixture.detectChanges();
+
+    const savedTrips = await trips.list();
+    expect(savedTrips).toHaveLength(1);
+    expect(savedTrips[0]!.definition.title).toBe('Japón 2027');
+    expect(savedTrips[0]!.definition.budgetGoal?.amount.amountMinor).toBe(150000);
+    expect(savedTrips[0]!.definition.cover).not.toBeNull();
+    const coverBlob = await files.get(savedTrips[0]!.definition.cover!.fileId);
+    expect(coverBlob).not.toBeNull();
+  });
+
+  it('permite activar el switche "Pendiente de fechas" y guarda el viaje con fechas null', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(new Blob(['webp-bytes'], { type: 'image/webp' }), { status: 200 }),
+    );
+
+    const { fixture, trips } = await setup();
+
+    const switchBtn = document.body.querySelector('#trip-dates-pending') as HTMLButtonElement;
+    expect(switchBtn.getAttribute('aria-checked')).toBe('false');
+    switchBtn.click();
+    fixture.detectChanges();
+
+    expect(switchBtn.getAttribute('aria-checked')).toBe('true');
+    expect(document.body.querySelector('#trip-start-date')).toBeNull();
+
+    const titleInput = document.body.querySelector('#trip-title') as HTMLInputElement;
+    titleInput.value = 'Ruta abierta';
+    titleInput.dispatchEvent(new Event('input'));
+
+    const budgetInput = document.body.querySelector('#trip-budget-amount') as HTMLInputElement;
+    budgetInput.value = '1200';
+    budgetInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    const form = document.body.querySelector('#trip-form') as HTMLFormElement;
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    await new Promise((r) => setTimeout(r, 40));
+    fixture.detectChanges();
+
+    const savedTrips = await trips.list();
+    expect(savedTrips).toHaveLength(1);
+    expect(savedTrips[0]!.definition.dates.start).toBeNull();
+    expect(savedTrips[0]!.definition.dates.end).toBeNull();
+  });
+});

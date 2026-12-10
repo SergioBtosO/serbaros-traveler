@@ -11,6 +11,8 @@ export interface WorldMapCallbacks {
   stopHovered(hover: CountryHover | null): void;
   /** Ratón o lápiz sobre la insignia de un tramo (`key` = `MapLeg.id`), o `null` al salir. */
   legHovered(hover: CountryHover | null): void;
+  /** Clic o toque en un marcador de origen para mostrar su popover. */
+  originClicked?(hover: CountryHover): void;
   viewportChanged(viewport: MapViewport): void;
 }
 
@@ -29,6 +31,8 @@ export interface WorldMapRenderer {
   resetView(): void;
   /** Centra el mapa en un punto: lo gira en el globo y acerca en las planas (P14, `focusCity`). */
   focusOn(point: { readonly lat: number; readonly lon: number }): void;
+  /** Encuadra la vista para mostrar todos los puntos indicados con margen cómodo. */
+  fitBounds?(points: readonly { readonly lat: number; readonly lon: number }[]): void;
   /** Quita el dibujo, los listeners y las transiciones en curso. */
   destroy(): void;
 }

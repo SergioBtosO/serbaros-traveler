@@ -9,7 +9,7 @@ describe('toMapLegs (TV1-028)', () => {
   it('un tramo por parada después del destino, con su tooltip de transporte', () => {
     const legs = toMapLegs(stops(), DEFAULT_ROUTE_STYLE);
     expect(legs.map((l) => l.tooltip.title)).toEqual(['Tokio → Kioto', 'Kioto → Seúl']);
-    expect(legs[0].tooltip.detail).toBe('Transporte: Auto');
+    expect(legs[0].tooltip.detail).toBe('Transporte: Tren');
     expect(legs.every((l) => l.color === DEFAULT_ROUTE_STYLE.color)).toBe(true);
   });
 
@@ -21,7 +21,7 @@ describe('toMapLegs (TV1-028)', () => {
 
   it('el color sigue al transporte o a la parada de llegada si la ruta lo pide', () => {
     const byTransport = toMapLegs(stops(), { ...DEFAULT_ROUTE_STYLE, colorMode: 'transport' });
-    expect(byTransport.map((l) => l.color)).toEqual(['#84cc16', '#38bdf8']);
+    expect(byTransport.map((l) => l.color)).toEqual(['#14b8a6', '#38bdf8']);
     const byTarget = toMapLegs(stops(), { ...DEFAULT_ROUTE_STYLE, colorMode: 'target' });
     expect(byTarget[0].color).toBe(stops()[1].paint.color);
   });

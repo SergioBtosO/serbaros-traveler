@@ -330,12 +330,39 @@ describe('Paradas (RN-26 a RN-30, RN-37)', () => {
     return plan;
   }
 
-  it('RN-27 y RN-28: 2 noches por defecto; avión, o auto a menos de 450 km', () => {
+  it('RN-27 y RN-28: 2 noches por defecto; < 90 km auto, 90–450 km tren, > 450 km avión', () => {
     const route = withStops().routes[0];
     expect(route.stops.map((s) => s.nights)).toEqual([2, 2, 2]);
-    expect(route.stops.map((s) => s.transportFromPrev)).toEqual(['plane', 'car', 'plane']);
+    expect(route.stops.map((s) => s.transportFromPrev)).toEqual(['plane', 'train', 'plane']);
     expect(route.stops.every((s) => s.connectedFromPrev)).toBe(true);
     expect([0, 1, 5].map(defaultNightsWhenMissing)).toEqual([0, 2, 2]);
+
+    const pisa = {
+      name: 'Pisa',
+      countryKey: florencia.countryKey,
+      countryNameEs: 'Italia',
+      countryNameEn: 'Italy',
+      point: { lat: 43.7228, lon: 10.4017 },
+    };
+    const near = unwrap(
+      addStop(withStops(), route.id, { id: sid(4), place: pisa, paint: VISITED }),
+    ).plan;
+    const fiesole = {
+      name: 'Fiesole',
+      countryKey: florencia.countryKey,
+      countryNameEs: 'Italia',
+      countryNameEn: 'Italy',
+      point: { lat: 43.8058, lon: 11.2944 },
+    };
+    const fromFlorencia = unwrap(
+      addStop(
+        unwrap(addStop(newPlan(), route.id, { id: sid(1), place: florencia, paint: VISITED })).plan,
+        route.id,
+        { id: sid(2), place: fiesole, paint: VISITED },
+      ),
+    ).plan;
+    expect(fromFlorencia.routes[0].stops[1].transportFromPrev).toBe('car');
+    expect(near.routes[0].stops[3].transportFromPrev).toBe('plane');
   });
 
   it('RN-26: repetir ciudad está permitido; el id no', () => {

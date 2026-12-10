@@ -7,16 +7,19 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideDownload, lucidePlus, lucideSlidersHorizontal } from '@ng-icons/lucide';
-import { map } from 'rxjs';
+import { filter, map } from 'rxjs';
+import { ContextualActionService } from '@/shared/ui/contextual-action.service';
+import { ZardBadgeComponent } from '@/shared/components/badge';
 import { ZardButtonComponent } from '@/shared/components/button';
 import { ZardDialogImports } from '@/shared/components/dialog/dialog.imports';
 import type { TripId } from '@/shared/kernel/domain/ids';
 import type { Money } from '@/shared/kernel/domain/money';
 import { formatAmount } from '@/shared/kernel/domain/money-format';
+import { ApprovalGateDialogComponent } from '@/shared/ui/approval-gate-dialog.component';
 import { ConfirmDialogComponent } from '@/shared/ui/confirm-dialog.component';
 import { ObjectUrls } from '@/shared/ui/lightbox/object-urls';
 import type { Payment } from '../domain/payment';
@@ -43,6 +46,7 @@ interface ReceiptPreview {
   selector: 'tr-balance-page',
   imports: [
     ...ZardDialogImports,
+    ApprovalGateDialogComponent,
     ConfirmDialogComponent,
     ExchangeRatesDialogComponent,
     ExpenseControlPanelComponent,
@@ -51,6 +55,7 @@ interface ReceiptPreview {
     NgIcon,
     PaymentDialogComponent,
     SettlePanelComponent,
+    ZardBadgeComponent,
     ZardButtonComponent,
   ],
   viewProviders: [provideIcons({ lucideDownload, lucidePlus, lucideSlidersHorizontal })],
@@ -63,8 +68,11 @@ export class BalancePage {
   private readonly urls = inject(ObjectUrls);
   private readonly document = inject(DOCUMENT);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly contextualAction = inject(ContextualActionService);
 
   protected readonly tabs: readonly { id: BalanceTab; label: string }[] = [
+    { id: 'summary', label: 'Resumen' },
     { id: 'settle', label: 'Liquidar' },
     { id: 'control', label: 'Control de gastos' },
     { id: 'fund', label: 'Fondo común' },
@@ -77,6 +85,7 @@ export class BalancePage {
   protected readonly toDeletePayment = signal<Payment | null>(null);
   protected readonly deleteOpen = signal(false);
   protected readonly receiptPreview = signal<ReceiptPreview | null>(null);
+  protected readonly approveOpen = signal(false);
 
   protected readonly tripId = toSignal(
     this.route.paramMap.pipe(
@@ -99,6 +108,54 @@ export class BalancePage {
     effect(() => {
       const id = this.tripId();
       if (id) void this.store.open(id as TripId);
+    });
+    this.router.events
+      .pipe(
+        filter((e): e is NavigationEnd => e instanceof NavigationEnd),
+        takeUntilDestroyed(),
+      )
+      .subscribe((e) => {
+        if (!e.urlAfterRedirects.includes('(modal:')) {
+          void this.store.reload();
+          if (this.store.gateSnapshot() !== null) void this.store.loadGateSnapshot();
+        }
+      });
+    effect((onCleanup) => {
+      const bal = this.store.balance();
+      if (this.store.state() !== 'ready' || !bal) return;
+      const tab = this.store.tab();
+      if (tab === 'fund') return; // FundPanelComponent registra '+ Aporte'
+      const config: Record<
+        Exclude<BalanceTab, 'fund'>,
+        { label: string; disabled: boolean; action: () => void }
+      > = {
+        summary: {
+          label: 'Pago',
+          disabled: !this.store.canRegisterPayment(),
+          action: () => this.openPayment(),
+        },
+        settle: {
+          label: 'Pago',
+          disabled: !this.store.canRegisterPayment(),
+          action: () => this.openPayment(),
+        },
+        control: {
+          label: 'Gasto',
+          disabled: false,
+          action: () => void this.router.navigate(['..', 'reservas'], { relativeTo: this.route }),
+        },
+        subgroups: {
+          label: 'Gasto grupo',
+          disabled: false,
+          action: () => void this.router.navigate(['..', 'reservas'], { relativeTo: this.route }),
+        },
+      };
+      const current = config[tab];
+      const cleanup = this.contextualAction.register({
+        scope: 'balance',
+        ...current,
+      });
+      onCleanup(cleanup);
     });
   }
 
@@ -130,6 +187,7 @@ export class BalancePage {
   }
 
   protected openPayment(draft: PaymentDraft = {}): void {
+    if (!this.store.canRegisterPayment()) return; // D-70: en borrador no se registran pagos.
     this.paymentDraft.set(draft);
     this.paymentOpen.set(true);
   }
@@ -176,5 +234,15 @@ export class BalancePage {
     a.download = current.name;
     a.rel = 'noopener';
     a.click();
+  }
+
+  protected openApprovalModal(): void {
+    this.approveOpen.set(true);
+    void this.store.loadGateSnapshot();
+  }
+
+  protected async confirmApproveRoute(): Promise<void> {
+    const ok = await this.store.approveRoute();
+    if (ok) this.approveOpen.set(false);
   }
 }

@@ -76,7 +76,11 @@
                   [class.bg-rose-500/10]="st === 'owes'"
                   [class.text-rose-700]="st === 'owes'"
                   [class.dark:text-rose-300]="st === 'owes'"
-                  [class.text-muted-foreground]="st === 'settled'"
+                  [class.text-muted-foreground]="st === 'settled' && store.routeApproved()"
+                  [class.border-amber-500/35]="st === 'settled' && !store.routeApproved()"
+                  [class.bg-amber-500/10]="st === 'settled' && !store.routeApproved()"
+                  [class.text-amber-800]="st === 'settled' && !store.routeApproved()"
+                  [class.dark:text-amber-300]="st === 'settled' && !store.routeApproved()"
                   data-testid="member-standing-pill"
                 >
                   {{ standingLabel(m) }}
@@ -94,8 +98,15 @@
                   }
                 </div>
                 <div class="bg-muted/40 rounded-lg p-1.5">
-                  <p class="text-muted-foreground text-[10px] uppercase">Cuota</p>
-                  <p class="mt-0.5 font-semibold">{{ formatEur(m.share) }}</p>
+                  <p class="text-muted-foreground text-[10px] uppercase">
+                    {{ store.routeApproved() ? 'Cuota' : 'Cuota est.' }}
+                  </p>
+                  <p class="mt-0.5 font-semibold">
+                    @if (!store.routeApproved()) {
+                      <span class="text-amber-600 dark:text-amber-300">~ </span>
+                    }
+                    {{ formatEur(m.share) }}
+                  </p>
                 </div>
                 <div class="bg-muted/40 rounded-lg p-1.5">
                   <p class="text-muted-foreground text-[10px] uppercase">Pagos</p>
@@ -215,7 +226,7 @@
                   z-button
                   type="button"
                   zSize="sm"
-                  [zDisabled]="!bal.canRegisterPayment"
+                  [zDisabled]="!store.canRegisterPayment()"
                   data-testid="transfer-register-payment"
                   (click)="
                     registerPayment.emit({

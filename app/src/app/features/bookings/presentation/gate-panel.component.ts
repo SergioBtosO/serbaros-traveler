@@ -26,6 +26,7 @@ export class GatePanelComponent {
   protected readonly checks = GATE_CHECKS;
   protected readonly copy = CHECK_COPY;
   protected readonly confirmOpen = signal(false);
+  protected readonly datesWarning = signal(false);
 
   /** Texto del diálogo de D-42: qué requisitos faltan. */
   protected readonly missingText = computed(() => {
@@ -57,6 +58,11 @@ export class GatePanelComponent {
   }
 
   protected approve(): void {
+    if (!this.store.hasDates()) {
+      this.datesWarning.set(true);
+      return;
+    }
+    this.datesWarning.set(false);
     if (this.store.missing().length) this.confirmOpen.set(true);
     else void this.store.approve();
   }

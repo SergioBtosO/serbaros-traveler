@@ -15,7 +15,8 @@ import {
 } from '../../application/member.use-cases';
 import { TripEditor } from '../../application/trip-editor';
 import { RouteStopsReader } from '../../application/route-stops-reader';
-import type { StopId } from '@/shared/kernel/domain/ids';
+import type { OriginId, StopId } from '@/shared/kernel/domain/ids';
+import { addOrigin, updateMember, type Trip } from '../../domain/trip';
 import { InMemoryTripRepository } from '../../testing/in-memory-trip-repository';
 import { sampleTrip, tripId } from '../../testing/trip-fixtures';
 import { MembersPage } from './members.page';
@@ -37,8 +38,8 @@ class NoReferences extends MemberReferences {
   }
 }
 
-async function setup() {
-  const trips = new InMemoryTripRepository([sampleTrip(1)]);
+async function setup(trip: Trip = sampleTrip(1)) {
+  const trips = new InMemoryTripRepository([trip]);
   const editor = new TripEditor(trips, new FixedClock());
   const id = tripId(1);
   // `:tripId` es de un antecesor (viajes/:tripId/planificador/integrantes).
@@ -205,18 +206,20 @@ describe('MembersPage (TV1-029, P11)', () => {
       s.value = value;
       s.dispatchEvent(new Event('change'));
     };
-    expect(document.querySelector('#member-lives-in')?.textContent).toContain('Tokio (destino)');
-    select('#member-lives-in', 'destination');
+    button('Vive en Tokio').click();
+    await settle();
+    const toggle = document.querySelector<HTMLInputElement>('input[role="switch"]')!;
+    toggle.click();
+    await settle();
     select('#member-join', STOPS[1].id);
+    await settle();
     select('#member-arrival', 'train');
     button('Guardar integrante').click();
     await settle();
     const member = (await saved()).members[0];
     expect(member.livesIn).toBe('destination');
     expect(member.itinerary).toMatchObject({ joinStopId: STOPS[1].id, arrivalMode: 'train' });
-    expect(el.querySelector('[data-testid=member-home]')?.textContent).toContain(
-      'Vive en Tokio (destino)',
-    );
+    expect(el.querySelector('[data-testid=member-home]')?.textContent).toContain('Tokio · Local');
   });
 
   it('muestra el recorrido de cada persona y avisa si deja la ruta antes de unirse (RN-18)', async () => {
@@ -226,6 +229,9 @@ describe('MembersPage (TV1-029, P11)', () => {
     expect(route()).toContain('Ruta completa');
 
     byLabel('Editar a Integrante de prueba').click();
+    await settle();
+    const toggle = document.querySelector<HTMLInputElement>('input[role="switch"]')!;
+    toggle.click();
     await settle();
     const select = (id: string, value: string) => {
       const s = document.querySelector<HTMLSelectElement>(id)!;
@@ -239,5 +245,78 @@ describe('MembersPage (TV1-029, P11)', () => {
     expect(route()).toContain('Kioto');
     expect(route()).toContain('1 de 2 paradas');
     expect(route()).toContain('La parada donde deja la ruta no está después de Kioto');
+
+    // Al quitar la personalización y guardar, se limpian las paradas personalizadas y desaparece el aviso.
+    byLabel('Editar a Integrante de prueba').click();
+    await settle();
+    document.querySelector<HTMLInputElement>('input[role="switch"]')!.click();
+    await settle();
+    button('Guardar integrante').click();
+    await settle();
+    expect(route()).toContain('Ruta completa');
+    expect(route()).not.toContain('La parada donde deja la ruta no está después de');
+  });
+
+  it('quita el transporte previo si vive en el inicio de la ruta y muestra Local en su tarjeta', async () => {
+    const base = sampleTrip(1);
+    const originId = '00000000-0000-4000-8000-000000080001' as OriginId;
+    const withOrigin = addOrigin(base, { id: originId, name: 'Tokio' });
+    if (!withOrigin.ok) throw new Error(withOrigin.error.code);
+    const withMode = updateMember(withOrigin.value, base.members[0].id, {
+      name: base.members[0].name,
+      role: base.members[0].role,
+      livesIn: originId,
+      itinerary: {
+        joinStopId: null,
+        leaveStopId: STOPS[0].id,
+        arrivalMode: 'plane',
+        departureMode: 'plane',
+        returnTo: '',
+      },
+    });
+    if (!withMode.ok) throw new Error(withMode.error.code);
+
+    const { byLabel, settle, button, saved, el } = await setup(withMode.value);
+    expect(el.querySelector('[data-testid=member-home]')?.textContent).toContain('Tokio · Local');
+
+    byLabel('Editar a Integrante de prueba').click();
+    await settle();
+    expect(document.querySelector('#member-arrival')).toBeNull();
+    expect(document.querySelector('#member-departure')).toBeNull();
+    button('Guardar integrante').click();
+    await settle();
+    const member = (await saved()).members[0];
+    expect(member.itinerary.arrivalMode).toBeNull();
+    expect(member.itinerary.departureMode).toBeNull();
+  });
+
+  it('al añadir integrante sugiere por grupo el origen mayoritario y muestra los orígenes existentes', async () => {
+    const base = sampleTrip(1);
+    const madridId = '00000000-0000-4000-8000-000000080001' as OriginId;
+    const withMadrid = addOrigin(base, { id: madridId, name: 'Madrid' });
+    if (!withMadrid.ok) throw new Error(withMadrid.error.code);
+    const assigned = updateMember(withMadrid.value, base.members[0].id, {
+      name: base.members[0].name,
+      role: base.members[0].role,
+      livesIn: madridId,
+      itinerary: base.members[0].itinerary,
+    });
+    if (!assigned.ok) throw new Error(assigned.error.code);
+
+    const { settle, button, saved } = await setup(assigned.value);
+    button('Añadir').click();
+    await settle();
+    const suggestions = document.querySelector('[data-testid=member-origin-suggestions]');
+    expect(suggestions?.textContent).toContain('Sugerido por grupo: + Madrid');
+    suggestions?.querySelector('button')?.click();
+    await settle();
+
+    const name = document.querySelector<HTMLInputElement>('#member-name')!;
+    name.value = 'Lucía';
+    name.dispatchEvent(new Event('input'));
+    button('Guardar integrante').click();
+    await settle();
+    const created = (await saved()).members.find((m) => m.name === 'Lucía');
+    expect(created?.livesIn).toBe(madridId);
   });
 });

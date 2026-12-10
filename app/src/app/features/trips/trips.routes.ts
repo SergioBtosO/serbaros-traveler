@@ -10,6 +10,7 @@ const tripForm = () =>
 export const TRIP_MODAL_ROUTES: Routes = [
   { path: 'nuevo-viaje', outlet: 'modal', loadComponent: tripForm },
   { path: 'editar-viaje/:tripId', outlet: 'modal', loadComponent: tripForm },
+  { path: 'definir-fechas/:tripId', outlet: 'modal', loadComponent: tripForm },
 ];
 
 /** `/viajes/nuevo` (enlaces de S02 y del menú) abre el modal sobre Mis viajes. */

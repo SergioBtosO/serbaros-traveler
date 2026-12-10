@@ -42,6 +42,11 @@ function toSnapshot(trip: Trip): TripOriginsSnapshot {
         name: m.name,
         color: m.color,
         livesIn: m.livesIn === LIVES_AT_DESTINATION ? 'destination' : m.livesIn,
+        joinStopId: m.itinerary.joinStopId,
+        leaveStopId: m.itinerary.leaveStopId,
+        arrivalMode: m.itinerary.arrivalMode,
+        departureMode: m.itinerary.departureMode,
+        returnTo: m.itinerary.returnTo,
       })),
   };
 }

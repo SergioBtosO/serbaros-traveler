@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { clickAddMember, submitMemberModal, submitTripModal } from './trip-modal';
 
 /**
  * E2E de Integrantes del Planificador (TV1-029, P11): subpestaña con su URL, alta con datos
@@ -10,15 +11,19 @@ async function startAs(page: Page, name: string) {
   await page.goto('/');
   await page.getByPlaceholder('¿Cómo te llamas?').first().fill(name);
   await page.getByRole('button', { name: 'Comienza a planificar' }).first().click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Inicio' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Mis viajes' })).toBeAttached();
 }
 
 async function newTrip(page: Page, title: string) {
   await page.goto('/viajes');
-  await page.getByRole('main').getByRole('button', { name: 'Nuevo viaje', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Nuevo viaje', exact: true })
+    .filter({ visible: true })
+    .first()
+    .click();
   const modal = page.getByRole('dialog').filter({ hasText: 'Cuéntanos lo esencial para comenzar' });
   await modal.getByLabel('Título del viaje').fill(title);
-  await modal.getByRole('button', { name: 'Iniciar viaje' }).click();
+  await submitTripModal(modal, 'Iniciar viaje');
   await expect(page).toHaveURL(/\/viajes\/[0-9a-f-]{36}\/planificador$/);
 }
 
@@ -31,7 +36,7 @@ test('TV1-029: integrantes del viaje, con campos, estados, baja, reactivación y
   await newTrip(page, 'Integrantes de prueba');
 
   const sections = page.getByRole('navigation', { name: 'Secciones del Planificador' });
-  await expect(sections.getByRole('link', { name: 'Mapa y rutas' })).toHaveAttribute(
+  await expect(sections.getByRole('link', { name: 'Rutas' })).toHaveAttribute(
     'aria-current',
     'page',
   );
@@ -59,14 +64,21 @@ test('TV1-029: integrantes del viaje, con campos, estados, baja, reactivación y
   await expect(status).toHaveText('Datos solicitados guardados');
 
   // Alta: sin correo no se guarda; con correo, sí.
-  await page.getByRole('button', { name: 'Añadir', exact: true }).click();
+  await clickAddMember(page);
   const form = page.getByRole('dialog').filter({ hasText: 'Añadir integrante' });
   await form.getByLabel('Nombre (obligatorio)').fill('Ana Viajera');
+  await form.getByText('Datos opcionales').click();
   await form.getByLabel('Ciudad (opcional)').fill('Bogotá');
-  await form.getByRole('button', { name: 'Guardar integrante' }).click();
-  await expect(form.getByRole('alert')).toContainText('obligatorios');
+  const nextMemberStep = form.getByRole('button', { name: 'Siguiente' });
+  if (await nextMemberStep.isVisible()) {
+    await nextMemberStep.click();
+    await expect(form).toContainText('Correo electrónico es obligatorio.');
+  } else {
+    await submitMemberModal(form);
+    await expect(form.getByRole('alert')).toContainText('obligatorios');
+  }
   await form.getByLabel('Correo electrónico (obligatorio)').fill('ana@example.com');
-  await form.getByRole('button', { name: 'Guardar integrante' }).click();
+  await submitMemberModal(form);
   await expect(status).toHaveText('Ana Viajera añadido al viaje');
   await expect(list).toHaveCount(2);
   await expect(list.nth(1)).toContainText('Bogotá');
@@ -89,8 +101,8 @@ test('TV1-029: integrantes del viaje, con campos, estados, baja, reactivación y
   await confirm.getByRole('button', { name: 'Eliminar integrante' }).click();
   await expect(list).toHaveCount(1);
 
-  // Volver a «Mapa y rutas»: el mapa carga.
-  await sections.getByRole('link', { name: 'Mapa y rutas' }).click();
+  // Volver a «Mapa»: el mapa carga.
+  await sections.getByRole('link', { name: 'Mapa' }).click();
   await expect(page.getByTestId('world-map').locator('[data-country]')).toHaveCount(177);
   expect(errors).toEqual([]);
 });

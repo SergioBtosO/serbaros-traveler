@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { clickAddMember, clickNewGroup, submitMemberModal, submitTripModal } from './trip-modal';
 
 /**
  * E2E de Grupos y presencia (TV1-029, PR 3): grupos por origen con su tramo, grupos personalizados con
@@ -10,15 +11,19 @@ async function startAs(page: Page, name: string) {
   await page.goto('/');
   await page.getByPlaceholder('¿Cómo te llamas?').first().fill(name);
   await page.getByRole('button', { name: 'Comienza a planificar' }).first().click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Inicio' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Mis viajes' })).toBeAttached();
 }
 
 async function newTrip(page: Page, title: string) {
   await page.goto('/viajes');
-  await page.getByRole('main').getByRole('button', { name: 'Nuevo viaje', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Nuevo viaje', exact: true })
+    .filter({ visible: true })
+    .first()
+    .click();
   const modal = page.getByRole('dialog').filter({ hasText: 'Cuéntanos lo esencial para comenzar' });
   await modal.getByLabel('Título del viaje').fill(title);
-  await modal.getByRole('button', { name: 'Iniciar viaje' }).click();
+  await submitTripModal(modal, 'Iniciar viaje');
   await expect(page).toHaveURL(/\/viajes\/[0-9a-f-]{36}\/planificador$/);
 }
 
@@ -46,25 +51,41 @@ test('TV1-029: grupos por origen y personalizados, y el recorrido de cada person
       .click();
     await expect(status).toContainText(`${name} añadida`);
   }
-  await page.getByRole('radio', { name: 'Origen' }).click();
   await page.getByLabel('Buscar ciudad').fill('bogot');
   await page
     .getByTestId('city-results')
     .getByRole('button', { name: /Bogotá/ })
     .click();
-  await page.getByRole('button', { name: 'Editar origen Bogotá' }).click();
-  const m08 = page.getByRole('dialog').filter({ hasText: 'Origen: Bogotá' });
-  await m08.getByLabel('Se unen en').selectOption({ label: 'Valencia' });
-  await m08.getByLabel('Viajero Grupos').check();
-  await m08.getByRole('button', { name: 'Guardar origen' }).click();
-  await expect(status).toHaveText('Origen Bogotá guardado');
+  await expect(status).toContainText('Bogotá añadida');
+  await page.getByRole('button', { name: 'Convertir Bogotá en origen' }).click();
+  const convertBogota = page
+    .getByRole('alertdialog')
+    .filter({ hasText: '¿Convertir Bogotá en origen?' });
+  await convertBogota.getByRole('button', { name: 'Convertir en origen' }).click();
+  await expect(status).toHaveText('Bogotá ahora es un origen');
 
-  // Integrantes: Ana, sin origen; el Viajero, con su tramo heredado del origen.
+  // Integrantes: el Viajero vive en Bogotá y se une en Valencia; Ana no tiene origen.
   await sections.getByRole('link', { name: 'Integrantes' }).click();
-  await page.getByRole('button', { name: 'Añadir', exact: true }).click();
+  await page.getByRole('button', { name: 'Editar a Viajero Grupos' }).click();
+  const editForm = page.getByRole('dialog').filter({ hasText: 'Editar a Viajero Grupos' });
+  const nextStep = editForm.getByRole('button', { name: 'Siguiente' });
+  if (await nextStep.isVisible()) {
+    await nextStep.click();
+  }
+  await editForm.locator('#member-lives-in-city').fill('bogot');
+  await editForm
+    .getByTestId('member-lives-in-results')
+    .getByRole('button', { name: /Bogotá/ })
+    .first()
+    .click();
+  await editForm.getByText('Personalizar ida, vuelta o ruta parcial').click();
+  await editForm.getByLabel('Se une en').selectOption({ label: 'Valencia' });
+  await submitMemberModal(editForm);
+
+  await clickAddMember(page);
   const form = page.getByRole('dialog').filter({ hasText: 'Añadir integrante' });
   await form.getByLabel('Nombre (obligatorio)').fill('Ana Grupo');
-  await form.getByRole('button', { name: 'Guardar integrante' }).click();
+  await submitMemberModal(form);
   const cards = page.getByTestId('members-list').getByRole('listitem');
   await expect(cards.first().getByTestId('member-route')).toContainText(
     'Valencia → Barcelona · 2 de 3 paradas',
@@ -77,7 +98,9 @@ test('TV1-029: grupos por origen y personalizados, y el recorrido de cada person
   const auto = page.getByTestId('groups-origin-list').getByRole('listitem');
   await expect(auto.first()).toContainText('Bogotá');
   await expect(auto.first()).toContainText('Viajero Grupos');
-  await expect(auto.first().getByTestId('group-route')).toContainText('Valencia → Barcelona');
+  await expect(auto.first().getByTestId('group-route')).toContainText(
+    'Madrid → 1 parada → Barcelona · Ruta completa',
+  );
   await expect(page.getByTestId('groups-origin-list')).toContainText('Sin origen');
 
   // Personalizados: una pareja; otro grupo con las mismas personas suma su tipo (RN-19).
@@ -86,7 +109,7 @@ test('TV1-029: grupos por origen y personalizados, y el recorrido de cada person
     ['Pareja', 'Pareja'],
     ['Habitación 1', 'Habitación'],
   ]) {
-    await page.getByRole('button', { name: 'Nuevo grupo' }).click();
+    await clickNewGroup(page);
     const dialog = page.getByRole('dialog').filter({ hasText: 'Nuevo grupo' });
     await dialog.getByLabel('Nombre').fill(name);
     await dialog.getByLabel(type, { exact: true }).check();

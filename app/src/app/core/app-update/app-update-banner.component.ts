@@ -32,6 +32,16 @@ export class AppUpdateBannerComponent {
     }
   }
 
+  protected async recoverAndReload(): Promise<void> {
+    if (this.reloading()) return;
+    this.reloading.set(true);
+    try {
+      await this.update?.recover?.();
+    } finally {
+      this.reloadOnly();
+    }
+  }
+
   protected reloadOnly(): void {
     if (this.reloadFn) {
       this.reloadFn();

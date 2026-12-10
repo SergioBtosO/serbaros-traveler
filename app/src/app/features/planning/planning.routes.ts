@@ -12,6 +12,12 @@ export const PLANNER_ROUTES: Routes = [
     loadComponent: () => import('./presentation/planner.page').then((m) => m.PlannerPage),
   },
   {
+    path: 'mapa',
+    title: 'Mapa · Traveler',
+    loadComponent: () =>
+      import('./presentation/map/planner-map.page').then((m) => m.PlannerMapPage),
+  },
+  {
     path: 'resumen',
     title: 'Resumen · Traveler',
     loadComponent: () => import('./presentation/summary/summary.page').then((m) => m.SummaryPage),

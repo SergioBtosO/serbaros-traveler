@@ -93,6 +93,7 @@ export class D3WorldMapRenderer implements WorldMapRenderer {
   private stopsLayer: Layer | null = null;
   private stops: readonly MapStop[] = [];
   private origins: readonly MapOrigin[] = [];
+  private selectedPinId: string | null = null;
   private zoom: ZoomBehavior<SVGSVGElement, unknown> | null = null;
   private callbacks: WorldMapCallbacks | null = null;
   private destroyed = false;
@@ -140,10 +141,13 @@ export class D3WorldMapRenderer implements WorldMapRenderer {
       .attr('data-country', (d) => d.key)
       .on('click', (event: MouseEvent, d) => {
         event.stopPropagation();
+        this.selectPin(null);
         this.callbacks?.countryClicked(d.key);
       })
       .on('pointerenter pointermove', (event: PointerEvent, d) => this.hover(event, d.key))
       .on('pointerleave', () => this.callbacks?.countryHovered(null));
+
+    svg.on('click', () => this.selectPin(null));
 
     this.zoom = d3Zoom<SVGSVGElement, unknown>()
       .scaleExtent([MAP_ZOOM_MIN, MAP_ZOOM_MAX])
@@ -270,6 +274,49 @@ export class D3WorldMapRenderer implements WorldMapRenderer {
     else this.svg.transition().duration(duration).call(this.zoom.transform, transform);
   }
 
+  /** Encuadra la vista sobre los puntos visibles (solo paradas o paradas + orígenes). */
+  fitBounds(points: readonly { readonly lat: number; readonly lon: number }[]): void {
+    if (!this.svg || !this.zoom || this.destroyed) return;
+    if (points.length === 0) {
+      this.resetView();
+      return;
+    }
+    if (points.length === 1) {
+      this.focusOn(points[0]!);
+      return;
+    }
+    if (this.projectionName === 'orthographic') {
+      const avgLon = points.reduce((s, p) => s + p.lon, 0) / points.length;
+      const avgLat = points.reduce((s, p) => s + p.lat, 0) / points.length;
+      this.focusOn({ lat: avgLat, lon: avgLon });
+      return;
+    }
+    const projected = points
+      .map((p) => this.projection([p.lon, p.lat]))
+      .filter((pt): pt is [number, number] => pt !== null);
+    if (projected.length === 0) return;
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (const [x, y] of projected) {
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+    const dx = Math.max(12, maxX - minX);
+    const dy = Math.max(12, maxY - minY);
+    const cx = (minX + maxX) / 2;
+    const cy = (minY + maxY) / 2;
+    const k = clamp(0.72 / Math.max(dx / this.width, dy / this.height), MAP_ZOOM_MIN, 8);
+    const transform = zoomIdentity
+      .translate(this.width / 2 - k * cx, this.height / 2 - k * cy)
+      .scale(k);
+    if (this.animationMs <= 0) this.svg.call(this.zoom.transform, transform);
+    else this.svg.transition().duration(this.animationMs).call(this.zoom.transform, transform);
+  }
+
   destroy(): void {
     if (this.destroyed) return;
     this.destroyed = true;
@@ -277,6 +324,7 @@ export class D3WorldMapRenderer implements WorldMapRenderer {
     if (svg) {
       svg.interrupt();
       svg.on('.zoom', null);
+      svg.on('click', null);
       this.countries?.selectAll('path').on('click pointerenter pointermove pointerleave', null);
       this.stopsLayer?.selectAll('g').on('pointerenter pointermove pointerleave', null);
       this.stopsLayer
@@ -386,13 +434,34 @@ export class D3WorldMapRenderer implements WorldMapRenderer {
         badge.select('.tr-map-route-badge-icon').style('stroke', (d) => d.leg.transportColor);
       })
       .each((d, i, nodes) => this.drawBadgeIcon(nodes[i]!, d.leg.transport));
-    // Líneas punteadas de los orígenes al sitio donde se unen (legacy `origin-arc`).
+    // Líneas punteadas de los orígenes al sitio donde se unen y desde donde regresan.
+    const originLines: { id: string; from: [number, number]; to: [number, number] }[] = [];
+    for (const o of this.origins) {
+      if (o.joinsAt) {
+        originLines.push({
+          id: `${o.id}:join`,
+          from: [o.lon, o.lat],
+          to: [o.joinsAt.lon, o.joinsAt.lat],
+        });
+      }
+      if (
+        o.returnsFrom &&
+        (!o.joinsAt ||
+          Math.abs(o.returnsFrom.lat - o.joinsAt.lat) > 0.001 ||
+          Math.abs(o.returnsFrom.lon - o.joinsAt.lon) > 0.001)
+      ) {
+        originLines.push({
+          id: `${o.id}:return`,
+          from: [o.returnsFrom.lon, o.returnsFrom.lat],
+          to: [o.lon, o.lat],
+        });
+      }
+    }
     layer
-      .selectAll<SVGPathElement, MapOrigin>('path.tr-map-origin-line')
-      .data(
-        this.origins.filter((o) => o.joinsAt),
-        (d) => d.id,
+      .selectAll<SVGPathElement, { id: string; from: [number, number]; to: [number, number] }>(
+        'path.tr-map-origin-line',
       )
+      .data(originLines, (d) => d.id)
       .join('path')
       .attr('class', 'tr-map-origin-line')
       .attr('data-origin-line', (d) => d.id)
@@ -401,21 +470,22 @@ export class D3WorldMapRenderer implements WorldMapRenderer {
         (d) =>
           this.path({
             type: 'LineString',
-            coordinates: [
-              [d.lon, d.lat],
-              [d.joinsAt!.lon, d.joinsAt!.lat],
-            ],
+            coordinates: [d.from, d.to],
           }) ?? '',
       );
     this.positionRouteMarks();
   }
 
-  /** Casas de los orígenes (legacy `origin-pin`, l. 14105). Comparten capa con los pines. */
+  /** Marcadores compactos de origen puro (que no son paradas de la ruta), en amarillo/ámbar. */
   private drawOrigins(): void {
     if (!this.stopsLayer) return;
+    const pureOrigins = this.origins.filter(
+      (o) =>
+        !this.stops.some((s) => Math.abs(s.lat - o.lat) < 0.02 && Math.abs(s.lon - o.lon) < 0.02),
+    );
     this.stopsLayer
       .selectAll<SVGGElement, MapOrigin>('g.tr-map-origin')
-      .data(this.origins, (d) => d.id)
+      .data(pureOrigins, (d) => d.id)
       .join((enter) => {
         const pin = enter
           .append('g')
@@ -423,23 +493,48 @@ export class D3WorldMapRenderer implements WorldMapRenderer {
           .on('pointerenter pointermove', (event: PointerEvent, d) =>
             this.hover(event, d.id, 'stop'),
           )
-          .on('pointerleave', () => this.callbacks?.stopHovered(null));
-        pin.append('circle').attr('class', 'tr-map-origin-bg').attr('r', 9);
+          .on('pointerleave', () => this.callbacks?.stopHovered(null))
+          .on('click', (event: MouseEvent, d) => {
+            event.stopPropagation();
+            this.selectPin(d.id);
+            const node = this.svg?.node();
+            const rect = node?.getBoundingClientRect();
+            const x = rect ? event.clientX - rect.left : 0;
+            const y = rect ? event.clientY - rect.top : 0;
+            this.callbacks?.originClicked?.({ key: d.id, x, y });
+          });
+        pin
+          .append('rect')
+          .attr('class', 'tr-map-origin-bg')
+          .attr('x', -16)
+          .attr('y', -10)
+          .attr('width', 32)
+          .attr('height', 20)
+          .attr('rx', 10);
         pin
           .append('path')
           .attr('class', 'tr-map-origin-glyph')
-          .attr('transform', 'scale(0.45)')
+          .attr('transform', 'translate(-6, 0) scale(0.38)')
           .attr('d', 'M0 -10.5 L-10.5 -1.5 H-7.5 V9.5 H-2.5 V3.5 H2.5 V9.5 H7.5 V-1.5 H10.5 Z');
         pin
           .append('text')
+          .attr('class', 'tr-map-origin-count')
+          .attr('x', 5)
+          .attr('y', 3.5)
+          .attr('text-anchor', 'middle');
+        pin
+          .append('text')
           .attr('class', 'tr-map-stop-label')
-          .attr('y', -12)
+          .attr('y', -14)
           .attr('text-anchor', 'middle');
         return pin;
       })
       .attr('data-origin', (d) => d.id)
-      .select('text')
-      .text((d) => d.label);
+      .classed('is-selected', (d) => this.selectedPinId === d.id)
+      .call((pin) => {
+        pin.select('.tr-map-origin-count').text((d) => String(d.count ?? 1));
+        pin.select('.tr-map-stop-label').text((d) => d.label);
+      });
     this.positionStops();
   }
 
@@ -497,22 +592,51 @@ export class D3WorldMapRenderer implements WorldMapRenderer {
           // P14: tocar un pin centra el mapa en él (legacy `focusCity`, l. 6477).
           .on('click', (event: MouseEvent, d) => {
             event.stopPropagation();
+            this.selectPin(d.id);
             this.focusOn({ lat: d.lat, lon: d.lon });
           });
         pin.append('circle').attr('class', 'tr-map-stop-halo').attr('r', 8);
-        pin.append('circle').attr('class', 'tr-map-stop-ring').attr('r', 6.2);
-        pin.append('circle').attr('class', 'tr-map-stop-core').attr('r', 4.5);
-        pin.append('text').attr('class', 'tr-map-stop-label').attr('x', 9).attr('y', 3.5);
+        pin.append('circle').attr('class', 'tr-map-stop-ring').attr('r', 6.5);
+        pin.append('circle').attr('class', 'tr-map-stop-core').attr('r', 5.5);
+        pin
+          .append('path')
+          .attr('class', 'tr-map-stop-end-half')
+          .attr('d', 'M 0 -5.5 A 5.5 5.5 0 0 1 0 5.5 Z');
+        pin.append('circle').attr('class', 'tr-map-stop-house-bg').attr('r', 9.5);
+        pin
+          .append('path')
+          .attr('class', 'tr-map-stop-house-left')
+          .attr('transform', 'scale(0.52)')
+          .attr('d', 'M 0 -10.5 L -10.5 -1.5 H -7.5 V 9.5 H -2.5 V 3.5 H 0 Z');
+        pin
+          .append('path')
+          .attr('class', 'tr-map-stop-house-right')
+          .attr('transform', 'scale(0.52)')
+          .attr('d', 'M 0 -10.5 L 10.5 -1.5 H 7.5 V 9.5 H 2.5 V 3.5 H 0 Z');
+        pin.append('text').attr('class', 'tr-map-stop-label').attr('x', 11).attr('y', 3.5);
         return pin;
       })
       .attr('data-stop', (d) => d.id)
       .classed('is-repeated', (d) => d.repeated)
+      .classed('is-origin', (d) => Boolean(d.isOrigin))
+      .classed('is-dual-end', (d) => Boolean(d.endColor))
       .call((pin: StopPin) => {
         pin.select('.tr-map-stop-halo').style('fill', (d) => d.color);
         pin.select('.tr-map-stop-core').style('fill', (d) => d.color);
+        pin.select('.tr-map-stop-end-half').style('fill', (d) => d.endColor ?? d.color);
+        pin.select('.tr-map-stop-house-left').style('fill', (d) => d.color);
+        pin.select('.tr-map-stop-house-right').style('fill', (d) => d.endColor ?? d.color);
         pin.select('.tr-map-stop-label').text((d) => d.label);
       });
+    this.drawOrigins();
     this.positionStops();
+  }
+
+  private selectPin(pinId: string | null): void {
+    this.selectedPinId = pinId;
+    this.stopsLayer
+      ?.selectAll<SVGGElement, MapOrigin | MapStop>('g.tr-map-stop, g.tr-map-origin')
+      .classed('is-selected', (d) => d.id === pinId);
   }
 
   /**
@@ -526,6 +650,7 @@ export class D3WorldMapRenderer implements WorldMapRenderer {
     const k = this.transform.k;
     const pinScale = globe ? Math.pow(k, 1 - PIN_ZOOM_EXPONENT) : Math.pow(k, -PIN_ZOOM_EXPONENT);
     const center: [number, number] = [-this.rotation[0], -this.rotation[1]];
+    this.stopsLayer.classed('is-zoomed', k >= 2.2);
     this.stopsLayer.attr('transform', globe ? null : this.transform.toString());
     this.stopsLayer
       .selectAll<SVGGElement, MapOrigin | MapStop>('g.tr-map-stop, g.tr-map-origin')
@@ -534,8 +659,9 @@ export class D3WorldMapRenderer implements WorldMapRenderer {
         const point = this.projection([d.lon, d.lat]);
         const hidden = !point || (globe && geoDistance([d.lon, d.lat], center) > Math.PI / 2);
         pin.attr('display', hidden ? 'none' : null);
-        if (point && !hidden)
+        if (point && !hidden) {
           pin.attr('transform', `translate(${point[0]},${point[1]}) scale(${pinScale})`);
+        }
       });
   }
 

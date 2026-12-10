@@ -15,6 +15,11 @@ export const BOOKING_ERRORS = {
     ),
   noRoute: () =>
     domainError('BOOKING_NO_ROUTE', 'El viaje no tiene ruta de agenda: añade paradas primero'),
+  datesRequired: () =>
+    domainError(
+      'BOOKING_DATES_REQUIRED',
+      'Indica las fechas del viaje antes de aprobar para reservas',
+    ),
   notPersisted: (cause: unknown) =>
     domainError(
       'BOOKINGS_NOT_PERSISTED',

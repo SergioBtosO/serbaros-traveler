@@ -19,21 +19,22 @@ export type AutoOriginGroup =
   | { readonly kind: 'unassigned'; readonly memberIds: readonly MemberId[] };
 
 /**
- * **AutoOriginGroups** (legacy `getAutoOriginGroups`, l. 13885): un grupo por origen (aunque esté
- * vacío), el de «Destino» si alguien vive allí o la ruta de agenda tiene destino, y «Sin origen» si
- * hay integrantes sin origen. El destino lo aporta Planning a través del caso de uso. Los integrantes
- * de baja no aparecen (D-16): no van a viajar y no deben generar avisos de «sin origen».
+ * **AutoOriginGroups** (legacy `getAutoOriginGroups`, l. 13885): un grupo por cada origen que
+ * tenga al menos un integrante activo (se omiten los orígenes huérfanos), el de «Destino» si alguien
+ * vive allí o la ruta de agenda tiene destino, y «Sin origen» si hay integrantes sin origen. El
+ * destino lo aporta Planning a través del caso de uso. Los integrantes de baja no aparecen (D-16):
+ * no van a viajar y no deben generar avisos de «sin origen».
  */
 export function autoOriginGroups(trip: Trip, destinationName: string | null): AutoOriginGroup[] {
   const members = trip.members.filter((m) => m.status !== 'inactive');
   const originIds = new Set<string>(trip.origins.map((o) => o.id));
 
-  const out: AutoOriginGroup[] = trip.origins.map((origin) => ({
-    kind: 'origin',
-    originId: origin.id,
-    name: origin.name,
-    memberIds: members.filter((m) => m.livesIn === origin.id).map((m) => m.id),
-  }));
+  const out: AutoOriginGroup[] = trip.origins.flatMap((origin) => {
+    const memberIds = members.filter((m) => m.livesIn === origin.id).map((m) => m.id);
+    return memberIds.length > 0
+      ? [{ kind: 'origin' as const, originId: origin.id, name: origin.name, memberIds }]
+      : [];
+  });
 
   const atDestination = members.filter((m) => m.livesIn === LIVES_AT_DESTINATION).map((m) => m.id);
   if (atDestination.length > 0 || destinationName) {

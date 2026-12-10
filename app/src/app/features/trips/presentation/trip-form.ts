@@ -2,11 +2,13 @@ import { CURRENCIES, type Currency } from '@/shared/kernel/domain/currency';
 import type { DomainError } from '@/shared/kernel/domain/domain-error';
 import { moneyFromDecimal, toDecimal } from '@/shared/kernel/domain/money';
 import { err, ok, type Result } from '@/shared/kernel/domain/result';
+import { cleanText } from '@/shared/kernel/domain/text';
 import { parseLocalDate, type LocalDate } from '@/shared/kernel/domain/time';
-import type {
-  BudgetGoalScope,
-  TripDefinition,
-  TripDefinitionInput,
+import {
+  MEMBERS_LIMIT,
+  type BudgetGoalScope,
+  type TripDefinition,
+  type TripDefinitionInput,
 } from '../domain/trip-definition';
 
 /** Valores del formulario M02 tal como los escribe el Viajero (texto y números sin validar). */
@@ -14,14 +16,60 @@ export interface TripFormValue {
   readonly title: string;
   readonly startDate: string;
   readonly endDate: string;
+  readonly datesPending: boolean;
   readonly membersMin: number;
   readonly membersMax: number;
   readonly baseCurrency: Currency;
   readonly budgetScope: BudgetGoalScope;
-  /** Importe escrito, en unidades mayores (`3000.00`). Vacío = sin meta. */
+  /** Importe escrito, en unidades mayores (`1500`). Obligatorio y > 0 en el formulario. */
   readonly budgetAmount: string;
   readonly budgetCurrency: Currency;
 }
+
+export type TripFormField =
+  'title' | 'startDate' | 'endDate' | 'membersMin' | 'membersMax' | 'budgetAmount' | 'cover';
+
+export type TripFormErrors = Partial<Record<TripFormField, string>>;
+
+export type DefaultCoverId =
+  | 'playa'
+  | 'ciudad'
+  | 'montana'
+  | 'aventura'
+  | 'pareja'
+  | 'familiar'
+  | 'amigos'
+  | 'solo'
+  | 'cultura'
+  | 'roadtrip'
+  | 'naturaleza'
+  | 'nieve'
+  | 'relax'
+  | 'rural';
+
+export interface DefaultCoverOption {
+  readonly id: DefaultCoverId;
+  readonly label: string;
+  readonly url: string;
+}
+
+/** Portadas locales en WebP empaquetadas en `public/assets/covers/` para funcionar 100% offline. */
+export const DEFAULT_COVERS: readonly DefaultCoverOption[] = [
+  { id: 'playa', label: 'Playa', url: '/assets/covers/playa.webp' },
+  { id: 'ciudad', label: 'Ciudad', url: '/assets/covers/ciudad.webp' },
+  { id: 'montana', label: 'Montaña', url: '/assets/covers/montana.webp' },
+  { id: 'aventura', label: 'Aventura', url: '/assets/covers/aventura.webp' },
+  { id: 'pareja', label: 'Pareja', url: '/assets/covers/pareja.webp' },
+  { id: 'familiar', label: 'Familiar', url: '/assets/covers/familiar.webp' },
+  { id: 'amigos', label: 'Amigos', url: '/assets/covers/amigos.webp' },
+  { id: 'solo', label: 'Solo', url: '/assets/covers/solo.webp' },
+  { id: 'cultura', label: 'Cultura', url: '/assets/covers/cultura.webp' },
+  { id: 'roadtrip', label: 'Roadtrip', url: '/assets/covers/roadtrip.webp' },
+  { id: 'naturaleza', label: 'Naturaleza', url: '/assets/covers/naturaleza.webp' },
+  { id: 'nieve', label: 'Nieve', url: '/assets/covers/nieve.webp' },
+  { id: 'relax', label: 'Relax', url: '/assets/covers/relax.webp' },
+  { id: 'rural', label: 'Rural', url: '/assets/covers/rural.webp' },
+];
 
 /** Etiquetas de moneda de M02 (legacy l. 4150-4154 y 4225-4229). */
 export const CURRENCY_LABELS: Readonly<Record<Currency, string>> = {
@@ -43,6 +91,7 @@ export function emptyTripForm(today: LocalDate): TripFormValue {
     title: '',
     startDate: addDays(today, 14),
     endDate: addDays(today, 21),
+    datesPending: false,
     membersMin: 2,
     membersMax: 8,
     baseCurrency: 'EUR',
@@ -59,6 +108,7 @@ export function tripFormFrom(definition: TripDefinition): TripFormValue {
     title: definition.title,
     startDate: definition.dates.start ?? '',
     endDate: definition.dates.end ?? '',
+    datesPending: definition.dates.start === null || definition.dates.end === null,
     membersMin: definition.membersMin,
     membersMax: definition.membersMax,
     baseCurrency: definition.baseCurrency,
@@ -74,18 +124,71 @@ export function tripFormFrom(definition: TripDefinition): TripFormValue {
  */
 export function stepMembers(value: TripFormValue, target: 'min' | 'max', delta: number) {
   if (target === 'min') {
-    const membersMin = Math.max(1, value.membersMin + delta);
+    const membersMin = Math.min(MEMBERS_LIMIT, Math.max(1, value.membersMin + delta));
     return { membersMin, membersMax: Math.max(value.membersMax, membersMin) };
   }
   return {
     membersMin: value.membersMin,
-    membersMax: Math.max(value.membersMin, value.membersMax + delta),
+    membersMax: Math.min(MEMBERS_LIMIT, Math.max(value.membersMin, value.membersMax + delta)),
   };
 }
 
 /**
+ * Valida los campos obligatorios del formulario para el feedback inmediato en UI.
+ * Todos los campos (título, fechas, integrantes, presupuesto > 0 y portada) son obligatorios.
+ */
+export function validateTripForm(value: TripFormValue, hasCover: boolean): TripFormErrors {
+  const errors: TripFormErrors = {};
+
+  if (!cleanText(value.title)) {
+    errors.title = 'Escribe un título para el viaje.';
+  }
+
+  if (!value.datesPending) {
+    const start = parseLocalDate(value.startDate);
+    const end = parseLocalDate(value.endDate);
+    if (!start) {
+      errors.startDate = 'Elige la fecha de inicio.';
+    }
+    if (!end) {
+      errors.endDate = 'Elige la fecha de regreso.';
+    } else if (start && end < start) {
+      errors.endDate = 'La fecha de regreso no puede ser anterior al inicio';
+    }
+  }
+
+  const min = Math.trunc(value.membersMin);
+  const max = Math.trunc(value.membersMax);
+  if (!Number.isSafeInteger(min) || min < 1 || min > MEMBERS_LIMIT) {
+    errors.membersMin = `El mínimo debe estar entre 1 y ${MEMBERS_LIMIT}.`;
+  }
+  if (!Number.isSafeInteger(max) || max < min || max > MEMBERS_LIMIT) {
+    errors.membersMax =
+      max < min
+        ? 'El máximo no puede ser menor que el mínimo.'
+        : `El máximo es ${MEMBERS_LIMIT} integrantes.`;
+  }
+
+  const amountText = value.budgetAmount.trim().replace(',', '.');
+  if (amountText) {
+    const num = Number(amountText);
+    const parsed =
+      Number.isFinite(num) && num > 0 ? moneyFromDecimal(num, value.budgetCurrency) : null;
+    if (!parsed || !parsed.ok) {
+      errors.budgetAmount = 'Escribe un importe mayor que 0.';
+    }
+  }
+
+  if (!hasCover) {
+    errors.cover = 'Elige o sube una foto de portada.';
+  }
+
+  return errors;
+}
+
+/**
  * Convierte el formulario en la entrada del dominio. Solo traduce formatos (fechas, importe a Money):
- * las reglas (RN-01 a RN-06) las valida `createTripDefinition`. Un importe vacío o 0 es «sin meta».
+ * las reglas (RN-01 a RN-06) las valida `createTripDefinition`.
  */
 export function toDefinitionInput(
   value: TripFormValue,
@@ -100,8 +203,8 @@ export function toDefinitionInput(
   }
   return ok({
     title: value.title,
-    startDate: parseLocalDate(value.startDate),
-    endDate: parseLocalDate(value.endDate),
+    startDate: value.datesPending ? null : parseLocalDate(value.startDate),
+    endDate: value.datesPending ? null : parseLocalDate(value.endDate),
     membersMin: Math.trunc(value.membersMin),
     membersMax: Math.trunc(value.membersMax),
     baseCurrency: value.baseCurrency,

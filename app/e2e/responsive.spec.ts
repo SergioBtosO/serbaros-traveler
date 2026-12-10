@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { submitTripModal } from './trip-modal';
 
 const VIEWPORTS = [
   { name: 'mobile-360', width: 360, height: 800 },
@@ -11,12 +12,12 @@ async function startAndCreateTrip(page: Page): Promise<string> {
   await expect(page).toHaveURL(/\/bienvenida$/, { timeout: 10_000 });
   await page.getByPlaceholder('¿Cómo te llamas?').first().fill('Viajera Responsive');
   await page.getByRole('button', { name: 'Comienza a planificar' }).first().click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Inicio' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Mis viajes' })).toBeAttached();
 
   await page.goto('/viajes/nuevo');
   const modal = page.getByRole('dialog').filter({ hasText: 'Cuéntanos lo esencial para comenzar' });
   await modal.getByLabel('Título del viaje').fill('Ruta Responsive');
-  await modal.getByRole('button', { name: 'Iniciar viaje' }).click();
+  await submitTripModal(modal, 'Iniciar viaje');
   await expect(page).toHaveURL(/\/viajes\/[0-9a-f-]{36}\/planificador$/);
   return page.url().replace(/\/planificador$/, '');
 }

@@ -3,6 +3,7 @@ import {
   filterTripsByTitle,
   summarizeDashboard,
   summarizeFinances,
+  summarizeGlobalCountries,
   type TripMetrics,
 } from './dashboard-summary';
 
@@ -163,5 +164,35 @@ describe('summarizeFinances (P04)', () => {
         actualSpentEurCents: 0,
       },
     ]);
+  });
+});
+
+describe('summarizeGlobalCountries (Estadísticas)', () => {
+  it('clasifica países de viajes terminados como visitados y pendientes como por visitar', () => {
+    const today = '2026-12-07' as LocalDate;
+    const finished = trip({
+      id: 'past',
+      title: 'Japón 2025',
+      endDate: '2025-10-20' as LocalDate,
+      countries: [
+        { key: '392', nameEs: 'Japón' },
+        { key: '724', nameEs: 'España' },
+      ],
+    });
+    const planned = trip({
+      id: 'next',
+      title: 'Italia 2027',
+      endDate: '2027-05-10' as LocalDate,
+      countries: [
+        { key: '380', nameEs: 'Italia' },
+        { key: '724', nameEs: 'España' },
+      ],
+    });
+    const result = summarizeGlobalCountries([finished, planned], today);
+    expect(result.visitedCount).toBe(2);
+    expect(result.plannedCount).toBe(1);
+    expect(result.totalCount).toBe(3);
+    expect(result.countries.find((c) => c.key === '724')?.status).toBe('visited');
+    expect(result.countries.find((c) => c.key === '380')?.status).toBe('planned');
   });
 });

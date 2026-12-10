@@ -80,6 +80,17 @@ describe('Casos de uso de Reservas', () => {
     expect(u.gates.store.size).toBe(0);
   });
 
+  it('aprobar sin fechas definidas devuelve BOOKING_DATES_REQUIRED y no abre la puerta', async () => {
+    const h = bookingsHarness({
+      trip: { ...sampleTrip(), startDate: null, endDate: null },
+    });
+    const u = useCases(h);
+    const result = await u.approve.execute({ tripId: TRIP });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.code).toBe('BOOKING_DATES_REQUIRED');
+    expect((await u.gates.get(TRIP))?.approved ?? false).toBe(false);
+  });
+
   it('D-42 + RN-39: aprobar sin 3/3 marca los tres y genera desde la ruta', async () => {
     const u = useCases();
     await u.check.execute({ tripId: TRIP, check: 'budgetApproved', value: true });
@@ -106,7 +117,7 @@ describe('Casos de uso de Reservas', () => {
     const u = useCases();
     await u.approve.execute({ tripId: TRIP });
     await u.reopen.execute({ tripId: TRIP });
-    expect((await u.gates.get(TRIP))?.approved).toBe(false);
+    expect((await u.gates.get(TRIP))?.approved ?? false).toBe(false);
     expect(await u.items.listByTrip(TRIP)).toHaveLength(3);
     expect(await u.approve.execute({ tripId: TRIP })).toEqual({ ok: true, value: 0 });
   });

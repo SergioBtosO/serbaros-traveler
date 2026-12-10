@@ -6,12 +6,12 @@
   >
     <div>
       <h3 class="truncate text-sm font-bold">{{ t.title || 'Viaje sin título' }}</h3>
-      <p class="text-muted-foreground mt-0.5 text-xs">
-        {{ dates() }} • {{ t.countryIds.length }} países • {{ t.stops }} paradas
+      <p class="text-muted-foreground mt-0.5 text-xs tabular-nums">
+        {{ dates() }} • {{ geoSummary() }}
       </p>
     </div>
     <div class="flex items-center justify-between gap-2 border-t pt-2">
-      <span class="text-xs font-bold text-emerald-600 dark:text-emerald-400"
+      <span class="text-xs font-bold text-emerald-600 tabular-nums dark:text-emerald-400"
         >{{ perPerson() }}/p</span
       >
       <div class="flex items-center gap-1.5">
@@ -23,118 +23,286 @@
     </div>
   </article>
 } @else {
-  <article
-    class="bg-card flex h-full flex-col overflow-hidden rounded-2xl border"
+  <z-card
+    class="group relative flex h-full flex-col gap-0 overflow-hidden rounded-3xl border bg-white p-0 shadow-[0_14px_34px_-12px_rgba(15,23,42,0.12),0_2px_6px_rgba(15,23,42,0.04)] transition-transform duration-200 hover:-translate-y-1 dark:bg-gradient-to-b dark:from-[#151f1d] dark:to-[#101716] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_20px_44px_-14px_rgba(0,0,0,0.75)]"
+    [class]="
+      temporal().highlight
+        ? 'border-teal-600/35 dark:border-teal-400/35'
+        : 'border-slate-900/[0.08] dark:border-white/[0.12]'
+    "
     [attr.data-trip-id]="t.id"
   >
     <div
-      class="relative flex flex-col justify-between gap-3 p-3"
+      class="relative flex h-[172px] flex-col justify-between gap-2.5 overflow-hidden p-3.5"
       [class.bg-muted]="!cover()"
-      [class.min-h-28]="cover()"
       [class.text-white]="cover()"
       [attr.data-has-cover]="cover() ? true : null"
     >
       @if (cover(); as blob) {
-        <tr-blob-image [blob]="blob" imageClass="absolute inset-0 size-full object-cover" />
+        <tr-blob-image
+          [blob]="blob"
+          imageClass="absolute inset-0 size-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
+        />
         <div
-          class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-black/15"
+          class="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-black/15 dark:from-[#141d1b] dark:via-black/35 dark:to-black/20"
           aria-hidden="true"
         ></div>
       }
-      <div class="relative flex items-center justify-between gap-2">
-        <span
-          class="bg-background text-foreground rounded-full border px-2 py-0.5 text-[11px] font-bold"
+      <button
+        type="button"
+        class="focus-visible:ring-ring/50 absolute inset-0 z-0 cursor-pointer outline-none focus-visible:ring-3 focus-visible:ring-inset"
+        [attr.aria-label]="'Abrir ' + (t.title || 'viaje')"
+        (click)="openPrimary()"
+      ></button>
+      <div class="pointer-events-none relative z-10 flex items-center justify-between gap-2">
+        <z-badge
+          zType="outline"
+          data-testid="cover-glass-pill"
+          class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold backdrop-blur-md"
+          [class]="
+            cover() || temporal().highlight
+              ? 'border-white/15 bg-black/55 text-white'
+              : 'border-border bg-background/85 text-foreground'
+          "
         >
-          {{ t.countryIds.length }} países • {{ t.stops }} paradas
-        </span>
-        <div
-          class="flex items-center gap-1"
-          [class]="cover() ? 'bg-background text-foreground rounded-md' : ''"
+          @if (temporal().highlight) {
+            <span
+              class="size-2 shrink-0 rounded-full bg-[#10D9B5] shadow-[0_0_8px_#10D9B5]"
+              aria-hidden="true"
+            ></span>
+          }
+          {{ temporal().label }}
+        </z-badge>
+
+        <button
+          z-button
+          zType="ghost"
+          zSize="icon-sm"
+          type="button"
+          zDropdown
+          [zDropdownMenu]="tripActionsMenu"
+          zTrigger="click"
+          data-testid="cover-glass-pill"
+          class="pointer-events-auto shrink-0 rounded-full border backdrop-blur-md"
+          [class]="
+            cover()
+              ? 'border-white/15 bg-black/45 text-white hover:bg-black/65'
+              : 'border-border bg-background/85 text-foreground hover:bg-muted'
+          "
+          [attr.aria-label]="'Acciones del viaje ' + t.title"
+          (click)="$event.stopPropagation()"
         >
-          <a
-            z-button
-            zType="ghost"
-            zSize="icon-sm"
-            title="Editar viaje"
-            [attr.aria-label]="'Editar viaje ' + t.title"
+          <ng-icon name="lucideMoreVertical" class="size-4!" aria-hidden="true" />
+        </button>
+        <z-dropdown-menu-content #tripActionsMenu="zDropdownMenuContent" zAlign="end">
+          <z-dropdown-menu-item
             [routerLink]="['/', { outlets: { modal: ['editar-viaje', t.id] } }]"
+            [attr.aria-label]="'Editar viaje ' + t.title"
           >
             <ng-icon name="lucidePencil" aria-hidden="true" />
-          </a>
-          <button
-            z-button
-            zType="ghost"
-            zSize="icon-sm"
-            type="button"
-            title="Duplicar viaje"
+            Editar viaje
+          </z-dropdown-menu-item>
+          <z-dropdown-menu-item
             [attr.aria-label]="'Duplicar viaje ' + t.title"
             (click)="duplicate.emit(t)"
           >
             <ng-icon name="lucideCopy" aria-hidden="true" />
-          </button>
-          <button
-            z-button
-            zType="ghost"
-            zSize="icon-sm"
-            type="button"
-            title="Eliminar viaje"
+            Duplicar viaje
+          </z-dropdown-menu-item>
+          <z-dropdown-menu-item routerLink="/respaldo">
+            <ng-icon name="lucideDownload" aria-hidden="true" />
+            Exportar respaldo
+          </z-dropdown-menu-item>
+          <z-dropdown-menu-separator />
+          <z-dropdown-menu-item
+            class="text-destructive focus:text-destructive"
             [attr.aria-label]="'Eliminar viaje ' + t.title"
             (click)="remove.emit(t)"
           >
             <ng-icon name="lucideTrash2" aria-hidden="true" />
-          </button>
-        </div>
+            Eliminar viaje
+          </z-dropdown-menu-item>
+        </z-dropdown-menu-content>
       </div>
-      <div class="relative">
-        <h3 class="truncate text-base font-extrabold">{{ t.title || 'Viaje sin título' }}</h3>
-        <p class="text-[11px]" [class]="cover() ? 'text-white/85' : 'text-muted-foreground'">
-          {{ dates() }}
-        </p>
+
+      <div class="pointer-events-none relative z-10 flex items-end justify-between gap-2">
+        <div class="min-w-0 flex-1">
+          <h3 class="truncate text-base font-extrabold">{{ t.title || 'Viaje sin título' }}</h3>
+          <p
+            class="truncate text-[11px]"
+            [class]="cover() ? 'text-white/85' : 'text-muted-foreground'"
+          >
+            {{ dates() }}
+          </p>
+          <p
+            class="text-[11px] font-medium tabular-nums"
+            [class]="cover() ? 'text-white/90' : 'text-muted-foreground'"
+          >
+            {{ geoSummary() }}
+          </p>
+        </div>
+
+        <a
+          data-testid="cover-glass-pill"
+          [routerLink]="['/viajes', t.id, 'planificador', 'integrantes']"
+          class="pointer-events-auto inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-1 text-[11px] font-semibold tabular-nums backdrop-blur-md transition-colors"
+          [class]="
+            cover()
+              ? 'border-white/15 bg-black/50 text-white hover:bg-black/70'
+              : 'border-border bg-background/85 text-foreground hover:bg-muted'
+          "
+          [title]="avatarTooltip()"
+          (click)="$event.stopPropagation()"
+        >
+          @if (avatarSlots().length) {
+            <span class="flex items-center -space-x-1.5" aria-hidden="true">
+              @for (slot of avatarSlots(); track $index) {
+                <z-avatar
+                  zSize="sm"
+                  [zFallback]="slot.initials"
+                  class="size-5! text-[9px]! font-bold ring-1 ring-black/40 dark:ring-[#141d1b]"
+                  [style.--muted]="slot.color || null"
+                  [style.--muted-foreground]="slot.color ? '#080D1A' : null"
+                />
+              }
+              @if (extraAvatars() > 0) {
+                <span
+                  class="bg-muted text-foreground inline-flex size-5 items-center justify-center rounded-full text-[9px] font-bold ring-1 ring-black/40 dark:ring-[#141d1b]"
+                >
+                  +{{ extraAvatars() }}
+                </span>
+              }
+            </span>
+          }
+          <span>{{ t.travelers }}/{{ t.membersMax }}</span>
+          <span class="sr-only"> integrantes</span>
+        </a>
       </div>
     </div>
-    <div class="flex flex-1 flex-col justify-between gap-3 p-3.5">
-      <div class="flex items-center justify-between gap-2 rounded-xl border px-2.5 py-2">
-        <span class="truncate text-[11px] font-medium">{{ members() }}</span>
-        <a
-          z-button
-          zType="outline"
-          zSize="sm"
-          [routerLink]="['/viajes', t.id, 'planificador', 'integrantes']"
-          >Integrantes</a
-        >
-      </div>
-      <dl class="grid grid-cols-3 gap-1.5 text-center">
-        <div class="bg-muted rounded-xl p-1.5">
-          <dt class="text-muted-foreground text-[11px] font-semibold uppercase">Distancia</dt>
-          <dd class="mt-0.5 text-xs font-bold">{{ km() }} km</dd>
-        </div>
-        <div class="bg-muted rounded-xl p-1.5">
-          <dt class="text-muted-foreground text-[11px] font-semibold uppercase">
-            Est. por persona
+
+    <div class="flex flex-1 flex-col justify-between gap-3.5 p-3.5">
+      <dl
+        class="grid grid-cols-3 items-stretch divide-x divide-slate-900/[0.08] py-1 text-center tabular-nums dark:divide-white/[0.07]"
+      >
+        <div class="flex min-w-0 flex-col justify-center px-1">
+          <dd
+            class="whitespace-nowrap text-[11px] leading-tight font-extrabold tracking-[-0.02em] lg:text-xs"
+          >
+            {{ km() }} km
+          </dd>
+          <dt class="mt-0.5 truncate text-[11px] font-medium text-slate-500 dark:text-[#93a4a1]">
+            Distancia
           </dt>
-          <dd class="mt-0.5 truncate text-xs font-bold">{{ perPerson() }}</dd>
         </div>
-        <div class="bg-muted rounded-xl p-1.5">
-          <dt class="text-muted-foreground text-[11px] font-semibold uppercase">
+        <div class="flex min-w-0 flex-col justify-center px-1">
+          <dd
+            class="whitespace-nowrap text-[11px] leading-tight font-extrabold tracking-[-0.02em] lg:text-xs"
+          >
+            {{ perPerson() }}
+          </dd>
+          <dt class="mt-0.5 truncate text-[11px] font-medium text-slate-500 dark:text-[#93a4a1]">
+            Por persona
+          </dt>
+        </div>
+        <div class="flex min-w-0 flex-col justify-center px-1">
+          <dd
+            class="whitespace-nowrap text-[11px] leading-tight font-extrabold tracking-[-0.02em] lg:text-xs"
+          >
+            {{ group() }}
+          </dd>
+          <dt class="mt-0.5 truncate text-[11px] font-medium text-slate-500 dark:text-[#93a4a1]">
             Grupo (×{{ t.effectivePeople }})
           </dt>
-          <dd class="mt-0.5 truncate text-xs font-bold">{{ group() }}</dd>
         </div>
       </dl>
-      <div class="grid grid-cols-2 gap-1.5">
-        <a z-button [routerLink]="['/viajes', t.id, 'planificador']">
-          <ng-icon name="lucideMap" aria-hidden="true" /> Planificador
-        </a>
-        <a z-button zType="outline" [routerLink]="['/viajes', t.id, 'reservas']">
-          <ng-icon name="lucideCalendarCheck" aria-hidden="true" /> Organizar
-        </a>
-        <a z-button zType="outline" [routerLink]="['/viajes', t.id, 'agenda']">
-          <ng-icon name="lucideCalendarDays" aria-hidden="true" /> Agenda
-        </a>
-        <a z-button zType="outline" [routerLink]="['/viajes', t.id, 'balance']">
-          <ng-icon name="lucideScale" aria-hidden="true" /> Balance
-        </a>
+
+      <div class="flex items-center gap-2">
+        @if (temporal().highlight) {
+          <a
+            z-button
+            class="h-[42px] min-w-0 flex-1 rounded-[13px] px-3 text-xs font-semibold whitespace-nowrap"
+            [routerLink]="['/viajes', t.id, 'agenda']"
+          >
+            <ng-icon name="lucideCalendarDays" class="size-4! shrink-0" aria-hidden="true" />
+            <span class="truncate">Abrir Agenda</span>
+          </a>
+          <a
+            z-button
+            zType="outline"
+            class="h-[42px] w-[42px] shrink-0 rounded-[13px] p-0 lg:w-auto lg:gap-1 lg:px-2 lg:text-[11px]"
+            aria-label="Reservas"
+            title="Reservas"
+            [routerLink]="['/viajes', t.id, 'reservas']"
+          >
+            <ng-icon name="lucideCalendarCheck" class="size-4! shrink-0" aria-hidden="true" />
+            <span class="hidden lg:inline">Reservas</span>
+          </a>
+          <a
+            z-button
+            zType="outline"
+            class="h-[42px] w-[42px] shrink-0 rounded-[13px] p-0 lg:w-auto lg:gap-1 lg:px-2 lg:text-[11px]"
+            aria-label="Planificador"
+            title="Planificador"
+            [routerLink]="['/viajes', t.id, 'planificador']"
+          >
+            <ng-icon name="lucideMap" class="size-4! shrink-0" aria-hidden="true" />
+            <span class="hidden lg:inline">Mapa</span>
+          </a>
+          <a
+            z-button
+            zType="outline"
+            class="h-[42px] w-[42px] shrink-0 rounded-[13px] p-0 lg:w-auto lg:gap-1 lg:px-2 lg:text-[11px]"
+            aria-label="Balance"
+            title="Balance"
+            [routerLink]="['/viajes', t.id, 'balance']"
+          >
+            <ng-icon name="lucideScale" class="size-4! shrink-0" aria-hidden="true" />
+            <span class="hidden lg:inline">Balance</span>
+          </a>
+        } @else {
+          <a
+            z-button
+            class="h-[42px] min-w-0 flex-1 rounded-[13px] px-3 text-xs font-semibold whitespace-nowrap"
+            [routerLink]="['/viajes', t.id, 'planificador']"
+          >
+            <ng-icon name="lucideMap" class="size-4! shrink-0" aria-hidden="true" />
+            <span class="truncate">Planificar ruta</span>
+          </a>
+          <a
+            z-button
+            zType="outline"
+            class="h-[42px] w-[42px] shrink-0 rounded-[13px] p-0 lg:w-auto lg:gap-1 lg:px-2 lg:text-[11px]"
+            aria-label="Reservas"
+            title="Reservas"
+            [routerLink]="['/viajes', t.id, 'reservas']"
+          >
+            <ng-icon name="lucideCalendarCheck" class="size-4! shrink-0" aria-hidden="true" />
+            <span class="hidden lg:inline">Reservas</span>
+          </a>
+          <a
+            z-button
+            zType="outline"
+            class="h-[42px] w-[42px] shrink-0 rounded-[13px] p-0 lg:w-auto lg:gap-1 lg:px-2 lg:text-[11px]"
+            aria-label="Agenda"
+            title="Agenda"
+            [routerLink]="['/viajes', t.id, 'agenda']"
+          >
+            <ng-icon name="lucideCalendarDays" class="size-4! shrink-0" aria-hidden="true" />
+            <span class="hidden lg:inline">Agenda</span>
+          </a>
+          <a
+            z-button
+            zType="outline"
+            class="h-[42px] w-[42px] shrink-0 rounded-[13px] p-0 lg:w-auto lg:gap-1 lg:px-2 lg:text-[11px]"
+            aria-label="Balance"
+            title="Balance"
+            [routerLink]="['/viajes', t.id, 'balance']"
+          >
+            <ng-icon name="lucideScale" class="size-4! shrink-0" aria-hidden="true" />
+            <span class="hidden lg:inline">Balance</span>
+          </a>
+        }
       </div>
     </div>
-  </article>
+  </z-card>
 }

@@ -5,9 +5,16 @@ import type { RouteStyle } from '../domain/plan-settings';
 import type { MapLeg, MapRouteStyle, MapStop } from './map/map-view-model';
 import { TRANSPORT_COLORS, TRANSPORT_LABELS } from './transport-modes';
 
+const START_STOP_COLOR = '#3b82f6';
+const NORMAL_STOP_COLOR = '#10b981';
+const END_STOP_COLOR = '#ef4444';
+
 /**
- * Pines del mapa a partir de las paradas de la ruta (legacy l. 6427–6460): las paradas en el mismo
- * sitio (3 decimales) comparten pin, con el color de la visita más reciente y los números de todas.
+ * Pines del mapa a partir de las paradas de la ruta:
+ * - Destino inicial: azul (`#3b82f6`)
+ * - Parada normal: verde (`#10b981`)
+ * - Parada final: rojo (`#ef4444`)
+ * - Inicio y fin en la misma ciudad: doble color azul + rojo
  */
 export function toMapStops(stops: readonly Stop[]): readonly MapStop[] {
   const groups = new Map<string, { stop: Stop; numbers: number[] }>();
@@ -22,12 +29,17 @@ export function toMapStops(stops: readonly Stop[]): readonly MapStop[] {
   return [...groups.entries()].map(([id, { stop, numbers }]) => {
     const { place, paint } = stop;
     const repeated = numbers.length > 1;
+    const isStart = numbers.includes(1);
+    const isEnd = stops.length > 1 && numbers.includes(stops.length);
+    const color = isStart ? START_STOP_COLOR : isEnd ? END_STOP_COLOR : NORMAL_STOP_COLOR;
+    const endColor = isStart && isEnd ? END_STOP_COLOR : undefined;
     const visits = numbers.map((n) => `#${n}`).join(', ');
     return {
       id,
       lat: place.point.lat,
       lon: place.point.lon,
-      color: paint.color,
+      color,
+      ...(endColor ? { endColor } : {}),
       label: repeated ? `${place.name} (${numbers.join(',')})` : place.name,
       repeated,
       tooltip: {
@@ -36,7 +48,7 @@ export function toMapStops(stops: readonly Stop[]): readonly MapStop[] {
         detail: repeated
           ? `Visitada ${numbers.length} veces (Paradas ${visits}) • Clic para centrar`
           : `Parada ${visits} • ${CATEGORY_LABELS[paint.category]} • Clic para centrar`,
-        color: paint.color,
+        color,
       },
     };
   });

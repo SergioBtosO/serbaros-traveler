@@ -1,0 +1,118 @@
+<section aria-labelledby="planner-map-title" class="flex min-w-0 flex-col gap-3">
+  <h2 id="planner-map-title" class="sr-only">Mapa del viaje</h2>
+
+  <tr-route-bar />
+
+  <!-- D-68 / TV1-027: pintar países con el pincel, desde el mapa o desde la lista (teclado). -->
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <tr-brush-palette [brush]="store.brush()" (brushChange)="store.brush.set($event)" />
+    <button
+      type="button"
+      class="text-primary inline-flex items-center gap-1 text-xs font-semibold hover:underline"
+      aria-controls="planner-country-list"
+      [attr.aria-expanded]="showCountries()"
+      data-testid="toggle-country-list"
+      (click)="showCountries.set(!showCountries())"
+    >
+      Países ({{ store.paintedCount() }})
+      <ng-icon
+        [name]="showCountries() ? 'lucideChevronUp' : 'lucideChevronDown'"
+        class="size-3.5!"
+        aria-hidden="true"
+      />
+    </button>
+  </div>
+
+  <tr-world-map
+    #worldMap
+    class="mb-2 h-[55dvh] min-h-80 md:h-[calc(100dvh-19rem)]"
+    [paintedCountries]="store.paintedColors()"
+    [stops]="store.mapStops()"
+    [legs]="store.mapLegs()"
+    [routeStyle]="store.mapRouteStyle()"
+    [origins]="store.mapOrigins()"
+    [describeCountry]="store.describe"
+    (countryClicked)="store.paint($event)"
+    (editMembersClicked)="goToMembers()"
+  />
+
+  @if (showCountries()) {
+    <tr-country-list
+      id="planner-country-list"
+      class="bg-card flex max-h-96 min-h-0 flex-col rounded-xl border p-3"
+      [countries]="store.countries()"
+      [painted]="store.painted()"
+      [paintedCount]="store.paintedCount()"
+      [total]="store.total()"
+      [percent]="store.percent()"
+      (countryToggled)="store.paint($event)"
+    />
+  }
+
+  @if (store.mapOriginsSummary().length) {
+    <section
+      aria-label="Orígenes en el mapa"
+      class="bg-card flex flex-col gap-2 rounded-xl border p-2.5"
+      data-testid="map-origins-strip"
+    >
+      <div class="flex items-center justify-between gap-2">
+        <button
+          type="button"
+          class="inline-flex items-center gap-1.5 text-xs font-semibold"
+          [attr.aria-expanded]="showOrigins()"
+          data-testid="toggle-origins"
+          (click)="showOrigins.set(!showOrigins())"
+        >
+          <span>🏠 Orígenes ({{ store.mapOriginsSummary().length }})</span>
+          <ng-icon
+            [name]="showOrigins() ? 'lucideChevronUp' : 'lucideChevronDown'"
+            class="size-3.5!"
+            aria-hidden="true"
+          />
+        </button>
+        <button
+          type="button"
+          class="text-primary text-xs font-semibold hover:underline"
+          (click)="goToMembers()"
+        >
+          Editar en Integrantes →
+        </button>
+      </div>
+      @if (showOrigins()) {
+        <ul class="grid gap-1.5 sm:grid-cols-2" data-testid="map-origins-list">
+          @for (origin of store.mapOriginsSummary(); track origin.id) {
+            <li>
+              <button
+                type="button"
+                class="hover:bg-muted/70 flex w-full items-start gap-2 rounded-lg border px-2.5 py-2 text-start text-xs transition-colors"
+                (click)="origin.point && worldMap.focusOnPoint(origin.point)"
+              >
+                <span
+                  class="mt-0.5 inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-bold text-amber-700 dark:text-amber-300"
+                >
+                  🏠 {{ origin.count }}
+                </span>
+                <span class="min-w-0 flex-1">
+                  <span class="block font-semibold">{{ origin.name }}</span>
+                  <span class="text-muted-foreground block">{{ origin.membersSummary }}</span>
+                  @if (origin.connectionSummary) {
+                    <span class="text-muted-foreground block text-[11px]">
+                      {{ origin.connectionSummary }}
+                    </span>
+                  }
+                </span>
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  }
+
+  <p role="status" class="text-muted-foreground min-h-5 text-sm" data-testid="planner-status">
+    {{ store.announcement() }}
+  </p>
+  @if (store.error(); as error) {
+    <p role="alert" class="text-destructive text-sm">{{ error }}</p>
+  }
+</section>

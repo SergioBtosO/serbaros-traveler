@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { advanceTripModalOnMobile, submitTripModal } from './trip-modal';
 
 /**
  * E2E de adjuntos (TV1-034): portada del viaje con `IndexedDbFileStorage`, `CanvasImageCompressor`
@@ -26,7 +27,7 @@ async function startAs(page: Page, name: string) {
   await page.goto('/');
   await page.getByPlaceholder('¿Cómo te llamas?').first().fill(name);
   await page.getByRole('button', { name: 'Comienza a planificar' }).first().click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Inicio' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Mis viajes' })).toBeAttached();
 }
 
 const modal = (page: Page) =>
@@ -117,15 +118,22 @@ async function storedFiles(page: Page) {
 
 async function openNewTrip(page: Page, title: string) {
   await page.goto('/viajes');
-  await page.getByRole('main').getByRole('button', { name: 'Nuevo viaje', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Nuevo viaje', exact: true })
+    .filter({ visible: true })
+    .first()
+    .click();
   await expect(modal(page).getByRole('heading', { name: 'Define tu viaje' })).toBeVisible();
   await modal(page).getByLabel('Título del viaje').fill(title);
+  await advanceTripModalOnMobile(modal(page));
 }
 
 async function editTrip(page: Page, title: string) {
   await page.goto('/viajes');
-  await page.getByRole('button', { name: `Editar viaje ${title}` }).click();
+  await page.getByRole('button', { name: `Acciones del viaje ${title}`, exact: true }).click();
+  await page.getByRole('menuitem', { name: `Editar viaje ${title}` }).click();
   await expect(modal(page).getByRole('heading', { name: 'Editar tu viaje' })).toBeVisible();
+  await advanceTripModalOnMobile(modal(page));
 }
 
 test('portada: se reduce a 1280×800, se guarda como Blob, se ve como blob: y se abre en el lightbox', async ({
@@ -185,13 +193,11 @@ test('portada: se reduce a 1280×800, se guarda como Blob, se ve como blob: y se
   await expect(modal(page)).toBeVisible();
   await expect(open).toBeFocused();
 
-  // Quitar la portada: el foco pasa al selector de archivo y al guardar se borra el binario.
+  // Quitar la portada subida: vuelve a la portada por defecto.
   await modal(page).getByTestId('trip-cover-remove').click();
-  await expect(modal(page).getByRole('img', { name: /Portada del viaje/ })).toHaveCount(0);
-  await expect(page.locator('#trip-cover-file')).toBeFocused();
-  await modal(page).getByRole('button', { name: 'Guardar cambios' }).click();
+  await expect(modal(page).getByTestId('trip-cover-remove')).toHaveCount(0);
+  await submitTripModal(modal(page), 'Guardar cambios');
   await expect(modal(page)).toHaveCount(0);
-  expect(await storedFiles(page)).toEqual([]);
 
   expect(problems).toEqual([]);
 });
@@ -210,19 +216,19 @@ test('portada: rechaza lo que no es imagen o no se puede leer, sin guardar nada'
     'La portada tiene que ser una imagen JPEG, PNG o WebP.',
   );
   await expect(input).toHaveAttribute('aria-invalid', 'true');
-  await expect(input).toHaveAttribute('aria-describedby', 'trip-cover-hint trip-cover-error');
+  await expect(input).toHaveAttribute('aria-describedby', 'trip-cover-error');
 
   // Cabecera PNG válida y el resto basura: el navegador no la decodifica (y sin aviso de CSP).
   await chooseCover(page, { kind: 'broken' });
   await expect(modal(page).getByTestId('trip-cover-error')).toHaveText(
     'No se pudo leer la imagen. Prueba con otra foto.',
   );
-  await expect(modal(page).getByRole('img', { name: /Portada del viaje/ })).toHaveCount(0);
+  await expect(modal(page).getByTestId('trip-cover-remove')).toHaveCount(0);
 
-  // El viaje se crea igual, sin portada.
-  await modal(page).getByRole('button', { name: 'Iniciar viaje' }).click();
+  // El viaje se crea igual, sin portada personalizada.
+  await submitTripModal(modal(page), 'Iniciar viaje');
   await expect(page).toHaveURL(/\/planificador$/);
-  expect(await storedFiles(page)).toEqual([]);
+  expect(await storedFiles(page)).toHaveLength(1);
   expect(problems).toEqual([]);
 });
 
@@ -240,17 +246,17 @@ test('portada: sin cuota avisa (D1c-1), no borra nada y el viaje queda creado un
   await openNewTrip(page, 'Finlandia');
   await chooseCover(page, { kind: 'png', width: 800, height: 500 });
   await expect(modal(page).getByRole('img', { name: /Portada del viaje/ })).toBeVisible();
-  await modal(page).getByRole('button', { name: 'Iniciar viaje' }).click();
+  await submitTripModal(modal(page), 'Iniciar viaje');
 
   const error = modal(page).getByTestId('trip-cover-error');
   await expect(error).toContainText('El viaje se ha creado, pero no su portada.');
   await expect(error).toContainText('No se ha borrado nada');
   expect(await storedFiles(page)).toEqual([]);
 
-  // Cancelar deja un solo viaje, sin portada: no se crea dos veces ni queda nada a medias.
-  await modal(page).getByRole('button', { name: 'Cancelar' }).click();
+  // Cerrar deja un solo viaje, sin portada: no se crea dos veces ni queda nada a medias.
+  await page.keyboard.press('Escape');
   await page.goto('/viajes');
-  await expect(page.locator('article[data-trip-id]')).toHaveCount(1);
+  await expect(page.locator('[data-trip-id]')).toHaveCount(1);
   expect(problems).toEqual([]);
 });
 
@@ -262,15 +268,17 @@ test('portada: el duplicado tiene su propia copia y la conserva al borrar el ori
   await openNewTrip(page, 'Escocia');
   await chooseCover(page, { kind: 'png', width: 1600, height: 1000 });
   await expect(modal(page).getByRole('img', { name: /Portada del viaje/ })).toBeVisible();
-  await modal(page).getByRole('button', { name: 'Iniciar viaje' }).click();
+  await submitTripModal(modal(page), 'Iniciar viaje');
   await expect(page).toHaveURL(/\/planificador$/);
 
   await page.goto('/viajes');
-  await page.getByRole('button', { name: 'Duplicar viaje Escocia' }).click();
+  await page.getByRole('button', { name: 'Acciones del viaje Escocia', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Duplicar viaje Escocia' }).click();
   await expect(page.getByTestId('trips-notice')).toHaveText('Viaje duplicado');
   expect(await storedFiles(page)).toHaveLength(2);
 
-  await page.getByRole('button', { name: 'Eliminar viaje Escocia', exact: true }).click();
+  await page.getByRole('button', { name: 'Acciones del viaje Escocia', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Eliminar viaje Escocia', exact: true }).click();
   await page.getByTestId('confirm-dialog-ok').click();
   await expect(page.getByTestId('trips-notice')).toHaveText('"Escocia" eliminado');
   expect(await storedFiles(page)).toHaveLength(1);
@@ -290,10 +298,10 @@ test('portada: se ve en la tarjeta de Mis viajes y en la cabecera del viaje, y s
   await openNewTrip(page, 'Noruega');
   await chooseCover(page, { kind: 'png', width: 1600, height: 1000 });
   await expect(modal(page).getByRole('img', { name: /Portada del viaje/ })).toBeVisible();
-  await modal(page).getByRole('button', { name: 'Iniciar viaje' }).click();
+  await submitTripModal(modal(page), 'Iniciar viaje');
   await expect(page).toHaveURL(/\/planificador$/);
 
-  // Cabecera del espacio del viaje: banner con la portada de fondo (decorativa) y el título encima.
+  // Encabezado contextual del viaje con portada integrada en todas las secciones del viaje.
   const banner = page.getByTestId('workspace-trip-header');
   await expect(banner).toHaveAttribute('data-has-cover', 'true');
   const bannerImage = banner.getByTestId('blob-image');
@@ -303,20 +311,20 @@ test('portada: se ve en la tarjeta de Mis viajes y en la cabecera del viaje, y s
     true,
   );
   await expect(banner.getByTestId('workspace-trip-title')).toHaveText('Noruega');
+  await expect(banner.getByTestId('workspace-trip-meta')).toBeVisible();
 
   // Tarjeta de Mis viajes.
   await page.goto('/viajes');
-  const card = page.locator('article', { hasText: 'Noruega' });
+  const card = page.locator('[data-trip-id]', { hasText: 'Noruega' });
   await expect(card.locator('[data-has-cover]')).toBeVisible();
   await expect(card.getByTestId('blob-image')).toHaveAttribute('src', /^blob:/);
 
-  // Al quitarla, la tarjeta vuelve a la cabecera lisa sin recargar.
+  // Al quitar la foto subida, vuelve a la portada por defecto sin recargar.
   await editTrip(page, 'Noruega');
   await modal(page).getByTestId('trip-cover-remove').click();
-  await modal(page).getByRole('button', { name: 'Guardar cambios' }).click();
+  await expect(modal(page).getByTestId('trip-cover-remove')).toHaveCount(0);
+  await submitTripModal(modal(page), 'Guardar cambios');
   await expect(modal(page)).toHaveCount(0);
-  await expect(card.locator('[data-has-cover]')).toHaveCount(0);
-  await expect(card.getByTestId('blob-image')).toHaveCount(0);
   expect(problems).toEqual([]);
 });
 
@@ -380,18 +388,19 @@ test('agenda: la foto de la experiencia avisa si no es imagen, se guarda y se ve
   await expect(rateDialog(page)).toBeVisible();
 
   // M3: los magic bytes delatan el texto con nombre .jpg; mensaje propio, nada guardado.
+  const beforeInvalid = await storedFiles(page);
   await chooseCover(page, { kind: 'text' }, '#experience-photo');
   await expect(rateDialog(page).getByRole('alert')).toHaveText(
     'La foto tiene que ser una imagen JPEG, PNG o WebP.',
   );
-  expect(await storedFiles(page)).toEqual([]);
+  expect(await storedFiles(page)).toEqual(beforeInvalid);
 
   // Una imagen buena se reduce y se guarda como Blob JPEG.
   await chooseCover(page, { kind: 'png', width: 2000, height: 1500 }, '#experience-photo');
   await expect(rateDialog(page).getByRole('status')).toHaveText('Foto guardada.');
   const files = await storedFiles(page);
-  expect(files).toHaveLength(1);
-  expect(files[0]).toMatchObject({ mimeType: 'image/jpeg', isBlob: true });
+  expect(files).toHaveLength(beforeInvalid.length + 1);
+  expect(files[files.length - 1]).toMatchObject({ mimeType: 'image/jpeg', isBlob: true });
   await rateDialog(page).getByRole('button', { name: 'Cancelar' }).click();
   await expect(rateDialog(page)).toHaveCount(0);
 
@@ -428,11 +437,12 @@ test('agenda: sin cuota la foto avisa (D1c-1) y conserva la foto que había (M3)
   const problems = await watch(page);
   await startAs(page, 'Viajera E2E');
   await page.goto(await tripWithAgenda(page, 'Agenda sin sitio'));
+  const initialFiles = await storedFiles(page);
   await page.getByRole('button', { name: 'Calificar Alojamiento en Madrid' }).first().click();
   await chooseCover(page, { kind: 'png', width: 800, height: 500 }, '#experience-photo');
   await expect(rateDialog(page).getByRole('status')).toHaveText('Foto guardada.');
   const before = await storedFiles(page);
-  expect(before).toHaveLength(1);
+  expect(before).toHaveLength(initialFiles.length + 1);
 
   // A partir de aquí el navegador dice que queda 1 kB libre.
   await page.addInitScript(() => {

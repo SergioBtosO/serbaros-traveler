@@ -15,11 +15,19 @@
 
 :root[data-theme='daylight'] {
   color-scheme: light;
-  --tr-ink: #16233f;
-  --tr-acc: #0f766e;
-  --tr-gold: #a97a2b;
-  --tr-bg: #f7f5f0;
-  --tr-muted: #57534e;
+  --tr-ink: #080d1a;
+  --tr-acc: #0b7a68;
+  --tr-gold: #a06000;
+  --tr-bg: #f8fafc;
+  --tr-muted: #5c6878;
+
+  /* Logo del kit 2027 v3 (manual §14): versión color azul. */
+  --tr-logo-ink: #080d1a;
+  --tr-logo-route: #ff9800;
+  --tr-logo-pin: #10d9b5;
+  --tr-logo-muted: #5c6878;
+  --tr-logo-shadow: #080d1a;
+  --tr-logo-shadow-opacity: 0.28;
 
   --background: var(--tr-bg);
   --foreground: var(--tr-ink);
@@ -29,16 +37,16 @@
   --popover-foreground: var(--tr-ink);
   --primary: var(--tr-acc);
   --primary-foreground: #ffffff;
-  --secondary: #ece8df;
+  --secondary: #eef2f6;
   --secondary-foreground: var(--tr-ink);
-  --muted: #ece8df;
+  --muted: #eef2f6;
   --muted-foreground: var(--tr-muted);
-  --accent: #e3efe9;
+  --accent: #e2f7f2;
   --accent-foreground: var(--tr-ink);
-  --border: #ddd8cc;
-  --input: #ddd8cc;
+  --border: #dde3ea;
+  --input: #dde3ea;
   --ring: var(--tr-acc);
-  --sidebar: #fbfaf6;
+  --sidebar: #fbfcfd;
   --sidebar-foreground: var(--tr-ink);
   --sidebar-primary: var(--tr-acc);
   --sidebar-primary-foreground: #ffffff;
@@ -51,8 +59,8 @@
   --tr-map-ocean: #e0f2fe;
   --tr-map-ocean-stroke: #bae6fd;
   --tr-map-graticule: #bae6fd;
-  --tr-map-land: #efece6;
-  --tr-map-land-stroke: #d6d1c7;
+  --tr-map-land: #eef2f6;
+  --tr-map-land-stroke: #cfd8e3;
   --tr-map-selected-stroke: #ffffff;
   --tr-map-label-fill: #0f172a;
   --tr-map-label-stroke: #ffffff;
@@ -61,47 +69,55 @@
 :root[data-theme='obsidian'],
 :root.dark {
   color-scheme: dark;
-  --tr-ink: #f4f1ea;
-  --tr-acc: #2dd4bf;
-  --tr-gold: #e3b865;
-  --tr-bg: #09090b;
-  --tr-muted: #a1a1aa;
+  --tr-ink: #ffffff;
+  --tr-acc: #10d9b5;
+  --tr-gold: #ff9800;
+  --tr-bg: #080d1a;
+  --tr-muted: #94a3b8;
+
+  /* Logo del kit 2027 v3 (manual §14): versión color blanco. */
+  --tr-logo-ink: #ffffff;
+  --tr-logo-route: #ff9800;
+  --tr-logo-pin: #10d9b5;
+  --tr-logo-muted: #94a3b8;
+  --tr-logo-shadow: #000000;
+  --tr-logo-shadow-opacity: 0.7;
 
   --background: var(--tr-bg);
   --foreground: var(--tr-ink);
-  --card: #111114;
+  --card: #0f1626;
   --card-foreground: var(--tr-ink);
-  --popover: #111114;
+  --popover: #0f1626;
   --popover-foreground: var(--tr-ink);
   --primary: var(--tr-acc);
-  --primary-foreground: #09090b;
-  --secondary: #1c1c21;
+  --primary-foreground: #080d1a;
+  --secondary: #172033;
   --secondary-foreground: var(--tr-ink);
-  --muted: #1c1c21;
+  --muted: #172033;
   --muted-foreground: var(--tr-muted);
-  --accent: #1c1c21;
+  --accent: #172033;
   --accent-foreground: var(--tr-ink);
-  --border: #27272a;
-  --input: #27272a;
+  --border: #1f2a3d;
+  --input: #1f2a3d;
   --ring: var(--tr-acc);
-  --sidebar: #0e0e11;
+  --sidebar: #0b1220;
   --sidebar-foreground: var(--tr-ink);
   --sidebar-primary: var(--tr-acc);
-  --sidebar-primary-foreground: #09090b;
-  --sidebar-accent: #1c1c21;
+  --sidebar-primary-foreground: #080d1a;
+  --sidebar-accent: #172033;
   --sidebar-accent-foreground: var(--tr-ink);
-  --sidebar-border: #27272a;
+  --sidebar-border: #1f2a3d;
   --sidebar-ring: var(--tr-acc);
 
   /* Mapa del mundo (legacy getMapThemeColors, l. 6609). */
-  --tr-map-ocean: #09090b;
-  --tr-map-ocean-stroke: #1c1c22;
-  --tr-map-graticule: #1c1c22;
-  --tr-map-land: #18181d;
-  --tr-map-land-stroke: #27272f;
-  --tr-map-selected-stroke: #09090b;
+  --tr-map-ocean: #080d1a;
+  --tr-map-ocean-stroke: #172033;
+  --tr-map-graticule: #172033;
+  --tr-map-land: #111a2b;
+  --tr-map-land-stroke: #233047;
+  --tr-map-selected-stroke: #080d1a;
   --tr-map-label-fill: #fafafa;
-  --tr-map-label-stroke: #09090b;
+  --tr-map-label-stroke: #080d1a;
 }
 
 @layer base {

@@ -26,9 +26,13 @@ export interface MapStop {
   readonly lat: number;
   readonly lon: number;
   readonly color: string;
+  /** Segundo color cuando la misma ciudad es inicio (azul) y fin (rojo). */
+  readonly endColor?: string;
   /** Texto junto al pin: el nombre y, si se repite, sus números de parada. */
   readonly label: string;
   readonly repeated: boolean;
+  /** `true` si esta parada coincide con un origen del viaje (icono doble color). */
+  readonly isOrigin?: boolean;
   readonly tooltip: CountryTooltip;
 }
 
@@ -66,8 +70,16 @@ export interface MapOrigin {
   readonly lat: number;
   readonly lon: number;
   readonly label: string;
+  /** Número de integrantes que salen desde este origen (ej. `2` para `🏠 2`). */
+  readonly count?: number;
   /** Parada donde se unen (o el destino); `null` si la ruta aún no tiene paradas. */
   readonly joinsAt: MapPoint | null;
+  /** Parada desde donde regresan si difiere de `joinsAt`. */
+  readonly returnsFrom?: MapPoint | null;
+  /** Resumen de integrantes y transporte (ej. `Giovany, Ana · ✈️ Avión`). */
+  readonly membersSummary?: string;
+  /** Resumen de conexión (ej. `Se unen en Madrid · Regresan desde Lisboa`). */
+  readonly connectionSummary?: string;
   readonly tooltip: CountryTooltip;
 }
 

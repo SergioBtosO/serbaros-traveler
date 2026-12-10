@@ -7,21 +7,18 @@ export interface NavItem {
   readonly exact?: boolean;
 }
 
-/** Navegación global del dashboard, como el aside del legacy (§3.1). */
+/** Navegación principal del dashboard (Notificaciones y Mi perfil van en los controles de cabecera). */
 export const DASHBOARD_NAV: readonly NavItem[] = [
-  { path: '/', label: 'Inicio', icon: 'lucideHouse', exact: true },
-  { path: '/viajes', label: 'Viajes', icon: 'lucidePlane' },
+  { path: '/', label: 'Viajes', icon: 'lucidePlane', exact: true },
   { path: '/finanzas', label: 'Finanzas', icon: 'lucideWallet' },
   { path: '/estadisticas', label: 'Estadísticas', icon: 'lucideChartColumn' },
-  { path: '/notificaciones', label: 'Notificaciones', icon: 'lucideBell' },
-  { path: '/perfil', label: 'Mi perfil', icon: 'lucideUser' },
 ];
 
-/** Barra inferior en móvil (`#app-bottom-nav` del legacy): Inicio, Viajes, Notificaciones y Perfil. */
+/** Barra inferior en móvil: Viajes (Home), Finanzas, Estadísticas y Perfil. */
 export const MOBILE_NAV: readonly NavItem[] = [
-  { path: '/', label: 'Inicio', icon: 'lucideHouse', exact: true },
-  { path: '/viajes', label: 'Viajes', icon: 'lucidePlane' },
-  { path: '/notificaciones', label: 'Notificaciones', icon: 'lucideBell' },
+  { path: '/', label: 'Viajes', icon: 'lucidePlane', exact: true },
+  { path: '/finanzas', label: 'Finanzas', icon: 'lucideWallet' },
+  { path: '/estadisticas', label: 'Estadísticas', icon: 'lucideChartColumn' },
   { path: '/perfil', label: 'Perfil', icon: 'lucideUser' },
 ];
 

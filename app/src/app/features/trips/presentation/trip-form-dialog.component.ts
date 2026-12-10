@@ -1,4 +1,5 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -9,16 +10,24 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import {
+  lucideAlertCircle,
+  lucideArrowLeft,
+  lucideArrowRight,
+  lucideCheck,
+  lucideImagePlus,
+  lucideTrash2,
+} from '@ng-icons/lucide';
 import { ZardButtonComponent } from '@/shared/components/button';
 import { ZardDialogImports } from '@/shared/components/dialog/dialog.imports';
 import { ZardInputComponent } from '@/shared/components/input';
 import { ZardSelectImports } from '@/shared/components/select/select.imports';
 import { Clock } from '@/shared/kernel/application/clock';
-import { isCurrency, type Currency } from '@/shared/kernel/domain/currency';
+import { isCurrency } from '@/shared/kernel/domain/currency';
 import type { DomainError } from '@/shared/kernel/domain/domain-error';
 import type { TripId } from '@/shared/kernel/domain/ids';
-import { moneyFromDecimal, zeroMoney } from '@/shared/kernel/domain/money';
 import { formatAmount } from '@/shared/kernel/domain/money-format';
 import { LightboxComponent, type LightboxImage } from '@/shared/ui/lightbox/lightbox.component';
 import { ObjectUrls } from '@/shared/ui/lightbox/object-urls';
@@ -29,21 +38,35 @@ import { UpdateTripDefinition } from '../application/update-trip-definition.use-
 import type { BudgetGoalScope, TripDefinition } from '../domain/trip-definition';
 import type { GoalConversion, Trip } from '../domain/trip';
 import {
-  CURRENCY_LABELS,
   CURRENCY_OPTIONS,
+  DEFAULT_COVERS,
   emptyTripForm,
   stepMembers,
   toDefinitionInput,
   tripFormFrom,
+  validateTripForm,
+  type DefaultCoverId,
+  type DefaultCoverOption,
+  type TripFormField,
   type TripFormValue,
 } from './trip-form';
 import { tripErrorMessage } from './trip-messages';
 
-/** Portada elegida en el formulario: se mantiene, se pone una nueva (ya comprimida) o se quita. */
+/** Portada elegida en el formulario: se mantiene, se usa una predefinida o se sube una propia. */
 type CoverDraft =
   | { readonly kind: 'keep' }
-  | { readonly kind: 'set'; readonly blob: Blob }
-  | { readonly kind: 'remove' };
+  | { readonly kind: 'preset'; readonly preset: DefaultCoverOption }
+  | { readonly kind: 'set'; readonly blob: Blob };
+
+const STEP1_FIELDS: readonly TripFormField[] = [
+  'title',
+  'startDate',
+  'endDate',
+  'membersMin',
+  'membersMax',
+];
+
+const ALL_FIELDS: readonly TripFormField[] = [...STEP1_FIELDS, 'budgetAmount', 'cover'];
 
 /** Cierra el outlet del modal y, si se indica, navega a otra página a la vez. */
 const closeModal = (primary?: readonly string[]) =>
@@ -59,7 +82,6 @@ function currencyNotice(definition: TripDefinition, conversion: GoalConversion |
       : '';
     return `Has cambiado la moneda base. ${recalculated}${kept}`;
   }
-  // 4b (second review de S04): si la meta convertida se redondea a 0, el dominio la quita.
   if (!goal) {
     return (
       `Has cambiado la moneda base. La meta de ${formatAmount(conversion.from)} queda en 0 ` +
@@ -74,12 +96,10 @@ function currencyNotice(definition: TripDefinition, conversion: GoalConversion |
 }
 
 /**
- * Modal M02 «Define tu viaje» / «Editar tu viaje» (legacy l. 4094-4290 y 8243-8527). Va en el outlet
- * `modal` del shell, así que el dashboard sigue debajo y la URL se puede compartir.
- * Solo recoge datos: las reglas las valida el dominio y el error llega traducido.
- * Portada (RN-07, TV1-034): se comprime al elegirla, se ve como `blob:` y se guarda al enviar con
- * `SetTripCover` y `GetTripCoverQuery`, ambos provistos en `trips.providers.ts` (m2 de S05).
- * Pendiente: integrantes del borrador (AddMember), fuera de TV1-021.
+ * Modal M02 «Define tu viaje» / «Editar tu viaje».
+ * En móvil (< 600px) funciona como wizard de 2 pasos; en tablet/escritorio (>= 600px) muestra
+ * una vista única asimétrica 60/40. Todos los campos son obligatorios y preselecciona una portada
+ * WebP local por defecto para evitar fricción de abandono.
  */
 @Component({
   selector: 'tr-trip-form-dialog',
@@ -89,8 +109,19 @@ function currencyNotice(definition: TripDefinition, conversion: GoalConversion |
     ZardButtonComponent,
     ZardInputComponent,
     LightboxComponent,
+    NgIcon,
   ],
   providers: [ObjectUrls],
+  viewProviders: [
+    provideIcons({
+      lucideAlertCircle,
+      lucideArrowLeft,
+      lucideArrowRight,
+      lucideCheck,
+      lucideImagePlus,
+      lucideTrash2,
+    }),
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './trip-form-dialog.component.html',
 })
@@ -99,6 +130,7 @@ export class TripFormDialogComponent implements OnInit {
   readonly tripId = input<string | undefined>(undefined);
 
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly createTrip = inject(CreateTrip);
   private readonly updateDefinition = inject(UpdateTripDefinition);
   private readonly getTrip = inject(GetTripQuery);
@@ -106,60 +138,85 @@ export class TripFormDialogComponent implements OnInit {
   private readonly getTripCover = inject(GetTripCoverQuery);
   private readonly objectUrls = inject(ObjectUrls);
 
+  private readonly clock = inject(Clock);
   protected readonly currencies = CURRENCY_OPTIONS;
-  protected readonly currencyLabels = CURRENCY_LABELS;
+  protected readonly defaultCovers = DEFAULT_COVERS;
   protected readonly scopes: readonly { value: BudgetGoalScope; label: string }[] = [
     { value: 'person', label: 'Por persona' },
     { value: 'group', label: 'Por grupo' },
   ];
   protected readonly memberFields = [
-    { target: 'min', id: 'trip-members-min', label: 'Mínimo' },
-    { target: 'max', id: 'trip-members-max', label: 'Máximo' },
+    { target: 'min', id: 'trip-members-min', field: 'membersMin' as const, label: 'Mínimo' },
+    { target: 'max', id: 'trip-members-max', field: 'membersMax' as const, label: 'Máximo' },
   ] as const;
 
   protected readonly visible = signal(true);
-  protected readonly form = signal<TripFormValue>(emptyTripForm(inject(Clock).today()));
+  protected readonly mobileStep = signal<1 | 2>(1);
+  protected readonly form = signal<TripFormValue>(emptyTripForm(this.clock.today()));
+  protected readonly touched = signal<ReadonlySet<TripFormField>>(new Set());
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly loadError = signal<string | null>(null);
-  /** Aviso tras cambiar la moneda base (D-25), con la meta convertida si la hay (D-33). */
   protected readonly currencyNotice = signal<string | null>(null);
   private readonly editing = signal<Trip | null>(null);
 
-  /** URL `blob:` de la portada que se ve (la guardada o la recién elegida). */
-  protected readonly coverUrl = signal<string | null>(null);
+  /** Portada por defecto activa (`playa` preseleccionada al abrir para crear). */
+  protected readonly selectedPreset = signal<DefaultCoverId | null>(DEFAULT_COVERS[0]!.id);
+  private lastPreset: DefaultCoverOption = DEFAULT_COVERS[0]!;
+  private readonly customCoverUrl = signal<string | null>(null);
+  protected readonly isDraggingCover = signal(false);
   protected readonly coverBusy = signal(false);
   protected readonly coverError = signal<string | null>(null);
   protected readonly coverViewerOpen = signal(false);
-  /** `alt` con el título, para que el lector de pantalla diga de qué viaje es (QA). */
+
+  protected readonly coverUrl = computed(() => {
+    const custom = this.customCoverUrl();
+    if (custom) return custom;
+    const presetId = this.selectedPreset();
+    return presetId ? (DEFAULT_COVERS.find((c) => c.id === presetId)?.url ?? null) : null;
+  });
+
+  protected readonly hasCustomCover = computed(() => this.customCoverUrl() !== null);
+  protected readonly hasCover = computed(() => this.coverUrl() !== null);
+
   protected readonly coverAlt = computed(() => {
     const title = this.form().title.trim();
     return title ? `Portada del viaje ${title}` : 'Portada del viaje';
   });
+
   protected readonly coverImages = computed<readonly LightboxImage[]>(() => {
     const url = this.coverUrl();
     return url ? [{ url, alt: this.coverAlt() }] : [];
   });
+
+  protected readonly fieldErrors = computed(() => validateTripForm(this.form(), this.hasCover()));
+
+  private readonly titleInput = viewChild<ElementRef<HTMLInputElement>>('titleInput');
+  private readonly startDateInput = viewChild<ElementRef<HTMLInputElement>>('startDateInput');
+  private readonly endDateInput = viewChild<ElementRef<HTMLInputElement>>('endDateInput');
+  private readonly budgetInput = viewChild<ElementRef<HTMLInputElement>>('budgetInput');
   private readonly coverFile = viewChild<ElementRef<HTMLInputElement>>('coverFile');
-  private coverDraft: CoverDraft = { kind: 'keep' };
-  /** Adónde ir al cerrar: al espacio del viaje recién creado o solo cerrar el modal. */
+  private readonly coverDropzone = viewChild<ElementRef<HTMLElement>>('coverDropzone');
+
+  private coverDraft: CoverDraft = { kind: 'preset', preset: DEFAULT_COVERS[0]! };
   private nextPage: readonly string[] | undefined;
 
   protected readonly isEdit = computed(() => this.tripId() !== undefined);
+  protected readonly datesOnly = this.route.snapshot.url?.[0]?.path === 'definir-fechas';
   protected readonly heading = computed(() =>
-    this.isEdit() ? 'Editar tu viaje' : 'Define tu viaje',
+    this.datesOnly ? 'Definir fechas' : this.isEdit() ? 'Editar tu viaje' : 'Define tu viaje',
   );
   protected readonly submitLabel = computed(() =>
-    this.isEdit() ? 'Guardar cambios' : 'Iniciar viaje',
+    this.datesOnly ? 'Guardar fechas' : this.isEdit() ? 'Guardar cambios' : 'Iniciar viaje',
   );
-  protected readonly budgetPreviewFormatted = computed(() => {
-    const currency = this.form().budgetCurrency;
-    const amount = Number(this.form().budgetAmount.replace(',', '.'));
-    const parsed = Number.isFinite(amount)
-      ? moneyFromDecimal(amount, currency)
-      : { ok: false as const };
-    return formatAmount(parsed.ok ? parsed.value : zeroMoney(currency));
-  });
+
+  constructor() {
+    afterNextRender(() => {
+      if (!this.isEdit()) {
+        setTimeout(() => this.titleInput()?.nativeElement?.focus());
+      }
+    });
+  }
 
   async ngOnInit(): Promise<void> {
     const id = this.tripId();
@@ -171,9 +228,24 @@ export class TripFormDialogComponent implements OnInit {
         return;
       }
       this.editing.set(trip);
-      this.form.set(tripFormFrom(trip.definition));
+      const initialForm = tripFormFrom(trip.definition);
+      if (this.datesOnly && initialForm.datesPending) {
+        const defaults = emptyTripForm(this.clock.today());
+        this.form.set({
+          ...initialForm,
+          datesPending: false,
+          startDate: initialForm.startDate || defaults.startDate,
+          endDate: initialForm.endDate || defaults.endDate,
+        });
+      } else {
+        this.form.set(initialForm);
+      }
       const cover = await this.getTripCover.execute(trip);
-      if (cover && this.coverDraft.kind === 'keep') this.showCover(cover);
+      if (cover && this.coverDraft.kind === 'preset') {
+        this.selectedPreset.set(null);
+        this.coverDraft = { kind: 'keep' };
+        this.showCustomCover(cover);
+      }
     } catch {
       this.loadError.set(tripErrorMessage({ code: 'TRIPS_UNAVAILABLE', message: '' }));
     }
@@ -183,7 +255,50 @@ export class TripFormDialogComponent implements OnInit {
     this.form.update((value) => ({ ...value, ...change }));
   }
 
+  protected toggleDatesPending(): void {
+    const current = this.form();
+    const nextPending = !current.datesPending;
+    if (!nextPending && (!current.startDate || !current.endDate)) {
+      const defaults = emptyTripForm(this.clock.today());
+      this.patch({
+        datesPending: false,
+        startDate: current.startDate || defaults.startDate,
+        endDate: current.endDate || defaults.endDate,
+      });
+      return;
+    }
+    this.patch({ datesPending: nextPending });
+  }
+
+  protected touch(field: TripFormField): void {
+    this.touched.update((set) => {
+      if (set.has(field)) return set;
+      const next = new Set(set);
+      next.add(field);
+      return next;
+    });
+  }
+
+  protected visibleError(field: TripFormField): string | null {
+    return this.touched().has(field) ? (this.fieldErrors()[field] ?? null) : null;
+  }
+
+  protected isFieldValid(field: TripFormField): boolean {
+    return !this.fieldErrors()[field];
+  }
+
+  protected fieldBorderClass(field: TripFormField): string {
+    if (this.visibleError(field)) {
+      return 'border-red-400/75 focus-visible:border-red-400 focus-visible:ring-red-400/25';
+    }
+    if (this.isFieldValid(field)) {
+      return 'border-[#10D9B5]/55 focus-visible:border-[#10D9B5] focus-visible:ring-[#10D9B5]/25';
+    }
+    return 'border-border';
+  }
+
   protected step(target: 'min' | 'max', delta: number): void {
+    this.touch(target === 'min' ? 'membersMin' : 'membersMax');
     this.patch(stepMembers(this.form(), target, delta));
   }
 
@@ -192,11 +307,6 @@ export class TripFormDialogComponent implements OnInit {
     this.patch(target === 'min' ? { membersMin: value } : { membersMax: value });
   }
 
-  /**
-   * Como el legacy, la moneda de la meta sigue a la base mientras se crea el viaje o si aún no tiene
-   * meta. Si ya la tiene, se queda en la moneda guardada y el dominio la convierte al guardar (D-33):
-   * reetiquetar el importe sin convertirlo cambiaría la meta.
-   */
   protected setBaseCurrency(value: string | string[]): void {
     if (typeof value !== 'string' || !isCurrency(value)) return;
     const keepsGoal = Boolean(this.editing()?.definition.budgetGoal);
@@ -205,49 +315,102 @@ export class TripFormDialogComponent implements OnInit {
     );
   }
 
-  protected setBudgetCurrency(value: string | string[]): void {
-    if (typeof value === 'string' && isCurrency(value))
-      this.patch({ budgetCurrency: value as Currency });
+  protected nextStep(): void {
+    this.markTouched(STEP1_FIELDS);
+    const errors = this.fieldErrors();
+    const firstInvalid = STEP1_FIELDS.find((f) => Boolean(errors[f]));
+    if (firstInvalid) {
+      this.focusField(firstInvalid);
+      return;
+    }
+    this.mobileStep.set(2);
+    setTimeout(() => this.budgetInput()?.nativeElement.focus());
   }
 
-  /** Con `aria-disabled` el input sigue activo: no se abre el selector mientras se trabaja. */
+  protected prevStep(): void {
+    this.mobileStep.set(1);
+    setTimeout(() => this.titleInput()?.nativeElement.focus());
+  }
+
+  protected selectPresetCover(preset: DefaultCoverOption): void {
+    if (this.coverBusy() || this.busy()) return;
+    this.coverError.set(null);
+    this.showCustomCover(null);
+    this.lastPreset = preset;
+    this.selectedPreset.set(preset.id);
+    this.coverDraft = { kind: 'preset', preset };
+  }
+
+  protected triggerCoverPicker(): void {
+    if (this.coverBusy() || this.busy()) return;
+    this.coverFile()?.nativeElement.click();
+  }
+
   protected guardCoverPicker(event: Event): void {
     if (this.coverBusy() || this.busy()) event.preventDefault();
+  }
+
+  protected onCoverDragOver(event: DragEvent): void {
+    event.preventDefault();
+    if (!this.coverBusy() && !this.busy()) {
+      this.isDraggingCover.set(true);
+    }
+  }
+
+  protected onCoverDragLeave(event: DragEvent): void {
+    event.preventDefault();
+    this.isDraggingCover.set(false);
+  }
+
+  protected async onCoverDrop(event: DragEvent): Promise<void> {
+    event.preventDefault();
+    this.isDraggingCover.set(false);
+    const file = event.dataTransfer?.files?.[0];
+    if (file) await this.processCoverFile(file);
   }
 
   protected async onCoverSelected(event: Event): Promise<void> {
     const input = event.target instanceof HTMLInputElement ? event.target : null;
     const file = input?.files?.[0];
-    if (!input || !file || this.coverBusy()) return;
-    this.coverError.set(null);
-    this.coverBusy.set(true);
+    if (!input || !file) return;
     try {
-      const prepared = await this.setTripCover.prepare(file);
-      if (!prepared.ok) {
-        this.coverError.set(prepared.error.message);
-        return;
-      }
-      this.coverDraft = { kind: 'set', blob: prepared.value };
-      this.showCover(prepared.value);
+      await this.processCoverFile(file);
     } finally {
-      // Se vacía para que volver a elegir el mismo archivo dispare `change` otra vez.
       input.value = '';
-      this.coverBusy.set(false);
     }
   }
 
-  protected removeCover(): void {
-    this.coverDraft = { kind: 'remove' };
+  protected removeCustomCover(): void {
     this.coverError.set(null);
-    this.showCover(null);
-    // El botón desaparece al pulsarlo: el foco pasa al selector de archivo y no se pierde (QA).
-    this.coverFile()?.nativeElement.focus();
+    this.showCustomCover(null);
+    this.selectedPreset.set(this.lastPreset.id);
+    this.coverDraft = { kind: 'preset', preset: this.lastPreset };
+    this.coverDropzone()?.nativeElement.focus();
+  }
+
+  protected onFormKeydown(event: KeyboardEvent): void {
+    if ((event.metaKey || event.ctrlKey) && event.key === 'Enter' && !event.isComposing) {
+      event.preventDefault();
+      void this.submit(event);
+    }
   }
 
   protected async submit(event: Event): Promise<void> {
     event.preventDefault();
     if (this.busy() || this.coverBusy()) return;
     this.error.set(null);
+    this.markTouched(ALL_FIELDS);
+
+    const errors = this.fieldErrors();
+    const firstInvalid = ALL_FIELDS.find((f) => Boolean(errors[f]));
+    if (firstInvalid) {
+      if (STEP1_FIELDS.includes(firstInvalid)) {
+        this.mobileStep.set(1);
+      }
+      this.focusField(firstInvalid);
+      return;
+    }
+
     const current = this.editing();
     const input = toDefinitionInput(this.form(), { cover: current?.definition.cover ?? null });
     if (!input.ok) return this.fail(input.error);
@@ -276,9 +439,7 @@ export class TripFormDialogComponent implements OnInit {
       } else {
         const result = await this.createTrip.execute(input.value);
         if (!result.ok) return this.fail(result.error);
-        // Como el legacy (setAppView('workspace')): el viaje nuevo se abre en su Planificador.
         this.nextPage = ['viajes', result.value.id];
-        // Si la portada falla, el viaje ya existe: el siguiente envío lo edita en vez de crear otro.
         this.editing.set(result.value);
         const coverSaved = await this.saveCover(
           result.value,
@@ -304,18 +465,52 @@ export class TripFormDialogComponent implements OnInit {
     void this.router.navigate([closeModal(this.nextPage)]);
   }
 
-  /**
-   * Guarda la portada elegida, si cambió. Devuelve `false` si falla: el error se ve en el formulario,
-   * que sigue abierto con el viaje ya guardado para poder reintentar.
-   */
+  private async processCoverFile(file: File): Promise<void> {
+    if (this.coverBusy() || this.busy()) return;
+    this.coverError.set(null);
+    this.coverBusy.set(true);
+    try {
+      const prepared = await this.setTripCover.prepare(file);
+      if (!prepared.ok) {
+        this.coverError.set(prepared.error.message);
+        return;
+      }
+      this.selectedPreset.set(null);
+      this.coverDraft = { kind: 'set', blob: prepared.value };
+      this.showCustomCover(prepared.value);
+    } finally {
+      this.coverBusy.set(false);
+    }
+  }
+
   private async saveCover(trip: Trip, prefix = ''): Promise<boolean> {
     const draft = this.coverDraft;
     if (draft.kind === 'keep') return true;
-    if (draft.kind === 'remove' && !trip.definition.cover) return true;
+
+    let blobToSave: Blob;
+    if (draft.kind === 'preset') {
+      try {
+        const response = await fetch(draft.preset.url);
+        if (!response.ok) throw new Error('preset fetch failed');
+        const rawBlob = await response.blob();
+        const prepared = await this.setTripCover.prepare(rawBlob);
+        if (!prepared.ok) {
+          this.coverError.set(prefix + prepared.error.message);
+          return false;
+        }
+        blobToSave = prepared.value;
+      } catch {
+        this.coverError.set(prefix + 'No se pudo preparar la portada seleccionada.');
+        return false;
+      }
+    } else {
+      blobToSave = draft.blob;
+    }
+
     const result = await this.setTripCover.execute({
       tripId: trip.id,
       expectedVersion: trip.meta.version,
-      cover: draft.kind === 'set' ? draft.blob : null,
+      cover: blobToSave,
     });
     if (!result.ok) {
       this.coverError.set(prefix + result.error.message);
@@ -326,10 +521,33 @@ export class TripFormDialogComponent implements OnInit {
     return true;
   }
 
-  /** Cambia la imagen que se ve y revoca la URL `blob:` anterior. */
-  private showCover(blob: Blob | null): void {
-    this.objectUrls.revoke(this.coverUrl());
-    this.coverUrl.set(blob ? this.objectUrls.create(blob) : null);
+  private showCustomCover(blob: Blob | null): void {
+    this.objectUrls.revoke(this.customCoverUrl());
+    this.customCoverUrl.set(blob ? this.objectUrls.create(blob) : null);
+  }
+
+  private markTouched(fields: readonly TripFormField[]): void {
+    this.touched.update((set) => {
+      const next = new Set(set);
+      for (const f of fields) next.add(f);
+      return next;
+    });
+  }
+
+  private focusField(field: TripFormField): void {
+    const el =
+      field === 'title'
+        ? this.titleInput()?.nativeElement
+        : field === 'startDate'
+          ? this.startDateInput()?.nativeElement
+          : field === 'endDate'
+            ? this.endDateInput()?.nativeElement
+            : field === 'budgetAmount'
+              ? this.budgetInput()?.nativeElement
+              : field === 'cover'
+                ? this.coverDropzone()?.nativeElement
+                : null;
+    setTimeout(() => el?.focus());
   }
 
   private fail(error: DomainError): void {

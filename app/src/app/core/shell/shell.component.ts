@@ -1,6 +1,8 @@
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   type ElementRef,
   inject,
   type OnInit,
@@ -18,6 +20,7 @@ import {
 } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
+  lucideArrowUp,
   lucideBell,
   lucideChartColumn,
   lucideChevronDown,
@@ -25,6 +28,7 @@ import {
   lucideLogOut,
   lucidePlane,
   lucidePlus,
+  lucideSettings,
   lucideUser,
   lucideWallet,
 } from '@ng-icons/lucide';
@@ -32,12 +36,14 @@ import { filter } from 'rxjs';
 import { ZardAvatarComponent } from '@/shared/components/avatar';
 import { ZardButtonComponent } from '@/shared/components/button';
 import { ZardDropdownImports } from '@/shared/components/dropdown';
-import { ZardSidebarImports, ZardSidebarProviderComponent } from '@/shared/components/sidebar';
 import { BrandLogoComponent } from '@/shared/ui/brand-logo.component';
+import { SerbarosLogoComponent } from '@/shared/ui/serbaros-logo.component';
 import { NotificationBellComponent, NotificationsStore } from '@/features/notifications/ui';
 import { ProfileStore, SignOutDialogComponent, ThemeToggleComponent } from '@/features/profile/ui';
 import { AppUpdateBannerComponent } from '../app-update/app-update-banner.component';
 import { LocalStoreBannerComponent } from '../local-store/local-store-banner.component';
+import { ConnectivityService } from './connectivity.service';
+import { ContextualActionService } from '@/shared/ui/contextual-action.service';
 import { DASHBOARD_NAV, MOBILE_NAV } from './nav-items';
 
 /**
@@ -54,17 +60,18 @@ import { DASHBOARD_NAV, MOBILE_NAV } from './nav-items';
     NgIcon,
     ZardAvatarComponent,
     ZardButtonComponent,
-    ...ZardSidebarImports,
     ...ZardDropdownImports,
     NotificationBellComponent,
     SignOutDialogComponent,
     ThemeToggleComponent,
+    SerbarosLogoComponent,
     BrandLogoComponent,
     AppUpdateBannerComponent,
     LocalStoreBannerComponent,
   ],
   viewProviders: [
     provideIcons({
+      lucideArrowUp,
       lucideHouse,
       lucidePlane,
       lucideWallet,
@@ -72,6 +79,7 @@ import { DASHBOARD_NAV, MOBILE_NAV } from './nav-items';
       lucideBell,
       lucideUser,
       lucidePlus,
+      lucideSettings,
       lucideChevronDown,
       lucideLogOut,
     }),
@@ -84,10 +92,15 @@ export default class ShellComponent implements OnInit {
   protected readonly mobileNav = MOBILE_NAV;
   protected readonly profile = inject(ProfileStore);
   protected readonly heading = signal('');
+  protected readonly inTripWorkspace = signal(false);
+  protected readonly headerHidden = signal(false);
+  protected readonly isScrolled = signal(false);
 
+  private readonly document = inject(DOCUMENT);
   private readonly router = inject(Router);
   protected readonly notifications = inject(NotificationsStore);
-  private readonly sidebar = viewChild.required(ZardSidebarProviderComponent);
+  protected readonly contextualAction = inject(ContextualActionService);
+  protected readonly connectivity = inject(ConnectivityService);
   private readonly headingEl = viewChild.required<ElementRef<HTMLElement>>('headingEl');
   private readonly mainEl = viewChild.required<ElementRef<HTMLElement>>('main');
   private navigations = 0;
@@ -101,10 +114,9 @@ export default class ShellComponent implements OnInit {
         takeUntilDestroyed(),
       )
       .subscribe(() => {
+        this.headerHidden.set(false);
         this.updateHeading();
         void this.notifications.refresh();
-        // En móvil el menú es un cajón: se cierra al completar cada navegación.
-        this.sidebar().sidebarService.setOpenMobile(false);
         // Tras navegar (no en la carga inicial), el foco va al título para lectores de pantalla.
         // Si solo cambió el outlet `modal` (abrir o cerrar M02), la página es la misma: el foco lo
         // lleva el diálogo y vuelve a quien lo abrió (O5).
@@ -112,9 +124,57 @@ export default class ShellComponent implements OnInit {
         const samePage = page === this.lastPage;
         this.lastPage = page;
         if (++this.navigations > 1 && !samePage) {
+          this.isScrolled.set(false);
           queueMicrotask(() => this.headingEl().nativeElement.focus());
         }
       });
+
+    const win = this.document.defaultView;
+    if (win) {
+      let lastY = win.scrollY;
+      const onScroll = () => {
+        const y = win.scrollY;
+        this.isScrolled.set(y > 24);
+        if (win.innerWidth >= 1024) {
+          if (this.headerHidden()) this.headerHidden.set(false);
+          return;
+        }
+        const delta = y - lastY;
+        if (y <= 16) {
+          this.headerHidden.set(false);
+        } else if (y > 48 && delta > 6) {
+          this.headerHidden.set(true);
+        } else if (delta < -6) {
+          this.headerHidden.set(false);
+        }
+        lastY = y;
+      };
+      win.addEventListener('scroll', onScroll, { passive: true });
+      const onKeydown = (event: KeyboardEvent) => {
+        if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+        if (event.key.toLowerCase() !== 'n') return;
+        const target = event.target as HTMLElement | null;
+        const tag = target?.tagName;
+        if (
+          tag === 'INPUT' ||
+          tag === 'TEXTAREA' ||
+          tag === 'SELECT' ||
+          target?.isContentEditable
+        ) {
+          return;
+        }
+        if (this.document.querySelector('[role="dialog"]')) return;
+        if (this.contextualAction.trigger()) {
+          event.preventDefault();
+        }
+      };
+      win.addEventListener('keydown', onKeydown);
+      const destroyRef = inject(DestroyRef);
+      destroyRef.onDestroy(() => {
+        win.removeEventListener('scroll', onScroll);
+        win.removeEventListener('keydown', onKeydown);
+      });
+    }
   }
 
   ngOnInit(): void {
@@ -124,6 +184,15 @@ export default class ShellComponent implements OnInit {
   protected skipToContent(event: Event): void {
     event.preventDefault();
     this.mainEl().nativeElement.focus();
+  }
+
+  protected scrollToTop(): void {
+    const win = this.document.defaultView;
+    if (win) {
+      const reduced = win.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+      win.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+    }
+    this.mainEl().nativeElement.focus({ preventScroll: true });
   }
 
   /** URL de la página principal, sin outlets secundarios (el modal). */
@@ -136,10 +205,13 @@ export default class ShellComponent implements OnInit {
   private updateHeading(): void {
     let route: ActivatedRouteSnapshot | null = this.router.routerState.snapshot.root;
     let heading = '';
+    let inTrip = false;
     while (route) {
       heading = (route.data['heading'] as string | undefined) ?? heading;
+      if (route.paramMap.has('tripId')) inTrip = true;
       route = route.firstChild;
     }
     this.heading.set(heading);
+    this.inTripWorkspace.set(inTrip);
   }
 }

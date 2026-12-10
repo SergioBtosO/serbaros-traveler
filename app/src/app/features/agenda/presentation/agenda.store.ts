@@ -5,6 +5,12 @@ import type { AgendaEntryId, FileId, TripId } from '@/shared/kernel/domain/ids';
 import type { Result } from '@/shared/kernel/domain/result';
 import type { LocalDate } from '@/shared/kernel/domain/time';
 import {
+  RouteApprovalCommands,
+  RouteApprovalReader,
+  type ApprovalGateCheckKey,
+  type ApprovalGateSnapshot,
+} from '@/shared/kernel/application/approval-gate';
+import {
   AddAgendaEntry,
   RemoveAgendaEntry,
   UpdateAgendaEntry,
@@ -24,7 +30,7 @@ import type { ScheduleDay, ScheduleItem } from '../domain/schedule-builder';
 import { serializeScheduleItemKey } from '../domain/schedule-item-key';
 import { agendaErrorMessage } from './agenda-labels';
 
-export type AgendaView = 'day' | 'week' | 'month' | 'reviews';
+export type AgendaView = 'summary' | 'day' | 'week' | 'month' | 'reviews';
 type LoadState = 'loading' | 'ready' | 'missing' | 'error';
 
 /**
@@ -44,12 +50,19 @@ export class AgendaStore {
   private readonly setExperiencePhoto = inject(SetExperiencePhoto);
   private readonly removeExperiencePhoto = inject(RemoveExperiencePhoto);
   private readonly getPhoto = inject(GetExperiencePhoto);
+  private readonly approvalReader = inject(RouteApprovalReader);
+  private readonly approvalCommands = inject(RouteApprovalCommands);
 
   private tripId: TripId | null = null;
 
   readonly today = signal<LocalDate>(this.clock.today());
   readonly agenda = signal<TripAgenda | null>(null);
   readonly state = signal<LoadState>('loading');
+  /** D-70: «no aprobado» hasta que la puerta de Reservas diga lo contrario. */
+  readonly routeApproved = signal(false);
+  readonly gateSnapshot = signal<ApprovalGateSnapshot | null>(null);
+  readonly approvingRoute = signal(false);
+  readonly approvalNotice = signal<string | null>(null);
   readonly view = signal<AgendaView>('day');
   readonly selectedDate = signal<LocalDate>(this.clock.today());
   readonly weekStart = signal<LocalDate>(startOfWeek(this.clock.today()));
@@ -91,12 +104,21 @@ export class AgendaStore {
     await this.reload(true);
   }
 
+  async refresh(): Promise<void> {
+    await this.reload(false);
+    if (this.gateSnapshot() !== null) await this.loadGateSnapshot();
+  }
+
   private async reload(initial = false): Promise<void> {
     const tripId = this.tripId;
     if (!tripId) return;
     try {
-      const agenda = await this.getAgenda.execute(tripId);
+      const [agenda, approved] = await Promise.all([
+        this.getAgenda.execute(tripId),
+        this.approvalReader.isApproved(tripId),
+      ]);
       if (this.tripId !== tripId) return;
+      this.routeApproved.set(approved);
       this.agenda.set(agenda);
       this.state.set(agenda ? 'ready' : 'missing');
       if (agenda && initial) {
@@ -107,6 +129,46 @@ export class AgendaStore {
     } catch {
       if (this.tripId === tripId) this.state.set('error');
     }
+  }
+
+  async loadGateSnapshot(): Promise<void> {
+    const tripId = this.tripId;
+    if (!tripId) return;
+    const snap = await this.approvalReader.gateSnapshot(tripId);
+    if (this.tripId === tripId) this.gateSnapshot.set(snap);
+  }
+
+  async toggleGateCheck(check: ApprovalGateCheckKey, value: boolean): Promise<void> {
+    const tripId = this.tripId;
+    if (!tripId) return;
+    await this.approvalCommands.toggleGateCheck(tripId, check, value);
+    await Promise.all([this.loadGateSnapshot(), this.reload(false)]);
+  }
+
+  async approveRoute(): Promise<boolean> {
+    const tripId = this.tripId;
+    if (!tripId || this.approvingRoute()) return false;
+    this.approvingRoute.set(true);
+    this.error.set(null);
+    try {
+      const result = await this.approvalCommands.approve(tripId);
+      if (this.tripId !== tripId) return false;
+      if (!result.ok) {
+        this.error.set(result.error.message);
+        return false;
+      }
+      this.routeApproved.set(true);
+      await this.reload();
+      this.approvalNotice.set('Ruta aprobada · Datos sincronizados en Agenda y Balance');
+      this.announcement.set('Ruta aprobada en Reservas.');
+      return true;
+    } finally {
+      this.approvingRoute.set(false);
+    }
+  }
+
+  clearApprovalNotice(): void {
+    this.approvalNotice.set(null);
   }
 
   experienceOf(item: ScheduleItem): Experience | undefined {

@@ -1,12 +1,60 @@
-<div class="mx-auto flex w-full max-w-5xl min-w-0 flex-col gap-4 p-4 md:p-6">
+<div class="flex w-full min-w-0 flex-col gap-4 px-4 pt-2 pb-4 tabular-nums md:px-6 md:pt-4 md:pb-6">
+  @if (store.balance()) {
+    <div
+      role="tablist"
+      aria-label="Secciones de Balance"
+      data-testid="balance-subnav"
+      class="bg-background/95 border-border/80 no-scrollbar sticky top-[calc(var(--tr-mobile-header-offset,3rem)+54px)] z-10 -mx-4 flex gap-1.5 overflow-x-auto border-b px-4 py-1.5 backdrop-blur-md transition-[top] duration-200 md:-mx-6 md:px-6 lg:top-[128px] lg:gap-1 lg:py-0"
+    >
+      @for (t of tabs; track t.id; let i = $index) {
+        <button
+          type="button"
+          role="tab"
+          class="focus-visible:ring-ring/50 border-border inline-flex min-h-10 shrink-0 items-center rounded-full border px-3.5 text-xs font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-3 lg:min-h-11 lg:rounded-none lg:border-0 lg:border-b-2 lg:px-3 lg:text-sm lg:font-normal"
+          [class]="
+            store.tab() === t.id
+              ? 'bg-primary/10 text-teal-800 dark:text-primary border-primary/50 font-semibold lg:bg-transparent lg:text-foreground lg:border-primary'
+              : 'text-muted-foreground hover:text-foreground lg:border-transparent'
+          "
+          [attr.aria-selected]="store.tab() === t.id"
+          [attr.aria-controls]="'balance-panel'"
+          [attr.tabindex]="store.tab() === t.id ? 0 : -1"
+          [attr.data-tab]="t.id"
+          (click)="selectTab(t.id)"
+          (keydown)="onTabKey($event, i)"
+        >
+          {{ t.label }}
+        </button>
+      }
+    </div>
+  }
+
   <section aria-labelledby="balance-title" class="flex flex-col gap-3">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div>
-        <h2 id="balance-title" class="font-display text-lg font-bold">Balance</h2>
+        <div class="flex flex-wrap items-center gap-2">
+          <h2 id="balance-title" class="font-display text-lg font-bold">Balance</h2>
+          @if (store.state() === 'ready' && !store.routeApproved()) {
+            <z-badge
+              zType="secondary"
+              data-testid="balance-provisional-badge"
+              class="gap-1.5 border border-amber-500/35 bg-amber-500/10 text-amber-800 dark:border-amber-400/35 dark:bg-amber-400/15 dark:text-amber-300"
+            >
+              <span
+                class="size-1.5 rounded-full bg-amber-500 dark:bg-amber-400"
+                aria-hidden="true"
+              ></span>
+              Borrador provisional
+            </z-badge>
+          }
+        </div>
         @if (store.balance(); as bal) {
           <p class="text-muted-foreground text-sm" data-testid="balance-subtitle">
             {{ bal.members.length }} integrantes • {{ bal.expenses.length }} gastos • Moneda:
             {{ bal.displayCurrency }} · Tasas: {{ bal.table.version }}
+            @if (!store.routeApproved()) {
+              · Simulado sobre {{ store.routeSummary()?.routeName || 'ruta actual' }}
+            }
           </p>
         }
       </div>
@@ -27,8 +75,9 @@
             z-button
             type="button"
             zSize="sm"
+            class="hidden lg:inline-flex"
             data-testid="balance-register-payment-btn"
-            [zDisabled]="!bal.canRegisterPayment"
+            [zDisabled]="!store.canRegisterPayment()"
             (click)="openPayment()"
           >
             <ng-icon name="lucidePlus" aria-hidden="true" /> Registrar pago
@@ -40,6 +89,26 @@
     <p role="status" class="text-muted-foreground min-h-5 text-sm" data-testid="balance-status">
       {{ store.announcement() }}
     </p>
+    @if (store.state() === 'ready' && !store.routeApproved()) {
+      <div
+        role="status"
+        data-testid="balance-provisional-notice"
+        class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/40 bg-amber-500/[0.06] px-3.5 py-2.5 text-sm dark:border-amber-400/30 dark:bg-amber-400/[0.06]"
+      >
+        <span> Los cálculos reflejan la ruta actual hasta que se apruebe en Reservas. </span>
+        <button
+          z-button
+          type="button"
+          zType="outline"
+          zSize="sm"
+          data-testid="balance-approve-route-btn"
+          class="ms-auto shrink-0"
+          (click)="openApprovalModal()"
+        >
+          Aprobar en Reservas →
+        </button>
+      </div>
+    }
     @if (store.error(); as error) {
       <p role="alert" class="text-destructive text-sm" data-testid="balance-error">{{ error }}</p>
     }
@@ -57,85 +126,153 @@
     }
     @default {
       @if (store.balance(); as bal) {
-        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div class="bg-card rounded-xl border p-3.5">
-            <p class="text-muted-foreground text-xs uppercase">Gasto real</p>
-            <p class="mt-1 text-lg font-bold" data-testid="bal-kpi-actual">
-              {{ formatEur(bal.totals.actual) }}
-            </p>
-            <p class="text-muted-foreground text-xs">
-              Previsto: {{ formatEur(bal.totals.planned) }}
-            </p>
-          </div>
-
-          <div class="bg-card rounded-xl border p-3.5">
-            <p class="text-muted-foreground text-xs uppercase">Pendiente liquidar</p>
-            <p class="mt-1 text-lg font-bold" data-testid="bal-kpi-pending">
-              {{ formatEur(bal.settlement.pending) }}
-            </p>
-            <p class="text-muted-foreground text-xs">
-              {{ bal.settlement.simplified.length }}
-              {{
-                bal.settlement.simplified.length === 1
-                  ? 'transferencia sugerida'
-                  : 'transferencias sugeridas'
-              }}
-            </p>
-          </div>
-
-          <div class="bg-card rounded-xl border p-3.5">
-            <p class="text-muted-foreground text-xs uppercase">Pagos registrados</p>
-            <p class="mt-1 text-lg font-bold" data-testid="bal-kpi-payments-count">
-              {{ bal.payments.length }} {{ bal.payments.length === 1 ? 'pago' : 'pagos' }}
-            </p>
-            <p class="text-muted-foreground text-xs">
-              Liquidado: {{ formatEur(bal.paymentsEur) }}
-              @if (partialCount() > 0) {
-                ({{ partialCount() }} parc.)
-              }
-            </p>
-          </div>
-
-          <div class="bg-card rounded-xl border p-3.5">
-            <p class="text-muted-foreground text-xs uppercase">Fondo común</p>
-            <p class="mt-1 text-lg font-bold" data-testid="bal-kpi-fund">
-              {{ formatEur(bal.fund.availableEur) }}
-            </p>
-            <p class="text-muted-foreground text-xs">
-              {{ bal.fund.closed ? 'Cerrado' : 'Activo' }}
-              @if (bal.fund.deficit) {
-                · En déficit
-              }
-            </p>
-          </div>
-        </div>
-
-        <div
-          role="tablist"
-          aria-label="Secciones de Balance"
-          class="flex w-0 min-w-full gap-1 overflow-x-auto border-b"
-        >
-          @for (t of tabs; track t.id; let i = $index) {
-            <button
-              type="button"
-              role="tab"
-              class="focus-visible:ring-ring/50 shrink-0 border-b-2 px-3 py-2 text-sm font-medium outline-none focus-visible:ring-3"
-              [class.border-primary]="store.tab() === t.id"
-              [class.border-transparent]="store.tab() !== t.id"
-              [attr.aria-selected]="store.tab() === t.id"
-              [attr.aria-controls]="'balance-panel'"
-              [attr.tabindex]="store.tab() === t.id ? 0 : -1"
-              [attr.data-tab]="t.id"
-              (click)="selectTab(t.id)"
-              (keydown)="onTabKey($event, i)"
-            >
-              {{ t.label }}
-            </button>
-          }
-        </div>
-
         <div id="balance-panel" role="tabpanel" class="flex flex-col gap-4">
           @switch (store.tab()) {
+            @case ('summary') {
+              <div class="flex flex-col gap-4">
+                <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="balance-kpis">
+                  <div class="bg-card rounded-xl border p-3.5">
+                    <p class="text-muted-foreground text-xs uppercase">Gasto real</p>
+                    <p class="mt-1 text-lg font-bold" data-testid="bal-kpi-actual">
+                      @if (!store.routeApproved()) {
+                        <span class="text-amber-600 dark:text-amber-300">~ </span>
+                      }
+                      {{ formatEur(bal.totals.actual) }}
+                    </p>
+                    <p class="text-muted-foreground text-xs">
+                      Previsto:
+                      @if (!store.routeApproved()) {
+                        <span class="text-amber-600 dark:text-amber-300">~ </span>
+                      }
+                      {{ formatEur(bal.totals.planned) }}
+                    </p>
+                  </div>
+
+                  <div class="bg-card rounded-xl border p-3.5">
+                    <p class="text-muted-foreground text-xs uppercase">Pendiente liquidar</p>
+                    <p class="mt-1 text-lg font-bold" data-testid="bal-kpi-pending">
+                      @if (!store.routeApproved()) {
+                        <span class="text-amber-600 dark:text-amber-300">~ </span>
+                      }
+                      {{ formatEur(bal.settlement.pending) }}
+                    </p>
+                    <p class="text-muted-foreground text-xs">
+                      {{ bal.settlement.simplified.length }}
+                      {{
+                        bal.settlement.simplified.length === 1
+                          ? 'transferencia sugerida'
+                          : 'transferencias sugeridas'
+                      }}
+                    </p>
+                  </div>
+
+                  <div class="bg-card rounded-xl border p-3.5">
+                    <p class="text-muted-foreground text-xs uppercase">Pagos registrados</p>
+                    <p class="mt-1 text-lg font-bold" data-testid="bal-kpi-payments-count">
+                      {{ bal.payments.length }} {{ bal.payments.length === 1 ? 'pago' : 'pagos' }}
+                    </p>
+                    <p class="text-muted-foreground text-xs">
+                      Liquidado: {{ formatEur(bal.paymentsEur) }}
+                      @if (partialCount() > 0) {
+                        ({{ partialCount() }} parc.)
+                      }
+                    </p>
+                  </div>
+
+                  <div class="bg-card rounded-xl border p-3.5">
+                    <p class="text-muted-foreground text-xs uppercase">Fondo común</p>
+                    <p class="mt-1 text-lg font-bold" data-testid="bal-kpi-fund">
+                      {{ formatEur(bal.fund.availableEur) }}
+                    </p>
+                    <p class="text-muted-foreground text-xs">
+                      {{ bal.fund.closed ? 'Cerrado' : 'Activo' }}
+                      @if (bal.fund.deficit) {
+                        · En déficit
+                      }
+                    </p>
+                  </div>
+                </div>
+
+                <section
+                  aria-label="Resumen de cuentas"
+                  class="bg-card flex flex-col gap-3 rounded-xl border p-4"
+                  data-testid="balance-summary-card"
+                >
+                  <div>
+                    <h3 class="font-heading text-base font-semibold">
+                      Estado financiero del viaje
+                    </h3>
+                    <p class="text-muted-foreground text-xs">
+                      {{ bal.members.length }} integrantes · {{ bal.expenses.length }} gastos ·
+                      Moneda: {{ bal.displayCurrency }}
+                    </p>
+                  </div>
+                  <div class="grid gap-2 text-sm sm:grid-cols-2">
+                    <div class="rounded-lg border p-3">
+                      <p class="text-muted-foreground text-xs">Liquidación</p>
+                      <p class="mt-0.5 font-semibold">
+                        @if (bal.settlement.simplified.length === 0) {
+                          Sin transferencias pendientes
+                        } @else {
+                          {{ formatEur(bal.settlement.pending) }} en
+                          {{ bal.settlement.simplified.length }}
+                          {{
+                            bal.settlement.simplified.length === 1
+                              ? 'transferencia'
+                              : 'transferencias'
+                          }}
+                        }
+                      </p>
+                    </div>
+                    <div class="rounded-lg border p-3">
+                      <p class="text-muted-foreground text-xs">Previsto vs. real</p>
+                      <p class="mt-0.5 font-semibold">
+                        {{ formatEur(bal.totals.planned) }} previsto ·
+                        {{ formatEur(bal.totals.actual) }} real
+                      </p>
+                    </div>
+                  </div>
+                  <div class="flex flex-wrap gap-2 pt-1">
+                    <button
+                      z-button
+                      type="button"
+                      zType="outline"
+                      zSize="sm"
+                      (click)="selectTab('settle')"
+                    >
+                      Ir a Liquidar
+                    </button>
+                    <button
+                      z-button
+                      type="button"
+                      zType="outline"
+                      zSize="sm"
+                      (click)="selectTab('control')"
+                    >
+                      Control de gastos
+                    </button>
+                    <button
+                      z-button
+                      type="button"
+                      zType="outline"
+                      zSize="sm"
+                      (click)="selectTab('fund')"
+                    >
+                      Fondo común
+                    </button>
+                    <button
+                      z-button
+                      type="button"
+                      zType="outline"
+                      zSize="sm"
+                      (click)="selectTab('subgroups')"
+                    >
+                      Grupos
+                    </button>
+                  </div>
+                </section>
+              </div>
+            }
             @case ('settle') {
               <tr-settle-panel
                 (registerPayment)="openPayment($event)"
@@ -147,7 +284,11 @@
               <tr-expense-control-panel />
             }
             @case ('fund') {
-              <tr-fund-panel [tripId]="bal.tripId" (changed)="store.reload()" />
+              <tr-fund-panel
+                [tripId]="bal.tripId"
+                [locked]="!store.routeApproved()"
+                (changed)="store.reload()"
+              />
             }
             @case ('subgroups') {
               <tr-groups-panel [tripId]="bal.tripId" [memberBalances]="bal.settlement.balances" />
@@ -179,7 +320,7 @@
   <z-dialog
     [zVisible]="receiptPreview() !== null"
     (zVisibleChange)="!$event && closeReceipt()"
-    zWidth="min(36rem, calc(100vw - 2rem))"
+    zWidth="min(48rem, calc(100vw - 2rem))"
   >
     @if (receiptPreview(); as receipt) {
       <z-dialog-header>
@@ -205,4 +346,36 @@
       </z-dialog-footer>
     }
   </z-dialog>
+
+  @if (tripId(); as id) {
+    <tr-approval-gate-dialog
+      [(visible)]="approveOpen"
+      [tripId]="id"
+      [snapshot]="store.gateSnapshot()"
+      [busy]="store.approvingRoute()"
+      (toggleCheck)="store.toggleGateCheck($event.check, $event.value)"
+      (approved)="confirmApproveRoute()"
+    />
+  }
+
+  @if (store.approvalNotice(); as toast) {
+    <div
+      role="status"
+      data-testid="balance-approval-toast"
+      class="bg-card/95 border-primary/40 fixed bottom-24 left-1/2 z-40 flex w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-sm font-medium shadow-lg backdrop-blur-md lg:bottom-6"
+    >
+      <span>{{ toast }}</span>
+      <button
+        z-button
+        type="button"
+        zType="ghost"
+        zSize="sm"
+        class="shrink-0"
+        aria-label="Cerrar aviso"
+        (click)="store.clearApprovalNotice()"
+      >
+        ×
+      </button>
+    </div>
+  }
 </div>

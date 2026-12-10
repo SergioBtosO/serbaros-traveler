@@ -11,11 +11,17 @@ import { TransactionRunner } from '@/shared/kernel/application/transaction-runne
 import { LEGACY_2026_11 } from '@/shared/kernel/domain/exchange-rates';
 import type { BookingItemId, GroupId, MemberId, TripId } from '@/shared/kernel/domain/ids';
 import type { Money } from '@/shared/kernel/domain/money';
+import { ok } from '@/shared/kernel/domain/result';
 import { FixedClock } from '@/shared/kernel/testing/fixed-clock';
 import { ImmediateTransactionRunner } from '@/shared/kernel/testing/immediate-transaction-runner';
 import { InMemoryFileStorage } from '@/shared/kernel/testing/in-memory-file-storage';
 import { RecordingActivityLog } from '@/shared/kernel/testing/recording-activity-log';
 import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-generator';
+import {
+  RouteApprovalCommands,
+  RouteApprovalReader,
+} from '@/shared/kernel/application/approval-gate';
+import { BalanceRouteSummaryReader } from '../application/balance-route-summary-reader';
 import {
   ResetTripExchangeRates,
   SetTripExchangeRates,
@@ -69,7 +75,8 @@ const ITEM_1 = '00000000-0000-4000-8000-000000000301' as BookingItemId;
 const ITEM_2 = '00000000-0000-4000-8000-000000000302' as BookingItemId;
 const eur = (amountMinor: number): Money => ({ amountMinor, currency: 'EUR' });
 
-async function renderBalance() {
+async function renderBalance(approved = true) {
+  let isApproved = approved;
   const clock = new FixedClock('2026-11-30T10:00:00.000Z');
   const ids = new SequentialIdGenerator();
   const tx = new ImmediateTransactionRunner();
@@ -184,6 +191,39 @@ async function renderBalance() {
       { provide: GetTripGroupsQuery, useValue: new GetTripGroupsQuery(fundTrips, fundLegacy) },
       { provide: GetTripBalanceQuery, useValue: balanceQuery },
       {
+        provide: BalanceRouteSummaryReader,
+        useValue: {
+          routeSummary: async () => ({ routeName: 'Ruta Norte', stops: 2, nights: 3 }),
+        } satisfies BalanceRouteSummaryReader,
+      },
+      {
+        provide: RouteApprovalReader,
+        useValue: {
+          isApproved: async () => isApproved,
+          gateSnapshot: async () => ({
+            routeApproved: true,
+            budgetApproved: true,
+            membersConfirmed: true,
+            routeName: 'Ruta Norte',
+            stopsCount: 2,
+            legsCount: 1,
+            estimateLabel: '300 € / pers',
+            confirmedCount: 2,
+            hasDates: true,
+          }),
+        } satisfies RouteApprovalReader,
+      },
+      {
+        provide: RouteApprovalCommands,
+        useValue: {
+          toggleGateCheck: async () => undefined,
+          approve: async () => {
+            isApproved = true;
+            return ok(2);
+          },
+        } satisfies RouteApprovalCommands,
+      },
+      {
         provide: RegisterPayment,
         useValue: new RegisterPayment(
           trips,
@@ -236,8 +276,13 @@ describe('BalancePage (P25, P26, M05, D-48, D-50)', () => {
     const { fixture, settle } = await renderBalance();
     const el = fixture.nativeElement as HTMLElement;
 
+    (el.querySelector('[data-tab="summary"]') as HTMLButtonElement).click();
+    await settle();
     expect(el.querySelector('[data-testid="bal-kpi-actual"]')?.textContent).toContain('100,00');
     expect(el.querySelector('[data-testid="bal-kpi-pending"]')?.textContent).toContain('50,00');
+    expect(el.querySelector('[data-testid="balance-summary-card"]')).not.toBeNull();
+    (el.querySelector('[data-tab="settle"]') as HTMLButtonElement).click();
+    await settle();
     expect(el.querySelector('[data-testid="transfer-card"]')?.textContent).toContain('Luis');
 
     // Abrir M05 desde la transferencia sugerida: pre-rellena 50.00.
@@ -311,6 +356,8 @@ describe('BalancePage (P25, P26, M05, D-48, D-50)', () => {
     const { fixture, settle } = await renderBalance();
     const el = fixture.nativeElement as HTMLElement;
 
+    (el.querySelector('[data-tab="summary"]') as HTMLButtonElement).click();
+    await settle();
     expect(el.querySelector('[data-testid="bal-kpi-fund"]')?.textContent).toContain('0,00');
 
     (el.querySelector('[data-tab="fund"]') as HTMLButtonElement).click();
@@ -325,12 +372,62 @@ describe('BalancePage (P25, P26, M05, D-48, D-50)', () => {
     (document.querySelector('[data-testid="fund-contrib-submit"]') as HTMLButtonElement).click();
     await settle();
 
+    (el.querySelector('[data-tab="summary"]') as HTMLButtonElement).click();
+    await settle();
     expect(el.querySelector('[data-testid="bal-kpi-fund"]')?.textContent).toContain('80,00');
 
     (el.querySelector('[data-tab="subgroups"]') as HTMLButtonElement).click();
     await settle();
     expect(el.querySelector('[data-testid="balance-group-card"]')?.textContent).toContain(
       'Pareja Norte',
+    );
+  });
+
+  it('muestra Borrador provisional con ~ en importes, Cuota est. y aprueba desde Aprobación antes de reservar', async () => {
+    const { fixture, settle } = await renderBalance(false);
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.querySelector('[data-testid="balance-provisional-badge"]')?.textContent).toContain(
+      'Borrador provisional',
+    );
+    expect(el.querySelector('[data-testid="balance-subtitle"]')?.textContent).toContain(
+      'Simulado sobre Ruta Norte',
+    );
+
+    (el.querySelector('[data-tab="summary"]') as HTMLButtonElement).click();
+    await settle();
+    expect(el.querySelector('[data-testid="bal-kpi-actual"]')?.textContent).toContain('~');
+
+    (el.querySelector('[data-tab="settle"]') as HTMLButtonElement).click();
+    await settle();
+    expect(el.textContent).toContain('Cuota est.');
+
+    // D-70: en borrador Balance solo simula; no se registran pagos, aportes ni liquidaciones.
+    const payBtn = () => el.querySelector('[data-testid="balance-register-payment-btn"]');
+    expect(payBtn()?.hasAttribute('disabled')).toBe(true);
+    (el.querySelector('[data-tab="fund"]') as HTMLButtonElement).click();
+    await settle();
+    // (El botón de reintegro del déficit solo aparece si hay déficit; también lleva `locked()`.)
+    for (const id of ['fund-contribute-btn', 'fund-toggle-close-btn']) {
+      expect(el.querySelector(`[data-testid="${id}"]`)?.hasAttribute('disabled'), id).toBe(true);
+    }
+    (el.querySelector('[data-tab="settle"]') as HTMLButtonElement).click();
+    await settle();
+
+    (el.querySelector('[data-testid="balance-approve-route-btn"]') as HTMLButtonElement).click();
+    await settle();
+    expect(document.querySelector('[data-testid="approval-gate-modal"]')).not.toBeNull();
+    (document.querySelector('[data-testid="gate-modal-approve-btn"]') as HTMLButtonElement).click();
+    await settle();
+
+    expect(el.querySelector('[data-testid="balance-provisional-badge"]')).toBeNull();
+    expect(el.querySelector('[data-testid="balance-provisional-notice"]')).toBeNull();
+    expect(payBtn()?.hasAttribute('disabled')).toBe(false);
+    expect(el.querySelector('[data-testid="balance-subtitle"]')?.textContent).not.toContain(
+      'Simulado sobre',
+    );
+    expect(el.querySelector('[data-testid="balance-approval-toast"]')?.textContent).toContain(
+      'Ruta aprobada · Datos sincronizados en Agenda y Balance',
     );
   });
 });

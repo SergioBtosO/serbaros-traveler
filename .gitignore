@@ -36,3 +36,8 @@ __screenshots__/
 !.vscode/tasks.json
 .idea/
 npm-debug.log
+# Registro de Chromium al lanzar Playwright en Windows
+debug.log
+
+# Local Netlify folder
+.netlify

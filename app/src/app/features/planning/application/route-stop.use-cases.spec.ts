@@ -61,7 +61,7 @@ describe('Paradas de la ruta en edición (TV1-027)', () => {
       paintedCountry: false,
     });
     const last = (await stops()).at(-1)!;
-    expect(last).toMatchObject({ nights: 2, transportFromPrev: 'car', paint: FAVORITE });
+    expect(last).toMatchObject({ nights: 2, transportFromPrev: 'train', paint: FAVORITE });
 
     const paris = await add.execute({
       tripId,

@@ -4,6 +4,7 @@ import { RecordingActivityLog } from '@/shared/kernel/testing/recording-activity
 import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-generator';
 import type { MemberId, RouteId, StopId, TripId } from '@/shared/kernel/domain/ids';
 import type { Money } from '@/shared/kernel/domain/money';
+import type { LocalDate } from '@/shared/kernel/domain/time';
 import type { BookingTripContext, BookingTripMember } from '../application/booking-ports';
 import { BookingsWorkspace } from '../application/bookings-workspace';
 import type { LegacyBookingPayload } from '../application/legacy-booking-payload-reader';
@@ -68,8 +69,8 @@ export function sampleTrip(
   return {
     members,
     membersMin: 2,
-    startDate: null,
-    endDate: null,
+    startDate: '2026-12-01' as LocalDate,
+    endDate: '2026-12-05' as LocalDate,
     presence: new Map(presence),
   };
 }

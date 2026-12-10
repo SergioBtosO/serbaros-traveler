@@ -1,5 +1,5 @@
 @if (store.profile(); as profile) {
-  <section class="mx-auto flex max-w-3xl flex-col gap-6 p-4 md:p-6" aria-labelledby="profile-title">
+  <section class="flex w-full flex-col gap-6 p-4 md:p-6" aria-labelledby="profile-title">
     <div class="flex items-center gap-4">
       <z-avatar zSize="lg" [zFallback]="store.initial()" [zAlt]="profile.name" />
       <div>
@@ -94,6 +94,49 @@
           Cerrar sesión
         </button>
         <p class="text-muted-foreground text-sm">Tus viajes se quedan en este dispositivo.</p>
+      </z-card-content>
+    </z-card>
+
+    <z-card>
+      <z-card-header>
+        <h3 data-slot="card-title" class="font-heading text-base/snug font-medium">Acerca de</h3>
+      </z-card-header>
+      <z-card-content class="flex flex-col gap-2 text-sm">
+        <p class="font-medium" data-testid="app-version">
+          Traveler by Serbaros · Versión {{ appVersion }}
+        </p>
+        @if (versionInfo(); as info) {
+          <p class="text-muted-foreground text-xs" data-testid="app-sw-version">
+            {{ info.swEnabled ? 'PWA activa' : 'Modo desarrollo (sin Service Worker)' }}
+            @if (info.hash) {
+              · Compilación {{ info.hash.slice(0, 8) }}
+            }
+            @if (info.timestamp) {
+              · {{ info.timestamp | date: 'd MMM yyyy, HH:mm' }}
+            }
+          </p>
+          @if (info.swEnabled) {
+            <div class="flex flex-wrap items-center gap-2 pt-1">
+              <button
+                z-button
+                type="button"
+                zType="outline"
+                zSize="sm"
+                [disabled]="checkingUpdate()"
+                (click)="checkUpdate()"
+              >
+                {{ checkingUpdate() ? 'Comprobando…' : 'Buscar actualización' }}
+              </button>
+              @if (updateStatus()) {
+                <span class="text-muted-foreground text-xs">{{ updateStatus() }}</span>
+              }
+            </div>
+          }
+        }
+        <p class="text-muted-foreground">
+          Aplicación local-first: tus datos, mapas y respaldos se guardan en este dispositivo sin
+          telemetría ni envío pasivo de información.
+        </p>
       </z-card-content>
     </z-card>
   </section>

@@ -1,7 +1,7 @@
 <z-dialog
   [zVisible]="visible()"
   (zVisibleChange)="visible.set($event)"
-  zWidth="min(28rem, calc(100vw - 2rem))"
+  zWidth="min(40rem, calc(100vw - 2rem))"
 >
   <z-dialog-header>
     <z-dialog-title zTitle="Tasas de cambio del viaje" />
@@ -45,7 +45,7 @@
   <z-dialog-footer>
     @if (isCustom()) {
       <button z-button type="button" zType="ghost" [zDisabled]="store.busy()" (click)="reset()">
-        Usar legacy-2026-11
+        Restablecer tasas por defecto
       </button>
     }
     <button z-button type="button" zType="outline" (click)="visible.set(false)">Cancelar</button>

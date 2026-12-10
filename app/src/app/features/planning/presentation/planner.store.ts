@@ -48,7 +48,7 @@ import { MAX_ROUTES, type Route } from '../domain/route';
 import { routeDistanceKm, routeNights } from '../domain/route-metrics';
 import { agendaRoute, canAddRoute, editingRoute, type TripPlan } from '../domain/trip-plan';
 import { CATEGORY_LABELS, countryTooltip, DEFAULT_BRUSH } from './country-categories';
-import { toMapLegs, toMapRouteStyle, toMapStops } from './map-stops';
+import { timesInRoute, toMapLegs, toMapRouteStyle, toMapStops } from './map-stops';
 import { locateCountry } from './map/locate-country';
 import type { CountryDescriber, MapCountry, MapOrigin } from './map/map-view-model';
 import { WORLD_ATLAS_LOADER, type CountryShape } from './map/world-atlas';
@@ -84,6 +84,21 @@ const NO_SEARCH: PlaceSearch = { scope: 'popular', status: 'idle', results: [] }
 const NO_STOPS: readonly Stop[] = [];
 /** Total de países del atlas mientras no ha cargado (RN-32, legacy l. 7019). */
 const ATLAS_TOTAL = 177;
+
+const TRANSPORT_EMOJI: Readonly<Record<TransportMode, string>> = {
+  plane: '✈️',
+  train: '🚆',
+  bus: '🚌',
+  car: '🚗',
+  moto: '🏍️',
+  walk: '🚶',
+  ship: '🚢',
+};
+
+export interface StopMemberBadge {
+  readonly kind: 'join' | 'leave';
+  readonly memberName: string;
+}
 
 /**
  * Estado del Planificador (TV1-027) con Signals. Solo invoca casos de uso: no conoce el almacenamiento.
@@ -136,6 +151,7 @@ export class PlannerStore {
   /** Último cambio, para la región `aria-live` (legacy `showToast`). */
   readonly announcement = signal('');
   readonly error = signal<string | null>(null);
+  readonly agendaRouteApproved = signal(false);
 
   readonly painted = computed<PaintedCountries>(() => this.plan()?.paintedCountries ?? {});
   /** Paradas de la ruta en edición (C2). */
@@ -143,15 +159,43 @@ export class PlannerStore {
     const plan = this.plan();
     return plan ? editingRoute(plan).stops : NO_STOPS;
   });
-  readonly mapStops = computed(() => toMapStops(this.stops()));
+  readonly mapStops = computed(() => {
+    const stops = toMapStops(this.stops());
+    const snapshot = this.origins();
+    if (!snapshot) return stops;
+    const activeOriginIds = new Set(
+      snapshot.members
+        .map((m) => m.livesIn)
+        .filter((id): id is OriginId => id !== null && id !== 'destination'),
+    );
+    const origins = snapshot.origins.filter((o) => activeOriginIds.has(o.id));
+    const hasDestinationResidents = snapshot.members.some((m) => m.livesIn === 'destination');
+    const firstStop = this.stops()[0];
+    return stops.map((stop) => {
+      const matchesOrigin = origins.some(
+        (o) =>
+          (o.point &&
+            Math.abs(o.point.lat - stop.lat) < 0.02 &&
+            Math.abs(o.point.lon - stop.lon) < 0.02) ||
+          normalizeForComparison(o.name) ===
+            normalizeForComparison(stop.label.replace(/\s*\([^)]*\)$/, '')),
+      );
+      const isDestinationOrigin =
+        hasDestinationResidents &&
+        firstStop !== undefined &&
+        Math.abs(firstStop.place.point.lat - stop.lat) < 0.001 &&
+        Math.abs(firstStop.place.point.lon - stop.lon) < 0.001;
+      return matchesOrigin || isDestinationOrigin ? { ...stop, isOrigin: true } : stop;
+    });
+  });
   /** Paradas de la ruta de agenda (C2): dónde se unen y dejan la ruta los integrantes (C11). */
   readonly agendaStops = computed(() => {
     const plan = this.plan();
     return plan ? agendaRoute(plan).stops : NO_STOPS;
   });
   /**
-   * Casas de los orígenes en el mapa con una línea punteada hasta donde se unen (legacy
-   * `drawOriginsOnMap`, l. 14095): la parada indicada si está en la ruta en edición, o el destino.
+   * Casas de los orígenes en el mapa con una línea punteada hasta donde se unen y desde donde
+   * regresan, más resumen de integrantes y transporte para el popover.
    */
   readonly mapOrigins = computed<readonly MapOrigin[]>(() => {
     const stops = this.stops();
@@ -159,23 +203,124 @@ export class PlannerStore {
     if (!snapshot) return [];
     return snapshot.origins.flatMap((origin) => {
       if (!origin.point) return [];
-      const target = stops.find((s) => s.id === origin.preferences.joinStopId) ?? stops[0] ?? null;
-      const people = snapshot.members.filter((m) => m.livesIn === origin.id).length;
+      const residents = snapshot.members.filter((m) => m.livesIn === origin.id);
+      if (residents.length === 0) return [];
+      const joinTarget =
+        stops.find((s) => s.id === origin.preferences.joinStopId) ?? stops[0] ?? null;
+      const leaveTarget =
+        stops.find((s) => s.id === origin.preferences.leaveStopId) ?? stops.at(-1) ?? null;
+
+      const isRouteStart =
+        stops[0] !== undefined &&
+        joinTarget?.id === stops[0].id &&
+        normalizeForComparison(origin.name) === normalizeForComparison(stops[0].place.name);
+      const mode =
+        residents.find((m) => m.arrivalMode)?.arrivalMode ??
+        origin.preferences.arrivalMode ??
+        'plane';
+      const modeText = isRouteStart
+        ? 'Local'
+        : `${TRANSPORT_EMOJI[mode]} ${TRANSPORT_LABELS[mode]}`;
+      const membersSummary = `${residents.map((m) => m.name).join(', ')} · ${modeText}`;
+
+      const joinName = joinTarget?.place.name;
+      const leaveName = leaveTarget?.place.name;
+      const connectionParts: string[] = [];
+      if (joinName) connectionParts.push(`Se unen en ${joinName}`);
+      if (leaveName) connectionParts.push(`Regresan desde ${leaveName}`);
+
       return [
         {
           id: origin.id,
           lat: origin.point.lat,
           lon: origin.point.lon,
           label: origin.name,
-          joinsAt: target ? target.place.point : null,
+          count: residents.length,
+          joinsAt: joinTarget ? joinTarget.place.point : null,
+          returnsFrom: leaveTarget ? leaveTarget.place.point : null,
+          membersSummary,
+          connectionSummary: connectionParts.join(' · '),
           tooltip: {
             title: origin.countryName ? `${origin.name} (${origin.countryName})` : origin.name,
-            detail: `Origen • ${people} ${people === 1 ? 'persona' : 'personas'}`,
+            detail: membersSummary,
             color: '#f59e0b',
           },
         },
       ];
     });
+  });
+
+  /** Lista legible de orígenes para mostrar debajo del mapa cuando el toggle «Orígenes» está activo. */
+  readonly mapOriginsSummary = computed(() => {
+    const stops = this.stops();
+    const snapshot = this.origins();
+    if (!snapshot) return [];
+    const items = this.mapOrigins().map((o) => ({
+      id: o.id,
+      name: o.label,
+      count: o.count ?? 0,
+      point: { lat: o.lat, lon: o.lon } as { lat: number; lon: number } | null,
+      membersSummary: o.membersSummary ?? '',
+      connectionSummary: o.connectionSummary ?? '',
+      isDestination: false,
+    }));
+    const destMembers = snapshot.members.filter((m) => m.livesIn === 'destination');
+    if (destMembers.length > 0) {
+      const first = stops[0];
+      items.unshift({
+        id: 'destination',
+        name: first ? `${first.place.name} (destino)` : 'El destino',
+        count: destMembers.length,
+        point: first ? first.place.point : null,
+        membersSummary: `${destMembers.map((m) => m.name).join(', ')} · Local`,
+        connectionSummary: first ? `Punto de encuentro en ${first.place.name}` : '',
+        isDestination: true,
+      });
+    }
+    return items;
+  });
+  /** Insignias discretas por parada cuando algún integrante se une o sale en parada intermedia. */
+  readonly stopMemberBadges = computed<ReadonlyMap<string, readonly StopMemberBadge[]>>(() => {
+    const stops = this.stops();
+    const snapshot = this.origins();
+    const map = new Map<string, StopMemberBadge[]>();
+    if (!snapshot || stops.length === 0) return map;
+    const firstId = stops[0]?.id;
+    const lastId = stops.at(-1)?.id;
+    for (const member of snapshot.members) {
+      if (member.joinStopId && member.joinStopId !== firstId) {
+        const list = map.get(member.joinStopId) ?? [];
+        list.push({ kind: 'join', memberName: member.name });
+        map.set(member.joinStopId, list);
+      }
+      if (member.leaveStopId && member.leaveStopId !== lastId) {
+        const list = map.get(member.leaveStopId) ?? [];
+        list.push({ kind: 'leave', memberName: member.name });
+        map.set(member.leaveStopId, list);
+      }
+    }
+    return map;
+  });
+
+  /** Ciudades de otras rutas del viaje para reutilizarlas en un toque al editar Ruta 2 o Ruta 3. */
+  readonly otherRoutePlaces = computed<readonly Place[]>(() => {
+    const plan = this.plan();
+    if (!plan || plan.routes.length <= 1 || plan.editingRouteId === plan.routes[0]?.id) return [];
+    const currentStops = this.stops();
+    const seen = new Set<string>();
+    const out: Place[] = [];
+    for (const route of plan.routes) {
+      if (route.id === plan.editingRouteId) continue;
+      for (const stop of route.stops) {
+        const key = `${stop.place.name.toLowerCase()}_${stop.place.point.lat.toFixed(2)}_${stop.place.point.lon.toFixed(2)}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        if (timesInRoute(currentStops, stop.place) === 0) {
+          out.push(stop.place);
+        }
+      }
+    }
+    return out;
   });
   /** Ajustes mientras se arrastra un control: el mapa los muestra antes de guardarlos. */
   private readonly styleDraft = signal<RouteStyle | null>(null);
@@ -189,7 +334,19 @@ export class PlannerStore {
   /** Rutas del plan (RN-22). Sin plan todavía, el viaje tiene «Ruta 1» vacía, que se crea al editar. */
   readonly routes = computed<readonly RouteCard[]>(() => {
     const plan = this.plan();
-    if (!plan) return [];
+    if (!plan) {
+      return [
+        {
+          id: 'default-route-1' as RouteId,
+          name: 'Ruta 1',
+          stops: 0,
+          nights: 0,
+          km: 0,
+          editing: true,
+          agenda: true,
+        },
+      ];
+    }
     return plan.routes.map((route: Route) => ({
       id: route.id,
       name: route.name,
@@ -235,8 +392,14 @@ export class PlannerStore {
       () => undefined,
     );
     try {
-      const plan = await this.getPlan.execute(tripId);
-      if (this.tripId === tripId) this.plan.set(plan);
+      const [plan, approved] = await Promise.all([
+        this.getPlan.execute(tripId),
+        this.agendaRouteWork.isApproved(tripId),
+      ]);
+      if (this.tripId === tripId) {
+        this.plan.set(plan);
+        this.agendaRouteApproved.set(approved);
+      }
     } catch {
       if (this.tripId === tripId) {
         this.plan.set(null);
@@ -305,11 +468,9 @@ export class PlannerStore {
   }
 
   /**
-   * Añade la ciudad: como parada al final de la ruta en edición, con el pincel actual (legacy
-   * `addCityPin`), o como origen si «Añadir ciudad como» está en Origen (legacy `addTripOrigin`).
+   * Añade la ciudad como parada al final de la ruta en edición, con el pincel actual.
    */
   addPlace(candidate: PlaceCandidate): Promise<void> {
-    if (this.addMode() === 'origin') return this.addOrigin(candidate);
     const shape = this.shapes.length ? locateCountry(this.shapes, candidate) : null;
     const country: CountryRef | null = shape
       ? { key: shape.key as CountryKey, nameEs: countryNameEs(shape.nameEn), nameEn: shape.nameEn }
@@ -321,15 +482,20 @@ export class PlannerStore {
       countryNameEn: country?.nameEn ?? candidate.countryNameEn,
       point: candidate.point,
     };
-    const paint = this.brush();
     this.clearSearch();
+    return this.addExistingPlace(place);
+  }
+
+  /** Añade una ciudad ya resuelta (ej. chip rápido desde otra ruta) al final de la ruta en edición. */
+  addExistingPlace(place: Place): Promise<void> {
+    const paint = this.brush();
     return this.run(
       (tripId) =>
         this.addRouteStop.execute({
           tripId,
           place,
           paint,
-          autoPaintCountry: this.autoPaint() ? country : null,
+          autoPaintCountry: null,
         }),
       (added) =>
         `${place.name} añadida${added.visit > 1 ? ' de nuevo' : ''} (Parada #${added.position})`,
@@ -340,26 +506,37 @@ export class PlannerStore {
    * «Limpiar todo el mapa» (M01) con el mapa ya vacío, sin países ni paradas en la ruta en edición:
    * no hay nada que confirmar ni que guardar, solo se avisa (legacy, l. 11721).
    */
-  readonly mapIsClean = computed(() => this.paintedCount() === 0 && this.stops().length === 0);
+  readonly mapIsClean = computed(() => this.stops().length === 0);
 
-  /** Aviso de «Limpiar todo el mapa» cuando no hay nada que limpiar. No escribe plan ni bitácora. */
+  /** Aviso de «Limpiar paradas» cuando no hay nada que limpiar. No escribe plan ni bitácora. */
   announceMapClean(): void {
-    this.announcement.set('El mapa ya está limpio');
+    this.announcement.set('No hay paradas que limpiar');
   }
 
   /** «Limpiar todo el mapa» (M01): países y paradas de la ruta en edición. La confirma la pantalla. */
-  clearMap(): Promise<void> {
-    return this.run(
+  async clearMap(): Promise<void> {
+    const plan = this.plan();
+    const firstAgendaStop = this.agendaStops()[0];
+    const clearingAgenda = plan ? plan.editingRouteId === plan.agendaRouteId : true;
+    await this.run(
       (tripId) => this.clearMapCommand.execute({ tripId }),
       () => 'Mapa y paradas de la ruta en edición restablecidos',
     );
+    if (clearingAgenda && firstAgendaStop && this.tripId && !this.error()) {
+      await this.preserveDestinationAsOrigin(this.tripId, firstAgendaStop.place);
+    }
   }
 
-  removeStop(stop: Stop): Promise<void> {
-    return this.run(
+  async removeStop(stop: Stop): Promise<void> {
+    const firstAgendaStop = this.agendaStops()[0];
+    const isRemovingDestination = firstAgendaStop?.id === stop.id;
+    await this.run(
       (tripId) => this.removeRouteStop.execute({ tripId, stopId: stop.id }),
       () => `${stop.place.name} eliminada`,
     );
+    if (isRemovingDestination && this.tripId && !this.error()) {
+      await this.preserveDestinationAsOrigin(this.tripId, stop.place);
+    }
   }
 
   /** Sube (−1) o baja (+1) una parada (legacy `moveCityOrder`). */
@@ -467,6 +644,44 @@ export class PlannerStore {
   }
 
   /** Como `run`, para los cambios de orígenes: aplica los orígenes nuevos o devuelve el error. */
+  /**
+   * Si había integrantes viviendo en el destino y se elimina esa 1.ª parada, conserva la ciudad como
+   * origen real para que ninguno quede sin origen.
+   */
+  private async preserveDestinationAsOrigin(tripId: TripId, place: Place): Promise<void> {
+    const snapshot = this.origins();
+    if (!snapshot) return;
+    const destResidents = snapshot.members.filter((m) => m.livesIn === 'destination');
+    if (destResidents.length === 0) return;
+
+    const key = normalizeForComparison(place.name);
+    let target = snapshot.origins.find((o) => normalizeForComparison(o.name) === key) ?? null;
+    if (!target) {
+      const added = await this.tripOrigins.add(tripId, {
+        name: place.name,
+        countryName: place.countryNameEs,
+        point: place.point,
+      });
+      if (!added.ok) return;
+      target =
+        added.value.origins.find((o) => normalizeForComparison(o.name) === key) ??
+        added.value.origins.at(-1) ??
+        null;
+      if (!target) return;
+    }
+
+    const existingResidentIds = snapshot.members
+      .filter((m) => m.livesIn === target.id)
+      .map((m) => m.id);
+    const mergedIds = Array.from(
+      new Set([...existingResidentIds, ...destResidents.map((m) => m.id)]),
+    );
+    const updated = await this.tripOrigins.update(tripId, target.id, null, mergedIds);
+    if (updated.ok && this.tripId === tripId) {
+      this.origins.set(updated.value);
+    }
+  }
+
   private runOrigins(
     command: (tripId: TripId) => Promise<Result<TripOriginsSnapshot, DomainError>>,
     announce: () => string,

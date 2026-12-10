@@ -1,4 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
+import {
+  clickAddMember,
+  clickNewBooking,
+  clickNewGroup,
+  submitMemberModal,
+  submitTripModal,
+} from './trip-modal';
 
 /**
  * E2E de Fondo común y Grupos en Balance (TV1-036, P27, P28, M06, D-04, D-15, D-21, D-51, D-53):
@@ -14,15 +21,19 @@ async function startAs(page: Page, name: string) {
   await page.goto('/');
   await page.getByPlaceholder('¿Cómo te llamas?').first().fill(name);
   await page.getByRole('button', { name: 'Comienza a planificar' }).first().click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Inicio' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Mis viajes' })).toBeAttached();
 }
 
 async function newTrip(page: Page, title: string) {
   await page.goto('/viajes');
-  await page.getByRole('main').getByRole('button', { name: 'Nuevo viaje', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Nuevo viaje', exact: true })
+    .filter({ visible: true })
+    .first()
+    .click();
   const modal = page.getByRole('dialog').filter({ hasText: 'Cuéntanos lo esencial para comenzar' });
   await modal.getByLabel('Título del viaje').fill(title);
-  await modal.getByRole('button', { name: 'Iniciar viaje' }).click();
+  await submitTripModal(modal, 'Iniciar viaje');
   await expect(page).toHaveURL(/\/viajes\/[0-9a-f-]{36}\/planificador$/);
 }
 
@@ -42,14 +53,14 @@ test('TV1-036: Fondo común P27/M06, cierre RN-62, reintegro D-51/D-53 y Grupos 
 
   // 1. Añadir segunda integrante y crear un grupo personalizado.
   await page.goto(membersUrl);
-  await page.getByRole('button', { name: 'Añadir', exact: true }).click();
+  await clickAddMember(page);
   const memberDialog = page.getByRole('dialog').filter({ hasText: 'Añadir integrante' });
   await memberDialog.getByLabel('Nombre (obligatorio)').fill('Luis Fondo');
-  await memberDialog.getByRole('button', { name: 'Guardar integrante' }).click();
+  await submitMemberModal(memberDialog);
   await expect(page.getByTestId('members-status')).toContainText('Luis Fondo añadido al viaje');
 
   await page.goto(groupsUrl);
-  await page.getByRole('button', { name: 'Nuevo grupo' }).click();
+  await clickNewGroup(page);
   const groupDialog = page.getByRole('dialog').filter({ hasText: 'Nuevo grupo' });
   await groupDialog.getByLabel('Nombre').fill('Equipo Norte');
   await groupDialog.getByLabel('Viajera Fondo').check();
@@ -64,7 +75,7 @@ test('TV1-036: Fondo común P27/M06, cierre RN-62, reintegro D-51/D-53 y Grupos 
     .getByRole('button', { name: 'Aprobar y empezar a reservar' })
     .click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Aprobar igualmente' }).click();
-  await page.getByRole('button', { name: 'Nueva reserva' }).click();
+  await clickNewBooking(page);
   const bookingDialog = page.getByRole('dialog').filter({ hasText: 'Reserva de alojamiento' });
   await bookingDialog.getByLabel('Nombre / Proveedor (obligatorio)').fill('Casa Rural');
   await bookingDialog.getByLabel('Costo real total').fill('120');
@@ -74,7 +85,9 @@ test('TV1-036: Fondo común P27/M06, cierre RN-62, reintegro D-51/D-53 y Grupos 
 
   // 3. Abrir Balance: el KPI del fondo refleja -120,00 € y aparece el aviso de déficit sin asignar.
   await page.goto(balanceUrl);
+  await page.getByRole('tab', { name: 'Resumen' }).click();
   await expect(page.getByTestId('bal-kpi-fund')).toContainText('-120,00');
+  await page.getByRole('tab', { name: 'Liquidar' }).click();
   await expect(page.getByTestId('unallocated-deficit-warning')).toContainText('120,00');
 
   // 4. Pestaña Fondo común (P27): aportar 100 € + 100 € vía M06 → sobrante +80,00 €.
@@ -85,7 +98,12 @@ test('TV1-036: Fondo común P27/M06, cierre RN-62, reintegro D-51/D-53 y Grupos 
     ['Viajera Fondo', '100'],
     ['Luis Fondo', '100'],
   ]) {
-    await page.getByTestId('fund-contribute-btn').click();
+    await page
+      .getByTestId('fund-contribute-btn')
+      .or(page.getByRole('button', { name: 'Aporte', exact: true }))
+      .filter({ visible: true })
+      .first()
+      .click();
     const contribDialog = page.getByRole('dialog').filter({ hasText: 'Aportar al fondo común' });
     await contribDialog.locator('#fund-contrib-member').selectOption({ label: member });
     await contribDialog.locator('#fund-contrib-amount').fill(amount);
@@ -94,8 +112,10 @@ test('TV1-036: Fondo común P27/M06, cierre RN-62, reintegro D-51/D-53 y Grupos 
   }
 
   await expect(page.getByTestId('fund-available')).toContainText('80,00');
-  await expect(page.getByTestId('bal-kpi-fund')).toContainText('80,00');
   await expect(page.getByTestId('fund-contribution-row')).toHaveCount(2);
+  await page.getByRole('tab', { name: 'Resumen' }).click();
+  await expect(page.getByTestId('bal-kpi-fund')).toContainText('80,00');
+  await page.getByRole('tab', { name: 'Fondo común' }).click();
 
   // Cerrar el fondo muestra la caja de devolución proporcional (RN-62) y persiste tras recargar.
   await page.getByTestId('fund-toggle-close-btn').click();

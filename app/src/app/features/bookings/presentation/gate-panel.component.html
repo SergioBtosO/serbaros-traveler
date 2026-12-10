@@ -44,6 +44,25 @@
     }
   </ul>
 
+  @if (!store.hasDates()) {
+    <div
+      [attr.role]="datesWarning() ? 'alert' : 'status'"
+      class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/50 bg-amber-500/10 px-3 py-2.5 text-xs"
+      data-testid="booking-gate-dates-required"
+    >
+      <span>
+        Este viaje está pendiente de fechas. Indica la fecha de inicio y regreso antes de aprobar
+        para reservas.
+      </span>
+      <a
+        class="text-primary font-semibold underline"
+        [routerLink]="['/', { outlets: { modal: ['definir-fechas', tripId()] } }]"
+      >
+        Definir fechas
+      </a>
+    </div>
+  }
+
   <div class="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
     <p class="text-muted-foreground text-xs">
       Marca los 3 requisitos o pulsa aprobar para comenzar a organizar las reservas.

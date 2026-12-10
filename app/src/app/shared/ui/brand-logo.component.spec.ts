@@ -31,32 +31,43 @@ describe('BrandLogoComponent', () => {
 
   it('compact muestra el símbolo y el wordmark Traveler', () => {
     const { svg } = render({ variant: 'compact', height: 46 });
-    expect(svg.getAttribute('viewBox')).toBe('-4 2.17 341.77 95.83');
+    expect(svg.getAttribute('viewBox')).toBe('31 30 821 318');
     expect(svg.getAttribute('height')).toBe('46');
     expect(svg.getAttribute('role')).toBe('img');
     expect(svg.getAttribute('aria-label')).toBe('Traveler by Serbaros');
-    expect(svg.querySelectorAll('.f-ink').length).toBeGreaterThan(0);
+    expect(svg.querySelector('[data-part="maleta"].f-ink')).not.toBeNull();
+    expect(svg.querySelector('[data-part="raveler"].f-ink')).not.toBeNull();
+    expect(svg.querySelector('[data-part="ruta"].f-route')).not.toBeNull();
+    expect(svg.querySelector('[data-part="pin"].f-pin')).not.toBeNull();
     expect(svg.querySelector('.f-muted')).toBeNull();
   });
 
-  it('full incluye la firma by Serbaros con --tr-muted', () => {
+  it('full incluye la firma by Serbaros con --tr-logo-muted', () => {
     const { svg } = render({ variant: 'full', height: 52 });
-    expect(svg.getAttribute('viewBox')).toBe('-4 2.17 427.2 98.95');
+    expect(svg.getAttribute('viewBox')).toBe('31 30 821 318');
     expect(svg.getAttribute('height')).toBe('52');
-    expect(svg.querySelector('.f-muted')).not.toBeNull();
+    expect(svg.querySelector('[data-part="endoso"].f-muted')).not.toBeNull();
   });
 
-  it('mark y mark-small renderizan solo el símbolo de la T', () => {
-    const mark = render({ variant: 'mark', height: 48 }).svg;
-    expect(mark.getAttribute('viewBox')).toBe('0 3 76 62');
-    expect(mark.getAttribute('aria-label')).toBe('Traveler');
-    expect(mark.querySelector('path.s-bg')).not.toBeNull();
-    expect(mark.querySelector('.f-muted')).toBeNull();
+  it('mark y mark-small renderizan solo el icono, sin texto', () => {
+    for (const variant of ['mark', 'mark-small'] as const) {
+      const svg = render({ variant, height: 48 }).svg;
+      expect(svg.getAttribute('viewBox')).toBe('64 104 711 631');
+      expect(svg.getAttribute('aria-label')).toBe('Traveler');
+      expect(svg.querySelector('[data-part="maleta"]')).not.toBeNull();
+      expect(svg.querySelector('[data-part="raveler"]')).toBeNull();
+      expect(svg.querySelector('.f-muted')).toBeNull();
+    }
+  });
 
-    const small = render({ variant: 'mark-small', height: 26 }).svg;
-    expect(small.getAttribute('viewBox')).toBe('0 3 76 62');
-    expect(small.querySelector('path.s-bg')).toBeNull();
-    expect(small.querySelector('rect.f-ink')).not.toBeNull();
+  it('aplica la sombra al dibujo y a «raveler», pero no a «by Serbaros»', () => {
+    const { svg } = render({ variant: 'full', height: 112 });
+    const filterId = svg.querySelector('filter')?.getAttribute('id');
+    expect(filterId).toMatch(/^tr-logo-sombra-\d+$/);
+    const shadowed = svg.querySelector(`g[filter="url(#${filterId})"]`);
+    expect(shadowed?.querySelector('[data-part="raveler"]')).not.toBeNull();
+    expect(shadowed?.querySelector('[data-part="endoso"]')).toBeNull();
+    expect(svg.querySelector('[data-part="endoso"]')).not.toBeNull();
   });
 
   it('omite el atributo height cuando es null y añade clases responsivas', () => {

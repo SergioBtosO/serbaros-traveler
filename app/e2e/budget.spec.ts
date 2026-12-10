@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { advanceTripModalOnMobile, submitTripModal } from './trip-modal';
 
 /**
  * E2E del presupuesto estimado (TV1-030, PR 1, P13): la subpestaña «Presupuesto» del Planificador con
@@ -11,15 +12,19 @@ async function startAs(page: Page, name: string) {
   await page.goto('/');
   await page.getByPlaceholder('¿Cómo te llamas?').first().fill(name);
   await page.getByRole('button', { name: 'Comienza a planificar' }).first().click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Inicio' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Mis viajes' })).toBeAttached();
 }
 
 async function newTrip(page: Page, title: string) {
   await page.goto('/viajes');
-  await page.getByRole('main').getByRole('button', { name: 'Nuevo viaje', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Nuevo viaje', exact: true })
+    .filter({ visible: true })
+    .first()
+    .click();
   const modal = page.getByRole('dialog').filter({ hasText: 'Cuéntanos lo esencial para comenzar' });
   await modal.getByLabel('Título del viaje').fill(title);
-  await modal.getByRole('button', { name: 'Iniciar viaje' }).click();
+  await submitTripModal(modal, 'Iniciar viaje');
   await expect(page).toHaveURL(/\/viajes\/[0-9a-f-]{36}\/planificador$/);
 }
 
@@ -77,7 +82,7 @@ test('TV1-030: presupuesto por persona, estilo, moneda y tarifa personalizada', 
   );
   await expect(page.getByTestId('budget-total')).not.toHaveText(standard);
   await page.getByLabel('Moneda del presupuesto').selectOption('USD');
-  await expect(page.getByTestId('budget-total')).toHaveText(/^\s*\d+,\d{2}\s+US\$\s*$/);
+  await expect(page.getByTestId('budget-total')).toHaveText(/^\s*[\d.]+,\d{2}\s+US\$\s*$/);
   await page.getByLabel('Moneda del presupuesto').selectOption('EUR');
   await expect(page.getByRole('button', { name: 'Estándar' })).toBeVisible();
   await page.getByRole('button', { name: 'Estándar' }).click();
@@ -142,37 +147,38 @@ test('TV1-030: total del grupo, meta de grupo, conversión de la meta (D-33) y d
   const modal = page.getByRole('dialog').filter({ hasText: 'Editar tu viaje' });
   await page.getByRole('link', { name: 'Defínela en «Editar viaje»' }).click();
   await expect(modal).toBeVisible();
-  await modal.getByRole('button', { name: 'Por grupo' }).click();
+  await advanceTripModalOnMobile(modal);
+  await modal.getByRole('radio', { name: 'Por grupo' }).click();
   await modal.getByLabel('Importe').fill('3000');
   await modal.getByRole('button', { name: 'Guardar cambios' }).click();
   await expect(modal).toHaveCount(0);
   await expect(page.getByTestId('budget-goal-label')).toHaveText('Meta del grupo (1 pers.)');
   // 290 € de 3000 €: 9,67 % → 10 %.
   await expect(page.getByTestId('budget-goal-values')).toHaveText(
-    '290,00\u00a0€ / 3000,00\u00a0€ (10 %)',
+    '290,00\u00a0€ / 3.000,00\u00a0€ (10 %)',
   );
   await expect(page.getByTestId('budget-goal-note')).toContainText('Disponible dentro de tu meta');
 
   // D-33: al cambiar la moneda base, la meta en EUR se convierte y se avisa del nuevo importe.
   await page.getByRole('link', { name: 'Cambiar la meta' }).click();
   await expect(modal).toBeVisible();
+  await advanceTripModalOnMobile(modal);
   await modal.getByRole('combobox', { name: 'Moneda base' }).click();
-  await page.getByRole('option', { name: 'USD · Dólar estadounidense' }).click();
+  await page.getByRole('option', { name: 'USD', exact: true }).click();
   await modal.getByRole('button', { name: 'Guardar cambios' }).click();
   const notice = modal.getByTestId('trip-currency-notice');
-  await expect(notice).toContainText('La meta pasa de 3000,00\u00a0€ a 3240,00\u00a0US$');
+  await expect(notice).toContainText('La meta pasa de 3.000,00\u00a0€ a 3.240,00\u00a0US$');
   await expect(notice).toContainText('legacy-2026-11');
   await modal.getByRole('button', { name: 'Entendido' }).click();
   await expect(modal).toHaveCount(0);
   // El presupuesto sigue en EUR: 3240 $ vuelven a ser 3000 €.
-  await expect(page.getByTestId('budget-goal-values')).toContainText('/ 3000,00\u00a0€');
+  await expect(page.getByTestId('budget-goal-values')).toContainText('/ 3.000,00\u00a0€');
 
   // Dashboard: coste estimado por persona y del grupo, en EUR y con la ruta de agenda (legacy
   // computeTripMetricsEur); antes de TV1-030 salía 0.
   await page.goto('/');
-  const kpi = page.getByText('Coste estimado por persona').locator('..');
-  await expect(kpi).toContainText('290 €');
-  await expect(kpi).toContainText('Grupo est.: 290 €');
+  await expect(page.getByText('Por persona').locator('..')).toContainText(/313,20\s+US\$/);
+  await expect(page.getByText('Grupo (×1)').locator('..')).toContainText(/313,20\s+US\$/);
 
   expect(errors).toEqual([]);
 });

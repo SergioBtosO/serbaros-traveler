@@ -13,9 +13,13 @@
     /* almacenamiento bloqueado: tema por defecto */
   }
   var root = document.documentElement;
+  var scheme = theme === 'daylight' ? 'light' : 'dark';
   root.setAttribute('data-theme', theme);
   root.classList.toggle('dark', theme === 'obsidian');
+  root.style.colorScheme = scheme;
   // Barra del navegador con el fondo del tema elegido (THEME_COLOR en theme.store.ts).
+  var metaColorScheme = document.querySelector('meta[name="color-scheme"]');
+  if (metaColorScheme) metaColorScheme.setAttribute('content', scheme);
   var meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', theme === 'daylight' ? '#F7F5F0' : '#09090B');
+  if (meta) meta.setAttribute('content', theme === 'daylight' ? '#F8FAFC' : '#080D1A');
 })();

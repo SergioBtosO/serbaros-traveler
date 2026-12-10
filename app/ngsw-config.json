@@ -28,6 +28,8 @@
       "resources": {
         "files": [
           "/atlas/countries-110m.json",
+          "/assets/covers/**",
+          "/brand/**",
           "/icons/**",
           "/media/**/*.woff2",
           "/media/**/*.woff"

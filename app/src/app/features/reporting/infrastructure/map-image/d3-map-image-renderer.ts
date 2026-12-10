@@ -84,4 +84,16 @@ export class D3MapImageRenderer extends MapImageRenderer {
       return null;
     }
   }
+
+  override async renderSvg(map: ReportMap): Promise<string | null> {
+    try {
+      const countries = await (this.atlas ??= this.loadAtlas().catch((error: unknown) => {
+        this.atlas = null;
+        throw error;
+      }));
+      return new XMLSerializer().serializeToString(buildMapSvg(countries, map));
+    } catch {
+      return null;
+    }
+  }
 }

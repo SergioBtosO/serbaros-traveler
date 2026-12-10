@@ -29,6 +29,11 @@ export interface ResidentView {
   readonly name: string;
   readonly color: string;
   readonly livesIn: ResidenceView;
+  readonly joinStopId?: StopId | null;
+  readonly leaveStopId?: StopId | null;
+  readonly arrivalMode?: TransportMode | null;
+  readonly departureMode?: TransportMode | null;
+  readonly returnTo?: string;
 }
 
 /** Orígenes del viaje y dónde vive cada integrante. */

@@ -1,7 +1,7 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import type { Currency } from '@/shared/kernel/domain/currency';
 import { domainError, type DomainError } from '@/shared/kernel/domain/domain-error';
-import type { StopId, TripId } from '@/shared/kernel/domain/ids';
+import type { RouteId, StopId, TripId } from '@/shared/kernel/domain/ids';
 import { moneyFromDecimal } from '@/shared/kernel/domain/money';
 import type { Result } from '@/shared/kernel/domain/result';
 import {
@@ -13,6 +13,7 @@ import {
 } from '../../application/budget.use-cases';
 import type { PlanChange } from '../../application/plan-editor';
 import type { TripBudgetContext } from '../../application/plan-trip-reader';
+import { SelectEditingRoute } from '../../application/route.use-cases';
 import { TravelRateCatalog } from '../../application/travel-rate-catalog';
 import { GetTripPlanQuery } from '../../application/trip-plan.use-cases';
 import type { BudgetTier } from '../../domain/plan-settings';
@@ -33,6 +34,7 @@ export class BudgetStore {
   private readonly setSettings = inject(SetBudgetSettings);
   private readonly setCustomRate = inject(SetCustomRate);
   private readonly resetRates = inject(ResetCustomRates);
+  private readonly selectEditingRoute = inject(SelectEditingRoute, { optional: true });
 
   private tripId: TripId | null = null;
   private queue: Promise<unknown> = Promise.resolve();
@@ -55,6 +57,16 @@ export class BudgetStore {
   readonly routeName = computed(() => {
     const plan = this.plan();
     return plan ? editingRoute(plan).name : '';
+  });
+  readonly routes = computed(() => {
+    const plan = this.plan();
+    if (!plan) return [];
+    return plan.routes.map((r) => ({
+      id: r.id,
+      name: r.name,
+      editing: r.id === plan.editingRouteId,
+      agenda: r.id === plan.agendaRouteId,
+    }));
   });
   readonly hasCustomRates = computed(() =>
     this.stops().some((s) => Object.keys(s.customRates).length > 0),
@@ -117,6 +129,15 @@ export class BudgetStore {
           displayCurrency,
         }),
       `Presupuesto en ${displayCurrency}`,
+    );
+  }
+
+  selectRoute(routeId: RouteId): Promise<void> {
+    if (!this.selectEditingRoute) return Promise.resolve();
+    const name = this.routes().find((r) => r.id === routeId)?.name ?? '';
+    return this.run(
+      (tripId) => this.selectEditingRoute!.execute({ tripId, routeId }),
+      name ? `Presupuesto de «${name}»` : 'Ruta cambiada',
     );
   }
 

@@ -1,67 +1,350 @@
-<div class="mx-auto flex max-w-6xl flex-col gap-4 p-4 md:p-6">
-  <div class="flex flex-wrap items-center gap-3">
-    <a
-      class="hover:bg-muted inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm"
-      routerLink="/viajes"
-    >
-      <ng-icon name="lucideArrowLeft" aria-hidden="true" /> Volver a Mis viajes
-    </a>
-    <!-- En móvil, las cuatro fases ocupan el ancho en columnas, con el icono sobre el texto (S04). -->
-    <nav aria-label="Fases del viaje" class="w-full sm:ms-auto sm:w-auto">
-      <ul class="bg-muted grid grid-cols-4 gap-1 rounded-lg p-1 sm:flex">
-        @for (phase of phases; track phase.path) {
-          <li>
-            <a
-              class="flex flex-col items-center gap-0.5 rounded-md px-1 py-1.5 text-xs sm:flex-row sm:gap-1.5 sm:px-2.5 sm:text-sm"
-              [routerLink]="['/viajes', tripId(), phase.path]"
-              routerLinkActive="bg-background font-semibold shadow-sm"
-              #rla="routerLinkActive"
-              [attr.aria-current]="rla.isActive ? 'page' : null"
-            >
-              <ng-icon [name]="phase.icon" aria-hidden="true" />
-              <span>{{ phase.label }}</span>
-            </a>
-          </li>
-        }
-      </ul>
-    </nav>
+<!-- 1. Portada expandida en flujo normal (altura fija: 140px <lg, 170px lg+; sin cambiar altura al hacer scroll). -->
+<header
+  class="relative flex h-[140px] flex-wrap content-between items-center gap-x-2 border-b px-3 py-2.5 lg:h-[170px] lg:px-6 lg:py-4"
+  [class]="cover() ? 'border-white/15 text-white' : 'bg-card border-border/80'"
+  data-testid="workspace-trip-header"
+  [attr.data-has-cover]="cover() ? true : null"
+>
+  <div class="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+    @if (cover(); as blob) {
+      <tr-blob-image [blob]="blob" imageClass="absolute inset-0 size-full object-cover" />
+      <div
+        class="absolute inset-0 bg-gradient-to-b from-black/35 via-transparent via-40% to-black/75"
+      ></div>
+    }
   </div>
+
+  <!-- Volver atrás -->
+  <a
+    routerLink="/"
+    class="relative z-10 order-1 inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-full px-2.5 transition-colors lg:h-11 lg:px-3.5"
+    [class]="
+      cover()
+        ? 'border border-white/20 bg-black/35 text-white backdrop-blur-md hover:bg-black/50 dark:border-white/16 dark:bg-[rgba(12,18,17,0.78)] dark:text-white dark:backdrop-blur-[10px] dark:hover:border-white/28 dark:hover:bg-[rgba(12,18,17,0.92)]'
+        : 'hover:bg-muted'
+    "
+    aria-label="Volver a Mis viajes"
+  >
+    <ng-icon name="lucideArrowLeft" class="size-5!" aria-hidden="true" />
+    <span class="hidden text-sm font-medium lg:inline">Mis viajes</span>
+  </a>
+
+  <span class="order-1 flex-1" aria-hidden="true"></span>
+
+  <!-- Acciones en la esquina superior derecha -->
+  @if (header().kind === 'ready') {
+    <div class="relative z-10 order-2 shrink-0 lg:hidden">
+      <tr-trip-export-menu
+        [tripId]="tripId()"
+        [compact]="true"
+        [onCover]="!!cover()"
+        [editLink]="['/', { outlets: { modal: ['editar-viaje', tripId()] } }]"
+      />
+    </div>
+    <div class="relative z-10 order-2 hidden shrink-0 items-center gap-2 lg:flex">
+      <tr-trip-export-menu [tripId]="tripId()" [onCover]="!!cover()" />
+      <a
+        class="inline-flex min-h-11 items-center rounded-lg border px-3 text-sm font-medium transition-colors"
+        [class]="
+          cover()
+            ? 'border-white/20 bg-black/35 text-white backdrop-blur-md hover:bg-black/50 dark:border-white/16 dark:bg-[rgba(12,18,17,0.78)] dark:backdrop-blur-[10px] dark:hover:border-white/28 dark:hover:bg-[rgba(12,18,17,0.92)]'
+            : 'hover:bg-muted'
+        "
+        [routerLink]="['/', { outlets: { modal: ['editar-viaje', tripId()] } }]"
+        >Editar viaje</a
+      >
+    </div>
+  }
+
+  <div class="order-3 h-0 basis-full" aria-hidden="true"></div>
+
+  <!-- Título grande + metadatos -->
+  <div class="relative z-10 order-4 min-w-0 flex-1 lg:flex-initial">
+    <div class="flex min-w-0 items-center gap-1.5">
+      <p
+        class="font-display truncate text-lg font-bold lg:text-2xl"
+        data-testid="workspace-trip-title"
+      >
+        {{ header().kind === 'missing' ? 'Este viaje no existe' : title() }}
+      </p>
+      @if (header().kind === 'ready') {
+        <a
+          [routerLink]="['/', { outlets: { modal: ['editar-viaje', tripId()] } }]"
+          class="inline-flex size-8 shrink-0 items-center justify-center rounded-full transition-colors"
+          [class]="
+            cover()
+              ? 'text-white/85 hover:bg-white/15 hover:text-white'
+              : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+          "
+          aria-label="Editar viaje"
+          title="Editar viaje"
+          data-testid="workspace-edit-gear"
+        >
+          <ng-icon name="lucideSettings" class="size-4!" aria-hidden="true" />
+        </a>
+      }
+    </div>
+    @if (tripMeta()) {
+      <p
+        class="truncate text-xs lg:text-sm"
+        [class]="cover() ? 'text-white/90' : 'text-muted-foreground'"
+        data-testid="workspace-trip-meta"
+      >
+        {{ tripMeta() }}
+      </p>
+    }
+  </div>
+
+  <!-- Selector de fases en cabecera (solo escritorio y tablet horizontal lg+) -->
+  <nav aria-label="Fases del viaje" class="relative z-10 order-5 ms-auto hidden lg:block">
+    <ul
+      class="flex rounded-xl p-1"
+      [class]="
+        cover()
+          ? 'border border-white/20 bg-black/40 backdrop-blur-md dark:border-white/10 dark:bg-[rgba(15,23,22,0.75)] dark:backdrop-blur-[12px]'
+          : 'bg-muted'
+      "
+    >
+      @for (phase of phases; track phase.path) {
+        <li class="min-w-0">
+          <a
+            class="flex min-h-11 items-center gap-1.5 rounded-lg border border-transparent px-3 text-sm transition-colors"
+            [class]="
+              cover()
+                ? 'text-white/90 hover:bg-white/15 hover:text-white dark:text-white/72 dark:hover:bg-white/8 dark:hover:text-white'
+                : 'text-foreground hover:text-foreground'
+            "
+            [routerLink]="['/viajes', tripId(), phase.path]"
+            [routerLinkActive]="
+              cover()
+                ? 'bg-white! text-slate-900! font-semibold shadow-sm dark:border-white/18! dark:bg-white/16! dark:text-white! dark:shadow-[0_2px_8px_rgba(0,0,0,0.25)]!'
+                : 'bg-background! text-foreground! font-semibold shadow-sm'
+            "
+            #rla="routerLinkActive"
+            [attr.aria-current]="rla.isActive ? 'page' : null"
+          >
+            <ng-icon
+              [name]="phase.icon"
+              class="size-4!"
+              [class]="cover() && rla.isActive ? 'dark:text-[#10D9B5]' : ''"
+              aria-hidden="true"
+            />
+            <span class="max-w-full truncate">{{ phase.label }}</span>
+          </a>
+        </li>
+      }
+    </ul>
+  </nav>
+</header>
+<div #heroSentinel class="h-px w-full" aria-hidden="true"></div>
+
+<!-- Floating Pill Dock + Contextual Extended FAB (Móvil <768px y Tablet Vertical 768px–1024px) -->
+<div
+  class="pointer-events-none fixed inset-x-3 bottom-[calc(14px+env(safe-area-inset-bottom))] z-30 flex items-center justify-center gap-[10px] md:inset-x-6 md:bottom-6 lg:hidden"
+  data-testid="floating-dock-container"
+>
+  <nav
+    aria-label="Fases del viaje"
+    class="pointer-events-auto flex h-[52px] items-center rounded-full border border-slate-900/[0.08] bg-white/85 px-1.5 shadow-[0_12px_32px_-8px_rgba(15,23,42,0.16),0_2px_8px_rgba(15,23,42,0.06)] backdrop-blur-[18px] dark:border-white/[0.14] dark:bg-[#0f1716]/85 dark:shadow-[0_12px_32px_rgba(0,0,0,0.45)] md:w-full md:max-w-[520px]"
+    data-testid="floating-pill-dock"
+  >
+    <ul class="flex items-center gap-1 md:grid md:grid-cols-4">
+      @for (phase of phases; track phase.path) {
+        <li class="min-w-0">
+          <a
+            class="text-muted-foreground hover:text-foreground flex min-h-11 items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-all duration-200 md:w-full"
+            [routerLink]="['/viajes', tripId(), phase.path]"
+            routerLinkActive="bg-primary/15 text-teal-800! dark:text-primary! font-semibold"
+            #dockRla="routerLinkActive"
+            [attr.aria-current]="dockRla.isActive ? 'page' : null"
+            [attr.aria-label]="phase.label"
+          >
+            <ng-icon [name]="phase.icon" class="size-5! shrink-0" aria-hidden="true" />
+            <span
+              class="max-w-full truncate transition-all duration-200"
+              [class]="
+                isScrolled()
+                  ? dockRla.isActive
+                    ? 'inline'
+                    : 'hidden md:inline'
+                  : 'hidden md:inline'
+              "
+              >{{ phase.label }}</span
+            >
+          </a>
+        </li>
+      }
+    </ul>
+  </nav>
+
+  @if (contextualAction.action(); as act) {
+    <button
+      type="button"
+      class="bg-primary text-primary-foreground pointer-events-auto inline-flex shrink-0 items-center justify-center rounded-full font-bold whitespace-nowrap shadow-[0_10px_24px_rgba(0,0,0,0.3)] transition-all duration-200 active:scale-95 disabled:opacity-50 md:h-[52px] md:w-auto md:gap-2 md:px-5 md:text-sm"
+      [class]="isScrolled() ? 'size-[52px] p-0' : 'h-[52px] gap-1.5 px-4 text-sm'"
+      [disabled]="act.disabled ?? false"
+      [attr.aria-label]="act.label"
+      data-testid="contextual-extended-fab"
+      (click)="act.action()"
+    >
+      <ng-icon [name]="act.icon" class="size-4! shrink-0" aria-hidden="true" />
+      <span [class]="isScrolled() ? 'hidden md:inline' : 'inline'">{{ act.label }}</span>
+    </button>
+  }
+</div>
+
+<!-- 2. Barra resumida independiente (position: fixed): aparece con opacity/transform cuando la portada sale de vista. -->
+<div
+  class="fixed inset-x-0 top-[var(--tr-mobile-header-offset,3rem)] z-20 flex h-[54px] items-center gap-2 border-b px-2 transition-[opacity,transform,top] duration-200 ease-out lg:top-[68px] lg:h-[60px] lg:px-6"
+  [class]="
+    (isCompactVisible()
+      ? 'pointer-events-auto translate-y-0 opacity-100'
+      : 'pointer-events-none -translate-y-2 opacity-0') +
+    ' ' +
+    (cover() ? 'border-white/15 text-white' : 'bg-background/95 border-border/80 backdrop-blur-md')
+  "
+  [attr.inert]="!isCompactVisible() ? '' : null"
+  [attr.aria-hidden]="!isCompactVisible() ? 'true' : null"
+  data-testid="compact-trip-header"
+>
+  <div class="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+    @if (cover(); as blob) {
+      <tr-blob-image
+        [blob]="blob"
+        imageClass="absolute inset-0 size-full scale-105 object-cover blur-[2px] brightness-75"
+      />
+      <div class="absolute inset-0 bg-black/60"></div>
+    }
+  </div>
+
+  <a
+    routerLink="/"
+    class="relative z-10 inline-flex size-10 shrink-0 items-center justify-center rounded-full transition-colors lg:size-11"
+    [class]="
+      cover()
+        ? 'border border-white/20 bg-black/35 text-white backdrop-blur-md hover:bg-black/50 dark:border-white/16 dark:bg-[rgba(12,18,17,0.78)] dark:backdrop-blur-[10px] dark:hover:border-white/28 dark:hover:bg-[rgba(12,18,17,0.92)]'
+        : 'hover:bg-muted'
+    "
+    aria-label="Volver a Mis viajes"
+  >
+    <ng-icon name="lucideArrowLeft" class="size-5!" aria-hidden="true" />
+  </a>
+
+  <div class="relative z-10 min-w-0 flex-1 lg:flex-initial">
+    <div class="flex items-center gap-1.5">
+      <p class="font-display truncate text-sm font-bold lg:text-base">
+        {{ header().kind === 'missing' ? 'Este viaje no existe' : title() }}
+      </p>
+      @if (header().kind === 'ready') {
+        <a
+          [routerLink]="['/', { outlets: { modal: ['editar-viaje', tripId()] } }]"
+          class="inline-flex size-7 shrink-0 items-center justify-center rounded-full transition-colors"
+          [class]="
+            cover()
+              ? 'text-white/85 hover:bg-white/15 hover:text-white'
+              : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+          "
+          aria-label="Editar viaje"
+          title="Editar viaje"
+        >
+          <ng-icon name="lucideSettings" class="size-3.5!" aria-hidden="true" />
+        </a>
+      }
+      @if (!connectivity.isOnline()) {
+        <span
+          class="inline-flex shrink-0 items-center rounded-full border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-medium text-amber-200"
+          data-testid="offline-badge"
+        >
+          Sin conexión · Guardado localmente
+        </span>
+      }
+    </div>
+    @if (tripMeta()) {
+      <p
+        class="hidden truncate text-xs lg:block"
+        [class]="cover() ? 'text-white/85' : 'text-muted-foreground'"
+      >
+        {{ tripMeta() }}
+      </p>
+    }
+  </div>
+
+  <nav aria-label="Acceso rápido a fases del viaje" class="relative z-10 mx-auto hidden lg:block">
+    <ul
+      class="flex rounded-xl p-1"
+      [class]="
+        cover()
+          ? 'border border-white/20 bg-black/40 backdrop-blur-md dark:border-white/10 dark:bg-[rgba(15,23,22,0.75)] dark:backdrop-blur-[12px]'
+          : 'bg-muted'
+      "
+    >
+      @for (phase of phases; track phase.path) {
+        <li class="min-w-0">
+          <a
+            class="flex min-h-11 items-center gap-1.5 rounded-lg border border-transparent px-3 text-sm transition-colors"
+            [class]="
+              cover()
+                ? 'text-white/90 hover:bg-white/15 hover:text-white dark:text-white/72 dark:hover:bg-white/8 dark:hover:text-white'
+                : 'text-foreground hover:text-foreground'
+            "
+            [routerLink]="['/viajes', tripId(), phase.path]"
+            [routerLinkActive]="
+              cover()
+                ? 'font-semibold bg-white! text-slate-900! shadow-sm dark:border-white/18! dark:bg-white/16! dark:text-white! dark:shadow-[0_2px_8px_rgba(0,0,0,0.25)]!'
+                : 'font-semibold bg-background! text-foreground! shadow-sm'
+            "
+            #crla="routerLinkActive"
+            [attr.aria-current]="crla.isActive ? 'page' : null"
+          >
+            <ng-icon
+              [name]="phase.icon"
+              class="size-4!"
+              [class]="cover() && crla.isActive ? 'dark:text-[#10D9B5]' : ''"
+              aria-hidden="true"
+            />
+            <span class="whitespace-nowrap">{{ phase.label }}</span>
+          </a>
+        </li>
+      }
+    </ul>
+  </nav>
+
+  @if (header().kind === 'ready') {
+    <div class="relative z-10 shrink-0 lg:hidden">
+      <tr-trip-export-menu
+        [tripId]="tripId()"
+        [compact]="true"
+        [onCover]="!!cover()"
+        [editLink]="['/', { outlets: { modal: ['editar-viaje', tripId()] } }]"
+      />
+    </div>
+    <div class="relative z-10 hidden shrink-0 items-center gap-2 lg:flex">
+      <tr-trip-export-menu [tripId]="tripId()" [onCover]="!!cover()" />
+      <a
+        class="inline-flex min-h-11 items-center rounded-lg border px-3 text-sm font-medium transition-colors"
+        [class]="
+          cover()
+            ? 'border-white/20 bg-black/35 text-white backdrop-blur-md hover:bg-black/50 dark:border-white/16 dark:bg-[rgba(12,18,17,0.78)] dark:backdrop-blur-[10px] dark:hover:border-white/28 dark:hover:bg-[rgba(12,18,17,0.92)]'
+            : 'hover:bg-muted'
+        "
+        [routerLink]="['/', { outlets: { modal: ['editar-viaje', tripId()] } }]"
+        >Editar viaje</a
+      >
+    </div>
+  }
+</div>
+
+<div class="flex w-full flex-col gap-2 px-4 pt-1 pb-4 lg:gap-4 lg:px-6 lg:pt-3 lg:pb-6">
   @switch (header().kind) {
     @case ('missing') {
       <div role="alert" class="rounded-xl border border-dashed p-6 text-center">
-        <h1 class="font-display text-lg font-bold">Este viaje no existe</h1>
+        <h2 class="font-display text-lg font-bold">Este viaje no existe</h2>
         <p class="text-muted-foreground text-sm">
           Puede que se haya eliminado en este dispositivo.
         </p>
       </div>
     }
     @case ('ready') {
-      <div
-        class="relative flex flex-wrap items-center justify-between gap-2"
-        [class]="cover() ? 'min-h-32 items-end overflow-hidden rounded-xl p-4 text-white' : ''"
-        data-testid="workspace-trip-header"
-        [attr.data-has-cover]="cover() ? true : null"
-      >
-        @if (cover(); as blob) {
-          <tr-blob-image [blob]="blob" imageClass="absolute inset-0 size-full object-cover" />
-          <div
-            class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-black/10"
-            aria-hidden="true"
-          ></div>
-        }
-        <h1 class="font-display relative text-xl font-bold" data-testid="workspace-trip-title">
-          {{ title() }}
-        </h1>
-        <div class="relative flex items-start gap-2">
-          <tr-trip-export-menu [tripId]="tripId()" [onCover]="!!cover()" />
-          <a
-            class="rounded-md border px-2.5 py-1 text-sm"
-            [class]="cover() ? 'bg-background text-foreground hover:bg-muted' : 'hover:bg-muted'"
-            [routerLink]="['/', { outlets: { modal: ['editar-viaje', tripId()] } }]"
-            >Editar viaje</a
-          >
-        </div>
-      </div>
       <router-outlet />
     }
   }

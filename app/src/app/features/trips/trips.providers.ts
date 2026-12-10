@@ -39,6 +39,8 @@ import {
   UpdateOrigin,
 } from './application/origin.use-cases';
 import { RouteStopsReader } from './application/route-stops-reader';
+import { TripCitySearch } from './application/city-search';
+import { PlanningTripCitySearch } from './infrastructure/acl/planning-city-search';
 import { PlanningRouteStopsReader } from './infrastructure/acl/planning-route-stops-reader';
 import { BookingsMemberReferences } from './infrastructure/acl/bookings-member-references';
 import { DataPortabilityPayloadCopier } from './infrastructure/acl/data-portability-payload-copier';
@@ -55,6 +57,7 @@ export function provideTripsFeature(): EnvironmentProviders {
     { provide: LegacyPayloadCopier, useClass: DataPortabilityPayloadCopier },
     { provide: MemberReferences, useClass: BookingsMemberReferences },
     { provide: RouteStopsReader, useClass: PlanningRouteStopsReader },
+    { provide: TripCitySearch, useClass: PlanningTripCitySearch },
     {
       provide: SaveGroup,
       useFactory: (e: TripEditor, ids: IdGenerator) => new SaveGroup(e, ids),

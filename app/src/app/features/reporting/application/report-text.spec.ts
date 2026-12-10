@@ -30,7 +30,7 @@ describe('Textos del informe (TV1-037)', () => {
     expect(transportText({ kind: 'start' })).toBe('Inicio de ruta');
     expect(transportText({ kind: 'disconnected' })).toBe('Tramo independiente');
     expect(transportText({ kind: 'leg', mode: 'Avión', km: 503, perPerson: eur(1202) })).toBe(
-      `Avión (503 km) — 1202,00${NBSP}€`,
+      `Avión (503 km) — 1.202,00${NBSP}€`,
     );
   });
 
@@ -44,8 +44,8 @@ describe('Textos del informe (TV1-037)', () => {
     ]);
     expect(kpis[0]!.value).toBe('2 países (1 %)');
     expect(kpis[0]!.detail).toBe('2 paradas • 1250 km');
-    expect(kpis[2]!.value).toBe(`1352,00${NBSP}€`);
-    expect(kpis[3]).toMatchObject({ value: `1752,00${NBSP}€`, highlight: true });
+    expect(kpis[2]!.value).toBe(`1.352,00${NBSP}€`);
+    expect(kpis[3]).toMatchObject({ value: `1.752,00${NBSP}€`, highlight: true });
   });
 
   it('sin plan no hay KPIs; sin ruta, solo el de países', () => {

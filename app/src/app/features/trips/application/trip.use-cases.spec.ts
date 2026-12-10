@@ -279,6 +279,10 @@ describe('ListTripSummariesQuery (m10)', () => {
       hasOrigins: true,
       membersWithoutOrigin: 2,
       unconfirmedMembers: 1,
+      travelerAvatars: [
+        { name: 'Integrante de prueba', initials: 'IP', color: '#22d3ee' },
+        { name: 'Pendiente 1', initials: 'P1', color: '#fbbf24' },
+      ],
     });
     expect(summaries[1]).not.toHaveProperty('members');
     expect(summaries[1]).not.toHaveProperty('origins');

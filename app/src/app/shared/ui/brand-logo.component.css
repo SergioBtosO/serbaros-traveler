@@ -1,27 +1,17 @@
+/* Colores del kit 2027 por tema: variables --tr-logo-* en styles/traveler-tokens.css. */
 .f-ink {
-  fill: var(--tr-ink);
+  fill: var(--tr-logo-ink);
 }
-.f-acc {
-  fill: var(--tr-acc);
+.f-route {
+  fill: var(--tr-logo-route);
 }
-.f-gold {
-  fill: var(--tr-gold);
-}
-.f-bg {
-  fill: var(--tr-bg);
+.f-pin {
+  fill: var(--tr-logo-pin);
 }
 .f-muted {
-  fill: var(--tr-muted);
+  fill: var(--tr-logo-muted);
 }
-.s-ink {
-  stroke: var(--tr-ink);
-}
-.s-acc {
-  stroke: var(--tr-acc);
-}
-.s-gold {
-  stroke: var(--tr-gold);
-}
-.s-bg {
-  stroke: var(--tr-bg);
+.sombra {
+  flood-color: var(--tr-logo-shadow);
+  flood-opacity: var(--tr-logo-shadow-opacity);
 }

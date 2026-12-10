@@ -6,13 +6,18 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
-import { map } from 'rxjs';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, NavigationEnd, Router, RouterLink } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucidePlus } from '@ng-icons/lucide';
+import { filter, map } from 'rxjs';
+import { ContextualActionService } from '@/shared/ui/contextual-action.service';
+import { ZardBadgeComponent } from '@/shared/components/badge';
 import { ZardButtonComponent } from '@/shared/components/button';
-import { ZardEmptyComponent } from '@/shared/components/empty';
+import { ZardCardComponent } from '@/shared/components/card';
 import type { AgendaEntryId, TripId } from '@/shared/kernel/domain/ids';
 import type { LocalDate } from '@/shared/kernel/domain/time';
+import { ApprovalGateDialogComponent } from '@/shared/ui/approval-gate-dialog.component';
 import { ConfirmDialogComponent } from '@/shared/ui/confirm-dialog.component';
 import type { AgendaEntry } from '../domain/agenda-entry';
 import type { ScheduleItem } from '../domain/schedule-builder';
@@ -30,6 +35,7 @@ import { ReviewsPanelComponent } from './reviews-panel/reviews-panel.component';
 import { WeekGridComponent } from './week-grid/week-grid.component';
 
 const VIEWS: readonly { value: AgendaView; label: string }[] = [
+  { value: 'summary', label: 'Resumen' },
   { value: 'day', label: 'Hoy / Día' },
   { value: 'week', label: 'Semana' },
   { value: 'month', label: 'Mes' },
@@ -45,16 +51,21 @@ const VIEWS: readonly { value: AgendaView; label: string }[] = [
   selector: 'tr-agenda-page',
   imports: [
     AgendaPhotoLightboxComponent,
+    ApprovalGateDialogComponent,
     ConfirmDialogComponent,
     DayTimelineComponent,
     EntryDialogComponent,
     ExperienceDialogComponent,
     MonthGridComponent,
+    NgIcon,
     ReviewsPanelComponent,
+    RouterLink,
     WeekGridComponent,
+    ZardBadgeComponent,
     ZardButtonComponent,
-    ZardEmptyComponent,
+    ZardCardComponent,
   ],
+  viewProviders: [provideIcons({ lucidePlus })],
   providers: [AgendaStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './agenda.page.html',
@@ -62,6 +73,8 @@ const VIEWS: readonly { value: AgendaView; label: string }[] = [
 export class AgendaPage {
   protected readonly store = inject(AgendaStore);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly contextualAction = inject(ContextualActionService);
   protected readonly views = VIEWS;
   protected readonly warningMessage = warningMessage;
   protected readonly shortDate = shortDate;
@@ -76,8 +89,27 @@ export class AgendaPage {
   protected readonly photoOpen = signal(false);
   protected readonly photos = signal<readonly AgendaPhoto[]>([]);
   protected readonly photoStart = signal(0);
+  protected readonly approveOpen = signal(false);
+  protected readonly checklistCollapsed = signal(false);
+  protected readonly checklistWasPending = signal(false);
+  protected readonly checklistDismissed = signal(false);
 
   protected readonly agenda = computed(() => this.store.agenda());
+  protected readonly hasDates = computed(() => {
+    const trip = this.agenda()?.trip;
+    return Boolean(trip?.startDate && trip?.endDate);
+  });
+  protected readonly checklistPending = computed(
+    () => !this.store.routeApproved() || !this.hasDates(),
+  );
+  protected readonly extraWarnings = computed(() =>
+    (this.agenda()?.schedule.warnings ?? []).filter((w) => w.kind !== 'no-start-date'),
+  );
+  protected readonly showChecklist = computed(
+    () =>
+      !this.checklistDismissed() &&
+      (this.checklistPending() || this.checklistWasPending() || this.extraWarnings().length > 0),
+  );
   protected readonly dates = computed(() => {
     const trip = this.agenda()?.trip;
     return trip?.startDate && trip.endDate
@@ -86,7 +118,7 @@ export class AgendaPage {
   });
 
   /** `:tripId` de la ruta o de sus antecesoras (la fase cuelga de `viajes/:tripId`). */
-  private readonly tripId = toSignal(
+  protected readonly tripId = toSignal(
     inject(ActivatedRoute).paramMap.pipe(
       map(() =>
         this.route.pathFromRoot.map((r) => r.snapshot.paramMap.get('tripId')).find(Boolean),
@@ -100,6 +132,58 @@ export class AgendaPage {
       const id = this.tripId();
       if (id) void this.store.open(id as TripId);
     });
+    effect((onCleanup) => {
+      const agenda = this.agenda();
+      if (this.store.state() !== 'ready' || !agenda) return;
+      const view = this.store.view();
+      const cleanup = this.contextualAction.register({
+        scope: 'agenda',
+        label: view === 'reviews' ? 'Reseña' : 'Actividad',
+        disabled: false,
+        action: () => this.onPrimaryAction(),
+      });
+      onCleanup(cleanup);
+    });
+    effect(() => {
+      if (this.store.state() === 'ready' && this.checklistPending()) {
+        this.checklistWasPending.set(true);
+      }
+    });
+    this.router.events
+      .pipe(
+        filter((e): e is NavigationEnd => e instanceof NavigationEnd),
+        takeUntilDestroyed(),
+      )
+      .subscribe((e) => {
+        if (!e.urlAfterRedirects.includes('(modal:')) {
+          void this.store.refresh();
+        }
+      });
+  }
+
+  protected openApprovalModal(): void {
+    this.approveOpen.set(true);
+    void this.store.loadGateSnapshot();
+  }
+
+  protected async confirmApproveRoute(): Promise<void> {
+    const ok = await this.store.approveRoute();
+    if (ok) this.approveOpen.set(false);
+  }
+
+  protected onPrimaryAction(): void {
+    const agenda = this.agenda();
+    if (!agenda) return;
+    if (this.store.view() === 'reviews') {
+      const items = agenda.schedule.days.flatMap((d) => d.items);
+      const target =
+        items.find((item) => !this.store.experienceOf(item)?.rating) ?? items[0] ?? null;
+      if (target) {
+        this.rate(target);
+        return;
+      }
+    }
+    this.addEntry(this.store.selectedDate());
   }
 
   protected addEntry(date: LocalDate): void {

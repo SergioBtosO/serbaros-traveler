@@ -3,10 +3,15 @@ import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import { Clock } from '@/shared/kernel/application/clock';
 import type { StopId, TripId } from '@/shared/kernel/domain/ids';
+import { ok } from '@/shared/kernel/domain/result';
 import { FixedClock } from '@/shared/kernel/testing/fixed-clock';
 import { ImmediateTransactionRunner } from '@/shared/kernel/testing/immediate-transaction-runner';
 import { InMemoryFileStorage } from '@/shared/kernel/testing/in-memory-file-storage';
 import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-generator';
+import {
+  RouteApprovalCommands,
+  RouteApprovalReader,
+} from '@/shared/kernel/application/approval-gate';
 import {
   AddAgendaEntry,
   RemoveAgendaEntry,
@@ -37,7 +42,8 @@ import { AgendaPage } from './agenda.page';
 
 const T = 't1' as TripId;
 
-async function render() {
+async function render(approved = true) {
+  let isApproved = approved;
   const clock = new FixedClock('2027-06-02T09:00:00.000Z');
   const ids = new SequentialIdGenerator();
   const tx = new ImmediateTransactionRunner();
@@ -105,6 +111,33 @@ async function render() {
       },
       { provide: GetExperiencePhoto, useValue: new GetExperiencePhoto(files) },
       {
+        provide: RouteApprovalReader,
+        useValue: {
+          isApproved: async () => isApproved,
+          gateSnapshot: async () => ({
+            routeApproved: true,
+            budgetApproved: true,
+            membersConfirmed: true,
+            routeName: 'Ruta 1',
+            stopsCount: 2,
+            legsCount: 1,
+            estimateLabel: '300 € / pers',
+            confirmedCount: 2,
+            hasDates: true,
+          }),
+        } satisfies RouteApprovalReader,
+      },
+      {
+        provide: RouteApprovalCommands,
+        useValue: {
+          toggleGateCheck: async () => undefined,
+          approve: async () => {
+            isApproved = true;
+            return ok(2);
+          },
+        } satisfies RouteApprovalCommands,
+      },
+      {
         provide: ActivatedRoute,
         useValue: {
           paramMap: new BehaviorSubject(convertToParamMap({})),
@@ -131,9 +164,9 @@ async function render() {
 }
 
 describe('AgendaPage (P21–P24)', () => {
-  it('abre en hoy, con indicadores y el aviso de la fecha de regreso (D-44)', async () => {
-    const { el } = await render();
-    expect(el.querySelector('[data-testid="agenda-title"]')?.textContent).toContain('Portugal');
+  it('abre en hoy, con indicadores en Resumen y el aviso de la fecha de regreso (D-44)', async () => {
+    const { el, settle, tab } = await render();
+    expect(el.querySelector('[data-testid="agenda-title"]')?.textContent).toContain('Agenda');
     expect(el.querySelector('[data-testid="agenda-day-title"]')?.textContent).toContain('Día 2');
     expect(el.querySelector('[data-testid="agenda-warnings"]')?.textContent).toContain(
       'después de la fecha de regreso',
@@ -141,17 +174,22 @@ describe('AgendaPage (P21–P24)', () => {
     expect(el.querySelector('[data-testid="agenda-day-items"]')?.textContent).toContain(
       'Hotel Chiado',
     );
+    tab('Resumen').click();
+    await settle();
     expect(el.querySelector('[data-testid="agenda-progress"]')?.textContent).toContain('0 %');
+    expect(el.querySelector('[data-testid="agenda-summary-card"]')).not.toBeNull();
   });
 
   it('marcar como hecho actualiza el avance', async () => {
-    const { el, settle } = await render();
+    const { el, settle, tab } = await render();
     const box = el.querySelector<HTMLInputElement>('[data-testid="agenda-item"] input')!;
     box.checked = true;
     box.dispatchEvent(new Event('change'));
     await settle();
-    expect(el.querySelector('[data-testid="agenda-progress"]')?.textContent).toContain('20 %');
     expect(el.querySelector('[data-testid="agenda-status"]')?.textContent).toContain('hecho');
+    tab('Resumen').click();
+    await settle();
+    expect(el.querySelector('[data-testid="agenda-progress"]')?.textContent).toContain('20 %');
   });
 
   it('las pestañas siguen el patrón tabs: una sola enfocable y flechas para moverse', async () => {
@@ -250,5 +288,36 @@ describe('AgendaPage (P21–P24)', () => {
     document.querySelector<HTMLButtonElement>('[data-testid="confirm-dialog-ok"]')!.click();
     await settle();
     expect(entries.rows.size).toBe(0);
+  });
+
+  it('muestra Borrador provisional, checklist unificado y abre Aprobación antes de reservar', async () => {
+    const { el, settle } = await render(false);
+    expect(el.querySelector('[data-testid="agenda-provisional-badge"]')?.textContent).toContain(
+      'Borrador provisional',
+    );
+    expect(el.querySelector('[data-testid="agenda-subtitle"]')?.textContent).toContain(
+      'Borrador sobre',
+    );
+    expect(el.querySelector('[data-testid="agenda-provisional-notice"]')?.textContent).toContain(
+      'Pendiente para cerrar el itinerario',
+    );
+
+    el.querySelector<HTMLButtonElement>('[data-testid="agenda-approve-route-btn"]')!.click();
+    await settle();
+    expect(document.querySelector('[data-testid="approval-gate-modal"]')).not.toBeNull();
+    document.querySelector<HTMLButtonElement>('[data-testid="gate-modal-approve-btn"]')!.click();
+    await settle();
+
+    expect(el.querySelector('[data-testid="agenda-provisional-badge"]')).toBeNull();
+    expect(el.querySelector('[data-testid="agenda-provisional-notice"]')?.textContent).toContain(
+      'Completado',
+    );
+    expect(el.querySelector('[data-testid="agenda-approval-toast"]')?.textContent).toContain(
+      'Ruta aprobada · Datos sincronizados en Agenda y Balance',
+    );
+
+    el.querySelector<HTMLButtonElement>('[data-testid="agenda-checklist-dismiss"]')!.click();
+    await settle();
+    expect(el.querySelector('[data-testid="agenda-provisional-notice"]')).toBeNull();
   });
 });

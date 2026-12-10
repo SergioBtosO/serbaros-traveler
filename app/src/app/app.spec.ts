@@ -52,6 +52,7 @@ import { ManualLocalStoreStatus } from '@/shared/kernel/testing/manual-local-sto
 import { RecordingActivityLog } from '@/shared/kernel/testing/recording-activity-log';
 import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-generator';
 import { routes } from './app.routes';
+import { approveGate, newBookingGate } from '@/features/bookings/domain/booking-gate';
 import { ImageCompressor } from '@/shared/kernel/application/image-compressor';
 import {
   AgendaEntryRepository,
@@ -73,7 +74,11 @@ import type { Routes } from '@angular/router';
  * Las rutas reales, pero la ruta diferida del shell carga sus features con dobles en memoria al
  * final de sus `providers` (el último proveedor de un token gana).
  */
-function withTestShell(appRoutes: Routes, trips: InMemoryTripRepository): Routes {
+function withTestShell(
+  appRoutes: Routes,
+  trips: InMemoryTripRepository,
+  gates: InMemoryBookingGateRepository,
+): Routes {
   return appRoutes.map((route) =>
     route.path === '' && route.loadChildren
       ? {
@@ -84,7 +89,7 @@ function withTestShell(appRoutes: Routes, trips: InMemoryTripRepository): Routes
               { provide: TripRepository, useValue: trips },
               { provide: TripPlanRepository, useValue: new InMemoryTripPlanRepository() },
               // Reservas (S05): partidas y puerta en memoria, sin payload legacy pendiente.
-              { provide: BookingGateRepository, useValue: new InMemoryBookingGateRepository() },
+              { provide: BookingGateRepository, useValue: gates },
               { provide: BookingItemRepository, useValue: new InMemoryBookingItemRepository() },
               { provide: LegacyBookingPayloadReader, useClass: StubLegacyBookingPayloadReader },
               { provide: TransactionRunner, useClass: ImmediateTransactionRunner },
@@ -118,12 +123,13 @@ function withTestShell(appRoutes: Routes, trips: InMemoryTripRepository): Routes
 async function boot(
   profile = SAMPLE_PROFILE as typeof SAMPLE_PROFILE | null,
   trips = new InMemoryTripRepository(),
+  gates = new InMemoryBookingGateRepository(),
 ) {
   localStorage.clear();
   const repository = new InMemoryTravelerProfileRepository(profile);
   TestBed.configureTestingModule({
     providers: [
-      provideRouter(withTestShell(routes, trips), withComponentInputBinding()),
+      provideRouter(withTestShell(routes, trips, gates), withComponentInputBinding()),
       provideZard(),
       provideProfileFeature(),
       { provide: TravelerProfileRepository, useValue: repository },
@@ -158,48 +164,45 @@ describe('App: rutas y shell', () => {
   it('con Viajero, la portada redirige al inicio', async () => {
     const { harness } = await boot();
     await harness.navigateByUrl('/bienvenida');
-    expect(text(harness.routeNativeElement?.querySelector('h1') ?? null)).toBe('Inicio');
+    expect(text(harness.routeNativeElement?.querySelector('h1') ?? null)).toBe('Mis viajes');
   });
 
-  it('el menú principal tiene las secciones del dashboard del legacy', async () => {
+  it('el menú principal tiene las secciones del dashboard sin repetir notificaciones ni perfil', async () => {
     const { harness } = await boot();
     await harness.navigateByUrl('/');
     const nav = harness.routeNativeElement?.querySelector('nav[aria-label="Menú principal"]');
     expect([...(nav?.querySelectorAll('a') ?? [])].map(text)).toEqual([
-      'Inicio',
       'Viajes',
       'Finanzas',
       'Estadísticas',
-      'Notificaciones',
-      'Mi perfil',
     ]);
   });
 
-  it('la barra inferior de móvil tiene Inicio, Viajes, Notificaciones y Perfil', async () => {
+  it('la barra inferior de móvil tiene Viajes, Finanzas, Estadísticas y Perfil', async () => {
     const { harness } = await boot();
     await harness.navigateByUrl('/');
     const nav = harness.routeNativeElement?.querySelector('nav[aria-label="Navegación inferior"]');
     expect([...(nav?.querySelectorAll('a') ?? [])].map(text)).toEqual([
-      'Inicio',
       'Viajes',
-      'Notificaciones',
+      'Finanzas',
+      'Estadísticas',
       'Perfil',
     ]);
   });
 
   it('el título de la cabecera sigue a la ruta y marca la sección activa', async () => {
     const { go } = await boot();
-    const root = await go('/notificaciones');
-    expect(text(root.querySelector('header h1'))).toBe('Notificaciones');
+    const root = await go('/finanzas');
+    expect(text(root.querySelector('main h1'))).toBe('Finanzas');
     const active = root.querySelector('nav[aria-label="Menú principal"] [aria-current="page"]');
-    expect(text(active)).toBe('Notificaciones');
+    expect(text(active)).toBe('Finanzas');
   });
 
   it('el inicio muestra el saludo y el estado vacío sin viajes', async () => {
     const { go } = await boot();
     const root = await go('/');
     expect(text(root)).toContain(`Hola, ${SAMPLE_PROFILE.name}`);
-    expect(text(root)).toContain('Aún no tienes viajes creados.');
+    expect(text(root)).toContain('Empieza tu primer viaje');
   });
 
   it('el perfil renderiza las tarjetas con encabezados h3 (m6)', async () => {
@@ -210,13 +213,15 @@ describe('App: rutas y shell', () => {
       'Apariencia',
       'Respaldo y datos',
       'Sesión',
+      'Acerca de',
     ]);
+    expect(text(root)).toContain('1.0.0');
   });
 
   it('un enlace interno al espacio del viaje abre su fase', async () => {
     const { go } = await boot();
     const root = await go('/viajes/t1/reservas');
-    expect(text(root.querySelector('header h1'))).toBe('Reservas');
+    expect(text(root.querySelector('main h1'))).toBe('Reservas');
     expect(
       text(root.querySelector('nav[aria-label="Fases del viaje"] [aria-current="page"]')),
     ).toBe('Reservas');
@@ -237,27 +242,53 @@ describe('App: rutas y shell', () => {
     const root = await go('/viajes/no-existe/agenda');
     await new Promise((resolve) => setTimeout(resolve));
     await go('/viajes/no-existe/agenda');
-    expect(text(root.querySelector('[role="alert"] h1'))).toBe('Este viaje no existe');
+    expect(text(root.querySelector('[role="alert"] h2'))).toBe('Este viaje no existe');
   });
 
-  it('el menú lateral flotante incluye el logo completo al expandir y el símbolo T al replegarse', async () => {
+  it('la cabecera usa el logo compacto del kit 2027: 76 px en escritorio y 56 px en móvil', async () => {
     const { go } = await boot();
     const root = await go('/');
-    const sidebar = root.querySelector('z-sidebar');
-    const sidebarLogo = root.querySelector(
-      'z-sidebar-header a[aria-label="Traveler, ir al inicio"]',
-    );
-    const expanded = sidebarLogo?.querySelector(
-      '.group-data-\\[collapsible\\=icon\\]\\:hidden svg',
-    );
-    const collapsed = sidebarLogo?.querySelector(
-      '.hidden.group-data-\\[collapsible\\=icon\\]\\:inline-flex svg',
-    );
-    expect(sidebar?.getAttribute('data-variant')).toBe('floating');
-    expect(expanded?.getAttribute('viewBox')).toBe('-4 2.17 427.2 98.95');
-    expect(expanded?.getAttribute('height')).toBe('48');
-    expect(collapsed?.getAttribute('viewBox')).toBe('0 3 76 62');
-    expect(collapsed?.getAttribute('height')).toBe('26');
+    const desktopLogo = root.querySelector('[data-testid="header-desktop-home-link"] svg');
+    const mobileLogo = root.querySelector('[data-testid="header-home-link"] svg');
+    expect(desktopLogo?.getAttribute('viewBox')).toBe('31 30 821 318');
+    expect(desktopLogo?.getAttribute('height')).toBe('76');
+    expect(desktopLogo?.querySelector('[data-part="endoso"]')).toBeNull();
+    expect(mobileLogo?.getAttribute('viewBox')).toBe('31 30 821 318');
+  });
+
+  it('el botón de tema en la cabecera es visible en móvil a la izquierda de notificaciones', async () => {
+    const { go } = await boot();
+    const root = await go('/');
+    const header = root.querySelector('[data-testid="global-header"]');
+    const themeToggle = header?.querySelector('tr-theme-toggle');
+    const wrapper = themeToggle?.parentElement;
+    expect(themeToggle).not.toBeNull();
+    expect(wrapper?.classList.contains('hidden')).toBe(false);
+    expect(wrapper?.classList.contains('inline-flex')).toBe(true);
+    expect(wrapper?.classList.contains('-order-1')).toBe(true);
+    expect(wrapper?.classList.contains('lg:order-none')).toBe(true);
+  });
+
+  it('el botón de volver arriba se habilita al hacer scroll y sube al principio', async () => {
+    const { harness, go } = await boot();
+    const root = await go('/');
+    const btn = root.querySelector<HTMLButtonElement>('[data-testid="back-to-top-button"]')!;
+    expect(btn).not.toBeNull();
+    expect(btn.getAttribute('aria-hidden')).toBe('true');
+    expect(btn.disabled).toBe(true);
+
+    Object.defineProperty(window, 'scrollY', { value: 120, configurable: true });
+    window.dispatchEvent(new Event('scroll'));
+    harness.detectChanges();
+
+    expect(btn.getAttribute('aria-hidden')).toBeNull();
+    expect(btn.disabled).toBe(false);
+
+    const scrollToSpy = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+    btn.click();
+    expect(scrollToSpy).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }));
+    scrollToSpy.mockRestore();
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
   });
 
   it('RN-65: renombrar el Viajero en /perfil actualiza al integrante enlazado en sus viajes', async () => {
@@ -275,5 +306,30 @@ describe('App: rutas y shell', () => {
     root.querySelector<HTMLFormElement>('form')!.dispatchEvent(new Event('submit'));
     await new Promise((resolve) => setTimeout(resolve));
     expect((await trips.get(trip.id))?.members[0].name).toBe('Nombre Nuevo');
+  });
+
+  it('sin ruta aprobada muestra Agenda y Balance con aviso de borrador provisional', async () => {
+    const trip = sampleTrip(1);
+    const gates = new InMemoryBookingGateRepository();
+    const { harness, go } = await boot(SAMPLE_PROFILE, new InMemoryTripRepository([trip]), gates);
+    const settle = async () => {
+      for (let i = 0; i < 4; i++) {
+        await new Promise((resolve) => setTimeout(resolve));
+        harness.detectChanges();
+      }
+    };
+
+    const agendaDraft = await go(`/viajes/${trip.id}/agenda`);
+    await settle();
+    expect(agendaDraft.querySelector('[data-testid="agenda-provisional-notice"]')).not.toBeNull();
+
+    const balanceDraft = await go(`/viajes/${trip.id}/balance`);
+    await settle();
+    expect(balanceDraft.querySelector('[data-testid="balance-provisional-notice"]')).not.toBeNull();
+
+    await gates.save(approveGate(newBookingGate(trip.id, '2026-12-09T00:00:00Z' as never)));
+    const agendaApproved = await go(`/viajes/${trip.id}/agenda`);
+    await settle();
+    expect(agendaApproved.querySelector('[data-testid="agenda-provisional-notice"]')).toBeNull();
   });
 });

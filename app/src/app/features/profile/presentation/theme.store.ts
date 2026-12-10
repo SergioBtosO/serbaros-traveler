@@ -7,7 +7,7 @@ import { toggleTheme, type ThemeName } from '../domain/theme';
  * Color de la barra del navegador por tema: el fondo del tema (manual de marca §5,
  * `--tr-bg` en traveler-tokens.css). Debe coincidir con theme-boot.js.
  */
-export const THEME_COLOR: Record<ThemeName, string> = { obsidian: '#09090B', daylight: '#F7F5F0' };
+export const THEME_COLOR: Record<ThemeName, string> = { obsidian: '#080D1A', daylight: '#F8FAFC' };
 
 /**
  * Estado de UI del tema con Signals. Invoca los casos de uso y refleja el tema en <html>
@@ -42,9 +42,12 @@ export class ThemeStore {
 
   private apply(theme: ThemeName): void {
     const root = this.document.documentElement;
+    const scheme = theme === 'daylight' ? 'light' : 'dark';
     root.setAttribute('data-theme', theme);
     root.classList.toggle('dark', theme === 'obsidian');
+    root.style.colorScheme = scheme;
     // La barra del navegador móvil sigue al tema elegido, no al del sistema (segunda opinión S01, m6).
+    this.document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', scheme);
     this.document
       .querySelector('meta[name="theme-color"]')
       ?.setAttribute('content', THEME_COLOR[theme]);

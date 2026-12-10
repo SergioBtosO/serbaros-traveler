@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { submitTripModal } from './trip-modal';
 
 test.use({ serviceWorkers: 'allow' });
 
@@ -63,17 +64,21 @@ test('TV1-038a: Service Worker controla la página y funciona offline tras prime
   await expect(page).toHaveURL(/\/bienvenida$/);
   await page.getByPlaceholder('¿Cómo te llamas?').first().fill('Viajera PWA');
   await page.getByRole('button', { name: 'Comienza a planificar' }).first().click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Inicio' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Mis viajes' })).toBeAttached();
 
   await page.goto('/viajes/nuevo');
   const modal = page.getByRole('dialog');
   await modal.getByLabel('Título del viaje').fill('Escapada Offline');
   await modal.getByLabel('Fecha de inicio').fill('2027-05-10');
   await modal.getByLabel('Fecha de regreso').fill('2027-05-14');
-  await modal.getByRole('button', { name: 'Iniciar viaje' }).click();
+  await submitTripModal(modal, 'Iniciar viaje');
   await expect(page).toHaveURL(/\/viajes\/[0-9a-f-]{36}\/planificador$/);
   await expect(page.getByTestId('workspace-trip-title')).toHaveText('Escapada Offline');
 
+  await page
+    .getByRole('navigation', { name: 'Secciones del Planificador' })
+    .getByRole('link', { name: 'Mapa' })
+    .click();
   await expect(page.getByTestId('world-map').locator('[data-country]')).toHaveCount(177, {
     timeout: 15000,
   });
@@ -106,23 +111,27 @@ test('TV1-038a: Service Worker controla la página y funciona offline tras prime
   await context.setOffline(true);
 
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1, name: 'Inicio' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Mis viajes' })).toBeAttached();
 
   await page.goto('/viajes');
-  await expect(page.getByRole('heading', { level: 1, name: 'Mis viajes' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Mis viajes' })).toBeAttached();
   const tripCard = page
-    .locator('article[data-trip-id]')
+    .locator('[data-trip-id]')
     .filter({ has: page.getByRole('heading', { name: 'Escapada Offline', exact: true }) });
   await expect(tripCard).toBeVisible();
 
   await tripCard
-    .getByRole('button', { name: 'Planificador' })
-    .or(tripCard.getByRole('link', { name: 'Planificador' }))
+    .getByRole('button', { name: /Planificar/ })
+    .or(tripCard.getByRole('link', { name: /Planificar/ }))
     .first()
     .click();
   await expect(page).toHaveURL(/\/viajes\/[0-9a-f-]{36}\/planificador$/);
   await expect(page.getByTestId('workspace-trip-title')).toHaveText('Escapada Offline');
 
+  await page
+    .getByRole('navigation', { name: 'Secciones del Planificador' })
+    .getByRole('link', { name: 'Mapa' })
+    .click();
   await expect(page.getByTestId('world-map').locator('[data-country]')).toHaveCount(177);
 
   await context.setOffline(false);

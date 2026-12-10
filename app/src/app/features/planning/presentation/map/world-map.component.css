@@ -89,6 +89,10 @@
   pointer-events: none;
 }
 
+.tr-world-map .tr-map-origin {
+  cursor: pointer;
+}
+
 .tr-world-map .tr-map-origin-bg {
   fill: #0f172a;
   stroke: #f59e0b;
@@ -97,6 +101,13 @@
 
 .tr-world-map .tr-map-origin-glyph {
   fill: #f59e0b;
+}
+
+.tr-world-map .tr-map-origin-count {
+  fill: #fef3c7;
+  font-size: 9.5px;
+  font-weight: 700;
+  pointer-events: none;
 }
 
 /* Pines de las paradas (legacy `city-pin-group`, l. 6455; marca: ui/mapa/marcador-parada.svg). */
@@ -116,16 +127,47 @@
   stroke-dasharray: 2 1.5;
 }
 
-.tr-world-map .tr-map-stop.is-repeated .tr-map-stop-ring {
-  display: inline;
-}
-
 .tr-world-map .tr-map-stop-core {
   stroke: var(--tr-map-label-stroke);
   stroke-width: 1.2;
 }
 
+.tr-world-map .tr-map-stop-end-half {
+  display: none;
+  pointer-events: none;
+}
+
+.tr-world-map .tr-map-stop.is-dual-end:not(.is-origin) .tr-map-stop-end-half {
+  display: inline;
+}
+
+.tr-world-map .tr-map-stop-house-bg,
+.tr-world-map .tr-map-stop-house-left,
+.tr-world-map .tr-map-stop-house-right {
+  display: none;
+}
+
+.tr-world-map .tr-map-stop-house-bg {
+  fill: #0f172a;
+  stroke: #f59e0b;
+  stroke-width: 1.6;
+}
+
+.tr-world-map .tr-map-stop.is-origin .tr-map-stop-halo,
+.tr-world-map .tr-map-stop.is-origin .tr-map-stop-ring,
+.tr-world-map .tr-map-stop.is-origin .tr-map-stop-core,
+.tr-world-map .tr-map-stop.is-origin .tr-map-stop-end-half {
+  display: none;
+}
+
+.tr-world-map .tr-map-stop.is-origin .tr-map-stop-house-bg,
+.tr-world-map .tr-map-stop.is-origin .tr-map-stop-house-left,
+.tr-world-map .tr-map-stop.is-origin .tr-map-stop-house-right {
+  display: inline;
+}
+
 .tr-world-map .tr-map-stop-label {
+  display: none;
   fill: var(--tr-map-label-fill);
   stroke: var(--tr-map-label-stroke);
   stroke-width: 2.5px;
@@ -133,6 +175,12 @@
   font-size: 10px;
   font-weight: 600;
   pointer-events: none;
+}
+
+.tr-world-map .tr-map-stops.is-zoomed .tr-map-stop-label,
+.tr-world-map .tr-map-stop.is-selected .tr-map-stop-label,
+.tr-world-map .tr-map-origin.is-selected .tr-map-stop-label {
+  display: inline;
 }
 
 /* Tooltip encima del puntero (legacy `#map-tooltip`); el punto gris es «sin seleccionar». */

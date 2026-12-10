@@ -17,6 +17,7 @@ import {
   lucidePlus,
   lucideTrash2,
 } from '@ng-icons/lucide';
+import { ContextualActionService } from '@/shared/ui/contextual-action.service';
 import { ZardButtonComponent } from '@/shared/components/button';
 import type { TripId } from '@/shared/kernel/domain/ids';
 import type { Money } from '@/shared/kernel/domain/money';
@@ -55,10 +56,13 @@ import { FundStore } from './fund.store';
 })
 export class FundPanelComponent {
   protected readonly store = inject(FundStore);
+  private readonly contextualAction = inject(ContextualActionService);
   protected readonly categoryLabels = FUND_CATEGORY_LABELS;
   protected readonly originLabels = CONTRIBUTION_ORIGIN_LABELS;
 
   readonly tripId = input.required<TripId>();
+  /** D-70: con la ruta en borrador no se registran aportes, déficit ni cierre del fondo. */
+  readonly locked = input(false);
   readonly changed = output<void>();
 
   protected readonly contributeOpen = signal(false);
@@ -79,6 +83,17 @@ export class FundPanelComponent {
     });
     effect(() => {
       if (this.store.mutations() > 0) this.changed.emit();
+    });
+    effect((onCleanup) => {
+      const view = this.store.overview();
+      if (this.store.state() !== 'ready' || !view) return;
+      const cleanup = this.contextualAction.register({
+        scope: 'balance',
+        label: 'Aporte',
+        disabled: this.locked() || view.contributors.length === 0 || this.store.busy(),
+        action: () => this.contributeOpen.set(true),
+      });
+      onCleanup(cleanup);
     });
   }
 

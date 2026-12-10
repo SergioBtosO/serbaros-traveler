@@ -11,8 +11,10 @@ import {
   lucideTrash2,
   lucideUserMinus,
 } from '@ng-icons/lucide';
+import { ContextualActionService } from '@/shared/ui/contextual-action.service';
 import { ZardButtonComponent } from '@/shared/components/button';
 import type { TripId } from '@/shared/kernel/domain/ids';
+import { normalizeForComparison } from '@/shared/kernel/domain/text';
 import { ConfirmDialogComponent } from '@/shared/ui/confirm-dialog.component';
 import type { Member } from '../../domain/member';
 import { initials, PERSONAL_DATA_NOTICE, ROLE_LABELS, STATUS_LABELS } from './member-labels';
@@ -66,11 +68,21 @@ export class MembersPage {
   protected readonly deleteOpen = signal(false);
 
   private readonly tripId = toSignal(tripIdFrom(inject(ActivatedRoute)), { initialValue: null });
+  private readonly contextualAction = inject(ContextualActionService);
 
   constructor() {
     effect(() => {
       const id = this.tripId();
       if (id) void this.store.open(id as TripId);
+    });
+    effect((onCleanup) => {
+      const cleanup = this.contextualAction.register({
+        scope: 'planner-members',
+        label: 'Integrante',
+        disabled: false,
+        action: () => this.add(),
+      });
+      onCleanup(cleanup);
     });
   }
 
@@ -101,13 +113,53 @@ export class MembersPage {
     return { ...describeSpan(span, stops), warnings: span.warnings };
   }
 
+  /** Si el integrante vive en el inicio de la ruta (destino o un origen con el mismo nombre). */
+  private livesAtRouteStart(member: Member): boolean {
+    if (member.livesIn === 'destination') return true;
+    const firstStop = this.store.stops()[0];
+    if (!firstStop || !member.livesIn) return false;
+    const originName = this.store.origins().find((o) => o.id === member.livesIn)?.name;
+    if (!originName) return false;
+    const joinStopId = member.itinerary.joinStopId;
+    const joinsAtStart = !joinStopId || joinStopId === firstStop.id;
+    return (
+      joinsAtStart && normalizeForComparison(originName) === normalizeForComparison(firstStop.name)
+    );
+  }
+
   /** Dónde vive (legacy: chip de la casa o «Sin origen»). */
   protected home(member: Member): string {
-    if (member.livesIn === 'destination') {
+    if (this.livesAtRouteStart(member)) {
       const destination = this.store.stops()[0]?.name;
       return destination ? `${destination} (destino)` : 'El destino';
     }
     return this.store.origins().find((o) => o.id === member.livesIn)?.name ?? '';
+  }
+
+  /** Badge compacto de origen/regreso y transporte para la tarjeta (ej. «Medellín · ✈️ Avión» o «Madrid · Local»). */
+  protected travelBadge(member: Member): string {
+    const city = this.home(member);
+    if (!city) return 'Sin origen';
+    const returnCity = member.itinerary.returnTo.trim();
+    if (this.livesAtRouteStart(member) && !returnCity) {
+      const destName = this.store.stops()[0]?.name ?? 'Destino';
+      return `${destName} · Local`;
+    }
+    const mode =
+      member.itinerary.arrivalMode ??
+      this.store.origins().find((o) => o.id === member.livesIn)?.preferences.arrivalMode ??
+      'plane';
+    const modeLabels: Record<string, string> = {
+      plane: '✈️ Avión',
+      train: '🚆 Tren',
+      bus: '🚌 Bus',
+      car: '🚗 Auto',
+      moto: '🏍️ Moto',
+      walk: '🚶 Caminando',
+      ship: '🚢 Barco',
+    };
+    const cityPart = returnCity && returnCity !== city ? `${city} → ${returnCity}` : city;
+    return `${cityPart} · ${modeLabels[mode] ?? '✈️ Avión'}`;
   }
 
   protected place(member: Member): string {

@@ -1,10 +1,11 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, type OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ZardAvatarComponent } from '@/shared/components/avatar';
 import { ZardButtonComponent } from '@/shared/components/button';
 import { ZardCardImports } from '@/shared/components/card';
 import { ZardInputComponent } from '@/shared/components/input';
+import { AppVersionPort, type AppVersionSnapshot } from '@/shared/kernel/application/app-version';
 import { RenameTraveler } from '../application/rename-traveler.use-case';
 import { TRAVELER_NAME_MAX } from '../domain/traveler-profile';
 import type { ThemeName } from '../domain/theme';
@@ -31,10 +32,15 @@ import { ThemeStore } from './theme.store';
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './profile.page.html',
 })
-export class ProfilePage {
+export class ProfilePage implements OnInit {
   protected readonly store = inject(ProfileStore);
   protected readonly theme = inject(ThemeStore);
   private readonly renameTraveler = inject(RenameTraveler);
+  private readonly versionPort = inject(AppVersionPort, { optional: true });
+  protected readonly appVersion = '1.0.0';
+  protected readonly versionInfo = signal<AppVersionSnapshot | null>(null);
+  protected readonly checkingUpdate = signal(false);
+  protected readonly updateStatus = signal('');
   protected readonly max = TRAVELER_NAME_MAX;
   protected readonly draft = signal<string | null>(null);
   protected readonly nameError = signal<string | null>(null);
@@ -43,6 +49,29 @@ export class ProfilePage {
     { value: 'daylight', label: 'Claro' },
     { value: 'obsidian', label: 'Oscuro' },
   ];
+
+  ngOnInit(): void {
+    if (this.versionPort) {
+      void this.versionPort.readVersion().then((info) => this.versionInfo.set(info));
+    }
+  }
+
+  protected async checkUpdate(): Promise<void> {
+    if (!this.versionPort || this.checkingUpdate()) return;
+    this.checkingUpdate.set(true);
+    this.updateStatus.set('');
+    try {
+      const found = await this.versionPort.checkForUpdate();
+      this.versionInfo.set(await this.versionPort.readVersion());
+      this.updateStatus.set(
+        found
+          ? 'Nueva versión detectada. Usa el aviso inferior para recargar.'
+          : 'Ya tienes la versión más reciente.',
+      );
+    } finally {
+      this.checkingUpdate.set(false);
+    }
+  }
 
   protected async rename(event: Event): Promise<void> {
     event.preventDefault();

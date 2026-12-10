@@ -1,12 +1,12 @@
 <z-dialog
   [zVisible]="visible()"
   (zVisibleChange)="visible.set($event)"
-  zWidth="min(32rem, calc(100vw - 2rem))"
+  zWidth="min(44rem, calc(100vw - 2rem))"
 >
   <z-dialog-header>
     <z-dialog-title zTitle="Registrar reintegro del déficit" />
     <z-dialog-description>
-      Déficit actual: {{ format(absMoney(deficitEur())) }}. Elige cómo se cubre (D-51 / D-53).
+      Déficit actual: {{ format(absMoney(deficitEur())) }}. Elige cómo se cubre.
     </z-dialog-description>
   </z-dialog-header>
 
@@ -50,7 +50,7 @@
         <div>
           <span class="font-medium">Lo adelantó un integrante («cubre déficit»)</span>
           <p class="text-muted-foreground text-xs">
-            Registra un aporte pagado suyo marcado «cubre déficit» (D-53).
+            Registra un aporte pagado suyo marcado «cubre déficit».
           </p>
         </div>
         @if (mode() === 'advanced-by') {

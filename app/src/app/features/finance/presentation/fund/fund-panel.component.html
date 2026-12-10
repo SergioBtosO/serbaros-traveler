@@ -40,7 +40,7 @@
               zType="outline"
               zSize="sm"
               data-testid="fund-toggle-close-btn"
-              [zDisabled]="store.busy()"
+              [zDisabled]="locked() || store.busy()"
               (click)="store.toggleClosed(!view.statement.closed)"
             >
               <ng-icon
@@ -53,8 +53,9 @@
               z-button
               type="button"
               zSize="sm"
+              class="hidden lg:inline-flex"
               data-testid="fund-contribute-btn"
-              [zDisabled]="view.contributors.length === 0 || store.busy()"
+              [zDisabled]="locked() || view.contributors.length === 0 || store.busy()"
               (click)="contributeOpen.set(true)"
             >
               <ng-icon name="lucidePlus" aria-hidden="true" /> Aportar al fondo
@@ -112,7 +113,7 @@
                   @if (view.statement.unallocatedDeficit.amountMinor > 0) {
                     No hay aportes previos: registra quién adelantó el dinero («cubre déficit»).
                   } @else {
-                    Se imputa proporcionalmente en los saldos (D-15). Puedes registrar el reintegro.
+                    Se imputa proporcionalmente en los saldos. Puedes registrar el reintegro.
                   }
                 </p>
               </div>
@@ -124,7 +125,7 @@
               zType="outline"
               zSize="sm"
               data-testid="fund-settle-deficit-btn"
-              [zDisabled]="view.members.length === 0 || store.busy()"
+              [zDisabled]="locked() || view.members.length === 0 || store.busy()"
               (click)="deficitOpen.set(true)"
             >
               Registrar reintegro
@@ -273,7 +274,7 @@
                           zType="outline"
                           zSize="sm"
                           data-testid="fund-confirm-contrib-btn"
-                          [zDisabled]="store.busy()"
+                          [zDisabled]="locked() || store.busy()"
                           (click)="store.confirmContribution(c.id)"
                         >
                           <ng-icon name="lucideCheck" aria-hidden="true" /> Confirmar

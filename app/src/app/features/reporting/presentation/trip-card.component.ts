@@ -8,22 +8,30 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideCalendarCheck,
   lucideCalendarDays,
   lucideCopy,
+  lucideDownload,
   lucideMap,
+  lucideMoreVertical,
   lucidePencil,
   lucideScale,
   lucideTrash2,
 } from '@ng-icons/lucide';
+import { ZardAvatarComponent } from '@/shared/components/avatar';
+import { ZardBadgeComponent } from '@/shared/components/badge';
 import { ZardButtonComponent } from '@/shared/components/button';
+import { ZardCardComponent } from '@/shared/components/card';
+import { ZardDropdownImports } from '@/shared/components/dropdown';
+import { Clock } from '@/shared/kernel/application/clock';
+import type { LocalDate } from '@/shared/kernel/domain/time';
 import { BlobImageComponent } from '@/shared/ui/lightbox/blob-image.component';
 import { TripCoverSource } from '../application/trip-cover-source';
 import type { TripMetrics } from '../domain/dashboard-summary';
-import { formatTripAmount, membersLabel, tripDateLabel } from './trip-format';
+import { formatTripAmount, tripDateLabel } from './trip-format';
 
 /**
  * Tarjeta de viaje del dashboard (m5, legacy `renderDashboard` l. 9160-9305), en dos variantes:
@@ -37,11 +45,22 @@ import { formatTripAmount, membersLabel, tripDateLabel } from './trip-format';
  */
 @Component({
   selector: 'tr-trip-card',
-  imports: [RouterLink, NgIcon, ZardButtonComponent, BlobImageComponent],
+  imports: [
+    RouterLink,
+    NgIcon,
+    ZardAvatarComponent,
+    ZardBadgeComponent,
+    ZardButtonComponent,
+    ZardCardComponent,
+    ...ZardDropdownImports,
+    BlobImageComponent,
+  ],
   viewProviders: [
     provideIcons({
       lucidePencil,
       lucideCopy,
+      lucideDownload,
+      lucideMoreVertical,
       lucideTrash2,
       lucideMap,
       lucideCalendarCheck,
@@ -59,15 +78,74 @@ export class TripCardComponent {
   readonly remove = output<TripMetrics>();
 
   private readonly covers = inject(TripCoverSource);
+  private readonly clock = inject(Clock, { optional: true });
+  private readonly router = inject(Router);
   protected readonly cover = signal<Blob | null>(null);
 
   protected readonly dates = computed(() =>
     tripDateLabel(this.trip().startDate, this.trip().endDate),
   );
-  protected readonly members = computed(() =>
-    membersLabel(this.trip().travelers, this.trip().membersMin, this.trip().membersMax),
+  protected readonly geoSummary = computed(() => {
+    const c = this.trip().countryIds.length;
+    const s = this.trip().stops;
+    return `${c} ${c === 1 ? 'país' : 'países'} · ${s} ${s === 1 ? 'parada' : 'paradas'}`;
+  });
+  protected readonly temporal = computed(() => {
+    const t = this.trip();
+    const today = this.clock?.today() ?? (new Date().toISOString().slice(0, 10) as LocalDate);
+    if (t.routeApproved === false || (!t.startDate && !t.endDate)) {
+      return { kind: 'draft' as const, label: '📝 Borrador', highlight: false };
+    }
+    if (t.startDate && t.startDate <= today && (!t.endDate || t.endDate >= today)) {
+      return { kind: 'ongoing' as const, label: 'En curso', highlight: true };
+    }
+    if (t.startDate && t.startDate > today) {
+      const days = Math.round(
+        (Date.parse(`${t.startDate}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000,
+      );
+      return {
+        kind: 'upcoming' as const,
+        label: `Empieza en ${days} ${days === 1 ? 'día' : 'días'}`,
+        highlight: true,
+      };
+    }
+    return { kind: 'past' as const, label: 'Finalizado', highlight: false };
+  });
+  protected readonly avatarSlots = computed(() => {
+    const total = this.trip().travelers;
+    const maxVisible = total > 4 ? 3 : 4;
+    const provided = this.trip().travelerAvatars;
+    if (provided && provided.length > 0) return provided.slice(0, maxVisible);
+    const count = Math.min(total, maxVisible);
+    return Array.from({ length: count }, (_, i) => ({
+      initials: `V${i + 1}`,
+      color: '',
+    }));
+  });
+  protected readonly extraAvatars = computed(() => {
+    const extra = this.trip().travelers - this.avatarSlots().length;
+    return extra > 0 ? extra : 0;
+  });
+  protected readonly avatarTooltip = computed(() => {
+    const names = (this.trip().travelerAvatars ?? [])
+      .map((a) => a.name)
+      .filter((n): n is string => Boolean(n));
+    if (names.length === 0) {
+      return `Integrantes: ${this.trip().travelers} de ${this.trip().membersMax}`;
+    }
+    const extra = this.trip().travelers - names.length;
+    return extra > 0 ? `${names.join(', ')} y ${extra} más` : names.join(', ');
+  });
+
+  protected openPrimary(): void {
+    const route = this.temporal().highlight ? 'agenda' : 'planificador';
+    void this.router.navigate(['/viajes', this.trip().id, route]);
+  }
+  protected readonly km = computed(() =>
+    this.trip().distanceKm.toLocaleString('es-ES', {
+      useGrouping: 'always' as unknown as boolean,
+    }),
   );
-  protected readonly km = computed(() => this.trip().distanceKm.toLocaleString('es-ES'));
   protected readonly perPerson = computed(() =>
     formatTripAmount(this.trip().perPersonEurCents, this.trip().currency),
   );

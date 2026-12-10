@@ -10,15 +10,19 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
   imports: [RouterLink, RouterLinkActive, RouterOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <!-- contain:inline-size: con cinco pestañas, la barra se desplaza en el móvil sin ensanchar la página. -->
-    <nav aria-label="Secciones del Planificador" class="mb-4 border-b [contain:inline-size]">
-      <ul class="flex gap-1 overflow-x-auto">
+    <!-- contain:inline-size: pestañas sticky alineadas bajo barra global + barra resumida del viaje. -->
+    <nav
+      aria-label="Secciones del Planificador"
+      data-testid="planner-subnav"
+      class="bg-background/95 border-border/80 sticky top-[calc(var(--tr-mobile-header-offset,3rem)+54px)] z-10 -mx-4 mb-2 border-b px-4 py-1.5 backdrop-blur-md transition-[top] duration-200 [contain:inline-size] lg:top-[128px] lg:mx-0 lg:mb-4 lg:px-0 lg:py-0"
+    >
+      <ul class="no-scrollbar flex gap-1.5 overflow-x-auto lg:gap-1">
         @for (tab of tabs; track tab.path) {
           <li>
             <a
-              class="text-muted-foreground hover:text-foreground -mb-px inline-flex min-h-10 items-center border-b-2 border-transparent px-3 text-sm whitespace-nowrap"
+              class="text-muted-foreground hover:text-foreground border-border inline-flex min-h-10 items-center rounded-full border px-3.5 text-xs font-medium whitespace-nowrap transition-colors lg:-mb-px lg:min-h-11 lg:rounded-none lg:border-0 lg:border-b-2 lg:border-transparent lg:px-3 lg:text-sm lg:font-normal"
               [routerLink]="tab.path"
-              routerLinkActive="border-primary! text-foreground! font-semibold"
+              routerLinkActive="bg-primary/10! text-teal-800! dark:text-primary! border-primary/50! font-semibold lg:bg-transparent! lg:text-foreground! lg:border-primary!"
               [routerLinkActiveOptions]="{ exact: true }"
               #rla="routerLinkActive"
               [attr.aria-current]="rla.isActive ? 'page' : null"
@@ -34,7 +38,8 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 export default class PlannerLayoutComponent {
   protected readonly tabs = [
     { path: 'resumen', label: 'Resumen' },
-    { path: './', label: 'Mapa y rutas' },
+    { path: './', label: 'Rutas' },
+    { path: 'mapa', label: 'Mapa' },
     { path: 'integrantes', label: 'Integrantes' },
     { path: 'grupos', label: 'Grupos' },
     { path: 'presupuesto', label: 'Presupuesto' },

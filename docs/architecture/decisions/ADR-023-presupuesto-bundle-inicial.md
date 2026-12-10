@@ -117,6 +117,13 @@ Diferir `import('dexie')` dentro de `shared/infrastructure/db/` reduciría el ch
 - `ng build` tras `TV1-038a` (PWA/SW), `TV1-038b` (caché Nominatim Dexie v7) y `TV1-039b` (ajustes a11y/responsive): inicial **`539,32 kB`** raw (**`133,67 kB`** transferidos): `main` 428,80 kB (118,88 kB) y `styles` 110,52 kB (14,80 kB). Sigue a **110,68 kB** del límite de aviso de `650 kB` y **46,33 kB** por debajo del objetivo de `180 kB` transferidos; `main` (`428,80 kB`) queda por debajo de `~560 kB`, por lo que no requiere diferir `CanvasImageCompressor`.
 - Auditoría móvil (Pixel 7 sobre `serve-dist.mjs`, `docs/reports/S07/calidad-privacidad.md`): `LCP` **344 ms**, `CLS` **0**, latencia de zoom en mapa **184 ms** y renderizado de mapa D3 **835 ms**.
 
+## Medición tras la ronda 11 (S07, D-64/D-70, 10-dic-2026)
+
+- `ng build` en `chore/S07-release-v1` (rediseño UX S07-1 `D-63`, marca 2027 `D-64`, Estadísticas `P05` `D-67` y puerta única `D-70`): inicial **`576,67 kB`** raw (**`136,87 kB`** transferidos): `main` 426,37 kB (118,27 kB) y `styles` **150,30 kB** (18,60 kB).
+- Respecto a la medición del 03-dic, `main` baja 2,4 kB y `styles` sube **39,8 kB** raw (+3,8 kB transferidos). Lo explica el rediseño: la paleta de marca 2027, las utilidades de Tailwind de las pantallas nuevas y los valores arbitrarios (`#10D9B5`, `max-[599px]`…). Se acepta (`D-64`): sigue a **73,33 kB** del aviso de `650 kB` y a 43 kB del objetivo de `180 kB` transferidos.
+- Vigilancia: si `styles` pasa de `170 kB` raw, se revisan los valores arbitrarios repetidos y se convierten en tokens del tema antes de subir el presupuesto.
+- `planner-map-page` (D3, pincel y lista de países, `D-68`): **85,87 kB** raw (24,63 kB), diferido.
+
 ## Requiere aprobación del PO
 
 **Sí.** Aprobado el 25-nov-2026 (`D-28`).

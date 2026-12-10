@@ -90,7 +90,7 @@ export const DIALOG_DURATION = 100;
     '[attr.aria-labelledby]': 'zLabelledBy()',
     '[attr.aria-describedby]': 'zDescribedBy()',
     '[class]': 'classes()',
-    '[style.width]': 'zWidth() || null',
+    '[style.--z-dialog-width]': 'zWidth() || null',
     '[style.--z-dialog-duration.ms]': 'zDuration()',
   },
   exportAs: 'zDialogPanel',
@@ -115,7 +115,9 @@ export class ZardDialogPanelComponent {
   /** The corner close button was pressed. */
   readonly closeRequested = output<void>();
 
-  protected readonly classes = computed(() => mergeClasses(dialogVariants(), this.class()));
+  protected readonly classes = computed(() =>
+    mergeClasses(dialogVariants(), this.zWidth() ? '' : 'sm:max-w-md', this.class()),
+  );
 
   constructor() {
     afterNextRender(() => {
