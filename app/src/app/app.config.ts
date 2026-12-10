@@ -13,6 +13,7 @@ import { provideZard } from '@/shared/core/provider/providezard';
 import { provideSharedInfrastructure } from '@/shared/infrastructure/shared-infrastructure.providers';
 import { provideProfileFeature } from '@/features/profile/profile.providers';
 import { provideAppUpdate } from './core/app-update/app-update.providers';
+import { provideDeploymentEnvironment } from './core/environment/environment.providers';
 import { routes } from './app.routes';
 
 // Idioma de la app: español (fechas, números y textos de Zard). Segunda opinión S01, O3.
@@ -37,5 +38,6 @@ export const appConfig: ApplicationConfig = {
       registrationStrategy: 'registerWhenStable:30000',
     }),
     provideAppUpdate(),
+    provideDeploymentEnvironment(),
   ],
 };

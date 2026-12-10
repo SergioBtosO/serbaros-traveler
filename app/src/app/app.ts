@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { LegacyDataNoticeComponent } from '@/features/data-portability/ui';
 import { ThemeStore } from '@/features/profile/profile.providers';
+import { EnvironmentRibbonComponent } from './core/environment/environment-ribbon.component';
 
 /**
  * Raíz de la app: solo el router. El shell (core/shell) envuelve las rutas con Viajero y la portada
@@ -10,10 +11,12 @@ import { ThemeStore } from '@/features/profile/profile.providers';
  */
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, LegacyDataNoticeComponent],
+  imports: [RouterOutlet, LegacyDataNoticeComponent, EnvironmentRibbonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   // El aviso de datos de la versión anterior (D-30) va diferido: fuera del bundle inicial (ADR-023).
+  // La franja de entorno (development/staging) también sale en la portada.
   template: `
+    <tr-environment-ribbon />
     @defer (on idle) {
       <tr-legacy-data-notice />
     }

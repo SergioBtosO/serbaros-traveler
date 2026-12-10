@@ -23,3 +23,7 @@ Configuración para desplegar la aplicación Angular (V1) en Coolify en tres ent
 ## Indexación por buscadores
 
 El build arg `APP_ENV` (`production`, `staging` o `development`) decide la cabecera `X-Robots-Tag`. Fuera de `production`, nginx responde siempre con `X-Robots-Tag: noindex, nofollow` para que Google y otros buscadores no indexen los entornos de prueba. En `production` la cabecera depende del dominio: se envía en los dominios provisionales `*.apps.serbaros.com` (por ejemplo, `traveler.apps.serbaros.com`) y desaparece sola al servir la app desde su dominio definitivo (`traveler.serbaros.com`), sin cambiar nada más. En modo Dockerfile, si no se pasa `APP_ENV`, se toma `production`.
+
+### Franja de entorno
+
+El Dockerfile genera `/config/environment.json` con el valor de `APP_ENV`. La app lo lee al arrancar y muestra una franja superior **verde con «DEV»** en `development` y **naranja con «STAGING»** en `staging`. En `production`, o si el archivo no existe (en local, en los E2E o en otro hosting), no muestra nada.
