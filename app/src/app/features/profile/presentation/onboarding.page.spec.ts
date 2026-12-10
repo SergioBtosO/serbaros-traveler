@@ -58,10 +58,31 @@ describe('OnboardingPage', () => {
     const inputs = root.querySelectorAll('input');
     const bottomInput = inputs[1] as HTMLInputElement;
     const focusSpy = vi.spyOn(bottomInput, 'focus');
-    const link = root.querySelector('a[href="#land-start"]') as HTMLAnchorElement;
+    const link = root.querySelector('a[href="bienvenida#land-start"]') as HTMLAnchorElement;
     link.click();
     expect(focusSpy).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    ['bienvenida#land-features', 'land-features-title'],
+    ['bienvenida#land-how', 'land-how-title'],
+    ['bienvenida#land-groups', 'land-groups-title'],
+    ['bienvenida#onb-title', 'onb-title'],
+  ])(
+    'el enlace %s salta a su sección sin navegar (no resuelve contra <base href="/">)',
+    async (href, headingId) => {
+      const { root } = await render(new InMemoryTravelerProfileRepository());
+      const heading = root.querySelector(`#${headingId}`) as HTMLElement;
+      const scroll = vi.fn();
+      heading.scrollIntoView = scroll;
+      const link = root.querySelector(`a[href="${href}"]`) as HTMLAnchorElement;
+      const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+      link.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+      expect(scroll).toHaveBeenCalledWith(expect.objectContaining({ block: 'start' }));
+      expect(document.activeElement).toBe(heading);
+    },
+  );
 
   it('al empezar navega a / con estado de bienvenida (m1)', async () => {
     const { submit } = await render(new InMemoryTravelerProfileRepository());
