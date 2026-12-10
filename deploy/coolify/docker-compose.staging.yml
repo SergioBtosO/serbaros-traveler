@@ -4,6 +4,7 @@ services:
       context: ../..
       dockerfile: deploy/coolify/Dockerfile
       args:
+        APP_ENV: staging
         ANGULAR_CONFIGURATION: production
     environment:
       APP_ENV: staging
