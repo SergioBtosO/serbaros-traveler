@@ -25,16 +25,34 @@ export class ProfileStore {
   /** Iniciales para el avatar (dos letras como el legacy `getInitials`, m4). */
   readonly initial = computed(() => getInitials(this._profile()?.name));
 
-  /** Carga el perfil una sola vez por sesión. Si IndexedDB no responde, se trata como sin perfil. */
+  /**
+   * Carga el perfil una sola vez por sesión. Si IndexedDB no responde, se trata como sin perfil, pero
+   * el fallo no se guarda: la siguiente llamada vuelve a leer (un fallo pasajero, como una
+   * actualización de la base bloqueada por otra pestaña, no deja la sesión entera sin Viajero).
+   */
   load(): Promise<TravelerProfile | null> {
-    this.loading ??= this.getProfile.execute().then(
+    if (this.loading) return this.loading;
+    const loading: Promise<TravelerProfile | null> = this.getProfile.execute().then(
       (profile) => {
         this._profile.set(profile);
         return profile;
       },
-      () => null,
+      () => {
+        if (this.loading === loading) this.loading = null;
+        return null;
+      },
     );
-    return this.loading;
+    this.loading = loading;
+    return loading;
+  }
+
+  /**
+   * Descarta la lectura guardada y vuelve a leer el perfil. La usa la portada cuando el caso de uso
+   * encuentra un Viajero que esta sesión no veía: creado en otra pestaña o tras una lectura fallida.
+   */
+  reload(): Promise<TravelerProfile | null> {
+    this.loading = null;
+    return this.load();
   }
 
   async start(name: string): Promise<Result<TravelerProfile, DomainError>> {

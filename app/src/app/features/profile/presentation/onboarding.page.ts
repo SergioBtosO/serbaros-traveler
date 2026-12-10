@@ -88,11 +88,24 @@ export class OnboardingPage {
       this.busy.set(false);
     }
     if (!result.ok) {
+      if (result.error.code === 'TRAVELER_ALREADY_STARTED' && (await this.enterExisting())) return;
       this.error.set(profileErrorMessage(result.error));
       return;
     }
     this.error.set(null);
     await this.router.navigateByUrl('/', { state: { welcomed: true } });
+  }
+
+  /**
+   * El dispositivo ya tiene Viajero aunque esta sesión creía que no (otra pestaña lo creó, o la
+   * primera lectura falló). En vez de bloquear la portada, se relee el perfil y se entra en la app,
+   * sin el estado de bienvenida porque el Viajero no es nuevo. Devuelve false si no se pudo leer.
+   */
+  private async enterExisting(): Promise<boolean> {
+    if (!(await this.store.reload())) return false;
+    this.error.set(null);
+    await this.router.navigateByUrl('/');
+    return true;
   }
 
   protected goToStart(event: Event): void {
