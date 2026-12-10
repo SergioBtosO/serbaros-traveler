@@ -37,6 +37,27 @@ describe('ProfileStore (m4, m8)', () => {
     expect(store.hasProfile()).toBe(false);
   });
 
+  it('load() no guarda un fallo de lectura: la siguiente llamada vuelve a leer', async () => {
+    const repo = new InMemoryTravelerProfileRepository(SAMPLE_PROFILE, false, true);
+    const store = setup(repo);
+    await expect(store.load()).resolves.toBeNull();
+
+    repo.failReads = false;
+    await expect(store.load()).resolves.toEqual(SAMPLE_PROFILE);
+    expect(store.hasProfile()).toBe(true);
+  });
+
+  it('reload() ve un Viajero creado después de la primera lectura (otra pestaña)', async () => {
+    const repo = new InMemoryTravelerProfileRepository(null);
+    const store = setup(repo);
+    await expect(store.load()).resolves.toBeNull();
+
+    repo.profile = SAMPLE_PROFILE;
+    await expect(store.load()).resolves.toBeNull();
+    await expect(store.reload()).resolves.toEqual(SAMPLE_PROFILE);
+    expect(store.profile()?.name).toBe(SAMPLE_PROFILE.name);
+  });
+
   it('start(), rename() y signOut() propagan los errores sin corromper la señal', async () => {
     const repo = new InMemoryTravelerProfileRepository(SAMPLE_PROFILE, true, false);
     const store = setup(repo);

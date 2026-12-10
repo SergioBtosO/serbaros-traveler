@@ -7,7 +7,9 @@ import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-gen
 import { TravelerProfileRepository } from '../application/traveler-profile-repository';
 import { provideProfileFeature } from '../profile.providers';
 import { InMemoryTravelerProfileRepository } from '../testing/in-memory-traveler-profile-repository';
+import { SAMPLE_PROFILE } from '../testing/traveler-profile-repository.contract';
 import { OnboardingPage } from './onboarding.page';
+import { ProfileStore } from './profile.store';
 
 /** Portada con el perfil en memoria; `failReads` simula IndexedDB no disponible. */
 async function render(repository: InMemoryTravelerProfileRepository) {
@@ -83,6 +85,17 @@ describe('OnboardingPage', () => {
       expect(document.activeElement).toBe(heading);
     },
   );
+
+  it('si el dispositivo ya tiene Viajero, entra en la app sin error y sin sobrescribirlo', async () => {
+    const repo = new InMemoryTravelerProfileRepository(SAMPLE_PROFILE);
+    const { root, submit } = await render(repo);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    await submit('Otra Persona');
+    expect(navigate).toHaveBeenCalledWith('/');
+    expect(root.querySelector('[role="alert"]')).toBeNull();
+    expect(repo.profile?.name).toBe(SAMPLE_PROFILE.name);
+    expect(TestBed.inject(ProfileStore).hasProfile()).toBe(true);
+  });
 
   it('al empezar navega a / con estado de bienvenida (m1)', async () => {
     const { submit } = await render(new InMemoryTravelerProfileRepository());
