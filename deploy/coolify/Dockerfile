@@ -16,12 +16,12 @@ COPY app/ ./
 RUN npx ng build --configuration=${ANGULAR_CONFIGURATION}
 
 FROM nginx:1.27-alpine AS runtime
-# production | staging | development. Fuera de production se añade X-Robots-Tag: noindex
-# para que los buscadores no indexen los entornos de prueba.
+# production | staging | development. Fuera de production, siempre X-Robots-Tag: noindex.
+# En production, solo en los dominios provisionales *.apps.serbaros.com (map en nginx.conf).
 ARG APP_ENV=production
 COPY deploy/coolify/security-headers.conf /etc/nginx/snippets/security-headers.conf
 RUN if [ "$APP_ENV" = "production" ]; then \
-      : > /etc/nginx/snippets/robots.conf; \
+      echo 'add_header X-Robots-Tag $robots_by_host always;' > /etc/nginx/snippets/robots.conf; \
     else \
       echo 'add_header X-Robots-Tag "noindex, nofollow" always;' > /etc/nginx/snippets/robots.conf; \
     fi
