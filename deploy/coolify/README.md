@@ -14,8 +14,12 @@ Configuración para desplegar la aplicación Angular (V1) en Coolify en tres ent
 - `.dockerignore`: evita enviar `node_modules`, `dist`, `docs`, `legacy`, `planning` y artefactos de test al contexto de build.
 
 ## Pasos en Coolify (por cada entorno)
-1. Crea un recurso **Docker Compose** (o **Dockerfile** si prefieres pasar `ANGULAR_CONFIGURATION` como build arg) conectado al repositorio `SergioBtosO/serbaros-traveler`.
+1. Crea un recurso **Docker Compose** (o **Dockerfile** si prefieres pasar `ANGULAR_CONFIGURATION` y `APP_ENV` como build args) conectado al repositorio `SergioBtosO/serbaros-traveler`.
 2. Selecciona la rama correspondiente (`main`, `staging` o `development`) y activa **Auto Deploy** (Webhook de GitHub).
 3. Indica el **Docker Compose Location** del entorno (`deploy/coolify/docker-compose.<entorno>.yml`) y **Base Directory** `/` (o en modo Dockerfile: `deploy/coolify/Dockerfile` con `Build Context` `/`).
 4. Asigna el dominio HTTPS de cada entorno en Coolify (p. ej. `traveler.serbaros.com`, `staging.traveler.serbaros.com`, `dev.traveler.serbaros.com`) apuntando al puerto interno `80`.
 5. Configura el **Healthcheck** HTTP hacia `/healthz` (puerto `80`, código `200`).
+
+## Indexación por buscadores
+
+El build arg `APP_ENV` (`production`, `staging` o `development`) decide la cabecera `X-Robots-Tag`. Fuera de `production`, nginx responde con `X-Robots-Tag: noindex, nofollow` para que Google y otros buscadores no indexen los entornos de prueba. En modo Dockerfile, si no se pasa `APP_ENV`, se toma `production` y no se añade la cabecera.
