@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { waitForSwPrecache } from '../sw-precache';
 import { submitTripModal } from '../trip-modal';
 import savedMapV2 from '../../../docs/testing/fixtures/legacy/localstorage-saved-map-v2.json';
 import savedMapV3 from '../../../docs/testing/fixtures/legacy/localstorage-saved-map-v3.json';
@@ -274,6 +275,8 @@ test.describe('Service Worker N -> N+1', () => {
       });
     });
 
+    await page.goto('/');
+    await waitForSwPrecache(page);
     await startAs(page, 'Viajera SW Upgrade');
     await page.evaluate(async () => {
       await navigator.serviceWorker.ready;
@@ -291,5 +294,39 @@ test.describe('Service Worker N -> N+1', () => {
 
     await page.getByRole('button', { name: 'Recargar' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Mis viajes' })).toBeAttached();
+  });
+
+  /**
+   * Regresión de production (10-dic-2026): con `lazy-chunks` en `installMode: "lazy"`, la versión
+   * cacheada solo guardaba los chunks ya visitados. Tras un despliegue, el servidor ya no tiene los
+   * chunks viejos (404) y la primera carga quedaba en blanco con NG0750. Cada versión debe guardar
+   * todos sus chunks al instalarse.
+   */
+  test('TV1-040a: tras un despliegue, la versión cacheada abre pantallas no visitadas sin red', async ({
+    page,
+    context,
+  }) => {
+    test.setTimeout(60_000);
+    const pageErrors: string[] = [];
+    page.on('pageerror', (error) => pageErrors.push(error.message));
+
+    // La versión instalada guarda todos los chunks que declara su manifiesto (con `lazy` solo
+    // guardaba los visitados y esta espera no terminaba).
+    await page.goto('/');
+    await waitForSwPrecache(page);
+    await startAs(page, 'Viajera Chunks');
+
+    // «Despliegue»: el servidor ya no sirve los chunks de esta versión.
+    await context.route('**/chunk-*', (route) => route.fulfill({ status: 404, body: '' }));
+
+    for (const [path, heading] of [
+      ['/finanzas', 'Finanzas'],
+      ['/estadisticas', 'Estadísticas'],
+      ['/perfil', 'Mi perfil'],
+    ] as const) {
+      await page.goto(path);
+      await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
+    }
+    expect(pageErrors).toEqual([]);
   });
 });

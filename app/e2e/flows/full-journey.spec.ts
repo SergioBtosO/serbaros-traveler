@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { waitForSwPrecache } from '../sw-precache';
 import { clickAddMember, clickNewBooking, submitMemberModal, submitTripModal } from '../trip-modal';
 
 test.use({ serviceWorkers: 'allow' });
@@ -302,6 +303,8 @@ async function runFullJourney(page: Page) {
 test('TV1-039a: recorrido completo integrado online (escritorio y móvil)', async ({ page }) => {
   test.setTimeout(90_000);
   const problems = await watch(page);
+  await page.goto('/');
+  await waitForSwPrecache(page);
   await runFullJourney(page);
   expect(problems).toEqual([]);
 });
@@ -312,6 +315,8 @@ test('TV1-039a: recorrido completo integrado offline tras precarga del SW', asyn
 }) => {
   test.setTimeout(90_000);
   const problems = await watch(page);
+  await page.goto('/');
+  await waitForSwPrecache(page);
   await preloadSwAndChunks(page);
 
   await context.setOffline(true);

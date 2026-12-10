@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { waitForSwPrecache } from './sw-precache';
 import { submitTripModal } from './trip-modal';
 
 test.use({ serviceWorkers: 'allow' });
@@ -62,6 +63,7 @@ test('TV1-038a: Service Worker controla la página y funciona offline tras prime
   // 1. Primera carga online: onboarding + crear un viaje + visitar Planificador (atlas y D3).
   await page.goto('/');
   await expect(page).toHaveURL(/\/bienvenida$/);
+  await waitForSwPrecache(page);
   await page.getByPlaceholder('¿Cómo te llamas?').first().fill('Viajera PWA');
   await page.getByRole('button', { name: 'Comienza a planificar' }).first().click();
   await expect(page.getByRole('heading', { level: 1, name: 'Mis viajes' })).toBeAttached();
