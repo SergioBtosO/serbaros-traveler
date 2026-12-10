@@ -69,6 +69,8 @@ test('TV1-029: grupos por origen y personalizados, y el recorrido de cada person
   await page.getByRole('button', { name: 'Editar a Viajero Grupos' }).click();
   const editForm = page.getByRole('dialog').filter({ hasText: 'Editar a Viajero Grupos' });
   const nextStep = editForm.getByRole('button', { name: 'Siguiente' });
+  // isVisible() no espera: primero el diálogo abierto; en móvil el formulario va en dos pasos.
+  await expect(editForm.locator('#member-name')).toBeVisible();
   if (await nextStep.isVisible()) {
     await nextStep.click();
   }
