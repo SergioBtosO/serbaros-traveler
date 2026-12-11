@@ -147,10 +147,12 @@ async function setup(
   });
   const fixture = TestBed.createComponent(PlannerMapPage);
   const el = fixture.nativeElement as HTMLElement;
+  // Cada vuelta espera un frame: la página mide y monta el mapa en `requestAnimationFrame`, y en
+  // jsdom los frames van a ~16 ms, más lentos que `setTimeout(0)` en una máquina de CI.
   const settle = async () => {
     for (let i = 0; i < 8; i++) {
       fixture.detectChanges();
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
       await fixture.whenStable();
     }
   };
