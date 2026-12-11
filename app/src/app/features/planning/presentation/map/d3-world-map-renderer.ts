@@ -29,6 +29,7 @@ import {
   type MapStop,
   type MapViewModel,
 } from './map-view-model';
+import { LABEL_GAP, placeLabels, type LabelCandidate } from './map-label-layout';
 import { dashArray, legGeometry, type LegGeometry } from './route-geometry';
 import { TRANSPORT_GLYPHS } from './transport-glyphs';
 import type { TransportMode } from '@/shared/kernel/domain/transport-mode';
@@ -43,6 +44,12 @@ export interface D3WorldMapRendererOptions {
 type Svg = Selection<SVGSVGElement, unknown, null, undefined>;
 type Layer = Selection<SVGGElement, unknown, null, undefined>;
 type StopPin = Selection<SVGGElement, MapStop, SVGGElement, unknown>;
+/** Pin visible con su punto proyectado (sin el zoom de las planas). */
+interface VisiblePin {
+  readonly datum: MapOrigin | MapStop;
+  readonly node: SVGGElement;
+  readonly point: [number, number];
+}
 /** Tramo con su geometría ya calculada para la proyección y el zoom actuales. */
 interface DrawnLeg {
   readonly leg: MapLeg;
@@ -53,12 +60,22 @@ interface DrawnLeg {
 const GLOBE_LATITUDE_LIMIT = 75;
 /** Grados de giro del globo por píxel arrastrado, relativo a la escala (legacy `60 / scale`, l. 6105). */
 const GLOBE_DRAG_DEGREES = 60;
-/** Los pines crecen menos que el mapa al acercar (legacy `pinScale = 1 / k^0.65`, l. 6194). */
-const PIN_ZOOM_EXPONENT = 0.65;
+/**
+ * Los pines, flechas e insignias crecen poco al acercar: `k^0,12` en pantalla (×1,3 a ×10, ×2 a ×300).
+ * El legacy los hace crecer más (`pinScale = 1 / k^0.65`, l. 6194), y así dos paradas cercanas se
+ * seguían pisando con el zoom al máximo.
+ */
+const PIN_ZOOM_EXPONENT = 0.88;
 /** Margen en píxeles para que un toque con un leve movimiento cuente como clic en un país. */
 const CLICK_DISTANCE = 4;
 /** Zoom al centrar una parada en las proyecciones planas (legacy `focusCity`, l. 6806). */
 const FOCUS_ZOOM = 5.5;
+/** Radio de un pin de parada y medio ancho del de origen, en px del dibujo, para colocar los nombres. */
+const STOP_PIN_RADIUS = 9.5;
+const ORIGIN_PIN_RADIUS = 16;
+/** Medidas aproximadas del nombre (10 px, seminegrita): ancho por letra y alto de la línea. */
+const LABEL_CHAR_WIDTH = 6.2;
+const LABEL_HEIGHT = 12;
 /** Lado del icono del transporte dentro de la insignia, en px del dibujo (lucide es de 24). */
 const BADGE_ICON_SIZE = 8;
 
@@ -72,7 +89,7 @@ const isDrag = (event: unknown): boolean =>
  * Motor del mapa con D3 y world-atlas 110m (ADR-004, D-10). Paridad con `initD3Map`,
  * `setupProjection` y los controles del legacy (l. 6089–6160 y 11687–11716):
  * - tres proyecciones con su escala y centro;
- * - zoom de 1 a 18 con rueda, pellizco y botones;
+ * - zoom con rueda, pellizco y botones;
  * - en las proyecciones planas, el arrastre desplaza el mapa;
  * - en el globo, el arrastre lo gira y el zoom cambia la escala de la proyección.
  *
@@ -80,6 +97,7 @@ const isDrag = (event: unknown): boolean =>
  * - el giro del globo usa el desplazamiento del zoom en lugar de `movementX`, que no existe en los
  *   eventos táctiles: así el globo también gira con el dedo;
  * - los bordes no engordan al acercar (`vector-effect` en la hoja de estilos);
+ * - el zoom llega a ×300 en lugar de ×18 (`MAP_ZOOM_MAX`) y los pines crecen menos al acercar;
  * - el centro de Natural Earth no se desplaza en móvil: el panel inferior del legacy no existe aquí.
  */
 export class D3WorldMapRenderer implements WorldMapRenderer {
@@ -538,7 +556,7 @@ export class D3WorldMapRenderer implements WorldMapRenderer {
     this.positionStops();
   }
 
-  /** Flechas e insignias crecen menos que el mapa al acercar, como los pines. */
+  /** Flechas e insignias crecen poco al acercar, como los pines. */
   private positionRouteMarks(): void {
     const layer = this.routesLayer;
     if (!layer) return;
@@ -637,11 +655,13 @@ export class D3WorldMapRenderer implements WorldMapRenderer {
     this.stopsLayer
       ?.selectAll<SVGGElement, MapOrigin | MapStop>('g.tr-map-stop, g.tr-map-origin')
       .classed('is-selected', (d) => d.id === pinId);
+    // El nombre del pin seleccionado tiene prioridad: se recolocan todos.
+    this.positionStops();
   }
 
   /**
    * Coloca los pines. En las planas la capa ya lleva el zoom, así que cada pin se encoge para crecer
-   * menos que el mapa; en el globo se ocultan los que quedan detrás (legacy `isPointVisibleOnGlobe`,
+   * mucho menos que el mapa; en el globo se ocultan los que quedan detrás (legacy `isPointVisibleOnGlobe`,
    * l. 6171).
    */
   private positionStops(): void {
@@ -650,6 +670,7 @@ export class D3WorldMapRenderer implements WorldMapRenderer {
     const k = this.transform.k;
     const pinScale = globe ? Math.pow(k, 1 - PIN_ZOOM_EXPONENT) : Math.pow(k, -PIN_ZOOM_EXPONENT);
     const center: [number, number] = [-this.rotation[0], -this.rotation[1]];
+    const visible: VisiblePin[] = [];
     this.stopsLayer.classed('is-zoomed', k >= 2.2);
     this.stopsLayer.attr('transform', globe ? null : this.transform.toString());
     this.stopsLayer
@@ -661,8 +682,52 @@ export class D3WorldMapRenderer implements WorldMapRenderer {
         pin.attr('display', hidden ? 'none' : null);
         if (point && !hidden) {
           pin.attr('transform', `translate(${point[0]},${point[1]}) scale(${pinScale})`);
+          visible.push({ datum: d, node: nodes[i], point: [point[0], point[1]] });
         }
       });
+    this.placeStopLabels(visible, globe ? pinScale : pinScale * k);
+  }
+
+  /**
+   * Pone el nombre de cada pin a un lado libre, sin pisar otros pines ni otros nombres; si no cabe,
+   * lo oculta hasta que se acerque más o se seleccione el pin (`map-label-layout.ts`).
+   */
+  private placeStopLabels(visible: readonly VisiblePin[], screenScale: number): void {
+    const toScreen = (point: [number, number]): [number, number] =>
+      this.projectionName === 'orthographic' ? point : this.transform.apply(point);
+    const candidates: LabelCandidate[] = visible.map(({ datum, node, point }) => {
+      const [x, y] = toScreen(point);
+      const radius = node.classList.contains('tr-map-origin') ? ORIGIN_PIN_RADIUS : STOP_PIN_RADIUS;
+      return {
+        id: datum.id,
+        x,
+        y,
+        radius: radius * screenScale,
+        width: datum.label.length * LABEL_CHAR_WIDTH * screenScale,
+        height: LABEL_HEIGHT * screenScale,
+      };
+    });
+    const sides = placeLabels(candidates, this.selectedPinId);
+    for (const { datum, node } of visible) {
+      const side = sides.get(datum.id) ?? null;
+      const radius = node.classList.contains('tr-map-origin') ? ORIGIN_PIN_RADIUS : STOP_PIN_RADIUS;
+      const offset = radius + LABEL_GAP;
+      const [x, y, anchor] =
+        side === 'left'
+          ? [-offset, 3.5, 'end']
+          : side === 'top'
+            ? [0, -offset - 2.5, 'middle']
+            : side === 'bottom'
+              ? [0, offset + 9, 'middle']
+              : [offset, 3.5, 'start'];
+      select(node)
+        .classed('is-label-hidden', side === null)
+        .select('.tr-map-stop-label')
+        .attr('data-side', side)
+        .attr('x', x)
+        .attr('y', y)
+        .attr('text-anchor', anchor);
+    }
   }
 
   private onZoom(event: D3ZoomEvent<SVGSVGElement, unknown>): void {

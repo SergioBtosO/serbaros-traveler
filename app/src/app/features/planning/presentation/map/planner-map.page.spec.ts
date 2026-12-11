@@ -156,11 +156,13 @@ async function setup(
 }
 
 describe('PlannerMapPage · pestaña Mapa', () => {
-  it('pasa al mapa los países pintados (D-68) y muestra las paradas de la ruta', async () => {
-    const { models } = await setup(samplePlan(1));
-    // RN-30: las paradas de Japón y Corea del Sur pintan su país al añadirse.
-    expect([...models.at(-1)!.paintedCountries.keys()].sort()).toEqual(['392', '410']);
+  it('muestra las paradas de la ruta y no pinta países ni ofrece el pincel (solo en Estadísticas)', async () => {
+    const { el, models } = await setup(samplePlan(1));
+    // El plan tiene Japón y Corea del Sur pintados (RN-30), pero este mapa no los colorea.
+    expect(models.at(-1)!.paintedCountries.size).toBe(0);
     expect(models.at(-1)!.stops.map((s) => s.label)).toEqual(['Tokio', 'Kioto', 'Seúl']);
+    expect(el.querySelector('[data-testid=brush-palette-trigger]')).toBeNull();
+    expect(el.querySelector('[data-testid=toggle-country-list]')).toBeNull();
   });
 
   it('muestra siempre los orígenes en el mapa y el toggle «Orígenes» muestra u oculta el resumen', async () => {
