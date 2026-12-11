@@ -21,6 +21,7 @@ import { BUDGET_TIERS, type BudgetTier } from '../../domain/plan-settings';
 import type { Stop } from '../../domain/stop';
 import { TRANSPORT_LABELS } from '../transport-modes';
 import { BudgetStore } from './budget.store';
+import { RoutePickerComponent } from '../stops/route-picker.component';
 
 /** Estilos (legacy `data-tier`, l. 2815): Mochilero, Estándar y Confort. */
 const TIER_LABELS: Readonly<Record<BudgetTier, string>> = {
@@ -87,7 +88,7 @@ function tripIdFrom(route: ActivatedRoute) {
  */
 @Component({
   selector: 'tr-budget-page',
-  imports: [RouterLink, ZardButtonComponent, ZardInputComponent],
+  imports: [RouterLink, RoutePickerComponent, ZardButtonComponent, ZardInputComponent],
   providers: [BudgetStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './budget.page.html',

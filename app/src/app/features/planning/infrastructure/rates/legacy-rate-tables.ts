@@ -186,18 +186,21 @@ export const SPECIFIC_LEGS_EUR: Readonly<
   },
   'praga->munich|car': {
     cost: 58,
-    desc: 'Auto Praga → Múnich (380 km: combustible + viñeta por persona)',
+    desc: 'Automóvil Praga → Múnich (380 km: combustible + viñeta por persona)',
   },
   'munich->zurich|plane': { cost: 118, desc: 'Vuelo corto MUC → ZRH (SWISS / Lufthansa ~1h)' },
   'zurich->berna|car': {
     cost: 28,
-    desc: 'Auto Zúrich → Berna (125 km: gasolina + autopista suiza)',
+    desc: 'Automóvil Zúrich → Berna (125 km: gasolina + autopista suiza)',
   },
   'berna->madrid|plane': { cost: 112, desc: 'Vuelo Suiza (ZRH/GVA/BSL) → Madrid (~2h 20m)' },
-  'madrid->toledo|car': { cost: 16, desc: 'Auto Madrid → Toledo (75 km: combustible / peaje)' },
+  'madrid->toledo|car': {
+    cost: 16,
+    desc: 'Automóvil Madrid → Toledo (75 km: combustible / peaje)',
+  },
   'toledo->segovia|car': {
     cost: 26,
-    desc: 'Auto Toledo → Segovia (165 km: combustible + autopista AP-6)',
+    desc: 'Automóvil Toledo → Segovia (165 km: combustible + autopista AP-6)',
   },
   'segovia->barcelona|plane': {
     cost: 68,
@@ -206,7 +209,7 @@ export const SPECIFIC_LEGS_EUR: Readonly<
   'barcelona->oporto|plane': { cost: 62, desc: 'Vuelo directo BCN → OPO (Ryanair / Vueling ~2h)' },
   'oporto->braga|car': {
     cost: 14,
-    desc: 'Auto Oporto → Braga (55 km: autopista A3 + combustible)',
+    desc: 'Automóvil Oporto → Braga (55 km: autopista A3 + combustible)',
   },
   'braga->lovaina|plane': { cost: 88, desc: 'Vuelo OPO → BRU + traslado a Lovaina (25 min)' },
   'lovaina->lisboa|plane': {

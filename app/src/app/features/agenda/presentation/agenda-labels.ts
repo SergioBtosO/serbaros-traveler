@@ -31,7 +31,7 @@ export const TRANSPORT_LABELS: Record<TransportMode, string> = {
   plane: 'Avión',
   train: 'Tren',
   bus: 'Autobús',
-  car: 'Coche',
+  car: 'Automóvil',
   moto: 'Moto',
   walk: 'A pie',
   ship: 'Barco',

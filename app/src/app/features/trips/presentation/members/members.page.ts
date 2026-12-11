@@ -153,7 +153,7 @@ export class MembersPage {
       plane: '✈️ Avión',
       train: '🚆 Tren',
       bus: '🚌 Bus',
-      car: '🚗 Auto',
+      car: '🚗 Automóvil',
       moto: '🏍️ Moto',
       walk: '🚶 Caminando',
       ship: '🚢 Barco',

@@ -1,4 +1,4 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, inject, Injectable, signal, type Signal } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map, startWith } from 'rxjs';
@@ -12,6 +12,25 @@ export interface ContextualAction {
   readonly disabled?: boolean;
   /** Callback al pulsar el FAB, el botón primario o el atajo de teclado. */
   readonly action: () => void;
+}
+
+/** Opción de un alternador del dock (ej. «Mapa», «Media», «Lista»). */
+export interface DockToggleOption {
+  readonly value: string;
+  readonly label: string;
+  /** Icono Lucide; el shell debe registrarlo. */
+  readonly icon: 'lucideMapPinned' | 'lucideRows2' | 'lucideList';
+}
+
+/**
+ * Grupo de botones que una vista pone en el dock inferior del móvil en lugar de la acción principal
+ * (la pestaña «Mapa» del Planificador, para alternar mapa, media pantalla y lista).
+ */
+export interface DockToggles {
+  readonly label: string;
+  readonly options: readonly DockToggleOption[];
+  readonly selected: Signal<string>;
+  readonly select: (value: string) => void;
 }
 
 export type ContextualScope =
@@ -52,6 +71,10 @@ export class ContextualActionService {
 
   /** Registro activo de la vista/subpestaña actual (Bookings, Agenda, Balance, Members, Groups, etc.). */
   private readonly registered = signal<SubtabRegistration | null>(null);
+
+  private readonly toggles = signal<DockToggles | null>(null);
+  /** Alternadores registrados por la vista actual; si hay, el dock los muestra en vez del FAB. */
+  readonly dockToggles = this.toggles.asReadonly();
 
   /** Alcance de ruta derivado de la URL actual. */
   readonly scope = computed<ContextualScope>(() => {
@@ -120,6 +143,14 @@ export class ContextualActionService {
       if (this.registered() === registration) {
         this.registered.set(null);
       }
+    };
+  }
+
+  /** Pone alternadores en el dock y devuelve una función para quitarlos. */
+  registerDockToggles(toggles: DockToggles): () => void {
+    this.toggles.set(toggles);
+    return () => {
+      if (this.toggles() === toggles) this.toggles.set(null);
     };
   }
 

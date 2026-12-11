@@ -3,7 +3,7 @@ import { submitMemberModal, submitTripModal } from './trip-modal';
 
 /**
  * E2E de orígenes y recorrido (TV1-029, PR 2): añadir una ciudad como origen, la ventana M08 con quién
- * vive allí y dónde se une, la casa en el mapa, convertir una parada en origen y el recorrido de cada
+ * vive allí y dónde se une, la casa en el mapa y el recorrido de cada
  * persona en Integrantes. Cruza trips y planning por sus ACL. Datos sintéticos, sin PII real.
  */
 
@@ -29,9 +29,7 @@ async function newTrip(page: Page, title: string) {
 
 const worldMap = (page: Page) => page.getByTestId('world-map');
 
-test('TV1-029: orígenes, quién vive allí, convertir una parada y el recorrido de cada persona', async ({
-  page,
-}) => {
+test('TV1-029: orígenes, quién vive allí y el recorrido de cada persona', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await startAs(page, 'Viajera Origen');
@@ -61,21 +59,6 @@ test('TV1-029: orígenes, quién vive allí, convertir una parada y el recorrido
     page.viewportSize()?.width ?? 0,
   );
 
-  // Añadir Bogotá y convertirla en origen → no entra en la ruta, aparece en la tarjeta y en el mapa.
-  await page.getByLabel('Buscar ciudad').fill('bogot');
-  await page
-    .getByTestId('city-results')
-    .getByRole('button', { name: /Bogotá/ })
-    .click();
-  await expect(status).toContainText('Bogotá añadida');
-  await page.getByRole('button', { name: 'Convertir Bogotá en origen' }).click();
-  const convertBogota = page
-    .getByRole('alertdialog')
-    .filter({ hasText: '¿Convertir Bogotá en origen?' });
-  await convertBogota.getByRole('button', { name: 'Convertir en origen' }).click();
-  await expect(status).toHaveText('Bogotá ahora es un origen');
-  await expect(page.getByTestId('stop-list').locator('li')).toHaveCount(3);
-
   // Integrantes: la Viajera vive en Bogotá, se une en Valencia y llega en bus.
   await sections.getByRole('link', { name: 'Integrantes' }).click();
   await page.getByRole('button', { name: 'Editar a Viajera Origen' }).click();
@@ -102,14 +85,6 @@ test('TV1-029: orígenes, quién vive allí, convertir una parada y el recorrido
   await expect(worldMap(page).locator('[data-origin]')).toHaveCount(1);
   await expect(worldMap(page).locator('[data-origin-line]')).toHaveCount(2);
   await sections.getByRole('link', { name: 'Rutas' }).click();
-
-  // Convertir Madrid (el destino) en origen: Valencia pasa a ser el destino.
-  await page.getByRole('button', { name: 'Convertir Madrid en origen' }).click();
-  const confirm = page.getByRole('alertdialog').filter({ hasText: '¿Convertir Madrid en origen?' });
-  await expect(confirm).toContainText('Valencia será el nuevo destino');
-  await confirm.getByRole('button', { name: 'Convertir en origen' }).click();
-  await expect(status).toHaveText('Madrid ahora es un origen');
-  await expect(page.getByTestId('stop-list').locator('li')).toHaveCount(1);
 
   // Integrantes: dónde vive y su recorrido; se guarda y sigue al recargar.
   await sections.getByRole('link', { name: 'Integrantes' }).click();

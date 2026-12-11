@@ -1,4 +1,8 @@
-<div #frame class="bg-card relative size-full overflow-hidden rounded-xl border">
+<div
+  #frame
+  class="bg-card relative size-full overflow-hidden"
+  [class]="framed() ? 'rounded-xl border' : ''"
+>
   <svg
     #svg
     class="tr-map-svg block size-full cursor-grab touch-none select-none active:cursor-grabbing"
@@ -9,22 +13,8 @@
     [attr.aria-busy]="status() === 'loading'"
   ></svg>
 
-  @if (origins().length > 0) {
-    <button
-      type="button"
-      class="bg-card/90 text-foreground border-border/80 hover:bg-muted absolute top-3 left-3 z-10 inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold shadow-md backdrop-blur-md transition-colors"
-      [class.border-primary]="showOriginMarkers()"
-      [class.text-primary]="showOriginMarkers()"
-      [attr.aria-pressed]="showOriginMarkers()"
-      data-testid="map-origins-toggle"
-      (click)="toggleOriginMarkers()"
-    >
-      🏠 Orígenes
-    </button>
-  }
-
   @if (tooltip(); as tip) {
-    <!-- Solo para ratón y lápiz: la misma información está en la lista de países del Planificador. -->
+    <!-- Solo para ratón y lápiz: la misma información está en el panel de paradas y orígenes. -->
     <div
       class="tr-map-tooltip bg-popover text-popover-foreground pointer-events-none absolute z-10 max-w-56 rounded-lg border px-2.5 py-1.5 shadow-md"
       aria-hidden="true"
@@ -53,7 +43,7 @@
       role="dialog"
       aria-label="Detalle del origen"
       data-testid="origin-popover"
-      class="bg-popover text-popover-foreground absolute z-20 rounded-xl border p-3 text-xs shadow-lg max-sm:!inset-x-2 max-sm:!top-auto max-sm:!bottom-3 max-sm:!left-auto max-sm:!transform-none sm:w-64 sm:max-w-[calc(100%-1rem)]"
+      class="bg-popover text-popover-foreground absolute z-20 rounded-xl border p-3 text-xs shadow-lg max-sm:!inset-x-2 max-sm:!top-auto max-sm:!bottom-[calc(var(--tr-map-inset-bottom,0px)+0.75rem)] max-sm:!left-auto max-sm:!transform-none sm:w-64 sm:max-w-[calc(100%-1rem)]"
       [style.left.px]="pop.x"
       [style.top.px]="pop.y"
       [style.transform]="
@@ -110,70 +100,91 @@
     }
   }
 
-  <div
-    role="group"
-    aria-label="Proyección del mapa"
-    class="bg-background/90 absolute end-2 top-2 flex gap-1 rounded-lg border p-1 shadow-sm backdrop-blur md:end-3 md:top-3"
-  >
-    @for (option of projections; track option) {
+  @if (controls()) {
+    <div class="absolute end-2 top-2 z-20 md:end-3 md:top-3">
       <button
         z-button
         type="button"
-        zSize="sm"
-        class="min-h-9 md:min-h-7"
-        [zType]="projection() === option ? 'secondary' : 'ghost'"
-        [attr.aria-pressed]="projection() === option"
-        [zDisabled]="status() !== 'ready'"
-        (click)="selectProjection(option)"
+        zType="outline"
+        zSize="icon"
+        class="bg-background/90 size-11 shadow-sm backdrop-blur md:size-9"
+        aria-label="Tipo de mapa"
+        title="Tipo de mapa"
+        aria-controls="map-projection-menu"
+        [attr.aria-expanded]="projectionMenuOpen()"
+        (click)="projectionMenuOpen.set(!projectionMenuOpen())"
       >
-        {{ projectionLabels[option] }}
+        <ng-icon name="lucideMenu" aria-hidden="true" />
       </button>
-    }
-  </div>
+      @if (projectionMenuOpen()) {
+        <div
+          id="map-projection-menu"
+          role="group"
+          aria-label="Proyección del mapa"
+          class="bg-background/95 absolute end-0 top-full mt-1 flex w-40 flex-col gap-0.5 rounded-lg border p-1 shadow-md backdrop-blur"
+        >
+          @for (option of projections; track option) {
+            <button
+              z-button
+              type="button"
+              zSize="sm"
+              class="min-h-10 justify-start md:min-h-8"
+              [zType]="projection() === option ? 'secondary' : 'ghost'"
+              [attr.aria-pressed]="projection() === option"
+              [zDisabled]="status() !== 'ready'"
+              (click)="selectProjection(option)"
+            >
+              {{ projectionLabels[option] }}
+            </button>
+          }
+        </div>
+      }
+    </div>
 
-  <div
-    role="group"
-    aria-label="Zoom del mapa"
-    class="bg-background/90 absolute end-2 bottom-3 flex flex-col gap-1 rounded-xl border p-1 shadow-sm backdrop-blur md:end-3 md:bottom-4"
-  >
-    <button
-      z-button
-      type="button"
-      zType="ghost"
-      zSize="icon"
-      class="size-11 md:size-9"
-      aria-label="Acercar mapa"
-      title="Acercar"
-      [zDisabled]="!canZoomIn()"
-      (click)="zoomIn()"
+    <div
+      role="group"
+      aria-label="Zoom del mapa"
+      class="bg-background/90 absolute end-2 bottom-[calc(var(--tr-map-inset-bottom,0px)+0.75rem)] flex flex-col gap-1 rounded-xl border p-1 shadow-sm backdrop-blur transition-[bottom] duration-300 md:end-3"
     >
-      <ng-icon name="lucidePlus" aria-hidden="true" />
-    </button>
-    <button
-      z-button
-      type="button"
-      zType="ghost"
-      zSize="icon"
-      class="size-11 md:size-9"
-      aria-label="Alejar mapa"
-      title="Alejar"
-      [zDisabled]="!canZoomOut()"
-      (click)="zoomOut()"
-    >
-      <ng-icon name="lucideMinus" aria-hidden="true" />
-    </button>
-    <button
-      z-button
-      type="button"
-      zType="ghost"
-      zSize="icon"
-      class="size-11 md:size-9"
-      aria-label="Restablecer vista del mapa"
-      title="Restablecer vista"
-      [zDisabled]="status() !== 'ready'"
-      (click)="resetView()"
-    >
-      <ng-icon name="lucideExpand" aria-hidden="true" />
-    </button>
-  </div>
+      <button
+        z-button
+        type="button"
+        zType="ghost"
+        zSize="icon"
+        class="size-10 md:size-9"
+        aria-label="Acercar mapa"
+        title="Acercar"
+        [zDisabled]="!canZoomIn()"
+        (click)="zoomIn()"
+      >
+        <ng-icon name="lucidePlus" aria-hidden="true" />
+      </button>
+      <button
+        z-button
+        type="button"
+        zType="ghost"
+        zSize="icon"
+        class="size-10 md:size-9"
+        aria-label="Alejar mapa"
+        title="Alejar"
+        [zDisabled]="!canZoomOut()"
+        (click)="zoomOut()"
+      >
+        <ng-icon name="lucideMinus" aria-hidden="true" />
+      </button>
+      <button
+        z-button
+        type="button"
+        zType="ghost"
+        zSize="icon"
+        class="size-10 md:size-9"
+        aria-label="Restablecer vista del mapa"
+        title="Restablecer vista"
+        [zDisabled]="status() !== 'ready'"
+        (click)="resetView()"
+      >
+        <ng-icon name="lucideExpand" aria-hidden="true" />
+      </button>
+    </div>
+  }
 </div>

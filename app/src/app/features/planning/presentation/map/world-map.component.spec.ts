@@ -137,11 +137,21 @@ describe('WorldMapComponent (TV1-025, TV1-026)', () => {
     const { fixture, renderers, button } = setup();
     fixture.detectChanges();
     await settle(fixture);
+    const el = fixture.nativeElement as HTMLElement;
+    const menu = el.querySelector<HTMLButtonElement>('[aria-label="Tipo de mapa"]')!;
+    expect(el.querySelector('#map-projection-menu')).toBeNull();
+    menu.click();
+    await settle(fixture);
+    expect(menu.getAttribute('aria-expanded')).toBe('true');
     expect(button('Natural Earth').getAttribute('aria-pressed')).toBe('true');
 
     button('Globo 3D').click();
     await settle(fixture);
     expect(renderers[0].models.at(-1)?.projection).toBe('orthographic');
+    // Elegir cierra el menú.
+    expect(el.querySelector('#map-projection-menu')).toBeNull();
+    menu.click();
+    await settle(fixture);
     expect(button('Globo 3D').getAttribute('aria-pressed')).toBe('true');
     expect(button('Natural Earth').getAttribute('aria-pressed')).toBe('false');
   });

@@ -30,8 +30,9 @@ const COLOR_MODE_LABELS: Readonly<Record<RouteStyle['colorMode'], string>> = {
 };
 
 /**
- * «Ver ruta» y «Ajustar línea» (TV1-028, legacy l. 2690–2770): cómo se dibujan las líneas de la ruta
- * en el mapa. Los deslizadores previsualizan al arrastrar y guardan al soltar.
+ * «Ver ruta» y «Ajustar línea» (TV1-028, legacy l. 2690–2770): cómo se dibujan las líneas de la ruta.
+ * Van sobre el mapa de la pestaña «Mapa», no en la lista de paradas. Los deslizadores previsualizan al
+ * arrastrar y guardan al soltar.
  */
 @Component({
   selector: 'tr-route-style',

@@ -81,12 +81,20 @@ test('TV1-037: exportar Word, HTML, PNG y abrir PDF usando la ruta de agenda (D-
   }
 
   // D-49: una segunda ruta vacía pasa a ser la de edición; la de agenda sigue siendo la 1.ª.
-  const tabs = page.getByRole('tablist', { name: 'Rutas del viaje' }).getByRole('tab');
+  // Selector de rutas (móvil y escritorio): las rutas se ven al abrir el desplegable.
+  const routePicker = page.getByTestId('route-picker');
+  const tabs = page.getByRole('listbox', { name: 'Rutas del viaje' }).getByRole('option');
+  const openRoutes = async () => {
+    if ((await routePicker.getAttribute('aria-expanded')) !== 'true') await routePicker.click();
+  };
+  const closeRoutes = () => page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Añadir ruta' }).click();
   await page.getByRole('menuitem', { name: 'Nueva ruta vacía' }).click();
+  await openRoutes();
   await expect(tabs).toHaveCount(2);
   await expect(page.getByTestId('stop-list').locator('li')).toHaveCount(0);
   await expect(tabs.first()).toContainText('Ruta de agenda');
+  await closeRoutes();
 
   // Integrante con un dato personal (ciudad): el informe solo lleva nombre, rol y estado.
   const sections = page.getByRole('navigation', { name: 'Secciones del Planificador' });
