@@ -65,7 +65,7 @@ const MODE_LABELS: Readonly<Record<TransportMode, string>> = {
   plane: 'Avión',
   train: 'Tren',
   bus: 'Bus',
-  car: 'Auto',
+  car: 'Automóvil',
   moto: 'Moto',
   walk: 'Caminando',
   ship: 'Barco',
@@ -210,50 +210,56 @@ export class MemberFormDialogComponent {
   });
 
   constructor() {
-    // Al abrir, el formulario parte del integrante o vacío.
+    // Al abrir, el formulario parte del integrante o vacío. Solo depende de abrir y de qué integrante:
+    // crear un origen desde «Vive en» cambia el viaje y no debe reiniciar lo que se está editando.
     effect(() => {
       if (!this.visible()) return;
-      const member = this.member();
-      this.error.set(null);
-      this.mobileStep.set(1);
-      this.touched.set(new Set());
-      const itinerary = member?.itinerary ?? EMPTY_ITINERARY;
-      const livesIn = member?.livesIn ?? null;
-      const hasCustom = Boolean(
-        itinerary.joinStopId ||
-        itinerary.leaveStopId ||
-        itinerary.returnTo.trim() ||
-        (itinerary.arrivalMode &&
-          itinerary.departureMode &&
-          itinerary.arrivalMode !== itinerary.departureMode),
-      );
-      this.customRoute.set(hasCustom);
-      this.form.set({
-        name: member?.name ?? '',
-        role: member?.role ?? 'traveler',
-        status: member && member.status !== 'inactive' ? member.status : 'confirmed',
-        personalData: {
-          ...emptyData(),
-          ...(member?.personalData as Record<PersonalField, string>),
-        },
-        livesIn,
-        itinerary,
-      });
-      const originName =
-        livesIn === LIVES_AT_DESTINATION
-          ? this.destination()
-          : (this.store.origins().find((o) => o.id === livesIn)?.name ?? '');
-      this.livesInQuery.set(originName);
-      this.departFromQuery.set('');
-      this.returnToQuery.set(itinerary.returnTo);
-      this.livesInSearch.set(IDLE_CITY_SEARCH);
-      this.departFromSearch.set(IDLE_CITY_SEARCH);
-      this.returnToSearch.set(IDLE_CITY_SEARCH);
-      untracked(() => this.clearUnneededModes());
-      if (!member) {
-        setTimeout(() => this.nameInput()?.nativeElement?.focus());
-      }
+      const memberId = this.member()?.id ?? null;
+      untracked(() => this.resetForm(memberId));
     });
+  }
+
+  private resetForm(memberId: string | null): void {
+    const member = memberId ? this.member() : null;
+    this.error.set(null);
+    this.mobileStep.set(1);
+    this.touched.set(new Set());
+    const itinerary = member?.itinerary ?? EMPTY_ITINERARY;
+    const livesIn = member?.livesIn ?? null;
+    const hasCustom = Boolean(
+      itinerary.joinStopId ||
+      itinerary.leaveStopId ||
+      itinerary.returnTo.trim() ||
+      (itinerary.arrivalMode &&
+        itinerary.departureMode &&
+        itinerary.arrivalMode !== itinerary.departureMode),
+    );
+    this.customRoute.set(hasCustom);
+    this.form.set({
+      name: member?.name ?? '',
+      role: member?.role ?? 'traveler',
+      status: member && member.status !== 'inactive' ? member.status : 'confirmed',
+      personalData: {
+        ...emptyData(),
+        ...(member?.personalData as Record<PersonalField, string>),
+      },
+      livesIn,
+      itinerary,
+    });
+    const originName =
+      livesIn === LIVES_AT_DESTINATION
+        ? this.destination()
+        : (this.store.origins().find((o) => o.id === livesIn)?.name ?? '');
+    this.livesInQuery.set(originName);
+    this.departFromQuery.set('');
+    this.returnToQuery.set(itinerary.returnTo);
+    this.livesInSearch.set(IDLE_CITY_SEARCH);
+    this.departFromSearch.set(IDLE_CITY_SEARCH);
+    this.returnToSearch.set(IDLE_CITY_SEARCH);
+    this.clearUnneededModes();
+    if (!member) {
+      setTimeout(() => this.nameInput()?.nativeElement?.focus());
+    }
   }
 
   protected touch(key: string): void {

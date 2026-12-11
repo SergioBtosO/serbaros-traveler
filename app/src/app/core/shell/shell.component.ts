@@ -2,6 +2,7 @@ import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   DestroyRef,
   type ElementRef,
   inject,
@@ -95,11 +96,25 @@ export default class ShellComponent implements OnInit {
   protected readonly inTripWorkspace = signal(false);
   protected readonly headerHidden = signal(false);
   protected readonly isScrolled = signal(false);
+  /** «Volver arriba»: solo tras 300 px de scroll y nunca encima del final de la lista. */
+  private readonly pastFold = signal(false);
+  private readonly nearBottom = signal(false);
 
   private readonly document = inject(DOCUMENT);
   private readonly router = inject(Router);
   protected readonly notifications = inject(NotificationsStore);
   protected readonly contextualAction = inject(ContextualActionService);
+  /**
+   * «Volver arriba» flotante. Sobra en vistas sin scroll que ponen sus botones en el dock (pestaña
+   * «Mapa»), y dentro de un viaje: allí el ↑ va en la cabecera fija para no tapar el carril de paradas.
+   */
+  protected readonly showBackToTop = computed(
+    () =>
+      this.pastFold() &&
+      !this.nearBottom() &&
+      !this.inTripWorkspace() &&
+      !this.contextualAction.dockToggles(),
+  );
   protected readonly connectivity = inject(ConnectivityService);
   private readonly headingEl = viewChild.required<ElementRef<HTMLElement>>('headingEl');
   private readonly mainEl = viewChild.required<ElementRef<HTMLElement>>('main');
@@ -125,6 +140,7 @@ export default class ShellComponent implements OnInit {
         this.lastPage = page;
         if (++this.navigations > 1 && !samePage) {
           this.isScrolled.set(false);
+          this.pastFold.set(false);
           queueMicrotask(() => this.headingEl().nativeElement.focus());
         }
       });
@@ -135,6 +151,9 @@ export default class ShellComponent implements OnInit {
       const onScroll = () => {
         const y = win.scrollY;
         this.isScrolled.set(y > 24);
+        this.pastFold.set(y > 300);
+        const root = this.document.documentElement;
+        this.nearBottom.set(root.scrollHeight - y - win.innerHeight < 80);
         if (win.innerWidth >= 1024) {
           if (this.headerHidden()) this.headerHidden.set(false);
           return;

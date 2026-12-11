@@ -1,31 +1,53 @@
-<section aria-labelledby="planner-routes-title" class="flex min-w-0 flex-col gap-4">
+<!--
+  Móvil: una columna. Tablet: columna centrada de 720 px con el reparto de noches arriba.
+  Escritorio: lista a la izquierda y, fija a la derecha, el mini-mapa y el reparto.
+-->
+<section
+  aria-labelledby="planner-routes-title"
+  class="mx-auto flex w-full min-w-0 flex-col gap-4 md:max-w-[720px] lg:grid lg:max-w-[1380px] lg:grid-cols-[minmax(470px,545px)_minmax(0,1fr)] lg:items-start lg:gap-5"
+>
   <h2 id="planner-routes-title" class="sr-only">Rutas del viaje</h2>
 
-  <tr-route-bar />
+  <div class="flex min-w-0 flex-col gap-4">
+    <tr-nights-split class="hidden md:block lg:hidden" />
 
-  <div class="bg-card flex min-h-0 flex-col gap-3 rounded-xl border p-3">
-    <tr-route-stops class="flex flex-col" />
+    <tr-route-bar />
 
-    @if (store.stops().length > 0) {
-      <button
-        z-button
-        type="button"
-        zType="ghost"
-        zSize="sm"
-        class="text-destructive self-start"
-        data-testid="clear-map"
-        (click)="askClearMap()"
-      >
-        Limpiar paradas
-      </button>
+    <div class="bg-card flex min-h-0 flex-col gap-3 rounded-xl border p-3">
+      <tr-route-stops class="flex flex-col" />
+
+      @if (store.stops().length > 0) {
+        <button
+          z-button
+          type="button"
+          zType="ghost"
+          zSize="sm"
+          class="text-destructive self-start"
+          data-testid="clear-map"
+          (click)="askClearMap()"
+        >
+          Limpiar paradas
+        </button>
+      }
+    </div>
+
+    <p role="status" class="text-muted-foreground min-h-5 text-sm" data-testid="planner-status">
+      {{ store.announcement() }}
+    </p>
+    @if (store.error(); as error) {
+      <p role="alert" class="text-destructive text-sm">{{ error }}</p>
     }
   </div>
 
-  <p role="status" class="text-muted-foreground min-h-5 text-sm" data-testid="planner-status">
-    {{ store.announcement() }}
-  </p>
-  @if (store.error(); as error) {
-    <p role="alert" class="text-destructive text-sm">{{ error }}</p>
+  @if (isDesktop()) {
+    <aside
+      class="sticky top-[200px] flex min-w-0 flex-col gap-4"
+      aria-label="Vista previa de la ruta"
+      data-testid="routes-aside"
+    >
+      <tr-route-preview />
+      <tr-nights-split />
+    </aside>
   }
 </section>
 

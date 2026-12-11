@@ -21,6 +21,7 @@ import { DashboardStore } from './dashboard.store';
 import { LoadStateComponent } from './load-state.component';
 import { NEW_TRIP_LINK, reloadOnNavigation } from './modal-links';
 import { TripCardComponent } from './trip-card.component';
+import { ScrollFadeDirective } from '@/shared/ui/scroll-fade.directive';
 
 /**
  * Dashboard · Mis viajes (P03, TV1-017 y TV1-021): buscador, rejilla de tarjetas con sus acciones y
@@ -29,6 +30,7 @@ import { TripCardComponent } from './trip-card.component';
 @Component({
   selector: 'tr-trips-page',
   imports: [
+    ScrollFadeDirective,
     RouterLink,
     NgIcon,
     ZardButtonComponent,

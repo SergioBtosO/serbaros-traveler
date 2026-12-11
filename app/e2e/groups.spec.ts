@@ -51,19 +51,6 @@ test('TV1-029: grupos por origen y personalizados, y el recorrido de cada person
       .click();
     await expect(status).toContainText(`${name} añadida`);
   }
-  await page.getByLabel('Buscar ciudad').fill('bogot');
-  await page
-    .getByTestId('city-results')
-    .getByRole('button', { name: /Bogotá/ })
-    .click();
-  await expect(status).toContainText('Bogotá añadida');
-  await page.getByRole('button', { name: 'Convertir Bogotá en origen' }).click();
-  const convertBogota = page
-    .getByRole('alertdialog')
-    .filter({ hasText: '¿Convertir Bogotá en origen?' });
-  await convertBogota.getByRole('button', { name: 'Convertir en origen' }).click();
-  await expect(status).toHaveText('Bogotá ahora es un origen');
-
   // Integrantes: el Viajero vive en Bogotá y se une en Valencia; Ana no tiene origen.
   await sections.getByRole('link', { name: 'Integrantes' }).click();
   await page.getByRole('button', { name: 'Editar a Viajero Grupos' }).click();

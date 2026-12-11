@@ -55,7 +55,7 @@ function formula(mode: TransportMode, distance: number): { base: number; descrip
     case 'car':
       return {
         base: Math.max(10, 6 + distance * 0.13),
-        description: `Auto: combustible + peajes/viñeta (${km(distance)} km)`,
+        description: `Automóvil: combustible + peajes/viñeta (${km(distance)} km)`,
       };
     case 'moto':
       return {

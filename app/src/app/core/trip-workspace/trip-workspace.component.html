@@ -67,22 +67,6 @@
       >
         {{ header().kind === 'missing' ? 'Este viaje no existe' : title() }}
       </p>
-      @if (header().kind === 'ready') {
-        <a
-          [routerLink]="['/', { outlets: { modal: ['editar-viaje', tripId()] } }]"
-          class="inline-flex size-8 shrink-0 items-center justify-center rounded-full transition-colors"
-          [class]="
-            cover()
-              ? 'text-white/85 hover:bg-white/15 hover:text-white'
-              : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-          "
-          aria-label="Editar viaje"
-          title="Editar viaje"
-          data-testid="workspace-edit-gear"
-        >
-          <ng-icon name="lucideSettings" class="size-4!" aria-hidden="true" />
-        </a>
-      }
     </div>
     @if (tripMeta()) {
       <p
@@ -136,7 +120,7 @@
     </ul>
   </nav>
 </header>
-<div #heroSentinel class="h-px w-full" aria-hidden="true"></div>
+<div #heroSentinel class="h-px w-full" aria-hidden="true" data-testid="hero-sentinel"></div>
 
 <!-- Floating Pill Dock + Contextual Extended FAB (Móvil <768px y Tablet Vertical 768px–1024px) -->
 <div
@@ -163,10 +147,8 @@
             <span
               class="max-w-full truncate transition-all duration-200"
               [class]="
-                isScrolled()
-                  ? dockRla.isActive
-                    ? 'inline'
-                    : 'hidden md:inline'
+                isScrolled() && dockRla.isActive && !contextualAction.dockToggles()
+                  ? 'inline'
                   : 'hidden md:inline'
               "
               >{{ phase.label }}</span
@@ -177,7 +159,32 @@
     </ul>
   </nav>
 
-  @if (contextualAction.action(); as act) {
+  @if (contextualAction.dockToggles(); as toggles) {
+    <div
+      role="group"
+      class="pointer-events-auto flex h-[52px] shrink-0 items-center gap-0.5 rounded-full border border-slate-900/[0.08] bg-white/85 px-1.5 shadow-[0_12px_32px_-8px_rgba(15,23,42,0.16),0_2px_8px_rgba(15,23,42,0.06)] backdrop-blur-[18px] dark:border-white/[0.14] dark:bg-[#0f1716]/85 dark:shadow-[0_12px_32px_rgba(0,0,0,0.45)]"
+      data-testid="dock-toggles"
+      [attr.aria-label]="toggles.label"
+    >
+      @for (option of toggles.options; track option.value) {
+        <button
+          type="button"
+          class="text-muted-foreground hover:text-foreground flex size-11 items-center justify-center rounded-full transition-colors"
+          [class]="
+            toggles.selected() === option.value
+              ? 'bg-primary/15 text-teal-800! dark:text-primary!'
+              : ''
+          "
+          [attr.aria-label]="option.label"
+          [attr.title]="option.label"
+          [attr.aria-pressed]="toggles.selected() === option.value"
+          (click)="toggles.select(option.value)"
+        >
+          <ng-icon [name]="option.icon" class="size-5!" aria-hidden="true" />
+        </button>
+      }
+    </div>
+  } @else if (contextualAction.action(); as act) {
     <button
       type="button"
       class="bg-primary text-primary-foreground pointer-events-auto inline-flex shrink-0 items-center justify-center rounded-full font-bold whitespace-nowrap shadow-[0_10px_24px_rgba(0,0,0,0.3)] transition-all duration-200 active:scale-95 disabled:opacity-50 md:h-[52px] md:w-auto md:gap-2 md:px-5 md:text-sm"
@@ -195,7 +202,7 @@
 
 <!-- 2. Barra resumida independiente (position: fixed): aparece con opacity/transform cuando la portada sale de vista. -->
 <div
-  class="fixed inset-x-0 top-[var(--tr-mobile-header-offset,3rem)] z-20 flex h-[54px] items-center gap-2 border-b px-2 transition-[opacity,transform,top] duration-200 ease-out lg:top-[68px] lg:h-[60px] lg:px-6"
+  class="fixed inset-x-0 top-[var(--tr-mobile-header-offset,3rem)] z-20 flex h-[54px] items-center gap-2 border-b px-2 transition-[opacity,transform,top] duration-200 ease-out lg:top-[84px] lg:h-[60px] lg:px-6"
   [class]="
     (isCompactVisible()
       ? 'pointer-events-auto translate-y-0 opacity-100'
@@ -232,24 +239,16 @@
 
   <div class="relative z-10 min-w-0 flex-1 lg:flex-initial">
     <div class="flex items-center gap-1.5">
-      <p class="font-display truncate text-sm font-bold lg:text-base">
+      <!-- Como en iOS/Android: tocar el título de la barra fija vuelve al principio. -->
+      <button
+        type="button"
+        class="font-display min-w-0 truncate text-start text-sm font-bold lg:text-base"
+        title="Volver arriba"
+        data-testid="compact-trip-title"
+        (click)="scrollToTop()"
+      >
         {{ header().kind === 'missing' ? 'Este viaje no existe' : title() }}
-      </p>
-      @if (header().kind === 'ready') {
-        <a
-          [routerLink]="['/', { outlets: { modal: ['editar-viaje', tripId()] } }]"
-          class="inline-flex size-7 shrink-0 items-center justify-center rounded-full transition-colors"
-          [class]="
-            cover()
-              ? 'text-white/85 hover:bg-white/15 hover:text-white'
-              : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-          "
-          aria-label="Editar viaje"
-          title="Editar viaje"
-        >
-          <ng-icon name="lucideSettings" class="size-3.5!" aria-hidden="true" />
-        </a>
-      }
+      </button>
       @if (!connectivity.isOnline()) {
         <span
           class="inline-flex shrink-0 items-center rounded-full border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-medium text-amber-200"
@@ -308,6 +307,24 @@
       }
     </ul>
   </nav>
+
+  @if (pastFold() && !contextualAction.dockToggles()) {
+    <!-- «Volver arriba» dentro de un viaje: aquí, no flotando sobre el carril de paradas. -->
+    <button
+      type="button"
+      class="relative z-10 inline-flex size-9 shrink-0 items-center justify-center rounded-full transition-colors"
+      [class]="
+        cover()
+          ? 'border border-white/20 bg-black/35 text-white backdrop-blur-md hover:bg-black/50'
+          : 'hover:bg-muted border'
+      "
+      aria-label="Volver arriba"
+      data-testid="compact-back-to-top"
+      (click)="scrollToTop()"
+    >
+      <ng-icon name="lucideArrowUp" class="size-4!" aria-hidden="true" />
+    </button>
+  }
 
   @if (header().kind === 'ready') {
     <div class="relative z-10 shrink-0 lg:hidden">

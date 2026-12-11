@@ -30,7 +30,7 @@ export interface MapStop {
   readonly lat: number;
   readonly lon: number;
   readonly color: string;
-  /** Segundo color cuando la misma ciudad es inicio (azul) y fin (rojo). */
+  /** Segundo color cuando la misma ciudad es inicio (azul) y fin (violeta). */
   readonly endColor?: string;
   /** Texto junto al pin: el nombre y, si se repite, sus números de parada. */
   readonly label: string;

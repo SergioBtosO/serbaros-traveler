@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   effect,
   inject,
   signal,
@@ -13,7 +14,9 @@ import { ZardButtonComponent } from '@/shared/components/button';
 import { ConfirmDialogComponent } from '@/shared/ui/confirm-dialog.component';
 import type { TripId } from '@/shared/kernel/domain/ids';
 import { PlannerStore } from './planner.store';
+import { NightsSplitComponent } from './stops/nights-split.component';
 import { RouteBarComponent } from './stops/route-bar.component';
+import { RoutePreviewComponent } from './stops/route-preview.component';
 import { RouteStopsComponent } from './stops/route-stops.component';
 
 /**
@@ -21,7 +24,14 @@ import { RouteStopsComponent } from './stops/route-stops.component';
  */
 @Component({
   selector: 'tr-planner-page',
-  imports: [ConfirmDialogComponent, RouteBarComponent, RouteStopsComponent, ZardButtonComponent],
+  imports: [
+    ConfirmDialogComponent,
+    NightsSplitComponent,
+    RouteBarComponent,
+    RoutePreviewComponent,
+    RouteStopsComponent,
+    ZardButtonComponent,
+  ],
   providers: [PlannerStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './planner.page.html',
@@ -30,6 +40,8 @@ export class PlannerPage {
   protected readonly store = inject(PlannerStore);
   /** Confirmación de «Limpiar paradas» (M01, D-21). */
   protected readonly confirmClear = signal(false);
+  /** Escritorio (≥ 1024 px): columna derecha con mini-mapa. Fuera de ella no se carga el mapa. */
+  protected readonly isDesktop = signal(false);
   private readonly route = inject(ActivatedRoute);
   /** `:tripId` es de la ruta padre (`viajes/:tripId`). */
   private readonly tripId = toSignal(
@@ -44,6 +56,13 @@ export class PlannerPage {
   }
 
   constructor() {
+    const media = typeof window !== 'undefined' ? window.matchMedia?.('(min-width: 1024px)') : null;
+    if (media) {
+      this.isDesktop.set(media.matches);
+      const onChange = (event: MediaQueryListEvent) => this.isDesktop.set(event.matches);
+      media.addEventListener('change', onChange);
+      inject(DestroyRef).onDestroy(() => media.removeEventListener('change', onChange));
+    }
     effect(() => {
       const id = this.tripId();
       // `untracked`: el effect solo depende del viaje, no de las señales que lea `open()` (M1).

@@ -7,14 +7,21 @@ import { TRANSPORT_COLORS, TRANSPORT_LABELS } from './transport-modes';
 
 const START_STOP_COLOR = '#3b82f6';
 const NORMAL_STOP_COLOR = '#10b981';
-const END_STOP_COLOR = '#ef4444';
+// Violeta: el rojo parecía un error (aviso del usuario, 11-dic-2026).
+const END_STOP_COLOR = '#a855f7';
+
+/** Color del pin de la parada `index` en una ruta de `total`: destino azul, última violeta, el resto verde. */
+export function stopPinColor(index: number, total: number): string {
+  if (index === 0) return START_STOP_COLOR;
+  return index === total - 1 ? END_STOP_COLOR : NORMAL_STOP_COLOR;
+}
 
 /**
  * Pines del mapa a partir de las paradas de la ruta:
  * - Destino inicial: azul (`#3b82f6`)
  * - Parada normal: verde (`#10b981`)
- * - Parada final: rojo (`#ef4444`)
- * - Inicio y fin en la misma ciudad: doble color azul + rojo
+ * - Parada final: violeta (`#a855f7`)
+ * - Inicio y fin en la misma ciudad: doble color azul + violeta
  */
 export function toMapStops(stops: readonly Stop[]): readonly MapStop[] {
   const groups = new Map<string, { stop: Stop; numbers: number[] }>();

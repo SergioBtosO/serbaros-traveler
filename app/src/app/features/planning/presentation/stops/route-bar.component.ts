@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideCalendarCheck,
@@ -10,21 +10,26 @@ import {
   lucideTrash2,
   lucideX,
 } from '@ng-icons/lucide';
+import { ZardBadgeComponent } from '@/shared/components/badge';
 import { ZardButtonComponent } from '@/shared/components/button';
 import { ZardDropdownImports } from '@/shared/components/dropdown';
 import { ZardInputComponent } from '@/shared/components/input';
 import { ConfirmDialogComponent } from '@/shared/ui/confirm-dialog.component';
-import { ROUTE_NAME_MAX } from '../../domain/route';
 import { PlannerStore, type RouteCard } from '../planner.store';
+import type { RouteId } from '@/shared/kernel/domain/ids';
+import { RoutePickerComponent, type PickerRoute } from './route-picker.component';
 
 /**
- * Selector compacto de rutas alternativas del viaje (hasta 3), ubicado directamente bajo el mapa.
+ * Selector de rutas alternativas del viaje (hasta 3): tarjeta de altura fija con el selector y las
+ * acciones arriba y el resumen de la ruta en edición abajo.
  */
 @Component({
   selector: 'tr-route-bar',
   imports: [
+    RoutePickerComponent,
     ConfirmDialogComponent,
     NgIcon,
+    ZardBadgeComponent,
     ZardButtonComponent,
     ...ZardDropdownImports,
     ZardInputComponent,
@@ -45,8 +50,20 @@ import { PlannerStore, type RouteCard } from '../planner.store';
   templateUrl: './route-bar.component.html',
 })
 export class RouteBarComponent {
+  /** Dentro del panel del mapa: sin tarjeta propia. */
+  readonly embedded = input(false);
   protected readonly store = inject(PlannerStore);
-  protected readonly nameMax = ROUTE_NAME_MAX;
+  /**
+   * Límite del campo de renombrar: 36 caracteres caben en el selector sin desbordar. El dominio
+   * admite hasta `ROUTE_NAME_MAX` (40), así que los nombres ya guardados siguen siendo válidos.
+   */
+  protected readonly nameMax = 36;
+  protected readonly agendaBadgeClass =
+    'rounded-full border-amber-500/40 bg-amber-500/15 px-1.5 py-0 text-[10px] font-semibold text-amber-800 dark:text-amber-300';
+  /** Rutas para el selector, con su resumen para la lista del desplegable. */
+  protected readonly pickerRoutes = computed<readonly PickerRoute[]>(() =>
+    this.store.routes().map((route) => ({ ...route, summary: this.summary(route) })),
+  );
   protected readonly renaming = signal(false);
   protected readonly renameDraft = signal('');
   protected readonly confirmDelete = signal(false);
@@ -57,7 +74,10 @@ export class RouteBarComponent {
   protected readonly agendaText =
     'Reservas, Agenda y Balance pasarán a usar esta ruta y tendrás que volver a aprobarla en Reservas. ' +
     'Las reservas y actividades que ya creaste se conservan: revísalas.';
-  protected readonly km = new Intl.NumberFormat('es-ES');
+  // `always`: agrupa también los miles de 4 cifras («4.382 km»).
+  protected readonly km = new Intl.NumberFormat('es-ES', {
+    useGrouping: 'always',
+  } as Intl.NumberFormatOptions);
 
   /** Texto de la confirmación (legacy `deleteActiveRoute`, l. 13422). */
   protected readonly deleteText = computed(() => {
@@ -71,9 +91,9 @@ export class RouteBarComponent {
       : base;
   });
 
-  protected selectRoute(route: RouteCard): void {
+  protected selectRouteId(id: RouteId): void {
     this.renaming.set(false);
-    void this.store.selectRoute(route.id);
+    void this.store.selectRoute(id);
   }
 
   protected startRename(): void {
@@ -111,17 +131,5 @@ export class RouteBarComponent {
     return `${route.stops} ${route.stops === 1 ? 'parada' : 'paradas'} · ${route.nights} ${
       route.nights === 1 ? 'noche' : 'noches'
     } · ${this.km.format(route.km)} km`;
-  }
-
-  /** Flechas entre las pestañas de rutas (legacy, l. 13496). */
-  protected onTabKey(event: KeyboardEvent, index: number): void {
-    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
-    if (!step) return;
-    event.preventDefault();
-    const tabs = (event.currentTarget as HTMLElement)
-      .closest('[role=tablist]')
-      ?.querySelectorAll<HTMLElement>('[role=tab]');
-    if (!tabs?.length) return;
-    tabs[(index + step + tabs.length) % tabs.length].focus();
   }
 }

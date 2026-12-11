@@ -1,0 +1,44 @@
+<div z-card class="gap-3 px-4 py-3" data-testid="nights-split">
+  <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+    <h3 class="text-sm font-semibold">Reparto de noches</h3>
+    <p class="text-muted-foreground flex items-center gap-1 text-xs tabular-nums">
+      {{ totalNights() }} {{ totalNights() === 1 ? 'noche' : 'noches' }}
+      @if (travelTime(); as time) {
+        <span aria-hidden="true">·</span>
+        <ng-icon name="lucideClock" aria-hidden="true" />
+        <span data-testid="nights-split-travel">{{ time }} en trayectos</span>
+      }
+    </p>
+  </div>
+
+  @if (segments().length) {
+    <div
+      class="bg-muted flex h-3 w-full gap-px overflow-hidden rounded-full"
+      role="img"
+      [attr.aria-label]="barLabel()"
+      data-testid="nights-split-bar"
+    >
+      @for (seg of segments(); track seg.id) {
+        @if (seg.nights > 0) {
+          <span
+            class="h-full min-w-1 transition-[flex-grow] duration-300"
+            [style.flex-grow]="seg.nights"
+            [style.background-color]="seg.color"
+            [attr.title]="seg.name + ' · ' + seg.nights + 'n'"
+          ></span>
+        }
+      }
+    </div>
+    <ul class="flex flex-wrap gap-x-3 gap-y-1 text-xs tabular-nums" aria-hidden="true">
+      @for (seg of segments(); track seg.id) {
+        <li class="flex items-center gap-1.5">
+          <span class="size-2.5 shrink-0 rounded-full" [style.background-color]="seg.color"></span>
+          <span class="max-w-32 truncate">{{ seg.name }}</span>
+          <span class="text-muted-foreground">{{ seg.nights }}n</span>
+        </li>
+      }
+    </ul>
+  } @else {
+    <p class="text-muted-foreground text-xs">Añade ciudades para ver el reparto.</p>
+  }
+</div>

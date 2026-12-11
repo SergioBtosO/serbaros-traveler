@@ -17,11 +17,14 @@ import { filter } from 'rxjs';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideArrowLeft,
+  lucideArrowUp,
   lucideCalendarDays,
+  lucideList,
   lucideMap,
+  lucideMapPinned,
   lucidePlus,
+  lucideRows2,
   lucideScale,
-  lucideSettings,
   lucideTicket,
 } from '@ng-icons/lucide';
 import { TripExportMenuComponent } from '@/features/reporting/ui';
@@ -55,11 +58,14 @@ type TripHeader = { kind: 'loading' } | { kind: 'missing' } | { kind: 'ready'; t
   viewProviders: [
     provideIcons({
       lucideArrowLeft,
+      lucideArrowUp,
+      lucideList,
       lucideMap,
+      lucideMapPinned,
+      lucideRows2,
       lucideTicket,
       lucideCalendarDays,
       lucideScale,
-      lucideSettings,
       lucidePlus,
     }),
   ],
@@ -82,6 +88,8 @@ export default class TripWorkspaceComponent {
   protected readonly tripMeta = signal('');
   protected readonly isCompactVisible = signal(false);
   protected readonly isScrolled = signal(false);
+  /** El ↑ de la cabecera fija aparece pasados 300 px. */
+  protected readonly pastFold = signal(false);
   private readonly heroSentinel = viewChild<ElementRef<HTMLElement>>('heroSentinel');
   private coverFileId: string | null = null;
   private loads = 0;
@@ -101,6 +109,7 @@ export default class TripWorkspaceComponent {
       .subscribe(() => {
         this.isCompactVisible.set(false);
         this.isScrolled.set(false);
+        this.pastFold.set(false);
         void this.load(this.tripId());
       });
 
@@ -109,6 +118,7 @@ export default class TripWorkspaceComponent {
       if (!win) return;
       const onScroll = () => {
         this.isScrolled.set(win.scrollY > 24);
+        this.pastFold.set(win.scrollY > 300);
       };
       onScroll();
       win.addEventListener('scroll', onScroll, { passive: true });
@@ -116,7 +126,7 @@ export default class TripWorkspaceComponent {
 
       const target = this.heroSentinel()?.nativeElement;
       if (!target || typeof IntersectionObserver === 'undefined') return;
-      const globalHeaderPx = win.innerWidth >= 1024 ? 68 : 48;
+      const globalHeaderPx = win.innerWidth >= 1024 ? 84 : 48;
       const observer = new IntersectionObserver(
         (entries) => {
           const entry = entries[0];
@@ -165,5 +175,11 @@ export default class TripWorkspaceComponent {
       this.coverFileId = null;
       this.cover.set(null);
     }
+  }
+
+  /** Tocar el título de la barra fija sube al principio (gesto estándar de iOS/Android). */
+  protected scrollToTop(): void {
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
   }
 }

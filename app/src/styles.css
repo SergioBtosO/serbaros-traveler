@@ -191,3 +191,16 @@
     border-color: rgba(255, 255, 255, 0.24) !important;
   }
 }
+
+/* Barras con scroll horizontal (ScrollFadeDirective): el borde con más contenido se desvanece. */
+@media (max-width: 1023.98px) {
+  [trScrollFade][data-fade-end] {
+    mask-image: linear-gradient(to right, #000 86%, transparent 100%);
+  }
+  [trScrollFade][data-fade-start] {
+    mask-image: linear-gradient(to right, transparent 0, #000 14%);
+  }
+  [trScrollFade][data-fade-start][data-fade-end] {
+    mask-image: linear-gradient(to right, transparent 0, #000 14%, #000 86%, transparent 100%);
+  }
+}
