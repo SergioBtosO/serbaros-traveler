@@ -6,9 +6,14 @@ import {
   GetTripQuery,
   headcountOf,
   registeredMembers,
+  toDefinitionInput,
+  UpdateTripDefinition,
 } from '@/features/trips/public-api';
 import type { Currency } from '@/shared/kernel/domain/currency';
+import { domainError, type DomainError } from '@/shared/kernel/domain/domain-error';
 import type { TripId } from '@/shared/kernel/domain/ids';
+import type { Money } from '@/shared/kernel/domain/money';
+import { err, ok, type Result } from '@/shared/kernel/domain/result';
 import {
   PlanTripReader,
   type TripActivityLine,
@@ -25,6 +30,7 @@ export class TripsPlanTripReader extends PlanTripReader {
   private readonly getTrip = inject(GetTripQuery);
   private readonly getActivity = inject(GetTripActivityQuery);
   private readonly clearTripActivity = inject(ClearTripActivity);
+  private readonly updateDefinition = inject(UpdateTripDefinition);
 
   async baseCurrency(tripId: TripId): Promise<Currency | null> {
     return (await this.getTrip.execute(tripId))?.definition.baseCurrency ?? null;
@@ -61,5 +67,23 @@ export class TripsPlanTripReader extends PlanTripReader {
 
   clearActivity(tripId: TripId): Promise<void> {
     return this.clearTripActivity.execute(tripId);
+  }
+
+  async setBudgetGoalAmount(
+    tripId: TripId,
+    amount: Money | null,
+  ): Promise<Result<null, DomainError>> {
+    const trip = await this.getTrip.execute(tripId);
+    if (!trip) return err(domainError('TRIP_NOT_FOUND', 'El viaje no existe o ya se eliminó'));
+    const scope = trip.definition.budgetGoal?.scope ?? 'person';
+    const result = await this.updateDefinition.execute({
+      tripId,
+      expectedVersion: trip.meta.version,
+      definition: {
+        ...toDefinitionInput(trip.definition),
+        budgetGoal: amount && amount.amountMinor > 0 ? { scope, amount } : null,
+      },
+    });
+    return result.ok ? ok(null) : result;
   }
 }
