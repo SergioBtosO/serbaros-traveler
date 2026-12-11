@@ -12,8 +12,10 @@ import {
   budgetOf,
   GetBudgetContextQuery,
   ResetCustomRates,
+  SetBudgetGoal,
   SetBudgetSettings,
   SetCustomRate,
+  SetFreeStays,
 } from './budget.use-cases';
 import { PlanEditor } from './plan-editor';
 
@@ -34,6 +36,7 @@ function setup() {
     settings: new SetBudgetSettings(editor),
     rate: new SetCustomRate(editor),
     reset: new ResetCustomRates(editor),
+    free: new SetFreeStays(editor),
     plan: async () => (await plans.get(planTripId(1)))!,
   };
 }
@@ -138,5 +141,56 @@ describe('Presupuesto del Planificador (TV1-030)', () => {
     );
     expect(await query.execute(planTripId(1))).toEqual(context);
     expect(await query.execute(planTripId(9))).toBeNull();
+  });
+
+  it('SetFreeStays marca «Casa 0 €» en bloque, lo conserva al cambiar de estilo y lo quita', async () => {
+    const { free, rate, settings, plan, catalog } = setup();
+    const tripId = planTripId(1);
+    await rate.execute({ tripId, stopId: stopId(11), kind: 'food', rate: eur(20) });
+    const marked = await free.execute({ tripId, stopIds: [stopId(11), stopId(12)], free: true });
+    expect(marked.ok).toBe(true);
+    const stops = editingRoute(await plan()).stops;
+    expect(stops.find((s) => s.id === stopId(11))!.customRates).toEqual({
+      food: eur(20),
+      lodging: eur(0),
+    });
+
+    // Confort sube las tablas, pero el hospedaje gratuito sigue en 0.
+    await settings.execute({ tripId, tier: 'comfort', displayCurrency: 'EUR' });
+    const estimate = budgetOf(await plan(), catalog).estimate;
+    expect(estimate.lodging).toEqual(eur(0));
+    expect(estimate.freeNights).toBe(4);
+    expect(estimate.stops.map((s) => s.freeStay)).toEqual([false, true, true]);
+    // Kioto: 2 noches gratis + 2 días × 20 + tramo en Confort 100.
+    expect(estimate.stops[1].subtotal).toEqual(eur(40 + 100));
+
+    await free.execute({ tripId, stopIds: [stopId(11)], free: false });
+    const after = editingRoute(await plan()).stops.find((s) => s.id === stopId(11))!;
+    expect(after.customRates).toEqual({ food: eur(20) });
+    expect(budgetOf(await plan(), catalog).estimate.lodging).toEqual(eur(400));
+  });
+
+  it('SetBudgetGoal cambia el importe de la meta por el puerto y conserva su alcance', async () => {
+    const reader = new StubPlanTripReader(
+      new Map(),
+      new Map([
+        [
+          planTripId(1),
+          {
+            headcount: { count: 2, basis: 'minimum' as const },
+            goal: { scope: 'group' as const, amount: eur(900) },
+          },
+        ],
+      ]),
+    );
+    const goal = new SetBudgetGoal(reader);
+    expect((await goal.execute({ tripId: planTripId(1), amount: eur(1200) })).ok).toBe(true);
+    expect((await reader.budgetContext(planTripId(1)))?.goal).toEqual({
+      scope: 'group',
+      amount: eur(1200),
+    });
+    await goal.execute({ tripId: planTripId(1), amount: null });
+    expect((await reader.budgetContext(planTripId(1)))?.goal).toBeNull();
+    expect((await goal.execute({ tripId: planTripId(9), amount: eur(1) })).ok).toBe(false);
   });
 });

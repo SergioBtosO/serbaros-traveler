@@ -2,6 +2,7 @@ import type { DomainError } from '@/shared/kernel/domain/domain-error';
 import type { Currency } from '@/shared/kernel/domain/currency';
 import type { StopId, TripId } from '@/shared/kernel/domain/ids';
 import type { Money } from '@/shared/kernel/domain/money';
+import { zeroMoney } from '@/shared/kernel/domain/money';
 import { ok, type Result } from '@/shared/kernel/domain/result';
 import {
   goalProgress,
@@ -11,7 +12,7 @@ import {
 } from '../domain/budget-goal';
 import { estimateBudget, type BudgetEstimate, type RateLookup } from '../domain/budget-estimate';
 import type { BudgetTier } from '../domain/plan-settings';
-import type { CustomRates } from '../domain/stop';
+import { isFreeStay, type CustomRates } from '../domain/stop';
 import {
   editingRoute,
   resetCustomRates,
@@ -143,5 +144,62 @@ export class ResetCustomRates {
       (plan) => withoutValue(resetCustomRates(plan, editingRoute(plan).id)),
       () => ACTIVITY.ratesReset(),
     );
+  }
+}
+
+/**
+ * Comando SetFreeStays («🏠 Casa 0 €»): marca o desmarca el hospedaje gratuito de varias paradas de la
+ * ruta en edición en un solo guardado. Marcar fija la tarifa de hospedaje en 0 (en la moneda del
+ * presupuesto); desmarcar la quita y vuelve a la orientativa. Las demás tarifas no cambian. Las
+ * paradas que ya están en el estado pedido se dejan como están.
+ */
+export class SetFreeStays {
+  constructor(private readonly editor: PlanEditor) {}
+
+  execute(input: {
+    readonly tripId: TripId;
+    readonly stopIds: readonly StopId[];
+    readonly free: boolean;
+  }): Promise<Result<PlanChange<null>, DomainError>> {
+    let changed: StopId[] = [];
+    return this.editor.edit(
+      input.tripId,
+      (plan) => {
+        const route = editingRoute(plan);
+        changed = route.stops
+          .filter((s) => input.stopIds.includes(s.id) && isFreeStay(s) !== input.free)
+          .map((s) => s.id);
+        let next: Result<TripPlan, DomainError> = ok(plan);
+        for (const stopId of changed) {
+          if (!next.ok) break;
+          const stop = route.stops.find((s) => s.id === stopId)!;
+          const rates: CustomRates = { ...stop.customRates, lodging: undefined };
+          next = setStopCustomRates(
+            next.value,
+            route.id,
+            stopId,
+            input.free ? { ...rates, lodging: zeroMoney(plan.budget.displayCurrency) } : rates,
+          );
+        }
+        return withoutValue(next);
+      },
+      (_, change) => (changed.length ? ACTIVITY.freeStays(change.plan, changed, input.free) : null),
+    );
+  }
+}
+
+/**
+ * Comando SetBudgetGoal («Editar meta» del Presupuesto, RN-06): cambia el importe de la meta del viaje
+ * en la moneda en que se escribe, conservando su alcance (por persona o de grupo); sin meta previa,
+ * crea una por persona. `null` o 0 quitan la meta. Lo guarda Trip Management por el puerto.
+ */
+export class SetBudgetGoal {
+  constructor(private readonly trips: PlanTripReader) {}
+
+  execute(input: {
+    readonly tripId: TripId;
+    readonly amount: Money | null;
+  }): Promise<Result<null, DomainError>> {
+    return this.trips.setBudgetGoalAmount(input.tripId, input.amount);
   }
 }

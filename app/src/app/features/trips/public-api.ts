@@ -8,7 +8,8 @@
  * - el shell (DR-15): GetTripQuery y GetTripCoverQuery para el espacio del viaje.
  * - reporting: GetTripCoverQuery, la portada de las tarjetas de Mis viajes (RN-07).
  * - planning: GetTripQuery, headcountOf (meta y total del grupo, TV1-030), confirmedMembers y
- *   registeredMembers (Resumen, P08), GetTripActivityQuery y ClearTripActivity (bitácora, RN-10), AddOrigin, UpdateOrigin, RemoveOrigin y SetResidents (orígenes del
+ *   registeredMembers (Resumen, P08), UpdateTripDefinition y toDefinitionInput («Editar meta» del
+ *   Presupuesto, RN-06), GetTripActivityQuery y ClearTripActivity (bitácora, RN-10), AddOrigin, UpdateOrigin, RemoveOrigin y SetResidents (orígenes del
  *   Planificador, TV1-029).
  * - bookings (S05): GetTripPresenceQuery, integrantes sin PII y presencia por parada de la ruta de
  *   agenda (generar partidas y repartir, RN-42, D-18). bookings la compone con GetTripQuery.
@@ -34,6 +35,8 @@ export {
 export { DeleteTrip } from './application/delete-trip.use-case';
 export { COPY_SUFFIX, DuplicateTrip } from './application/duplicate-trip.use-case';
 export { GetTripQuery } from './application/get-trip.query';
+export { UpdateTripDefinition } from './application/update-trip-definition.use-case';
+export { toDefinitionInput } from './domain/trip-definition';
 export { GetTripCoverQuery } from './application/set-trip-cover.use-case';
 export {
   GetTripPresenceQuery,
