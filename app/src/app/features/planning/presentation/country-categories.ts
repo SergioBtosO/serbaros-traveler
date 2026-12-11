@@ -1,10 +1,4 @@
-import {
-  CATEGORY_COLORS,
-  type CountryCategory,
-  type PaintedCountry,
-  type PaintStyle,
-} from '../domain/painted-country';
-import type { CountryTooltip } from './map/map-view-model';
+import { CATEGORY_COLORS, type CountryCategory, type PaintStyle } from '../domain/painted-country';
 
 /** Nombre de cada categoría (legacy `CATEGORIES`, l. 5442). */
 export const CATEGORY_LABELS: Readonly<Record<CountryCategory, string>> = {
@@ -15,34 +9,8 @@ export const CATEGORY_LABELS: Readonly<Record<CountryCategory, string>> = {
   custom: 'Personalizado',
 };
 
-export interface BrushPreset extends PaintStyle {
-  /** Nombre corto del botón. */
-  readonly label: string;
-}
-
-/** Botones del pincel (legacy `#category-buttons`, l. 2366): nombre corto y color de cada categoría. */
-export const BRUSH_PRESETS: readonly BrushPreset[] = [
-  { category: 'visited', color: CATEGORY_COLORS.visited, label: 'Visitado' },
-  { category: 'wishlist', color: CATEGORY_COLORS.wishlist, label: 'Próximo' },
-  { category: 'favorite', color: CATEGORY_COLORS.favorite, label: 'Favorito' },
-  { category: 'lived', color: CATEGORY_COLORS.lived, label: 'Viví aquí' },
-];
-
-export const DEFAULT_BRUSH: PaintStyle = {
-  category: BRUSH_PRESETS[0].category,
-  color: BRUSH_PRESETS[0].color,
-};
-
-/** Tooltip de un país (legacy `updateTooltipContent`, l. 6989). */
-export function countryTooltip(
-  nameEs: string,
-  painted: PaintedCountry | undefined,
-): CountryTooltip {
-  return painted
-    ? {
-        title: nameEs,
-        detail: `${CATEGORY_LABELS[painted.category]} • Clic para cambiar o quitar`,
-        color: painted.color,
-      }
-    : { title: nameEs, detail: 'Sin seleccionar • Clic para pintar', color: null };
-}
+/**
+ * Color con el que se marca el país de una parada al añadirla (RN-30). En el Planificador ya no hay
+ * pincel para elegir otro (decisión del PO, 11-dic-2026): los países solo se ven en Estadísticas.
+ */
+export const DEFAULT_BRUSH: PaintStyle = { category: 'visited', color: CATEGORY_COLORS.visited };

@@ -23,7 +23,7 @@ import {
   SetAgendaRoute,
 } from '../application/route.use-cases';
 import { SearchPlacesQuery } from '../application/search-places.query';
-import { ClearMap, ToggleCountry } from '../application/toggle-country.use-case';
+import { ClearMap } from '../application/toggle-country.use-case';
 import { UpdateRouteStyle } from '../application/update-route-style.use-case';
 import { ConvertStopToOrigin } from '../application/convert-stop-to-origin.use-case';
 import {
@@ -36,18 +36,16 @@ import { DEFAULT_ROUTE_STYLE, type RouteStyle } from '../domain/plan-settings';
 import { GetTripPlanQuery } from '../application/trip-plan.use-cases';
 import { countryNameEs } from '../domain/country-names-es';
 import {
-  parseCountryKey,
   type CountryKey,
   type CountryRef,
   type PaintedCountries,
-  type PaintedCountry,
   type PaintStyle,
 } from '../domain/painted-country';
 import type { Place, Stop } from '../domain/stop';
 import { MAX_ROUTES, type Route } from '../domain/route';
 import { routeDistanceKm, routeNights } from '../domain/route-metrics';
 import { agendaRoute, canAddRoute, editingRoute, type TripPlan } from '../domain/trip-plan';
-import { CATEGORY_LABELS, countryTooltip, DEFAULT_BRUSH } from './country-categories';
+import { DEFAULT_BRUSH } from './country-categories';
 import { timesInRoute, toMapLegs, toMapRouteStyle, toMapStops } from './map-stops';
 import { locateCountry } from './map/locate-country';
 import type { CountryDescriber, MapCountry, MapOrigin } from './map/map-view-model';
@@ -82,8 +80,6 @@ export interface RouteCard {
 
 const NO_SEARCH: PlaceSearch = { scope: 'popular', status: 'idle', results: [] };
 const NO_STOPS: readonly Stop[] = [];
-/** Total de países del atlas mientras no ha cargado (RN-32, legacy l. 7019). */
-const ATLAS_TOTAL = 177;
 
 const TRANSPORT_EMOJI: Readonly<Record<TransportMode, string>> = {
   plane: '✈️',
@@ -107,7 +103,6 @@ export interface StopMemberBadge {
 @Injectable()
 export class PlannerStore {
   private readonly getPlan = inject(GetTripPlanQuery);
-  private readonly toggleCountry = inject(ToggleCountry);
   private readonly clearMapCommand = inject(ClearMap);
   private readonly addRouteStop = inject(AddRouteStop);
   private readonly removeRouteStop = inject(RemoveRouteStop);
@@ -362,22 +357,12 @@ export class PlannerStore {
     const plan = this.plan();
     return !plan || canAddRoute(plan);
   });
-  readonly paintedColors = computed<ReadonlyMap<string, string>>(
-    () => new Map(Object.entries(this.painted()).map(([key, c]) => [key, c.color])),
-  );
-  readonly paintedCount = computed(() => Object.keys(this.painted()).length);
-  readonly total = computed(() => this.countries().length || ATLAS_TOTAL);
-  /** Porcentaje del mundo pintado, redondeado (RN-32). */
-  readonly percent = computed(() => Math.round((this.paintedCount() / this.total()) * 100));
-
-  /** Tooltip del mapa: nombre en español y estado del país. */
-  readonly describe: CountryDescriber = (country) =>
-    countryTooltip(countryNameEs(country.nameEn), this.paintedOf(country.key));
-
-  paintedOf(key: string): PaintedCountry | undefined {
-    const painted = this.painted();
-    return Object.hasOwn(painted, key) ? painted[key as CountryKey] : undefined;
-  }
+  /** Tooltip de un país en el mapa: su nombre en español. En el Planificador no se pintan países. */
+  readonly describe: CountryDescriber = (country) => ({
+    title: countryNameEs(country.nameEn),
+    detail: '',
+    color: null,
+  });
 
   /** Abre el plan de un viaje. Sin plan (viaje recién creado), empieza vacío. */
   async open(tripId: TripId): Promise<void> {
@@ -409,26 +394,6 @@ export class PlannerStore {
   }
 
   // ------------------------------------------------------------ países
-
-  /** Pinta, recolorea o desmarca un país con el pincel actual (RN-31). */
-  paint(country: MapCountry): Promise<void> {
-    const key = parseCountryKey(country.key);
-    if (!key) return Promise.resolve();
-    const nameEs = countryNameEs(country.nameEn);
-    const brush = this.brush();
-    return this.run(
-      (tripId) =>
-        this.toggleCountry.execute({
-          tripId,
-          country: { key, nameEs, nameEn: country.nameEn },
-          brush,
-        }),
-      (outcome) =>
-        outcome === 'unpainted'
-          ? `${nameEs} desmarcado`
-          : `${nameEs} ${outcome === 'painted' ? 'pintado' : 'actualizado'} como ${CATEGORY_LABELS[brush.category]}`,
-    );
-  }
 
   // ------------------------------------------------------------ paradas
 

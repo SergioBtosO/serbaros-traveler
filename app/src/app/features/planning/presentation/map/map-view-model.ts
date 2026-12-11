@@ -10,9 +10,13 @@ export const MAP_PROJECTION_LABELS: Readonly<Record<MapProjection, string>> = {
   orthographic: 'Globo 3D',
 };
 
-/** Límites del zoom (legacy `scaleExtent([1, 18])`, l. 6101). */
+/**
+ * Límites del zoom. El legacy llega a 18 (`scaleExtent([1, 18])`, l. 6101); aquí se llega a 300 para
+ * separar paradas cercanas también en móvil, donde el mapa es más pequeño (Bruselas y Lovaina, a unos
+ * 25 km). Los pines crecen poco al acercar.
+ */
 export const MAP_ZOOM_MIN = 1;
-export const MAP_ZOOM_MAX = 18;
+export const MAP_ZOOM_MAX = 300;
 /** Factor de los botones de acercar y alejar (legacy `zoom.scaleBy` 1,5, l. 11689). */
 export const MAP_ZOOM_STEP = 1.5;
 

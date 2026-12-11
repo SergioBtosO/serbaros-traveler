@@ -194,66 +194,29 @@ test('al cambiar de fase el mapa se desmonta, y al volver se monta de nuevo sin 
   expect(problems).toEqual([]);
 });
 
-test('TV1-027 (D-68): pintar países desde el mapa y desde la lista, con tooltip, y se conservan al recargar', async ({
+test('el mapa del Planificador no pinta países: sin pincel ni lista, y el tooltip da el nombre en español', async ({
   page,
   baseURL,
 }, testInfo) => {
   const problems = watch(page, new URL(baseURL ?? '').origin);
-  await startAs(page, 'Viajero Pintor');
-  await openPlannerOfNewTrip(page, 'Países de prueba');
+  await startAs(page, 'Viajero Mapa');
+  await openPlannerOfNewTrip(page, 'Mapa sin pincel');
   await openPlannerMap(page);
   await expect(worldMap(page).locator('[data-country]')).toHaveCount(177);
-  const list = page.getByTestId('country-list');
-  const status = page.getByTestId('planner-status');
-  const toggleList = page.getByTestId('toggle-country-list');
-  const chooseBrush = async (label: string) => {
-    await page.getByTestId('brush-palette-trigger').click();
-    await page.getByRole('menuitem', { name: label }).click();
-  };
+  await expect(page.getByTestId('brush-palette-trigger')).toHaveCount(0);
+  await expect(page.getByTestId('toggle-country-list')).toHaveCount(0);
 
-  // Desde el mapa: Brasil, con el pincel por defecto (Visitado).
+  // Tocar un país no lo pinta (los países se ven en Estadísticas, decisión del PO del 11-dic-2026).
   await country(page, '076').click();
-  await expect(status).toHaveText('Brasil pintado como Visitado');
-  await expect(country(page, '076')).toHaveClass(/is-painted/);
-  await expect(country(page, '076')).toHaveCSS('fill', 'rgb(16, 185, 129)');
+  await expect(country(page, '076')).not.toHaveClass(/is-painted/);
+  await expect(page.getByTestId('planner-status')).toHaveText('');
   if (testInfo.project.name === 'escritorio') {
-    // El tooltip solo existe con ratón: nombre en español y estado.
     await country(page, '076').hover();
     await expect(page.getByTestId('map-tooltip')).toContainText('Brasil');
-    await expect(page.getByTestId('map-tooltip')).toContainText('Visitado');
   }
-
-  // Desde la lista (vía de teclado), con otro pincel y buscando sin tilde.
-  await chooseBrush('Favorito');
-  await expect(toggleList).toHaveAttribute('aria-expanded', 'false');
-  await toggleList.click();
-  await expect(toggleList).toHaveAttribute('aria-expanded', 'true');
-  await page.getByLabel('Buscar país').fill('japon');
-  const japan = list.getByRole('button', { name: /Japón/ });
-  await japan.focus();
-  await page.keyboard.press('Enter');
-  await expect(status).toHaveText('Japón pintado como Favorito');
-  await expect(country(page, '392')).toHaveCSS('fill', 'rgb(244, 63, 94)');
-  await expect(page.getByTestId('country-stats')).toContainText('2 de 177 países');
-
-  // Se guardan en el plan del viaje (IndexedDB): siguen al recargar.
-  await page.reload();
-  await expect(worldMap(page).locator('[data-country]')).toHaveCount(177);
-  await expect(country(page, '076')).toHaveClass(/is-painted/);
-  await expect(country(page, '392')).toHaveClass(/is-painted/);
-  await expect(toggleList).toContainText('Países (2)');
-  await toggleList.click();
-  await page.getByRole('button', { name: /^Pintados/ }).click();
-  await expect(list.getByRole('button')).toHaveText([/Brasil\s+Visitado/, /Japón\s+Favorito/]);
-
-  // Mismo color sobre un país pintado: se desmarca (RN-31).
-  await chooseBrush('Visitado');
-  await list.getByRole('button', { name: /Brasil/ }).click();
-  await expect(status).toHaveText('Brasil desmarcado');
-  await expect(country(page, '076')).not.toHaveClass(/is-painted/);
   expect(problems).toEqual([]);
 });
-test('D-67 (P05): Estadísticas vacía y con un país pintado en un viaje planificado', async ({
+test('D-67 (P05): Estadísticas vacía y con el país de una parada en un viaje planificado', async ({
   page,
   baseURL,
 }) => {
@@ -267,19 +230,22 @@ test('D-67 (P05): Estadísticas vacía y con un país pintado en un viaje planif
     page.getByText('No hay países registrados en esta categoría todavía.'),
   ).toBeVisible();
 
-  // Un viaje sin fechas (planificado) con Brasil pintado: «Por visitar».
-  await openPlannerOfNewTrip(page, 'Viaje a Brasil');
-  await openPlannerMap(page);
-  await expect(worldMap(page).locator('[data-country]')).toHaveCount(177);
-  await country(page, '076').click();
-  await expect(page.getByTestId('planner-status')).toHaveText('Brasil pintado como Visitado');
+  // Un viaje sin fechas (planificado) con una parada en Bogotá: Colombia «Por visitar» (RN-30).
+  await openPlannerOfNewTrip(page, 'Viaje a Colombia');
+  await page.getByLabel('Buscar ciudad').fill('bogot');
+  await page
+    .getByTestId('city-results')
+    .getByRole('button', { name: /Bogotá/ })
+    .first()
+    .click();
+  await expect(page.getByTestId('planner-status')).toContainText('Bogotá añadida');
 
   await page.goto('/estadisticas');
   const filters = page.getByRole('group', { name: 'Filtrar países' });
   await expect(filters).toContainText('Todos (1)');
   await expect(filters).toContainText('Visitados (0)');
   await expect(filters).toContainText('Por visitar (1)');
-  await expect(page.getByTestId('stats-country-list')).toContainText(/Brasil\s*·\s*Por visitar/);
+  await expect(page.getByTestId('stats-country-list')).toContainText(/Colombia\s*·\s*Por visitar/);
   await filters.getByRole('button', { name: /^Visitados/ }).click();
   await expect(page.getByTestId('stats-country-list')).toHaveCount(0);
   expect(problems).toEqual([]);
