@@ -48,6 +48,14 @@ export const ACTIVITY = {
           : `Costo de transporte hacia ${name} ajustado a ${amount}`,
     );
   },
+  freeStays: (plan: TripPlan, stopIds: readonly StopId[], free: boolean) => {
+    const names = stopIds.map((id) => stopName(plan, id)).join(', ');
+    return budget(
+      free
+        ? `Hospedaje gratuito en ${names}`
+        : `Tarifa orientativa de hospedaje de nuevo en ${names}`,
+    );
+  },
   ratesReset: () => budget('Tarifas automáticas del presupuesto restablecidas'),
   routeCreated: (plan: TripPlan, mode: 'empty' | 'copy') =>
     route(

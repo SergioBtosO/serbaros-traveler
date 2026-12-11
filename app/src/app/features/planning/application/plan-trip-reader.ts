@@ -1,7 +1,10 @@
 import type { ActivityCategory } from '@/shared/kernel/domain/activity';
 import type { Currency } from '@/shared/kernel/domain/currency';
 import type { DateRange } from '@/shared/kernel/domain/date-range';
+import type { DomainError } from '@/shared/kernel/domain/domain-error';
 import type { TripId } from '@/shared/kernel/domain/ids';
+import type { Money } from '@/shared/kernel/domain/money';
+import type { Result } from '@/shared/kernel/domain/result';
 import type { Instant } from '@/shared/kernel/domain/time';
 import type { BudgetGoalTarget, BudgetHeadcount } from '../domain/budget-goal';
 
@@ -44,4 +47,12 @@ export abstract class PlanTripReader {
   abstract activity(tripId: TripId): Promise<readonly TripActivityLine[]>;
   /** «Borrar historial» (D-21: la UI lo confirma antes). */
   abstract clearActivity(tripId: TripId): Promise<void>;
+  /**
+   * «Editar meta» del Presupuesto (RN-06): fija el importe de la meta conservando su alcance (por
+   * persona si no había meta); `null` o 0 la quitan.
+   */
+  abstract setBudgetGoalAmount(
+    tripId: TripId,
+    amount: Money | null,
+  ): Promise<Result<null, DomainError>>;
 }

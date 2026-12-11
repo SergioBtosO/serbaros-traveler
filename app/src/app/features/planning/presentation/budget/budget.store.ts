@@ -8,8 +8,10 @@ import {
   budgetOf,
   GetBudgetContextQuery,
   ResetCustomRates,
+  SetBudgetGoal,
   SetBudgetSettings,
   SetCustomRate,
+  SetFreeStays,
 } from '../../application/budget.use-cases';
 import type { PlanChange } from '../../application/plan-editor';
 import type { TripBudgetContext } from '../../application/plan-trip-reader';
@@ -17,7 +19,7 @@ import { SelectEditingRoute } from '../../application/route.use-cases';
 import { TravelRateCatalog } from '../../application/travel-rate-catalog';
 import { GetTripPlanQuery } from '../../application/trip-plan.use-cases';
 import type { BudgetTier } from '../../domain/plan-settings';
-import type { CustomRates, Stop } from '../../domain/stop';
+import { isFreeStay, type CustomRates, type Stop } from '../../domain/stop';
 import { editingRoute, type TripPlan } from '../../domain/trip-plan';
 import { planErrorMessage } from '../planning-messages';
 
@@ -34,6 +36,8 @@ export class BudgetStore {
   private readonly setSettings = inject(SetBudgetSettings);
   private readonly setCustomRate = inject(SetCustomRate);
   private readonly resetRates = inject(ResetCustomRates);
+  private readonly setFreeStaysCommand = inject(SetFreeStays);
+  private readonly setGoalCommand = inject(SetBudgetGoal);
   private readonly selectEditingRoute = inject(SelectEditingRoute, { optional: true });
 
   private tripId: TripId | null = null;
@@ -68,9 +72,13 @@ export class BudgetStore {
       agenda: r.id === plan.agendaRouteId,
     }));
   });
-  readonly hasCustomRates = computed(() =>
-    this.stops().some((s) => Object.keys(s.customRates).length > 0),
+  /** Paradas con alguna tarifa personalizada (incluido «Casa 0 €»): lo que «Restablecer» deshace. */
+  readonly customCount = computed(
+    () => this.stops().filter((s) => Object.keys(s.customRates).length > 0).length,
   );
+  readonly hasCustomRates = computed(() => this.customCount() > 0);
+  /** Paradas con hospedaje gratuito («🏠 Casa 0 €»). */
+  readonly freeCount = computed(() => this.stops().filter(isFreeStay).length);
 
   async open(tripId: TripId): Promise<void> {
     this.tripId = tripId;
@@ -167,6 +175,51 @@ export class BudgetStore {
         this.setCustomRate.execute({ tripId, stopId: stop.id as StopId, kind, rate: rate.value }),
       `${stop.place.name}: tarifa personalizada guardada`,
     );
+  }
+
+  /** «🏠 Casa 0 €» de una parada: lo activa o, si ya lo tiene, vuelve a la tarifa orientativa. */
+  toggleFreeStay(stop: Stop): Promise<void> {
+    return this.setFreeStays([stop], !isFreeStay(stop));
+  }
+
+  /** Marca o desmarca «🏠 Casa 0 €» en varias paradas de una vez (selector en bloque). */
+  setFreeStays(stops: readonly Stop[], free: boolean): Promise<void> {
+    if (stops.length === 0) return Promise.resolve();
+    const who = stops.length === 1 ? stops[0].place.name : `${stops.length} paradas`;
+    return this.run(
+      (tripId) =>
+        this.setFreeStaysCommand.execute({ tripId, stopIds: stops.map((s) => s.id), free }),
+      free ? `${who}: hospedaje gratuito` : `${who}: vuelve a la tarifa orientativa`,
+    );
+  }
+
+  /**
+   * «Editar meta»: fija el importe de la meta en la moneda del presupuesto; vacío o 0 la quita. Luego
+   * vuelve a leer el contexto para que la barra se actualice.
+   */
+  async setGoal(raw: string): Promise<boolean> {
+    const tripId = this.tripId;
+    if (!tripId) return false;
+    const currency = this.plan()?.budget.displayCurrency ?? 'EUR';
+    const text = raw.trim().replace(',', '.');
+    const amount = text ? Number(text) : 0;
+    const money = moneyFromDecimal(amount, currency);
+    if (!Number.isFinite(amount) || amount < 0 || !money.ok) {
+      this.error.set('Escribe un importe válido, 0 o más.');
+      return false;
+    }
+    const result = await this.setGoalCommand.execute({
+      tripId,
+      amount: amount > 0 ? money.value : null,
+    });
+    if (!result.ok) {
+      this.error.set(planErrorMessage(result.error));
+      return false;
+    }
+    this.error.set(null);
+    await this.refreshContext();
+    this.announcement.set(amount > 0 ? 'Meta actualizada' : 'Meta quitada');
+    return true;
   }
 
   resetCustomRates(): Promise<void> {

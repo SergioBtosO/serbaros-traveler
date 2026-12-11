@@ -27,6 +27,14 @@ export interface CustomRates {
   readonly leg?: Money;
 }
 
+/**
+ * Hospedaje gratuito («🏠 Casa 0 €», casa de un anfitrión): la parada tiene una tarifa de hospedaje
+ * personalizada de 0. Como toda tarifa personalizada, se conserva al cambiar de estilo; quitarla
+ * vuelve a la tarifa orientativa de la ciudad.
+ */
+export const isFreeStay = (stop: Pick<Stop, 'customRates'>): boolean =>
+  stop.customRates.lodging?.amountMinor === 0;
+
 /** Parada de una ruta (entidad de `TripPlan`). La 1.ª parada es el destino o punto de encuentro. */
 export interface Stop {
   readonly id: StopId;

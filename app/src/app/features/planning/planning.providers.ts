@@ -10,8 +10,10 @@ import { ConvertStopToOrigin } from './application/convert-stop-to-origin.use-ca
 import {
   GetBudgetContextQuery,
   ResetCustomRates,
+  SetBudgetGoal,
   SetBudgetSettings,
   SetCustomRate,
+  SetFreeStays,
 } from './application/budget.use-cases';
 import { TravelRateCatalog } from './application/travel-rate-catalog';
 import { TripOrigins } from './application/trip-origins';
@@ -96,6 +98,16 @@ export function providePlanningFeature(): EnvironmentProviders {
       provide: SetCustomRate,
       useFactory: (e: PlanEditor) => new SetCustomRate(e),
       deps: [PlanEditor],
+    },
+    {
+      provide: SetFreeStays,
+      useFactory: (e: PlanEditor) => new SetFreeStays(e),
+      deps: [PlanEditor],
+    },
+    {
+      provide: SetBudgetGoal,
+      useFactory: (t: PlanTripReader) => new SetBudgetGoal(t),
+      deps: [PlanTripReader],
     },
     {
       provide: ResetCustomRates,
