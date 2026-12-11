@@ -254,6 +254,12 @@
               class="text-muted-foreground text-[11px] leading-tight"
               data-testid="budget-lodging-nights"
             >
+              <ng-icon
+                name="lucideMoon"
+                size="13"
+                class="inline-block shrink-0 align-[-2px] text-muted-foreground opacity-80"
+                aria-hidden="true"
+              />
               {{ nightsText(estimate.totalNights, estimate.freeNights) }}
             </dd>
           </div>
@@ -267,9 +273,15 @@
               {{ format(estimate.food) }}
             </dd>
             <dd class="text-muted-foreground text-[11px] leading-tight">
+              <ng-icon
+                name="lucideSun"
+                size="13"
+                class="inline-block shrink-0 align-[-2px] text-muted-foreground opacity-80"
+                aria-hidden="true"
+              />
               {{ plural(estimate.days, 'día', 'días') }} · ~{{
                 format(estimate.avgFoodPerDay, { compact: true })
-              }}/d
+              }}/día
             </dd>
           </div>
           <div class="min-w-0 ps-2">
@@ -362,7 +374,13 @@
                 data-testid="budget-free-toggle"
                 (click)="freeMenuOpen.set(!freeMenuOpen())"
               >
-                🏠 Casa 0 € ({{ store.freeCount() }})
+                <ng-icon
+                  name="lucideHouse"
+                  size="13"
+                  class="inline-block shrink-0 align-[-2px]"
+                  aria-hidden="true"
+                />
+                Casa 0 € ({{ store.freeCount() }})
                 <ng-icon name="lucideChevronDown" aria-hidden="true" />
               </button>
               @if (freeMenuOpen()) {
@@ -370,7 +388,7 @@
                   id="budget-free-menu"
                   role="group"
                   aria-label="Hospedaje gratuito por parada"
-                  class="bg-popover text-popover-foreground absolute end-0 top-full z-20 mt-1.5 w-72 max-w-[calc(100vw-2rem)] rounded-xl border p-2 shadow-lg"
+                  class="bg-popover text-popover-foreground absolute start-0 top-full z-20 mt-1.5 w-72 sm:start-auto sm:end-0 max-w-[calc(100vw-2rem)] rounded-xl border p-2 shadow-lg"
                   data-testid="budget-free-menu"
                   (keydown.escape)="closeFreeMenu()"
                 >
@@ -470,7 +488,13 @@
                     <z-badge
                       zType="outline"
                       class="shrink-0 border-emerald-500/40 bg-emerald-500/10 px-1.5 text-[10px] text-emerald-800 dark:text-emerald-300"
-                      >🏠 Casa 0 €</z-badge
+                      ><ng-icon
+                        name="lucideHouse"
+                        size="13"
+                        class="inline-block shrink-0 align-[-2px]"
+                        aria-hidden="true"
+                      />
+                      Casa 0 €</z-badge
                     >
                   } @else if (line.customLodging || line.customFood || line.leg?.custom) {
                     <z-badge
@@ -495,18 +519,47 @@
                   class="text-muted-foreground flex flex-wrap items-center gap-x-1.5 text-xs tabular-nums"
                 >
                   <span
+                    class="inline-flex items-center gap-1.5"
                     [title]="
                       plural(line.nights, 'noche', 'noches') +
                       ' · ' +
                       plural(line.foodDays, 'día', 'días') +
                       ' de comida'
                     "
-                    >{{ line.nights }}N · {{ line.foodDays }}D</span
+                    ><span class="inline-flex items-center gap-1"
+                      >{{ line.nights }}
+                      <ng-icon
+                        name="lucideMoon"
+                        size="13"
+                        class="text-muted-foreground shrink-0 opacity-80"
+                        aria-hidden="true" /></span
+                    ><span aria-hidden="true">·</span
+                    ><span class="inline-flex items-center gap-1"
+                      >{{ line.foodDays }}
+                      <ng-icon
+                        name="lucideSun"
+                        size="13"
+                        class="text-muted-foreground shrink-0 opacity-80"
+                        aria-hidden="true" /></span
+                  ></span>
+                  <span aria-hidden="true">·</span>
+                  <span class="inline-flex items-center gap-1"
+                    ><ng-icon
+                      name="lucideBedDouble"
+                      size="13"
+                      class="inline-block shrink-0 align-[-2px] text-muted-foreground opacity-80"
+                      aria-hidden="true"
+                    />{{ short(line.lodgingRate) }}/noche</span
                   >
                   <span aria-hidden="true">·</span>
-                  <span>🏨 {{ short(line.lodgingRate) }}/n</span>
-                  <span aria-hidden="true">·</span>
-                  <span>🍽 {{ short(line.foodRate) }}/d</span>
+                  <span class="inline-flex items-center gap-1"
+                    ><ng-icon
+                      name="lucideUtensils"
+                      size="13"
+                      class="inline-block shrink-0 align-[-2px] text-muted-foreground opacity-80"
+                      aria-hidden="true"
+                    />{{ short(line.foodRate) }}/día</span
+                  >
                   @if (line.leg; as leg) {
                     <span aria-hidden="true">·</span>
                     <span class="inline-flex items-center gap-1">
@@ -534,7 +587,7 @@
                           class="text-xs font-medium whitespace-nowrap"
                           [for]="'budget-lodging-' + i"
                         >
-                          Hospedaje / n
+                          Hospedaje / noche
                           @if (line.customLodging && !line.freeStay) {
                             <span class="text-muted-foreground font-normal">(personalizada)</span>
                           }
@@ -551,7 +604,13 @@
                           [attr.aria-label]="'Casa 0 € en ' + stop.place.name"
                           (click)="store.toggleFreeStay(stop)"
                         >
-                          🏠 <span class="hidden sm:inline">Casa </span>0 €
+                          <ng-icon
+                            name="lucideHouse"
+                            size="13"
+                            class="inline-block shrink-0 align-[-2px]"
+                            aria-hidden="true"
+                          />
+                          <span class="hidden sm:inline">Casa </span>0 €
                         </button>
                       </div>
                       <div class="flex items-center gap-1">
@@ -639,10 +698,20 @@
                           <span class="font-medium"
                             >{{ transport(stop) }} · {{ kmText(leg.km) }}</span
                           >
-                          <span class="text-muted-foreground block truncate"
-                            >{{ leg.custom ? 'Personalizado' : 'Orientativo' }} ·
-                            {{ legDescription(leg.description) }}</span
+                          <span
+                            class="text-muted-foreground mt-1 flex items-center gap-1.5 text-[11px] font-semibold"
+                            data-testid="budget-leg-kind"
                           >
+                            <ng-icon name="lucideInfo" aria-hidden="true" />
+                            {{ leg.custom ? 'Personalizado' : 'Orientativo' }}
+                          </span>
+                          <span
+                            class="text-muted-foreground mt-0.5 block space-y-0.5 ps-5 text-[11px]"
+                          >
+                            @for (part of legParts(leg.description); track $index) {
+                              <span class="block">{{ part }}</span>
+                            }
+                          </span>
                         </span>
                         <input
                           z-input

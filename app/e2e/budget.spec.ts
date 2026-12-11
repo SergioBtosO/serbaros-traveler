@@ -72,7 +72,9 @@ test('TV1-030: presupuesto por persona, estilo, moneda y tarifa personalizada', 
     'true',
   );
   // Filas compactas: noches y días de comida; el editor se despliega al tocar la fila.
-  await expect(page.getByTestId('budget-stop-1')).toContainText('2N · 3D');
+  await expect(
+    page.getByTestId('budget-stop-1').getByTitle('2 noches · 3 días de comida'),
+  ).toBeVisible();
   await expect(page.getByLabel('Hospedaje por noche en Valencia')).toHaveCount(0);
   const standard = await page.getByTestId('budget-total').innerText();
 
