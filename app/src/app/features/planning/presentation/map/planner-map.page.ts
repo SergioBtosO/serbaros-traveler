@@ -12,26 +12,18 @@ import { map } from 'rxjs';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideChevronDown, lucideChevronUp } from '@ng-icons/lucide';
 import type { TripId } from '@/shared/kernel/domain/ids';
-import { BrushPaletteComponent } from '../countries/brush-palette.component';
-import { CountryListComponent } from '../countries/country-list.component';
 import { PlannerStore } from '../planner.store';
 import { RouteBarComponent } from '../stops/route-bar.component';
 import { WorldMapComponent } from './world-map.component';
 
 /**
- * Pestaña «Mapa» del Planificador: mapa del mundo con las paradas de la ruta en edición, los orígenes
- * y los países pintados. Se pinta con el pincel tocando el mapa o desde la lista de países, que es la
- * vía accesible con teclado (TV1-027, RN-31, D-68).
+ * Pestaña «Mapa» del Planificador: mapa del mundo con las paradas de la ruta en edición y los orígenes.
+ * Aquí no se pintan países (decisión del PO, 11-dic-2026): los países del viaje salen de sus paradas
+ * (RN-30) y se ven en el mapa de Estadísticas.
  */
 @Component({
   selector: 'tr-planner-map-page',
-  imports: [
-    BrushPaletteComponent,
-    CountryListComponent,
-    NgIcon,
-    RouteBarComponent,
-    WorldMapComponent,
-  ],
+  imports: [NgIcon, RouteBarComponent, WorldMapComponent],
   viewProviders: [provideIcons({ lucideChevronDown, lucideChevronUp })],
   providers: [PlannerStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -41,8 +33,6 @@ export class PlannerMapPage {
   protected readonly store = inject(PlannerStore);
   /** Toggle de orígenes en el mapa (activado por defecto). */
   protected readonly showOrigins = signal(true);
-  /** Lista de países plegable (cerrada por defecto para dejar sitio al mapa). */
-  protected readonly showCountries = signal(false);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   /** `:tripId` es de la ruta padre (`viajes/:tripId`). */

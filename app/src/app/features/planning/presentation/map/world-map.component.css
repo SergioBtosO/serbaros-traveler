@@ -201,3 +201,9 @@
     animation: none;
   }
 }
+
+/* Nombre que no cabe sin pisar otro pin u otro nombre: se oculta hasta acercar más (map-label-layout). */
+.tr-world-map .tr-map-stops .tr-map-stop.is-label-hidden:not(.is-selected) .tr-map-stop-label,
+.tr-world-map .tr-map-stops .tr-map-origin.is-label-hidden:not(.is-selected) .tr-map-stop-label {
+  display: none;
+}

@@ -164,7 +164,7 @@ describe('WorldMapComponent (TV1-025, TV1-026)', () => {
     expect(renderer.zooms).toEqual([1.5, 1 / 1.5]);
     expect(renderer.resets).toBe(1);
 
-    renderer.callbacks?.viewportChanged({ zoom: 18, rotation: [0, 0] });
+    renderer.callbacks?.viewportChanged({ zoom: 300, rotation: [0, 0] });
     await settle(fixture);
     expect(button('Acercar mapa').disabled).toBe(true);
   });

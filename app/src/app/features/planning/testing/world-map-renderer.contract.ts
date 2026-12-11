@@ -190,6 +190,40 @@ export function worldMapRendererContract(
       expect(pins()).toHaveLength(0);
     });
 
+    it('los nombres de pines cercanos no se pisan: cambian de lado o se ocultan hasta acercar', () => {
+      const near: MapStop = { ...PIN_A, id: '0.000_10.000', lon: 10, label: 'Cerca' };
+      const stacked = [1, 2, 3].map((n): MapStop => ({
+        ...near,
+        id: `0.000_10.00${n}`,
+        lon: 10 + n / 1000,
+        label: `Encima ${n}`,
+      }));
+      const side = (stop: MapStop) =>
+        harness.svg
+          .querySelector(`[data-stop="${stop.id}"] .tr-map-stop-label`)
+          ?.getAttribute('data-side');
+      const hidden = (stop: MapStop) =>
+        harness.svg
+          .querySelector(`[data-stop="${stop.id}"]`)
+          ?.classList.contains('is-label-hidden');
+
+      harness.renderer.render(model({ stops: [PIN_A, near] }));
+      // Con el mapa entero, el nombre de A a la derecha pisaría el pin de al lado.
+      expect(side(PIN_A)).toBe('left');
+      expect(side(near)).toBe('right');
+
+      // Varios pines casi encima de otro: llenan los cuatro lados y al último se le oculta el nombre.
+      harness.renderer.render(model({ stops: [PIN_A, near, ...stacked] }));
+      expect(stacked.map(side)).toEqual(['top', 'bottom', null]);
+      expect(hidden(stacked[2])).toBe(true);
+
+      // Al acercar hay sitio de sobra y todos vuelven a la derecha.
+      harness.renderer.render(model({ stops: [PIN_A, near] }));
+      for (let i = 0; i < 20; i++) harness.renderer.zoomBy(1.5);
+      expect(side(PIN_A)).toBe('right');
+      expect(side(near)).toBe('right');
+    });
+
     it('con ratón emite el pin bajo el puntero y `null` al salir', () => {
       harness.renderer.render(model({ stops: [PIN_A] }));
       const pin = harness.svg.querySelector(`[data-stop="${PIN_A.id}"]`)!;
@@ -269,11 +303,11 @@ export function worldMapRendererContract(
       expect(harness.svg.querySelectorAll('[data-origin], [data-origin-line]')).toHaveLength(0);
     });
 
-    it('acerca y aleja dentro de los límites de 1 a 18', () => {
+    it('acerca y aleja dentro de los límites de 1 a 300', () => {
       harness.renderer.zoomBy(1.5);
       expect(lastViewport()?.zoom).toBeCloseTo(1.5);
       for (let i = 0; i < 20; i++) harness.renderer.zoomBy(1.5);
-      expect(lastViewport()?.zoom).toBe(18);
+      expect(lastViewport()?.zoom).toBe(300);
       for (let i = 0; i < 30; i++) harness.renderer.zoomBy(1 / 1.5);
       expect(lastViewport()?.zoom).toBe(1);
     });
