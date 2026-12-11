@@ -12,7 +12,11 @@
       >
         <ng-icon name="lucideChevronLeft" aria-hidden="true" />
       </button>
-      <ul class="flex flex-1 gap-1.5 overflow-x-auto pb-1" data-testid="agenda-day-strip">
+      <ul
+        class="flex flex-1 gap-1.5 overflow-x-auto pb-1"
+        data-testid="agenda-day-strip"
+        trScrollFade
+      >
         @for (d of store.days(); track d.date) {
           <li>
             <button

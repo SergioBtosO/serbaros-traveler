@@ -27,31 +27,12 @@
       </h2>
 
       @if (store.routes().length > 1) {
-        <div
-          role="tablist"
-          aria-label="Seleccionar ruta para el presupuesto"
-          class="flex flex-wrap gap-1.5"
+        <tr-route-picker
+          [routes]="store.routes()"
+          label="Seleccionar ruta para el presupuesto"
           data-testid="budget-route-selector"
-        >
-          @for (route of store.routes(); track route.id) {
-            <button
-              type="button"
-              role="tab"
-              class="focus-visible:ring-ring/50 inline-flex min-h-8 items-center gap-1 rounded-full border px-3 text-xs font-semibold transition-colors outline-none focus-visible:ring-3"
-              [class.border-primary]="route.editing"
-              [class.bg-primary/10]="route.editing"
-              [class.text-foreground]="route.editing"
-              [class.text-muted-foreground]="!route.editing"
-              [attr.aria-selected]="route.editing"
-              (click)="store.selectRoute(route.id)"
-            >
-              @if (route.agenda) {
-                <span class="size-1.5 rounded-full bg-amber-500" aria-hidden="true"></span>
-              }
-              {{ route.name }}
-            </button>
-          }
-        </div>
+          (picked)="store.selectRoute($event)"
+        />
       }
 
       <div class="flex flex-wrap items-end gap-3">

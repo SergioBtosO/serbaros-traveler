@@ -327,10 +327,8 @@ describe('PlannerPage · paradas (TV1-027)', () => {
     expect(editingRoute(await saved()).stops[0].place.countryKey).toBe('076');
   });
 
-  it('sin «Pintar el país al añadir», la parada no pinta su país', async () => {
-    const { el, type, button, settle, saved } = await setup(null);
-    el.querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
-    await settle();
+  it('añadir una parada no pinta su país en el plan (los países salen de las paradas, RN-30)', async () => {
+    const { type, button, settle, saved } = await setup(null);
     await type('#city-search', 'mad');
     button('+ Añadir').click();
     await settle();
@@ -494,10 +492,12 @@ describe('PlannerPage · rutas y tramos (TV1-028)', () => {
     expect(leg(0).querySelector('[data-testid=leg-summary]')?.textContent).toMatch(/Tren · \d+ km/);
     leg(0).querySelector<HTMLButtonElement>('[data-testid=leg-pill]')!.click();
     await settle();
-    leg(0).querySelector<HTMLButtonElement>('[aria-label="Auto"]')!.click();
+    leg(0).querySelector<HTMLButtonElement>('[aria-label="Automóvil"]')!.click();
     await settle();
-    expect(status()).toBe('Tramo a Kioto: Auto');
-    expect(leg(0).querySelector('[aria-label="Auto"]')?.getAttribute('aria-pressed')).toBe('true');
+    expect(status()).toBe('Tramo a Kioto: Automóvil');
+    expect(leg(0).querySelector('[aria-label="Automóvil"]')?.getAttribute('aria-pressed')).toBe(
+      'true',
+    );
 
     leg(1).querySelector<HTMLButtonElement>('[data-testid=leg-pill]')!.click();
     await settle();
@@ -525,50 +525,10 @@ describe('PlannerPage · rutas y tramos (TV1-028)', () => {
 });
 
 describe('PlannerPage · líneas de ruta (TV1-028)', () => {
-  it('pasa al mapa los tramos conectados con el estilo de la ruta; «Ver ruta» los quita', async () => {
-    const { el, store, settle, saved } = await setup();
-    expect(store.mapLegs().map((l) => l.tooltip.title)).toEqual(['Tokio → Kioto', 'Kioto → Seúl']);
-    const showRoutes = Array.from(el.querySelectorAll<HTMLLabelElement>('label'))
-      .find((l) => l.textContent?.includes('Ver ruta'))!
-      .querySelector('input')!;
-    showRoutes.click();
-    await settle();
-    expect(store.mapLegs()).toEqual([]);
-    expect((await saved()).routeStyle.showRoutes).toBe(false);
-  });
-
-  it('«Ajustar línea» cambia el trazado y el color, y los guarda en el plan', async () => {
-    const { el, button, store, settle, saved } = await setup();
-    button('Ajustar línea').click();
-    await settle();
-    expect(button('Ajustar línea').getAttribute('aria-expanded')).toBe('true');
-    const selects = el.querySelectorAll<HTMLSelectElement>('#route-style-panel select');
-    selects[0].value = 'straight';
-    selects[0].dispatchEvent(new Event('change'));
-    await settle();
-    expect(store.mapRouteStyle().curveStyle).toBe('straight');
-
-    selects[2].value = 'transport';
-    selects[2].dispatchEvent(new Event('change'));
-    await settle();
-    const plan = await saved();
-    expect(plan.routeStyle).toMatchObject({ curveStyle: 'straight', colorMode: 'transport' });
-    expect(store.mapLegs().map((l) => l.color)).toEqual(['#14b8a6', '#38bdf8']);
-  });
-
-  it('el deslizador previsualiza al arrastrar y guarda al soltar', async () => {
-    const { el, button, store, settle, saved } = await setup();
-    button('Ajustar línea').click();
-    await settle();
-    const width = el.querySelector<HTMLInputElement>('#route-style-panel input[type=range]')!;
-    width.value = '4';
-    width.dispatchEvent(new Event('input'));
-    await settle();
-    expect(store.mapRouteStyle().width).toBe(4);
-    expect((await saved()).routeStyle.width).toBe(2.2);
-    width.dispatchEvent(new Event('change'));
-    await settle();
-    expect((await saved()).routeStyle.width).toBe(4);
+  it('la lista de paradas ya no lleva «Ver ruta» ni «Ajustar línea»: van sobre el mapa', async () => {
+    const { el } = await setup();
+    expect(el.textContent).not.toContain('Ver ruta');
+    expect(el.textContent).not.toContain('Ajustar línea');
   });
 });
 
@@ -626,15 +586,13 @@ describe('PlannerPage · orígenes y chips rápidos (TV1-029)', () => {
     expect(stopNames()).toEqual(['Tokio']);
   });
 
-  it('«Convertir en origen» pide confirmación, quita la parada y crea el origen', async () => {
-    const { byLabel, settle, stopNames, origins } = await setup();
-    byLabel('Convertir Tokio en origen').click();
-    await settle();
-    expect(document.body.textContent).toContain('Kioto será el nuevo destino');
-    document.querySelector<HTMLButtonElement>('[data-testid=confirm-dialog-ok]')!.click();
-    await settle();
-    expect(stopNames()).toEqual(['Kioto', 'Seúl']);
-    expect(origins.origins.map((o) => o.name)).toEqual(['Tokio']);
+  it('las paradas no ofrecen «Convertir en origen»; solo inicio y fin llevan píldora', async () => {
+    const { el } = await setup();
+    expect(el.querySelector('[aria-label="Convertir Tokio en origen"]')).toBeNull();
+    const roles = Array.from(el.querySelectorAll('[data-testid=stop-role]')).map((r) =>
+      r.textContent?.trim(),
+    );
+    expect(roles).toEqual(['Inicio', 'Fin']);
   });
 
   it('al eliminar la parada de destino, conserva la ciudad como origen real para quienes vivían allí', async () => {

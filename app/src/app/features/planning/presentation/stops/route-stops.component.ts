@@ -7,11 +7,13 @@ import {
   lucideBus,
   lucideCar,
   lucideChevronDown,
+  lucideClock,
   lucideFootprints,
-  lucideHouse,
   lucideLink,
   lucidePlane,
   lucideRepeat,
+  lucidePlus,
+  lucideMinus,
   lucideScissors,
   lucideShip,
   lucideTrainFront,
@@ -23,16 +25,22 @@ import {
   type CitySearchResult,
   type CitySearchState,
 } from '@/shared/ui/city-combobox/city-combobox.component';
-import { ConfirmDialogComponent } from '@/shared/ui/confirm-dialog.component';
 import { haversineKm } from '@/shared/kernel/domain/geo-point';
 import type { TransportMode } from '@/shared/kernel/domain/transport-mode';
 import type { PlaceCandidate } from '../../application/geocoder';
 import { PLACE_QUERY_MAX } from '../../application/search-places.query';
 import { visitNumber, type Stop } from '../../domain/stop';
-import { timesInRoute } from '../map-stops';
+import { stopPinColor, timesInRoute } from '../map-stops';
 import { PlannerStore } from '../planner.store';
-import { TRANSPORT_LABELS, TRANSPORT_OPTIONS } from '../transport-modes';
-import { RouteStyleComponent } from './route-style.component';
+import {
+  estimateLegMinutes,
+  formatLegDuration,
+  TRANSPORT_COLORS,
+  TRANSPORT_LABELS,
+  TRANSPORT_OPTIONS,
+} from '../transport-modes';
+
+const CUT_LEG_COLOR = '#94a3b8';
 
 /**
  * Paradas de la ruta en edición: buscador flotante de ciudades, chips rápidos de otras rutas,
@@ -40,13 +48,7 @@ import { RouteStyleComponent } from './route-style.component';
  */
 @Component({
   selector: 'tr-route-stops',
-  imports: [
-    CityComboboxComponent,
-    ConfirmDialogComponent,
-    NgIcon,
-    RouteStyleComponent,
-    ZardButtonComponent,
-  ],
+  imports: [CityComboboxComponent, NgIcon, ZardButtonComponent],
   viewProviders: [
     provideIcons({
       lucideArrowDown,
@@ -55,11 +57,13 @@ import { RouteStyleComponent } from './route-style.component';
       lucideBus,
       lucideCar,
       lucideChevronDown,
+      lucideClock,
       lucideFootprints,
-      lucideHouse,
       lucideLink,
       lucidePlane,
       lucideRepeat,
+      lucidePlus,
+      lucideMinus,
       lucideScissors,
       lucideShip,
       lucideTrainFront,
@@ -75,8 +79,8 @@ export class RouteStopsComponent {
   protected readonly queryMax = PLACE_QUERY_MAX;
   protected readonly transports = TRANSPORT_OPTIONS;
   protected readonly openLegId = signal<string | null>(null);
-  protected readonly convertOpen = signal(false);
-  protected readonly toConvert = signal<Stop | null>(null);
+  /** Color del número: el mismo del pin en el mapa (inicio azul, escala verde, fin violeta). */
+  protected readonly pinColor = stopPinColor;
 
   protected readonly comboboxState = computed<CitySearchState>(() => {
     const search = this.store.search();
@@ -97,27 +101,26 @@ export class RouteStopsComponent {
     };
   });
 
-  /** Texto de la confirmación (legacy `convertStopToOrigin`, l. 13667). */
-  protected readonly convertText = computed(() => {
-    const stop = this.toConvert();
-    const stops = this.store.stops();
-    const next = stop && stops[0]?.id === stop.id ? stops[1] : undefined;
-    return `Se quita de las paradas de esta ruta y pasa a ser una ciudad donde viven integrantes.${
-      next ? ` ${next.place.name} será el nuevo destino.` : ''
-    }`;
-  });
+  // `always`: en español los miles de 4 cifras no se agrupan por defecto («1053»); aquí sí («1.053»).
+  private readonly km = new Intl.NumberFormat('es-ES', {
+    useGrouping: 'always',
+  } as Intl.NumberFormatOptions);
 
-  protected askConvert(stop: Stop): void {
-    this.toConvert.set(stop);
-    this.convertOpen.set(true);
+  protected transportColor(mode: TransportMode): string {
+    return TRANSPORT_COLORS[mode];
   }
 
-  protected convert(): void {
-    const stop = this.toConvert();
-    if (stop) void this.store.convertStop(stop);
+  /** Color del tramo: el de su transporte; cortado, gris. */
+  protected legTint(stop: Stop): string {
+    return stop.connectedFromPrev ? TRANSPORT_COLORS[stop.transportFromPrev] : CUT_LEG_COLOR;
   }
 
-  private readonly km = new Intl.NumberFormat('es-ES');
+  /** Línea del tramo: siempre discontinua y neutra; cortado, punteada y más tenue. */
+  protected legRail(stop: Stop): string {
+    return stop.connectedFromPrev
+      ? 'repeating-linear-gradient(to bottom, color-mix(in srgb, var(--muted-foreground) 55%, transparent) 0 6px, transparent 6px 10px)'
+      : 'repeating-linear-gradient(to bottom, color-mix(in srgb, var(--muted-foreground) 35%, transparent) 0 2px, transparent 2px 6px)';
+  }
 
   protected transportLabel(mode: TransportMode): string {
     return TRANSPORT_LABELS[mode];
@@ -129,6 +132,16 @@ export class RouteStopsComponent {
 
   protected toggleLeg(stopId: string): void {
     this.openLegId.update((current) => (current === stopId ? null : stopId));
+  }
+
+  /** Tiempo estimado del tramo que llega a la parada `index` (según su transporte). */
+  protected legDuration(index: number): string {
+    const stops = this.store.stops();
+    const from = stops[index - 1];
+    const to = stops[index];
+    if (!from || !to) return '';
+    const km = haversineKm(from.place.point, to.place.point);
+    return formatLegDuration(estimateLegMinutes(to.transportFromPrev, km));
   }
 
   /** Km del tramo que llega a la parada `index` (legacy `getEstimatedTransportLegInfoEur`). */
@@ -182,5 +195,11 @@ export class RouteStopsComponent {
     const nights = Number(value);
     if (Number.isSafeInteger(nights) && nights >= 0 && nights !== stop.nights)
       void this.store.setNights(stop, nights);
+  }
+
+  /** Botones − / + de las noches. */
+  protected stepNights(stop: Stop, delta: number): void {
+    const nights = Math.max(0, stop.nights + delta);
+    if (nights !== stop.nights) void this.store.setNights(stop, nights);
   }
 }

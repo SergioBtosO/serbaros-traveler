@@ -1,133 +1,29 @@
+<!--
+  Tarjeta de rutas con altura fija: arriba el selector y las acciones (⋮, +), abajo el resumen.
+  Móvil y escritorio: desplegable con la ruta en edición. Tablet: carril de píldoras en una fila.
+  En el panel del mapa (`embedded`) va siempre el desplegable.
+-->
 <section
   aria-label="Rutas del viaje"
-  class="bg-card flex flex-col items-center gap-1.5 rounded-xl border p-2.5"
+  [class]="
+    embedded()
+      ? 'flex flex-col gap-1.5'
+      : 'bg-card flex flex-col gap-2 rounded-[18px] border p-3.5 shadow-sm'
+  "
+  data-testid="route-bar"
 >
   @if (store.routes().length) {
-    <div class="flex w-full flex-wrap items-center justify-center gap-1.5">
-      <div
-        role="tablist"
-        aria-label="Rutas del viaje"
-        class="flex flex-wrap items-center justify-center gap-1.5"
-      >
-        @for (route of store.routes(); track route.id; let i = $index) {
-          <div
-            class="inline-flex min-h-9 shrink-0 items-center rounded-full border transition-colors md:min-h-8"
-            [class.border-primary]="route.editing"
-            [class.bg-primary/10]="route.editing"
-          >
-            <button
-              type="button"
-              role="tab"
-              class="focus-visible:ring-ring/50 inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold whitespace-nowrap outline-none focus-visible:ring-3 md:min-h-8"
-              [class.text-foreground]="route.editing"
-              [class.text-muted-foreground]="!route.editing"
-              [attr.aria-selected]="route.editing"
-              [attr.tabindex]="route.editing ? 0 : -1"
-              [attr.data-route-id]="route.id"
-              (click)="selectRoute(route)"
-              (keydown)="onTabKey($event, i)"
-            >
-              @if (route.agenda) {
-                <ng-icon
-                  name="lucideCalendarCheck"
-                  class="size-3.5!"
-                  [class.text-emerald-600]="store.agendaRouteApproved()"
-                  [class.dark:text-emerald-400]="store.agendaRouteApproved()"
-                  [class.text-amber-600]="!store.agendaRouteApproved()"
-                  [class.dark:text-amber-400]="!store.agendaRouteApproved()"
-                  aria-hidden="true"
-                />
-                <span class="sr-only">Ruta de agenda: </span>
-              }
-              <span>{{ route.name }}</span>
-            </button>
-          </div>
-        }
-      </div>
-
-      @if (store.editingRouteCard(); as editingRoute) {
-        <button
-          z-button
-          type="button"
-          zType="outline"
-          zSize="icon"
-          zDropdown
-          [zDropdownMenu]="routeMenu"
-          zTrigger="click"
-          class="size-9 shrink-0 rounded-full md:size-8"
-          [attr.aria-label]="'Acciones de ' + editingRoute.name"
-          data-testid="route-actions-btn"
-        >
-          <ng-icon name="lucideMoreVertical" class="size-3.5!" aria-hidden="true" />
-        </button>
-        <z-dropdown-menu-content #routeMenu="zDropdownMenuContent" zAlign="center">
-          <z-dropdown-menu-item (click)="startRename()">
-            <ng-icon name="lucidePencil" aria-hidden="true" />
-            Renombrar ruta
-          </z-dropdown-menu-item>
-          @if (!editingRoute.agenda) {
-            <z-dropdown-menu-item (click)="useForAgenda()">
-              <ng-icon name="lucideCalendarCheck" aria-hidden="true" />
-              Usar para la Agenda
-            </z-dropdown-menu-item>
-          }
-          @if (store.canAddRoute()) {
-            <z-dropdown-menu-item (click)="store.createRoute('copy')">
-              <ng-icon name="lucideCopy" aria-hidden="true" />
-              Duplicar ruta
-            </z-dropdown-menu-item>
-          }
-          @if (store.routes().length > 1) {
-            <z-dropdown-menu-separator />
-            <z-dropdown-menu-item
-              class="text-destructive focus:text-destructive"
-              (click)="askDelete()"
-            >
-              <ng-icon name="lucideTrash2" aria-hidden="true" />
-              Eliminar ruta
-            </z-dropdown-menu-item>
-          }
-        </z-dropdown-menu-content>
-      }
-
-      @if (store.canAddRoute()) {
-        <button
-          z-button
-          type="button"
-          zType="outline"
-          zSize="icon"
-          zDropdown
-          [zDropdownMenu]="addRouteMenu"
-          zTrigger="click"
-          class="size-9 shrink-0 rounded-full md:size-8"
-          aria-label="Añadir ruta"
-          data-testid="add-route-btn"
-        >
-          <ng-icon name="lucidePlus" aria-hidden="true" />
-        </button>
-        <z-dropdown-menu-content #addRouteMenu="zDropdownMenuContent" zAlign="center">
-          <z-dropdown-menu-item (click)="store.createRoute('empty')">
-            <ng-icon name="lucidePlus" aria-hidden="true" />
-            Nueva ruta vacía
-          </z-dropdown-menu-item>
-          <z-dropdown-menu-item (click)="store.createRoute('copy')">
-            <ng-icon name="lucideCopy" aria-hidden="true" />
-            Duplicar ruta actual
-          </z-dropdown-menu-item>
-        </z-dropdown-menu-content>
-      }
-    </div>
-
-    @if (store.editingRouteCard(); as route) {
-      @if (renaming()) {
-        <form class="flex w-full max-w-xs items-center gap-1.5" (submit)="commitRename($event)">
+    @let current = store.editingRouteCard();
+    <div class="flex min-h-9 w-full items-center gap-2">
+      @if (renaming() && current) {
+        <form class="flex min-w-0 flex-1 items-center gap-1.5" (submit)="commitRename($event)">
           <label for="route-name-inline" class="sr-only">Nombre de la ruta</label>
           <input
             z-input
             id="route-name-inline"
             type="text"
             autocomplete="off"
-            class="h-8 min-w-0 flex-1 text-xs"
+            class="h-9 min-w-0 flex-1 rounded-full text-xs md:h-8"
             [attr.maxlength]="nameMax"
             [value]="renameDraft()"
             (input)="renameDraft.set($any($event.target).value)"
@@ -138,7 +34,7 @@
             type="submit"
             zType="secondary"
             zSize="icon"
-            class="size-8 shrink-0"
+            class="size-8 shrink-0 rounded-full"
             aria-label="Guardar nombre"
           >
             <ng-icon name="lucideCheck" aria-hidden="true" />
@@ -148,7 +44,7 @@
             type="button"
             zType="ghost"
             zSize="icon"
-            class="size-8 shrink-0"
+            class="size-8 shrink-0 rounded-full"
             aria-label="Cancelar"
             (click)="cancelRename()"
           >
@@ -156,10 +52,100 @@
           </button>
         </form>
       } @else {
-        <p class="text-muted-foreground text-center text-xs" data-testid="route-summary">
-          {{ summary(route) }}
-        </p>
+        <tr-route-picker
+          class="min-w-0 flex-1"
+          [routes]="pickerRoutes()"
+          [agendaApproved]="store.agendaRouteApproved()"
+          [mode]="embedded() ? 'dropdown' : 'responsive'"
+          (picked)="selectRouteId($event)"
+        />
       }
+
+      <!-- Acciones fijas a la derecha -->
+      <div class="ms-auto flex shrink-0 items-center gap-1.5">
+        @if (current) {
+          <button
+            z-button
+            type="button"
+            zType="outline"
+            zSize="icon"
+            zDropdown
+            [zDropdownMenu]="routeMenu"
+            zTrigger="click"
+            class="size-9 shrink-0 rounded-full md:size-8"
+            [attr.aria-label]="'Acciones de ' + current.name"
+            data-testid="route-actions-btn"
+          >
+            <ng-icon name="lucideMoreVertical" class="size-3.5!" aria-hidden="true" />
+          </button>
+          <z-dropdown-menu-content #routeMenu="zDropdownMenuContent" zAlign="end">
+            <z-dropdown-menu-item (click)="startRename()">
+              <ng-icon name="lucidePencil" aria-hidden="true" />
+              Renombrar ruta
+            </z-dropdown-menu-item>
+            @if (!current.agenda) {
+              <z-dropdown-menu-item (click)="useForAgenda()">
+                <ng-icon name="lucideCalendarCheck" aria-hidden="true" />
+                Usar para la Agenda
+              </z-dropdown-menu-item>
+            }
+            @if (store.canAddRoute()) {
+              <z-dropdown-menu-item (click)="store.createRoute('copy')">
+                <ng-icon name="lucideCopy" aria-hidden="true" />
+                Duplicar ruta
+              </z-dropdown-menu-item>
+            }
+            @if (store.routes().length > 1) {
+              <z-dropdown-menu-separator />
+              <z-dropdown-menu-item
+                class="text-destructive focus:text-destructive"
+                (click)="askDelete()"
+              >
+                <ng-icon name="lucideTrash2" aria-hidden="true" />
+                Eliminar ruta
+              </z-dropdown-menu-item>
+            }
+          </z-dropdown-menu-content>
+        }
+
+        @if (store.canAddRoute()) {
+          <button
+            z-button
+            type="button"
+            zType="outline"
+            zSize="icon"
+            zDropdown
+            [zDropdownMenu]="addRouteMenu"
+            zTrigger="click"
+            class="size-9 shrink-0 rounded-full md:size-8"
+            aria-label="Añadir ruta"
+            data-testid="add-route-btn"
+          >
+            <ng-icon name="lucidePlus" aria-hidden="true" />
+          </button>
+          <z-dropdown-menu-content #addRouteMenu="zDropdownMenuContent" zAlign="end">
+            <z-dropdown-menu-item (click)="store.createRoute('empty')">
+              <ng-icon name="lucidePlus" aria-hidden="true" />
+              Nueva ruta vacía
+            </z-dropdown-menu-item>
+            <z-dropdown-menu-item (click)="store.createRoute('copy')">
+              <ng-icon name="lucideCopy" aria-hidden="true" />
+              Duplicar ruta actual
+            </z-dropdown-menu-item>
+          </z-dropdown-menu-content>
+        }
+      </div>
+    </div>
+
+    @if (current; as route) {
+      <div
+        class="text-muted-foreground flex min-h-5 items-center justify-center gap-2 text-xs tabular-nums"
+      >
+        <span data-testid="route-summary">{{ summary(route) }}</span>
+        @if (route.agenda && !embedded()) {
+          <z-badge [class]="agendaBadgeClass">Agenda</z-badge>
+        }
+      </div>
 
       <tr-confirm-dialog
         [(visible)]="confirmDelete"

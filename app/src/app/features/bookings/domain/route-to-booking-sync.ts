@@ -41,7 +41,7 @@ export const LEG_MODE_LABELS: Readonly<Record<TransportMode, string>> = {
   plane: 'Avión',
   train: 'Tren',
   bus: 'Bus',
-  car: 'Auto',
+  car: 'Automóvil',
   moto: 'Moto',
   walk: 'Caminando',
   ship: 'Barco',

@@ -14,7 +14,14 @@ import {
   ViewEncapsulation,
 } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideExpand, lucideMinus, lucidePlus, lucideRefreshCw, lucideX } from '@ng-icons/lucide';
+import {
+  lucideExpand,
+  lucideMenu,
+  lucideMinus,
+  lucidePlus,
+  lucideRefreshCw,
+  lucideX,
+} from '@ng-icons/lucide';
 import { ZardButtonComponent } from '@/shared/components/button';
 import { D3WorldMapRenderer } from './d3-world-map-renderer';
 import {
@@ -71,6 +78,7 @@ const ZOOM_EPSILON = 1e-3;
       lucidePlus,
       lucideMinus,
       lucideExpand,
+      lucideMenu,
       lucideRefreshCw,
       lucideX,
     }),
@@ -90,13 +98,17 @@ const ZOOM_EPSILON = 1e-3;
 })
 export class WorldMapComponent {
   /** Clave del país → color (países pintados del plan). */
+  /** Con borde y esquinas de tarjeta; sin ellos, el mapa hace de fondo de la pantalla. */
+  readonly framed = input(true);
+  /** Menú «Tipo de mapa» y zoom. El mini-mapa de Rutas va sin ellos. */
+  readonly controls = input(true);
   readonly paintedCountries = input<ReadonlyMap<string, string>>(new Map());
   /** Pines de las paradas de la ruta en edición (TV1-027). */
   readonly stops = input<readonly MapStop[]>([]);
   /** Líneas de ruta (TV1-028): tramos conectados de la ruta en edición y cómo se dibujan. */
   readonly legs = input<readonly MapLeg[]>([]);
   readonly routeStyle = input<MapRouteStyle>(DEFAULT_MAP_ROUTE_STYLE);
-  /** Orígenes del viaje (TV1-029). */
+  /** Orígenes del viaje (TV1-029). La pantalla decide si se ven (panel «Orígenes»). */
   readonly origins = input<readonly MapOrigin[]>([]);
   /** Texto del tooltip de cada país (TV1-027). Se vuelve a pedir al repintar, así refleja el cambio. */
   readonly describeCountry = input<CountryDescriber>(ATLAS_NAME);
@@ -107,9 +119,10 @@ export class WorldMapComponent {
   protected readonly projections = MAP_PROJECTIONS;
   protected readonly projectionLabels = MAP_PROJECTION_LABELS;
   protected readonly projection = signal<MapProjection>('naturalEarth');
+  /** Menú «Tipo de mapa» (hamburguesa) con las proyecciones. */
+  protected readonly projectionMenuOpen = signal(false);
   protected readonly status = signal<MapStatus>('loading');
   protected readonly viewport = signal<MapViewport>(INITIAL_VIEWPORT);
-  protected readonly showOriginMarkers = signal(true);
   protected readonly canZoomIn = computed(
     () => this.status() === 'ready' && this.viewport().zoom < MAP_ZOOM_MAX - ZOOM_EPSILON,
   );
@@ -171,7 +184,7 @@ export class WorldMapComponent {
   constructor() {
     afterNextRender(() => void this.load());
     effect(() => {
-      const origins = this.showOriginMarkers() ? this.origins() : [];
+      const origins = this.origins();
       const stops = this.stops();
       const model = {
         projection: this.projection(),
@@ -193,13 +206,14 @@ export class WorldMapComponent {
         }
       }
     });
+    // Si el origen del popover deja de verse (el panel oculta los orígenes), se cierra.
+    effect(() => {
+      const open = this.selectedOriginPopover();
+      if (open && !this.origins().some((o) => o.id === open.origin.id)) {
+        this.selectedOriginPopover.set(null);
+      }
+    });
     inject(DestroyRef).onDestroy(() => this.teardown());
-  }
-
-  protected toggleOriginMarkers(): void {
-    const next = !this.showOriginMarkers();
-    this.showOriginMarkers.set(next);
-    if (!next) this.closeOriginPopover();
   }
 
   protected closeOriginPopover(): void {
@@ -208,6 +222,7 @@ export class WorldMapComponent {
 
   protected selectProjection(projection: MapProjection): void {
     this.projection.set(projection);
+    this.projectionMenuOpen.set(false);
   }
 
   protected zoomIn(): void {
