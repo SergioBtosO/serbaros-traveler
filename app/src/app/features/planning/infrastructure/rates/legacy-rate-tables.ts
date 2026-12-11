@@ -194,7 +194,10 @@ export const SPECIFIC_LEGS_EUR: Readonly<
     desc: 'Automóvil Zúrich → Berna (125 km: gasolina + autopista suiza)',
   },
   'berna->madrid|plane': { cost: 112, desc: 'Vuelo Suiza (ZRH/GVA/BSL) → Madrid (~2h 20m)' },
-  'madrid->toledo|car': { cost: 16, desc: 'Automóvil Madrid → Toledo (75 km: combustible / peaje)' },
+  'madrid->toledo|car': {
+    cost: 16,
+    desc: 'Automóvil Madrid → Toledo (75 km: combustible / peaje)',
+  },
   'toledo->segovia|car': {
     cost: 26,
     desc: 'Automóvil Toledo → Segovia (165 km: combustible + autopista AP-6)',
