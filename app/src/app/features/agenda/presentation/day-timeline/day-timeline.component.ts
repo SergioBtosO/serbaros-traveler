@@ -27,6 +27,7 @@ import {
   weekdayShort,
 } from '../agenda-labels';
 import { AgendaStore } from '../agenda.store';
+import { ScrollFadeDirective } from '@/shared/ui/scroll-fade.directive';
 
 /**
  * Vista «Hoy / Día» (P21, legacy `renderAgendaDayPanel`, l. 12735): tira de días del viaje y línea
@@ -35,7 +36,7 @@ import { AgendaStore } from '../agenda.store';
  */
 @Component({
   selector: 'tr-day-timeline',
-  imports: [NgIcon, ZardButtonComponent],
+  imports: [ScrollFadeDirective, NgIcon, ZardButtonComponent],
   viewProviders: [
     provideIcons({
       lucideBed,

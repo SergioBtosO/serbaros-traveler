@@ -140,7 +140,12 @@
     </div>
   </header>
 
-  <main id="contenido" #main tabindex="-1" class="w-full flex-1 pb-[116px] outline-none lg:pb-0">
+  <main
+    id="contenido"
+    #main
+    tabindex="-1"
+    class="w-full flex-1 pb-[calc(160px+env(safe-area-inset-bottom))] outline-none lg:pb-0"
+  >
     <tr-app-update-banner />
     <tr-local-store-banner />
     <h1 #headingEl tabindex="-1" class="sr-only outline-none">
@@ -160,20 +165,20 @@
 
   <button
     type="button"
-    class="bg-card/90 border-border/80 text-foreground hover:bg-muted focus-visible:ring-ring fixed end-4 bottom-[calc(80px+env(safe-area-inset-bottom))] z-30 inline-flex size-11 items-center justify-center rounded-full border p-0 shadow-lg backdrop-blur-md transition-all duration-200 focus-visible:ring-2 focus-visible:outline-none lg:end-6 lg:bottom-6"
+    class="bg-card/85 text-foreground hover:bg-muted focus-visible:ring-ring fixed start-4 bottom-[calc(78px+env(safe-area-inset-bottom))] z-30 inline-flex size-9 items-center justify-center rounded-full border border-white/15 p-0 shadow-lg backdrop-blur-md transition-all duration-200 focus-visible:ring-2 focus-visible:outline-none md:start-auto md:end-4 md:bottom-[calc(80px+env(safe-area-inset-bottom))] md:size-11 lg:end-6 lg:bottom-6"
     [class]="
-      isScrolled()
+      showBackToTop()
         ? 'visible translate-y-0 opacity-100'
         : 'pointer-events-none invisible translate-y-3 opacity-0'
     "
-    [disabled]="!isScrolled()"
-    [attr.aria-hidden]="isScrolled() ? null : true"
+    [disabled]="!showBackToTop()"
+    [attr.aria-hidden]="showBackToTop() ? null : true"
     aria-label="Volver arriba"
     title="Volver arriba"
     data-testid="back-to-top-button"
     (click)="scrollToTop()"
   >
-    <ng-icon name="lucideArrowUp" class="size-5!" aria-hidden="true" />
+    <ng-icon name="lucideArrowUp" class="size-4! md:size-5!" aria-hidden="true" />
   </button>
 
   @if (!inTripWorkspace()) {

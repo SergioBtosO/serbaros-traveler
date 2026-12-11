@@ -31,6 +31,7 @@ import { FundPanelComponent } from './fund/fund-panel.component';
 import { GroupsPanelComponent } from './groups/groups-panel.component';
 import { PaymentDialogComponent, type PaymentDraft } from './payment-dialog.component';
 import { SettlePanelComponent } from './settle-panel.component';
+import { ScrollFadeDirective } from '@/shared/ui/scroll-fade.directive';
 
 interface ReceiptPreview {
   readonly name: string;
@@ -45,6 +46,7 @@ interface ReceiptPreview {
 @Component({
   selector: 'tr-balance-page',
   imports: [
+    ScrollFadeDirective,
     ...ZardDialogImports,
     ApprovalGateDialogComponent,
     ConfirmDialogComponent,

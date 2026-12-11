@@ -29,7 +29,7 @@ const TRANSPORT_LABELS: Readonly<Record<ReportPlanStop['transportFromPrev'], str
   plane: 'Avión',
   train: 'Tren',
   bus: 'Bus',
-  car: 'Auto',
+  car: 'Automóvil',
   moto: 'Moto',
   walk: 'Caminando',
   ship: 'Barco',

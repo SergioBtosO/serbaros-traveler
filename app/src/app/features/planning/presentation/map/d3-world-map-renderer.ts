@@ -122,6 +122,8 @@ export class D3WorldMapRenderer implements WorldMapRenderer {
   private projection: GeoProjection = geoNaturalEarth1();
   private path: GeoPath<unknown, GeoPermissibleObjects> = geoPath(this.projection);
   private baseScale = 1;
+  /** Puntos del último encuadre automático; se vuelve a encuadrar al cambiar de tamaño si nadie movió el mapa. */
+  private fitPoints: readonly { readonly lat: number; readonly lon: number }[] | null = null;
   private transform: ZoomTransform = zoomIdentity;
   private rotation: [number, number] = [0, 0];
   private painted: ReadonlyMap<string, string> = new Map();
@@ -221,10 +223,12 @@ export class D3WorldMapRenderer implements WorldMapRenderer {
       .attr('height', this.height)
       .attr('viewBox', `0 0 ${this.width} ${this.height}`);
     this.setupProjection();
+    if (this.fitPoints) this.fitBounds(this.fitPoints, false);
   }
 
   zoomBy(factor: number): void {
     if (!this.svg || !this.zoom || this.destroyed) return;
+    this.fitPoints = null;
     if (this.animationMs > 0)
       this.svg.transition().duration(this.animationMs).call(this.zoom.scaleBy, factor);
     else this.svg.call(this.zoom.scaleBy, factor);
@@ -236,6 +240,7 @@ export class D3WorldMapRenderer implements WorldMapRenderer {
    */
   resetView(): void {
     if (!this.svg || !this.zoom || this.destroyed) return;
+    this.fitPoints = null;
     if (this.animationMs <= 0) {
       this.rotation = [0, 0];
       this.svg.call(this.zoom.transform, zoomIdentity);
@@ -257,6 +262,7 @@ export class D3WorldMapRenderer implements WorldMapRenderer {
    */
   focusOn(point: { readonly lat: number; readonly lon: number }): void {
     if (!this.svg || !this.zoom || this.destroyed) return;
+    this.fitPoints = null;
     const duration = this.animationMs * (5 / 2);
     if (this.projectionName === 'orthographic') {
       const target: [number, number] = [
@@ -293,8 +299,12 @@ export class D3WorldMapRenderer implements WorldMapRenderer {
   }
 
   /** Encuadra la vista sobre los puntos visibles (solo paradas o paradas + orígenes). */
-  fitBounds(points: readonly { readonly lat: number; readonly lon: number }[]): void {
+  fitBounds(
+    points: readonly { readonly lat: number; readonly lon: number }[],
+    animate = true,
+  ): void {
     if (!this.svg || !this.zoom || this.destroyed) return;
+    this.fitPoints = points;
     if (points.length === 0) {
       this.resetView();
       return;
@@ -328,11 +338,15 @@ export class D3WorldMapRenderer implements WorldMapRenderer {
     const cx = (minX + maxX) / 2;
     const cy = (minY + maxY) / 2;
     const k = clamp(0.72 / Math.max(dx / this.width, dy / this.height), MAP_ZOOM_MIN, 8);
-    const transform = zoomIdentity
-      .translate(this.width / 2 - k * cx, this.height / 2 - k * cy)
-      .scale(k);
-    if (this.animationMs <= 0) this.svg.call(this.zoom.transform, transform);
-    else this.svg.transition().duration(this.animationMs).call(this.zoom.transform, transform);
+    // El mapa empieza arriba: si el borde norte del mundo quedaría por debajo del borde superior,
+    // se sube todo (las paradas siguen dentro; lo que sobra queda abajo, bajo el panel).
+    const [[, worldTop]] = this.path.bounds({ type: 'Sphere' });
+    const ty = Math.min(this.height / 2 - k * cy, -k * worldTop);
+    const transform = zoomIdentity.translate(this.width / 2 - k * cx, ty).scale(k);
+    if (this.animationMs <= 0 || !animate) {
+      this.svg.interrupt();
+      this.svg.call(this.zoom.transform, transform);
+    } else this.svg.transition().duration(this.animationMs).call(this.zoom.transform, transform);
   }
 
   destroy(): void {
@@ -731,6 +745,7 @@ export class D3WorldMapRenderer implements WorldMapRenderer {
   }
 
   private onZoom(event: D3ZoomEvent<SVGSVGElement, unknown>): void {
+    if (event.sourceEvent) this.fitPoints = null; // el usuario movió el mapa: se respeta su vista
     const next = event.transform;
     if (
       this.projectionName === 'orthographic' &&

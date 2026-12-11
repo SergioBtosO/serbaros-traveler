@@ -1,0 +1,114 @@
+@if (current(); as route) {
+  <!-- Desplegable: siempre en `dropdown`; en `responsive`, en móvil y escritorio -->
+  <div #picker class="min-w-0" [class]="mode() === 'dropdown' ? 'block' : 'md:hidden lg:block'">
+    <button
+      #trigger
+      type="button"
+      class="border-primary bg-primary/10 text-foreground focus-visible:ring-ring/50 flex h-9 w-full min-w-0 items-center gap-2 rounded-full border px-3 text-xs font-semibold outline-none focus-visible:ring-3 md:h-[34px]"
+      aria-haspopup="listbox"
+      [attr.aria-expanded]="open()"
+      [attr.aria-label]="'Ruta en edición: ' + route.name + '. Cambiar de ruta'"
+      [attr.title]="route.name"
+      data-testid="route-picker"
+      (click)="toggle()"
+      (keydown.arrowDown)="openFromKey($event)"
+    >
+      <ng-icon
+        [name]="route.agenda ? 'lucideCalendarCheck' : 'lucideRoute'"
+        class="size-3.5! shrink-0"
+        [class]="route.agenda ? agendaIconClass() : 'text-muted-foreground'"
+        aria-hidden="true"
+      />
+      <span class="min-w-0 flex-1 truncate text-start">{{ route.name }}</span>
+      <ng-icon
+        name="lucideChevronDown"
+        class="size-4! shrink-0 transition-transform"
+        [class.rotate-180]="open()"
+        aria-hidden="true"
+      />
+    </button>
+    @if (open()) {
+      <ul
+        role="listbox"
+        [attr.aria-label]="label()"
+        class="bg-popover text-popover-foreground fixed z-50 flex min-w-56 flex-col gap-0.5 rounded-xl border p-1 shadow-lg"
+        [style]="listStyle()"
+        data-testid="route-options"
+      >
+        @for (option of routes(); track option.id; let i = $index) {
+          <li
+            role="option"
+            tabindex="0"
+            class="hover:bg-muted focus-visible:bg-muted flex cursor-pointer items-start gap-2 rounded-lg px-2.5 py-2 outline-none"
+            [attr.aria-selected]="option.editing"
+            [attr.data-route-id]="option.id"
+            (click)="pick(option)"
+            (keydown)="onOptionKey($event, option, i)"
+          >
+            <div class="min-w-0 flex-1">
+              <p class="flex flex-wrap items-center gap-x-1.5 text-sm font-medium break-words">
+                @if (option.agenda) {
+                  <span class="sr-only">Ruta de agenda: </span>
+                }
+                <span class="min-w-0 break-words">{{ option.name }}</span>
+                @if (option.agenda) {
+                  <z-badge [class]="agendaBadgeClass" aria-hidden="true">Agenda</z-badge>
+                }
+              </p>
+              @if (option.summary) {
+                <p class="text-muted-foreground text-xs tabular-nums">{{ option.summary }}</p>
+              }
+            </div>
+            @if (option.editing) {
+              <ng-icon
+                name="lucideCheck"
+                class="text-primary mt-0.5 size-4! shrink-0"
+                aria-hidden="true"
+              />
+            }
+          </li>
+        }
+      </ul>
+    }
+  </div>
+
+  <!-- Carril de píldoras en una fila (tablet, en modo `responsive`) -->
+  @if (mode() === 'responsive') {
+    <div
+      role="tablist"
+      [attr.aria-label]="label()"
+      trScrollFade
+      class="no-scrollbar hidden min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto md:flex lg:hidden"
+    >
+      @for (option of routes(); track option.id; let i = $index) {
+        <button
+          type="button"
+          role="tab"
+          class="focus-visible:ring-ring/50 inline-flex h-[34px] max-w-[182px] shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold whitespace-nowrap transition-colors outline-none focus-visible:ring-3"
+          [class]="
+            option.editing
+              ? 'border-primary bg-primary/10 text-foreground'
+              : 'text-muted-foreground hover:bg-muted'
+          "
+          [attr.aria-selected]="option.editing"
+          [attr.tabindex]="option.editing ? 0 : -1"
+          [attr.data-route-id]="option.id"
+          [attr.title]="option.name"
+          (click)="selectFromRail(option)"
+          (keydown)="onTabKey($event, i)"
+        >
+          @if (option.agenda) {
+            <ng-icon
+              name="lucideCalendarCheck"
+              class="size-3.5! shrink-0"
+              [class]="agendaIconClass()"
+              aria-hidden="true"
+            />
+            <span class="sr-only">Ruta de agenda: </span>
+          }
+          <span class="min-w-0 truncate">{{ option.name }}</span>
+        </button>
+      }
+    </div>
+  }
+}

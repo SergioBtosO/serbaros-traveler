@@ -21,7 +21,7 @@ describe('toMapLegs (TV1-028)', () => {
 
   it('el color sigue al transporte o a la parada de llegada si la ruta lo pide', () => {
     const byTransport = toMapLegs(stops(), { ...DEFAULT_ROUTE_STYLE, colorMode: 'transport' });
-    expect(byTransport.map((l) => l.color)).toEqual(['#14b8a6', '#38bdf8']);
+    expect(byTransport.map((l) => l.color)).toEqual(['#f97316', '#38bdf8']);
     const byTarget = toMapLegs(stops(), { ...DEFAULT_ROUTE_STYLE, colorMode: 'target' });
     expect(byTarget[0].color).toBe(stops()[1].paint.color);
   });

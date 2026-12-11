@@ -277,7 +277,12 @@ describe('App: rutas y shell', () => {
     expect(btn.getAttribute('aria-hidden')).toBe('true');
     expect(btn.disabled).toBe(true);
 
-    Object.defineProperty(window, 'scrollY', { value: 120, configurable: true });
+    // Se muestra pasados 300 px y lejos del final de la página.
+    Object.defineProperty(window, 'scrollY', { value: 400, configurable: true });
+    Object.defineProperty(document.documentElement, 'scrollHeight', {
+      value: 4000,
+      configurable: true,
+    });
     window.dispatchEvent(new Event('scroll'));
     harness.detectChanges();
 

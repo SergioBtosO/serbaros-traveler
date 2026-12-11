@@ -17,6 +17,7 @@ import { BookingItemListComponent } from './booking-item-list.component';
 import { BookingSummaryComponent } from './booking-summary.component';
 import { BookingsStore } from './bookings.store';
 import { GatePanelComponent } from './gate-panel.component';
+import { ScrollFadeDirective } from '@/shared/ui/scroll-fade.directive';
 
 type Tab = 'overview' | BookingArea | 'itinerary';
 
@@ -28,6 +29,7 @@ type Tab = 'overview' | BookingArea | 'itinerary';
 @Component({
   selector: 'tr-bookings-page',
   imports: [
+    ScrollFadeDirective,
     BookingDestinationsComponent,
     BookingItemDialogComponent,
     BookingItemListComponent,

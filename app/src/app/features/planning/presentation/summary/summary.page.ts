@@ -63,7 +63,7 @@ export function readinessRows(view: TripSummaryView): readonly ReadinessRow[] {
       detail:
         route && route.stops > 0
           ? `${route.name}: ${plural(route.stops, 'parada', 'paradas')} · ` +
-            `${plural(route.nights, 'noche', 'noches')} · ${route.km.toLocaleString('es-ES')} km`
+            `${plural(route.nights, 'noche', 'noches')} · ${route.km.toLocaleString('es-ES', { useGrouping: 'always' } as Intl.NumberFormatOptions)} km`
           : 'Añade paradas en el mapa para trazar la ruta',
       cta: 'Editar ruta',
       section: null,

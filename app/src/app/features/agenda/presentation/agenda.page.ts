@@ -33,6 +33,7 @@ import {
 } from './photo-lightbox/agenda-photo-lightbox.component';
 import { ReviewsPanelComponent } from './reviews-panel/reviews-panel.component';
 import { WeekGridComponent } from './week-grid/week-grid.component';
+import { ScrollFadeDirective } from '@/shared/ui/scroll-fade.directive';
 
 const VIEWS: readonly { value: AgendaView; label: string }[] = [
   { value: 'summary', label: 'Resumen' },
@@ -50,6 +51,7 @@ const VIEWS: readonly { value: AgendaView; label: string }[] = [
 @Component({
   selector: 'tr-agenda-page',
   imports: [
+    ScrollFadeDirective,
     AgendaPhotoLightboxComponent,
     ApprovalGateDialogComponent,
     ConfirmDialogComponent,

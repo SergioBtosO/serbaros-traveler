@@ -109,7 +109,7 @@ test('el Planificador muestra el mapa del mundo autoalojado, sin peticiones exte
   // world-atlas 110m: 177 países (ADR-004 S1).
   await expect(worldMap(page).locator('[data-country]')).toHaveCount(177);
   await expect(country(page, '724')).toHaveAttribute('d', /^M/);
-  await expect(page.getByRole('button', { name: 'Natural Earth' })).toHaveAttribute(
+  await expect(await projectionOption(page, 'Natural Earth')).toHaveAttribute(
     'aria-pressed',
     'true',
   );
@@ -142,12 +142,9 @@ test('proyecciones y zoom: acercar, alejar y restablecer, con los límites en lo
   await expect(zoomOut).toHaveAttribute('aria-disabled', 'true');
 
   const spain = await country(page, '724').getAttribute('d');
-  await page.getByRole('button', { name: 'Mercator' }).click();
+  await (await projectionOption(page, 'Mercator')).click();
   await expect(worldMap(page)).toHaveAttribute('data-projection', 'mercator');
-  await expect(page.getByRole('button', { name: 'Mercator' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  await expect(await projectionOption(page, 'Mercator')).toHaveAttribute('aria-pressed', 'true');
   await expect(country(page, '724')).not.toHaveAttribute('d', spain ?? '');
   expect(problems).toEqual([]);
 });
@@ -162,7 +159,7 @@ test('el globo gira al arrastrarlo (ratón en escritorio, dedo en móvil)', asyn
   await openPlannerMap(page);
   await expect(worldMap(page)).toHaveAttribute('aria-busy', 'false');
 
-  await page.getByRole('button', { name: 'Globo 3D' }).click();
+  await (await projectionOption(page, 'Globo 3D')).click();
   await expect(worldMap(page)).toHaveAttribute('data-projection', 'orthographic');
   // En el globo, el zoom cambia la proyección, no transforma las capas.
   await expect(countriesLayer(page)).not.toHaveAttribute('transform', /.*/);
@@ -332,7 +329,13 @@ test('TV1-028: rutas alternativas, transporte por tramo y tramos cortados, y se 
   await startAs(page, 'Viajero Rutas Alternativas');
   await openPlannerOfNewTrip(page, 'Rutas alternativas de prueba');
   const status = page.getByTestId('planner-status');
-  const tabs = page.getByRole('tablist', { name: 'Rutas del viaje' }).getByRole('tab');
+  // Selector de rutas (móvil y escritorio): las rutas se ven al abrir el desplegable.
+  const routePicker = page.getByTestId('route-picker');
+  const tabs = page.getByRole('listbox', { name: 'Rutas del viaje' }).getByRole('option');
+  const openRoutes = async () => {
+    if ((await routePicker.getAttribute('aria-expanded')) !== 'true') await routePicker.click();
+  };
+  const closeRoutes = () => page.keyboard.press('Escape');
   const stops = page.getByTestId('stop-list').locator('li');
   const addPopular = async (query: string, name: string) => {
     await page.getByLabel('Buscar ciudad').fill(query);
@@ -348,13 +351,15 @@ test('TV1-028: rutas alternativas, transporte por tramo y tramos cortados, y se 
   await addPopular('madr', 'Madrid');
   await addPopular('valen', 'Valencia');
   await expect(stops.nth(1).getByTestId('leg-summary')).toContainText(/Tren · \d+ km/);
+  await openRoutes();
   await expect(tabs).toHaveText([/Ruta de agenda:\s*Ruta 1/]);
+  await closeRoutes();
 
-  // Auto en el tramo y luego cortarlo: no cuenta en los km de la ruta (RN-29).
+  // Automóvil en el tramo y luego cortarlo: no cuenta en los km de la ruta (RN-29).
   const leg = stops.nth(1);
   await leg.getByRole('button', { name: /Transporte de Madrid a Valencia/ }).click();
-  await leg.getByRole('button', { name: 'Auto', exact: true }).click();
-  await expect(status).toHaveText('Tramo a Valencia: Auto');
+  await leg.getByRole('button', { name: 'Automóvil', exact: true }).click();
+  await expect(status).toHaveText('Tramo a Valencia: Automóvil');
   await leg.getByRole('button', { name: 'Cortar el tramo a Valencia' }).click();
   await expect(leg).toContainText('Tramo cortado');
   await expect(page.getByTestId('route-summary')).toContainText('· 0 km');
@@ -365,20 +370,27 @@ test('TV1-028: rutas alternativas, transporte por tramo y tramos cortados, y se 
   await expect(status).toHaveText('Creada «Ruta 1 (copia)» a partir de «Ruta 1»');
   await page.getByRole('button', { name: 'Añadir ruta' }).click();
   await page.getByRole('menuitem', { name: 'Nueva ruta vacía' }).click();
+  await openRoutes();
   await expect(tabs).toHaveCount(3);
+  await closeRoutes();
   await expect(page.getByTestId('add-route-btn')).toHaveCount(0);
   await expect(stops).toHaveCount(0);
   await page.getByTestId('route-actions-btn').click();
   await page.getByRole('menuitem', { name: 'Renombrar ruta' }).click();
   await page.getByLabel('Nombre de la ruta').fill('Plan B');
   await page.getByLabel('Nombre de la ruta').press('Enter');
+  await openRoutes();
   await expect(tabs.nth(2)).toContainText('Plan B');
+  await closeRoutes();
   await page.getByTestId('route-actions-btn').click();
   await page.getByRole('menuitem', { name: 'Usar para la Agenda' }).click();
+  await openRoutes();
   await expect(tabs.nth(2)).toContainText('Ruta de agenda');
+  await closeRoutes();
 
   // Se guarda: al recargar siguen las 3 rutas, la de edición y la de agenda.
   await page.reload();
+  await openRoutes();
   await expect(tabs).toHaveCount(3);
   await expect(tabs.nth(2)).toHaveAttribute('aria-selected', 'true');
   await expect(tabs.nth(2)).toContainText('Ruta de agenda');
@@ -387,14 +399,17 @@ test('TV1-028: rutas alternativas, transporte por tramo y tramos cortados, y se 
   await expect(stops.nth(1)).toContainText('Tramo cortado');
 
   // Eliminar la ruta de agenda pide confirmación; la agenda pasa a la primera (RN-25).
+  await openRoutes();
   await tabs.nth(2).click();
   await page.getByTestId('route-actions-btn').click();
   await page.getByRole('menuitem', { name: 'Eliminar ruta' }).click();
   const dialog = page.getByRole('alertdialog').filter({ hasText: '¿Eliminar «Plan B»?' });
   await expect(dialog).toContainText('Es la ruta usada en Reservas, Agenda y Balance');
   await dialog.getByRole('button', { name: 'Eliminar ruta' }).click();
+  await openRoutes();
   await expect(tabs).toHaveCount(2);
   await expect(tabs.first()).toContainText('Ruta de agenda');
+  await closeRoutes();
   expect(problems).toEqual([]);
 });
 
@@ -433,37 +448,49 @@ test('TV1-028: líneas de ruta en el mapa, «Ver ruta» y «Ajustar línea», y 
   await openPlannerMap(page);
   await expect(routes).toHaveCount(1);
 
-  // «Ajustar línea»: recta y sin flechas; se guarda en el plan.
-  await openPlannerStops(page);
-  await page.getByRole('button', { name: 'Ajustar línea' }).click();
-  await page.getByLabel('Trazado').selectOption('straight');
-  await page.getByLabel('Flechas de dirección').uncheck();
-  await openPlannerMap(page);
+  // «Ajustar línea» va en la pestaña «Paradas» del panel: recta y sin flechas; se guarda en el plan.
+  const lineControls = await openLineControls(page);
+  await lineControls.getByRole('button', { name: 'Ajustar línea' }).click();
+  await lineControls.getByLabel('Trazado').selectOption('straight');
+  await lineControls.getByLabel('Flechas de dirección').uncheck();
   await expect(routes.first()).toHaveAttribute('d', /^M[^Q]+L/);
   await expect(worldMap(page).locator('.tr-map-route-arrow')).toHaveCount(0);
 
   // «Ver ruta» apagado: sin líneas.
-  await openPlannerStops(page);
-  await page.getByLabel('Ver ruta').uncheck();
-  await openPlannerMap(page);
+  await lineControls.getByLabel('Ver ruta').uncheck();
   await expect(routes).toHaveCount(0);
 
   await page.reload();
   await expect(worldMap(page).locator('[data-stop]')).toHaveCount(3);
   await expect(routes).toHaveCount(0);
-  await openPlannerStops(page);
-  await page.getByLabel('Ver ruta').check();
-  await openPlannerMap(page);
+  await (await openLineControls(page)).getByLabel('Ver ruta').check();
   await expect(routes).toHaveCount(1);
   await expect(routes.first()).toHaveAttribute('d', /^M[^Q]+L/);
   await expect(worldMap(page).locator('.tr-map-route-arrow')).toHaveCount(0);
 
   // En el globo, las líneas son geodésicas.
-  await page.getByRole('button', { name: 'Globo 3D' }).click();
+  await (await projectionOption(page, 'Globo 3D')).click();
   await expect(worldMap(page)).toHaveAttribute('data-projection', 'orthographic');
   await expect(routes.first()).toHaveAttribute('d', /^M/);
   expect(problems).toEqual([]);
 });
+
+/** «Ver ruta» y «Ajustar línea» del panel del mapa; en móvil abre el panel a media pantalla. */
+async function openLineControls(page: Page) {
+  const controls = page.getByTestId('map-route-style');
+  if (!(await controls.isVisible())) {
+    await page.getByRole('button', { name: 'Panel a media pantalla' }).click();
+  }
+  await expect(controls).toBeVisible();
+  return controls;
+}
+
+/** Opción del menú «Tipo de mapa»; lo abre si está cerrado. */
+async function projectionOption(page: Page, name: string) {
+  const menu = page.getByRole('button', { name: 'Tipo de mapa' });
+  if ((await menu.getAttribute('aria-expanded')) !== 'true') await menu.click();
+  return page.getByRole('group', { name: 'Proyección del mapa' }).getByRole('button', { name });
+}
 
 /** Escala actual de la capa de países en las proyecciones planas (`scale(k)` del zoom). */
 async function layerScale(page: Page): Promise<number> {
@@ -511,7 +538,7 @@ test('S8 (ADR-004): pellizcar con dos dedos acerca y aleja el mapa', async ({
   await expect.poll(() => layerScale(page)).toBeLessThan(zoomedIn);
 
   // En el globo, el pellizco cambia la escala de la proyección: el trazado de España cambia.
-  await page.getByRole('button', { name: 'Globo 3D' }).click();
+  await (await projectionOption(page, 'Globo 3D')).click();
   await expect(worldMap(page)).toHaveAttribute('data-projection', 'orthographic');
   const before = await country(page, '724').getAttribute('d');
   await pinch(page, true);
