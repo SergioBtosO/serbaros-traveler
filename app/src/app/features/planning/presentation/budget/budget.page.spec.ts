@@ -125,7 +125,9 @@ describe('BudgetPage (TV1-030, P13)', () => {
     );
     // Filas compactas: subtotal de la parada y resumen de tarifas; el editor, plegado.
     expect(el.querySelectorAll('li[data-testid^="budget-stop-"]')).toHaveLength(3);
-    expect(text('budget-stop-1')).toContain('2N · 2D');
+    expect(el.querySelector('[data-testid="budget-stop-1"] [title]')?.getAttribute('title')).toBe(
+      '2 noches · 2 días de comida',
+    );
     expect(
       el
         .querySelector('[data-testid="budget-stop-1"] [data-testid="budget-stop-subtotal"]')
