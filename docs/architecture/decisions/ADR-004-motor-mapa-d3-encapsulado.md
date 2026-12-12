@@ -147,7 +147,7 @@ El PO aprueba el puerto independiente del motor, pero **descarta el spike**:
   | S2 (cero peticiones externas) | Cumplido. E2E `planner.spec.ts` |
   | S4 (CSP sin errores) | Cumplido. E2E contra el build con la CSP de ADR-016 |
   | S7 (tres proyecciones y giro del globo) | Cumplido |
-  | S8 (táctil) | Emulación cumplida en E2E (CDP, proyecto móvil): arrastre con un dedo y pellizco con dos, que acerca y aleja en las planas y cambia la escala del globo. **Pendiente:** la prueba en un dispositivo físico (Android o iPad), manual, al cerrar S04 |
+  | S8 (táctil) | Cumplido: emulación en E2E (`planner.spec.ts` móvil, CDP) y prueba física (`D-60`) validada el 10-dic-2026 en Samsung Galaxy S24 FE · Android · Chrome (instalación PWA, navegación offline y pellizco/rotación fluida del globo) |
   | S10 (desmontaje) | Cumplido. `destroy` probado en el contrato. E2E con 20 ciclos de montar y desmontar (con un zoom en cada uno), tras 10 de calentamiento: el heap tras recolectar varía entre −0,17 % y +0,23 % en tres ejecuciones (límite +5 %), no queda vivo ningún SVG ni trazado de los mapas desmontados y los listeners de `window` y `document` no cambian. Sin calentamiento el heap sube ~4,4 % en los primeros ciclos y luego se queda plano: es el arranque del motor JS, no una fuga |
   | S11 (peso) | Chunk `planner-page` de 93,17 kB raw (28,85 kB transferidos). El bundle inicial no cambia por D3 |
   | S13 (dependencias) | Versiones exactas en el lockfile. `docs/analysis/04-dependencias-licencias.md` |

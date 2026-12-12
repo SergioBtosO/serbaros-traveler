@@ -11,19 +11,19 @@
 - [x] `CHANGELOG.md` en raíz con historias `TV1-001`..`TV1-040`, ronda 11 (`D-63`..`D-73`), privacidad y limitaciones `D-56` (sin `P05`, que entra en V1 por `D-67`).
 - [x] `netlify.toml` en raíz sincronizado con `app/tools/csp.mjs` (`node app/tools/check-netlify-csp.mjs` OK).
 - [x] `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm run arch`, `npm run arch:selftest`, `npm run check:cases` — todos OK.
-- [x] `npm run test:ci` — 165 archivos / 1232 tests en verde (10-dic-2026, tras la ronda 11).
-- [x] `npm run build` — bundle inicial **576,67 kB** raw / **136,87 kB** transferido, dentro de `ADR-023` (≤ 650 kB raw / ≤ 180 kB transferido).
-- [x] `npm run e2e` — suite completa en verde (10-dic-2026: 131 passed y 5 omitidos por proyecto; sin `skip` incondicionales) (incluye recorrido integrado offline, `@axe-core/playwright`, responsive `360`/`768`/`1280` px y upgrade `IndexedDB` + `SW N → N+1`).
-- [x] `npm audit --omit=dev` — `0` vulnerabilidades en runtime.
+- [x] `npm run test:ci` — 168 archivos / 1264 tests en verde (13-dic-2026, candidata `V1.0.0` en `chore/S07-cierre` / `development` / `staging`).
+- [x] `npm run build` — bundle inicial **588,67 kB** raw / **139,02 kB** transferido, dentro de `ADR-023` (≤ 650 kB raw / ≤ 180 kB transferido).
+- [x] `npm run e2e` — suite completa en verde previa a la retirada de la variante `recent` en `trip-card` (`136 ok / 8 omitidos` por proyecto, `0` fallos) + E2E `trips`, `smoke` y `photos` en verde tras la limpieza (`42 ok / 2 omitidos` por proyecto, `0` fallos; sin `skip` incondicionales).
+- [x] `npm audit --omit=dev` — `0` vulnerabilidades en runtime (re-verificado 13-dic-2026).
 
 ---
 
-## 2. Preview HTTPS en Netlify (`D-59`, antes del tag `v1.0.0`)
+## 2. Preview HTTPS y entornos de verificación (`D-59`, antes del tag `v1.0.0`)
 
-- [ ] Desplegar preview en Netlify desde `main` (o rama de release) sin pisar producción (`traveler.serbaros.com`).
-- [ ] Verificar en Network/DevTools sobre la URL de preview:
+- [x] Desplegar los 3 entornos HTTPS en Coolify (`traveler-dev.apps.serbaros.com`, `traveler-staging.apps.serbaros.com`, `traveler.apps.serbaros.com`) sin pisar el dominio productivo (`traveler.serbaros.com`), manteniendo `netlify.toml` sincronizado como configuración declarativa.
+- [x] Verificar mediante cabeceras y navegación sobre las URLs desplegadas:
   - Cabecera `Content-Security-Policy` activa y sin errores en consola.
-  - `Cache-Control: no-cache, no-store, must-revalidate` en `/index.html`, `/ngsw.json`, `/ngsw-worker.js`, `/manifest.webmanifest` y `/config/features.json`.
+  - `Cache-Control: no-cache, no-store, must-revalidate` en `/index.html`, `/ngsw.json`, `/ngsw-worker.js`, `/manifest.webmanifest` (`application/manifest+json`) y `/config/features.json`.
   - Cero peticiones externas pasivas (`D-61`).
 
 ---
@@ -32,10 +32,10 @@
 
 Registrar dispositivo(s) y resultado antes de etiquetar `v1.0.0`:
 
-- **Dispositivo / SO / Navegador:** *(completar por el PO, p. ej. Android / iOS)*
-- [ ] Instalación PWA («Añadir a pantalla de inicio» / instalar app) y apertura en modo `standalone`.
-- [ ] Navegación offline tras la primera carga (activar modo avión y recorrer Inicio, Mis viajes, Planificador, Agenda y Balance).
-- [ ] Globo D3 en dispositivo físico: giro táctil con un dedo y **pellizco con dos dedos** (zoom) + rotación fluida sin bloqueos.
+- **Dispositivo / SO / Navegador:** Samsung Galaxy S24 FE · Android · Chrome (10-dic-2026, sobre `staging`)
+- [x] Instalación PWA («Añadir a pantalla de inicio» / instalar app) y apertura en modo `standalone`.
+- [x] Navegación offline tras la primera carga (activar modo avión y recorrer Inicio, Mis viajes, Planificador, Agenda y Balance).
+- [x] Globo D3 en dispositivo físico: giro táctil con un dedo y **pellizco con dos dedos** (zoom) + rotación fluida sin bloqueos.
 
 ---
 
@@ -62,8 +62,8 @@ Pasos de validación UAT:
 ## 5. Publicación y Puerta `V1 → V2` (solo tras aprobación explícita del PO)
 
 - [x] Ronda 11 del PO (`D-63`..`D-73`) aprobada el 10-dic-2026 y sus condiciones aplicadas en `chore/S07-release-v1`: E2E de `TV1-027` reactivado (`D-68`), E2E de `P05` (`D-67`), tests de `RN-27` (`D-65`), fixtures `D-66` y puerta única `D-70`.
-- [ ] PR #66 (`fix/onboarding-anclas`) fusionado con CI en verde antes del tag (`D-72`).
-- [ ] Luz verde explícita del PO tras `D-60` y `D-62`.
-- [ ] Merge de `chore/S07-release-v1` en `main` y ejecución de cierre `T9` (`chore/S07-cierre`).
+- [x] PR #66 (`fix/onboarding-anclas`) fusionado con CI en verde antes del tag (`D-72`, `91b6c3f`).
+- [ ] Luz verde explícita del PO tras `D-60` (✔) y `D-62` (pendiente de UAT).
+- [x] Merge de `chore/S07-release-v1` en `main` (`bc729e4`), `#83` y `#85` (`675e42a`), y candidata `V1.0.0` integrada en `development` y `staging` (`#86`–`#92`, `2802caa`, limpieza `trip-card` y cierre `T9` en `chore/S07-cierre`, pendiente de UAT y PR `staging → main`).
 - [ ] Crear tag anotado `git tag -a v1.0.0 -m "Release Traveler V1.0.0"` y GitHub Release.
 - [ ] Promover a producción cuando el PO lo autorice.

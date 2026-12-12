@@ -34,14 +34,13 @@ import type { TripMetrics } from '../domain/dashboard-summary';
 import { formatTripAmount, tripDateLabel } from './trip-format';
 
 /**
- * Tarjeta de viaje del dashboard (m5, legacy `renderDashboard` l. 9160-9305), en dos variantes:
- * - `recent` (Inicio, P02): título, «fechas • N países • N paradas», €/p, Agenda y Abrir viaje.
- * - `full` (Mis viajes, P03): editar, duplicar y eliminar; integrantes; distancia, estimado por
- *   persona y grupo; Planificador, Organizar, Agenda y Balance.
+ * Tarjeta de viaje de Mis viajes (P03, pantalla de inicio tras D-63; legacy `renderDashboard` l. 9160-9305):
+ * editar, duplicar y eliminar; integrantes; distancia, estimado por persona y grupo; Planificador,
+ * Reservas, Agenda y Balance.
  * Editar abre el modal M02 de trips por su URL (`editar-viaje/:id` en el outlet `modal`). Duplicar y
  * eliminar se emiten: la página confirma el borrado (D-21) y llama al store.
- * La variante `full` lleva la portada (RN-07) de fondo en la cabecera, como el legacy (l. 9224); se
- * vuelve a leer cuando cambia `updatedAt`, es decir, tras editar el viaje.
+ * Lleva la portada (RN-07) de fondo en la cabecera, como el legacy (l. 9224); se vuelve a leer
+ * cuando cambia `updatedAt`, es decir, tras editar el viaje.
  */
 @Component({
   selector: 'tr-trip-card',
@@ -73,7 +72,6 @@ import { formatTripAmount, tripDateLabel } from './trip-format';
 })
 export class TripCardComponent {
   readonly trip = input.required<TripMetrics>();
-  readonly variant = input<'recent' | 'full'>('full');
   readonly duplicate = output<TripMetrics>();
   readonly remove = output<TripMetrics>();
 
@@ -152,17 +150,11 @@ export class TripCardComponent {
   protected readonly group = computed(() =>
     formatTripAmount(this.trip().groupTotalEurCents, this.trip().currency),
   );
-  private readonly coverKey = computed(() =>
-    this.variant() === 'full' ? `${this.trip().id}@${this.trip().updatedAt}` : null,
-  );
+  private readonly coverKey = computed(() => `${this.trip().id}@${this.trip().updatedAt}`);
 
   constructor() {
     effect((onCleanup) => {
-      const key = this.coverKey();
-      if (key === null) {
-        this.cover.set(null);
-        return;
-      }
+      this.coverKey();
       // Si la lectura termina después de otro cambio de viaje o de destruir la tarjeta, se descarta.
       let stale = false;
       onCleanup(() => (stale = true));

@@ -12,12 +12,17 @@ import {
 } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
+  lucideBedDouble,
   lucideBike,
   lucideBus,
   lucideCar,
   lucideCheck,
   lucideChevronDown,
   lucideFootprints,
+  lucideHouse,
+  lucideMoon,
+  lucideSun,
+  lucideUtensils,
   lucideInfo,
   lucidePlane,
   lucideRotateCcw,
@@ -134,12 +139,17 @@ function tripIdFrom(route: ActivatedRoute) {
   providers: [BudgetStore],
   viewProviders: [
     provideIcons({
+      lucideBedDouble,
       lucideBike,
       lucideBus,
       lucideCar,
       lucideCheck,
       lucideChevronDown,
       lucideFootprints,
+      lucideHouse,
+      lucideMoon,
+      lucideSun,
+      lucideUtensils,
       lucideInfo,
       lucidePlane,
       lucideRotateCcw,
@@ -299,6 +309,15 @@ export class BudgetPage {
   /** Descripción del tramo sin los km entre paréntesis, que ya se muestran con separador de miles. */
   protected legDescription(description: string): string {
     return description.replace(/\s*\(\d+\s*km\)/, '');
+  }
+
+  /** Conceptos del tramo en filas separadas: «Automóvil: combustible + peaje» → [combustible, peaje]. */
+  protected legParts(description: string): string[] {
+    const text = this.legDescription(description).replace(/^[^:]*:\s*/, '');
+    return text
+      .split(/\s+\+\s+/)
+      .map((part) => part.trim())
+      .filter((part) => part.length > 0);
   }
 
   protected kmText(km: number): string {

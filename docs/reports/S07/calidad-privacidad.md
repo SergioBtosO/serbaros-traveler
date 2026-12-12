@@ -14,7 +14,9 @@
 
 > Nota: `main` queda en `428,80 kB` raw (< ~560 kB), por lo que no ha sido necesario diferir `CanvasImageCompressor` (`[O2]`).
 
-**Remedición tras la ronda 11 (10-dic-2026, `chore/S07-release-v1`):** inicial **576,67 kB** raw (`main` 426,37 kB, `styles` 150,30 kB) y **136,87 kB** transferidos. Sigue dentro de 650 kB y 180 kB. El aumento de `styles` viene del rediseño S07-1 y la marca 2027 (`D-63`/`D-64`) y queda registrado en `ADR-023`.
+**Remedición tras la ronda 11 y cierre S07 (`origin/main` `23a77f5`, tras `#66` y `#80`):** inicial **578,72 kB** raw (`main` 427,98 kB, `styles` 150,74 kB) y **137,67 kB** transferidos.
+
+**Medición de la candidata `V1.0.0` (13-dic-2026, `chore/S07-cierre` tras `#86`–`#92`, `2802caa` y limpieza de `trip-card`):** inicial **588,67 kB** raw (`main` 429,43 kB, `styles` 159,24 kB) y **139,02 kB** transferidos (`shell-routes` 202,87 kB, `balance-page` 90,28 kB, `budget-page` 36,77 kB, `planner-map-page` 22,99 kB). Sigue dentro de `ADR-023` (≤ 650 kB raw, ≤ 180 kB transferidos y `styles` ≤ 170 kB).
 
 ---
 
@@ -35,7 +37,7 @@ Medición real con `PerformanceObserver` sobre el build de producción servido c
 ## 3. Privacidad, telemetría, Cache API y logs (`D-07`, `D-52`, `D-61`)
 
 - **Cero telemetría pasiva (`D-61`):** verificadas `0` peticiones externas salientes al navegar sin acción explícita de búsqueda (`externalRequests = []`). La única salida de red permitida sigue siendo `https://nominatim.openstreetmap.org` cuando el usuario pulsa «Buscar» en el Planificador (`ADR-015`).
-- **Cache API limpia (`e2e/pwa.spec.ts`):** `ngsw-config.json` excluye `/config/**` y no define `dataGroups`; no se almacenan datos de usuario ni respuestas de Nominatim en Cache API.
+- **Cache API limpia (`e2e/pwa.spec.ts`):** `ngsw-config.json` excluye `/config/features.json` y no define `dataGroups` para datos de usuario ni respuestas de Nominatim (únicamente `runtime-environment` sobre `/config/environment.json`, sin PII, para la franja de entorno `#80`).
 - **PII fuera de logs y caché (`D-07`, `D-52`):**
   - El perfil (`serbaros_traveler_profile_v1`) guarda únicamente `id`, `name`, `createdAt` y `seenNotificationIds`.
   - `geocodeCache` (Dexie `v7`, TTL 30 días) guarda solo consultas de ciudades normalizadas y coordenadas públicas, sin PII, y se limpia en «Borrar todos los datos».
@@ -45,18 +47,19 @@ Medición real con `PerformanceObserver` sobre el build de producción servido c
 
 ---
 
-## 4. CSP y cabeceras de hosting Netlify (`D-59`, `ADR-016`)
+## 4. CSP y cabeceras de hosting Netlify y Coolify (`D-59`, `ADR-016`)
 
 - Creado [`netlify.toml`](../../../netlify.toml) en raíz con:
   - `publish = "app/dist/serbaros-traveler/browser"` y fallback SPA `/* -> /index.html` (`200`).
   - Cabeceras de seguridad en `/*`: `Content-Security-Policy` idéntica a [`app/tools/csp.mjs`](../../../app/tools/csp.mjs), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` y `Permissions-Policy: camera=(), microphone=(), geolocation=()`.
   - `Cache-Control: no-cache, no-store, must-revalidate` en `/index.html`, `/ngsw.json`, `/ngsw-worker.js`, `/manifest.webmanifest` y `/config/features.json`.
   - Caché larga `immutable` (`max-age=31536000`) para bundles con hash (`main-*.js`, `chunk-*.js`, `styles-*.css`) y fuentes `.woff2`.
+- Configurado [`deploy/coolify/`](../../../deploy/coolify/README.md) (`nginx.conf` + `security-headers.conf`) para los 3 entornos (`development`, `staging`, `production`) con la misma CSP derivada de [`app/tools/csp.mjs`](../../../app/tools/csp.mjs), `application/manifest+json` en `.webmanifest`, `no-cache, no-store, must-revalidate` en shell/SW/config y `X-Robots-Tag: noindex, nofollow` en entornos de prueba y dominios provisionales `*.apps.serbaros.com`.
 - Verificación automática de sincronización mediante [`app/tools/check-netlify-csp.mjs`](../../../app/tools/check-netlify-csp.mjs): **OK** (`netlify.toml` coincide exactamente con `app/tools/csp.mjs`).
 
 ---
 
 ## 5. Auditoría de dependencias (`npm audit`)
 
-- **Dependencias de producción (`npm audit --omit=dev`):** **`0` vulnerabilidades** (`found 0 vulnerabilities`).
+- **Dependencias de producción (`npm audit --omit=dev`):** **`0` vulnerabilidades** (`found 0 vulnerabilities`, re-verificado el 13-dic-2026 sobre la candidata `V1.0.0`).
 - **Dependencias de desarrollo (`npm audit`):** `8` vulnerabilidades (`1` critical en `cross-spawn` 7.0.0–7.0.6, solo Windows batch spawning en tooling local; `7` moderate en `minimatch` bajo `@typescript-eslint/*` ≤ 8.72.2). Ninguna entra en el bundle de producción ni en el runtime del navegador.
