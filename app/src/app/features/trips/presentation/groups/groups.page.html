@@ -35,7 +35,8 @@
         <div>
           <h3 id="groups-origin-title" class="text-sm font-semibold">Por origen</h3>
           <p class="text-muted-foreground text-xs">
-            Se forman solos según dónde vive cada persona. Los orígenes se añaden en
+            Se forman solos según dónde vive cada persona. Los orígenes se asignan en
+            <a routerLink="../integrantes" class="underline">Integrantes</a> y se gestionan en
             <a routerLink="../" class="underline">Rutas</a>.
           </p>
         </div>
@@ -85,8 +86,8 @@
           </ul>
         } @else {
           <p class="text-muted-foreground rounded-xl border border-dashed p-3 text-xs">
-            Todavía no hay orígenes. Asígnalos en Integrantes («Vive en») o convierte una parada en
-            <a routerLink="../" class="underline">Rutas</a>.
+            Todavía no hay orígenes. Asígnalos en
+            <a routerLink="../integrantes" class="underline">Integrantes</a> («Vive en»).
           </p>
         }
       </section>

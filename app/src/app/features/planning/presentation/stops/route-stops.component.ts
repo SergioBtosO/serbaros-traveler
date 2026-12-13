@@ -9,7 +9,6 @@ import {
   lucideChevronDown,
   lucideClock,
   lucideFootprints,
-  lucideHouse,
   lucideLink,
   lucidePlane,
   lucideRepeat,
@@ -21,7 +20,6 @@ import {
   lucideTrash2,
 } from '@ng-icons/lucide';
 import { ZardButtonComponent } from '@/shared/components/button';
-import { ConfirmDialogComponent } from '@/shared/ui/confirm-dialog.component';
 import {
   CityComboboxComponent,
   type CitySearchResult,
@@ -50,7 +48,7 @@ const CUT_LEG_COLOR = '#94a3b8';
  */
 @Component({
   selector: 'tr-route-stops',
-  imports: [CityComboboxComponent, ConfirmDialogComponent, NgIcon, ZardButtonComponent],
+  imports: [CityComboboxComponent, NgIcon, ZardButtonComponent],
   viewProviders: [
     provideIcons({
       lucideArrowDown,
@@ -61,7 +59,6 @@ const CUT_LEG_COLOR = '#94a3b8';
       lucideChevronDown,
       lucideClock,
       lucideFootprints,
-      lucideHouse,
       lucideLink,
       lucidePlane,
       lucideRepeat,
@@ -82,8 +79,6 @@ export class RouteStopsComponent {
   protected readonly queryMax = PLACE_QUERY_MAX;
   protected readonly transports = TRANSPORT_OPTIONS;
   protected readonly openLegId = signal<string | null>(null);
-  protected readonly toConvert = signal<Stop | null>(null);
-  protected readonly convertOpen = signal(false);
   /** Color del número: el mismo del pin en el mapa (inicio azul, escala verde, fin violeta). */
   protected readonly pinColor = stopPinColor;
 
@@ -206,15 +201,5 @@ export class RouteStopsComponent {
   protected stepNights(stop: Stop, delta: number): void {
     const nights = Math.max(0, stop.nights + delta);
     if (nights !== stop.nights) void this.store.setNights(stop, nights);
-  }
-
-  protected askConvert(stop: Stop): void {
-    this.toConvert.set(stop);
-    this.convertOpen.set(true);
-  }
-
-  protected confirmConvert(): void {
-    const stop = this.toConvert();
-    if (stop) void this.store.convertStop(stop);
   }
 }
