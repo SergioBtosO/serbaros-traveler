@@ -78,7 +78,9 @@ function currencyNotice(definition: TripDefinition, conversion: GoalConversion |
   const goal = definition.budgetGoal;
   if (!conversion) {
     const kept = goal
-      ? ` La meta sigue en ${goal.amount.currency}, la moneda que elegiste para ella.`
+      ? goal.amount.currency === definition.baseCurrency
+        ? ` La meta queda en ${formatAmount(goal.amount)}.`
+        : ` La meta sigue en ${goal.amount.currency}, la moneda que elegiste para ella.`
       : '';
     return `Has cambiado la moneda base. ${recalculated}${kept}`;
   }
@@ -159,6 +161,7 @@ export class TripFormDialogComponent implements OnInit {
   protected readonly loadError = signal<string | null>(null);
   protected readonly currencyNotice = signal<string | null>(null);
   private readonly editing = signal<Trip | null>(null);
+  private budgetAmountEdited = false;
 
   /** Portada por defecto activa (`playa` preseleccionada al abrir para crear). */
   protected readonly selectedPreset = signal<DefaultCoverId | null>(DEFAULT_COVERS[0]!.id);
@@ -228,6 +231,7 @@ export class TripFormDialogComponent implements OnInit {
         return;
       }
       this.editing.set(trip);
+      this.budgetAmountEdited = false;
       const initialForm = tripFormFrom(trip.definition);
       if (this.datesOnly && initialForm.datesPending) {
         const defaults = emptyTripForm(this.clock.today());
@@ -307,9 +311,14 @@ export class TripFormDialogComponent implements OnInit {
     this.patch(target === 'min' ? { membersMin: value } : { membersMax: value });
   }
 
+  protected setBudgetAmount(value: string): void {
+    this.budgetAmountEdited = true;
+    this.patch({ budgetAmount: value, budgetCurrency: this.form().baseCurrency });
+  }
+
   protected setBaseCurrency(value: string | string[]): void {
     if (typeof value !== 'string' || !isCurrency(value)) return;
-    const keepsGoal = Boolean(this.editing()?.definition.budgetGoal);
+    const keepsGoal = Boolean(this.editing()?.definition.budgetGoal) && !this.budgetAmountEdited;
     this.patch(
       keepsGoal ? { baseCurrency: value } : { baseCurrency: value, budgetCurrency: value },
     );
@@ -431,6 +440,7 @@ export class TripFormDialogComponent implements OnInit {
         );
         if (!coverSaved) return;
         if (result.value.baseCurrencyChanged) {
+          this.budgetAmountEdited = false;
           this.form.set(tripFormFrom(result.value.trip.definition));
           this.currencyNotice.set(
             currencyNotice(result.value.trip.definition, result.value.goalConversion),

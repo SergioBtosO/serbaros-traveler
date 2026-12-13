@@ -586,13 +586,28 @@ describe('PlannerPage · orígenes y chips rápidos (TV1-029)', () => {
     expect(stopNames()).toEqual(['Tokio']);
   });
 
-  it('las paradas no ofrecen «Convertir en origen»; solo inicio y fin llevan píldora', async () => {
-    const { el } = await setup();
-    expect(el.querySelector('[aria-label="Convertir Tokio en origen"]')).toBeNull();
+  it('permite convertir una parada en origen y quitar un origen con confirmación; solo inicio y fin llevan píldora', async () => {
+    const { el, byLabel, settle, stopNames, origins } = await setup();
     const roles = Array.from(el.querySelectorAll('[data-testid=stop-role]')).map((r) =>
       r.textContent?.trim(),
     );
     expect(roles).toEqual(['Inicio', 'Fin']);
+
+    byLabel('Convertir Tokio en origen').click();
+    await settle();
+    document.querySelector<HTMLButtonElement>('[data-testid="confirm-dialog-ok"]')?.click();
+    await settle();
+
+    expect(stopNames()).toEqual(['Kioto', 'Seúl']);
+    expect(origins.origins.map((o) => o.name)).toEqual(['Tokio']);
+    expect(el.querySelector('[data-testid="origins-card"]')?.textContent).toContain('Tokio');
+
+    byLabel('Quitar origen Tokio').click();
+    await settle();
+    document.querySelector<HTMLButtonElement>('[data-testid="confirm-dialog-ok"]')?.click();
+    await settle();
+
+    expect(origins.origins).toEqual([]);
   });
 
   it('al eliminar la parada de destino, conserva la ciudad como origen real para quienes vivían allí', async () => {

@@ -325,6 +325,18 @@
                   zType="ghost"
                   zSize="icon"
                   class="size-9 md:size-7"
+                  [attr.aria-label]="'Convertir ' + stop.place.name + ' en origen'"
+                  title="Convertir en origen (sale de la ruta y pasa a Orígenes)"
+                  (click)="askConvert(stop)"
+                >
+                  <ng-icon name="lucideHouse" aria-hidden="true" />
+                </button>
+                <button
+                  z-button
+                  type="button"
+                  zType="ghost"
+                  zSize="icon"
+                  class="size-9 md:size-7"
                   [attr.aria-label]="'Repetir ' + stop.place.name + ' al final de la ruta'"
                   (click)="store.repeatStop(stop)"
                 >
@@ -351,3 +363,11 @@
     <p class="text-muted-foreground py-6 text-center text-sm">No has añadido ciudades todavía.</p>
   }
 </section>
+
+<tr-confirm-dialog
+  [(visible)]="convertOpen"
+  [title]="'¿Convertir ' + (toConvert()?.place?.name ?? '') + ' en origen?'"
+  description="Saldrá de las paradas de la ruta en edición y se añadirá a los orígenes del viaje."
+  confirmLabel="Convertir en origen"
+  (confirmed)="confirmConvert()"
+/>

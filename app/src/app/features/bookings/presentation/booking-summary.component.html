@@ -129,3 +129,29 @@
     </form>
   </section>
 </div>
+
+@if (otherItems().length) {
+  <section
+    aria-labelledby="other-expenses-title"
+    class="bg-card flex flex-col gap-3 rounded-xl border p-3"
+    data-testid="booking-other-items"
+  >
+    <div class="flex flex-wrap items-baseline justify-between gap-2">
+      <h3 id="other-expenses-title" class="text-sm font-semibold">
+        Comida y otros gastos ({{ otherItems().length }})
+      </h3>
+      <span class="text-muted-foreground text-xs">
+        Sin pestaña propia: edítalos o elimínalos desde aquí o en «Por destino».
+      </span>
+    </div>
+    <div class="grid gap-3 md:grid-cols-2">
+      @for (item of otherItems(); track item.id) {
+        <tr-booking-item-card
+          [item]="item"
+          (edit)="edit.emit($event)"
+          (remove)="remove.emit($event)"
+        />
+      }
+    </div>
+  </section>
+}

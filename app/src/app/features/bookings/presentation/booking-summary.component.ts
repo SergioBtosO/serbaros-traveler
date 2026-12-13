@@ -12,18 +12,20 @@ import { ZardButtonComponent } from '@/shared/components/button';
 import { ZardInputComponent } from '@/shared/components/input';
 import { formatAmount } from '@/shared/kernel/domain/money-format';
 import type { Money } from '@/shared/kernel/domain/money';
-import type { BookingArea } from '../domain/booking-progress';
+import type { BookingItem } from '../domain/booking-item';
+import { isBookingArea, type BookingArea } from '../domain/booking-progress';
 import { AREA_COPY } from './booking-labels';
+import { BookingItemCardComponent } from './booking-item-card.component';
 import { BookingsStore } from './bookings.store';
 
 /**
  * Resumen de Reservas (P16, legacy l. 3154-3200 y 9731-9783): avance (RN-44), coste real (**D-03,
  * D-14**: reservadas o pagadas con pagador) frente a previsto, presupuesto estimado, pagado, estado por
- * área (RN-45: sin comida ni otros) y el checklist del viaje.
+ * área (RN-45: sin comida ni otros), partidas de Comida/Otros y el checklist del viaje.
  */
 @Component({
   selector: 'tr-booking-summary',
-  imports: [NgIcon, ZardButtonComponent, ZardInputComponent],
+  imports: [BookingItemCardComponent, NgIcon, ZardButtonComponent, ZardInputComponent],
   viewProviders: [provideIcons({ lucidePlus, lucideX })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './booking-summary.component.html',
@@ -31,8 +33,13 @@ import { BookingsStore } from './bookings.store';
 export class BookingSummaryComponent {
   protected readonly store = inject(BookingsStore);
   readonly openArea = output<BookingArea>();
+  readonly edit = output<BookingItem>();
+  readonly remove = output<BookingItem>();
   protected readonly copy = AREA_COPY;
   protected readonly money = formatAmount;
+  protected readonly otherItems = computed(() =>
+    this.store.items().filter((i) => !isBookingArea(i.category)),
+  );
 
   protected readonly estimateGroup = computed<Money>(() => ({
     currency: this.store.currency(),
