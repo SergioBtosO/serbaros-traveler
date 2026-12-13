@@ -29,6 +29,15 @@ interface GroupTotals {
 
 const TOLERANCE_MINOR = 50;
 
+/** Mismos textos que Planificador → Grupos; finance no importa la presentación de trips (DR-07). */
+const TYPE_LABELS: Readonly<Record<string, string>> = {
+  couple: 'Pareja',
+  family: 'Familia',
+  room: 'Habitación',
+  friends: 'Amigos',
+  group: 'Grupo',
+};
+
 /**
  * Pestaña «Grupos» de Balance (P28, solo vista): muestra los grupos de `Trip.groups` y los
  * subgrupos legacy que siguen en el payload, con saldo consolidado si recibe `memberBalances`.
@@ -92,6 +101,11 @@ export class GroupsPanelComponent {
       net: { amountMinor: net, currency: 'EUR' },
       standing,
     };
+  }
+
+  /** Los subgrupos legacy pueden traer un tipo libre: se muestra tal cual. */
+  protected typeLabel(type: string): string {
+    return TYPE_LABELS[type] ?? type;
   }
 
   protected format(money: Money): string {

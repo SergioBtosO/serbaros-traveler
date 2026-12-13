@@ -49,7 +49,7 @@
               [checked]="rating() === s"
               (change)="rating.set(s)"
             />
-            {{ s }} {{ s === 1 ? 'estrella' : 'estrellas' }}
+            {{ s }} · {{ ratingLabels[s - 1] }}
           </label>
         }
       </div>
