@@ -156,8 +156,18 @@ export function provideBookingsFeature(): EnvironmentProviders {
     },
     {
       provide: CycleBookingStatus,
-      useFactory: (w: W, r: ExchangeRateProvider | null) => new CycleBookingStatus(w, r),
-      deps: [BookingsWorkspace, [new Optional(), ExchangeRateProvider]],
+      useFactory: (
+        w: W,
+        r: ExchangeRateProvider | null,
+        trips: BookingTripReader,
+        routes: BookingRouteReader,
+      ) => new CycleBookingStatus(w, r, { trips, routes }),
+      deps: [
+        BookingsWorkspace,
+        [new Optional(), ExchangeRateProvider],
+        BookingTripReader,
+        BookingRouteReader,
+      ],
     },
     {
       provide: DeleteBookingItem,

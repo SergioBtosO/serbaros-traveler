@@ -61,7 +61,7 @@ function useCases(h = bookingsHarness()) {
     checklist: new UpdateChecklist(h.workspace, h.ids),
     sync: new SyncRouteBookings(h.workspace, h.routes, h.trips, h.ids, h.clock),
     save: new SaveBookingItem(h.workspace, h.trips, h.ids, h.clock),
-    cycle: new CycleBookingStatus(h.workspace),
+    cycle: new CycleBookingStatus(h.workspace, null, { trips: h.trips, routes: h.routes }),
     remove: new DeleteBookingItem(h.workspace),
     overview: new GetBookingsOverviewQuery(h.workspace, h.routes, h.trips),
     summaries: new WorkspaceBookingSummariesQuery(h.workspace),
@@ -151,6 +151,45 @@ describe('Casos de uso de Reservas', () => {
     const lodging = (await u.items.listByTrip(TRIP)).find((i) => i.category === 'lodging');
     expect(lodging?.cost).toEqual(eurMoney(270));
     expect(lodging?.participants.ids).toEqual([ANA, BEA, CAR]);
+  });
+
+  it('D-16: un gasto real sin reparto guardado se puede editar aunque haya una baja', async () => {
+    const h = bookingsHarness({
+      trip: sampleTrip([
+        member(ANA, 'confirmed'),
+        member(BEA, 'confirmed'),
+        member(CAR, 'inactive'),
+      ]),
+    });
+    const u = useCases(h);
+    const item = {
+      category: 'activities' as const,
+      title: 'Museo',
+      status: 'reserved' as const,
+      cost: eurMoney(30),
+      payer: { kind: 'member' as const, memberId: ANA },
+      participants: { mode: 'auto' as const, ids: [] },
+      startDate: null,
+      endDate: null,
+      location: '',
+      code: '',
+      url: '',
+      notes: '',
+    };
+    const created = await u.save.execute({ tripId: TRIP, itemId: null, item });
+    if (!created.ok) throw new Error(created.error.code);
+    // Como llega una partida importada del legacy: real y sin participantes.
+    await h.items.save({
+      ...created.value,
+      participants: { mode: 'auto', ids: [] },
+      meta: { ...created.value.meta, version: created.value.meta.version + 1 },
+    });
+    const edited = await u.save.execute({
+      tripId: TRIP,
+      itemId: created.value.id,
+      item: { ...item, title: 'Museo 2', participants: { mode: 'auto', ids: [ANA, BEA, CAR] } },
+    });
+    expect(edited.ok).toBe(true);
   });
 
   it('RN-43 y D-16: alta manual reservada; no admite a una baja como pagador nuevo', async () => {

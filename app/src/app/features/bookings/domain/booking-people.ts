@@ -1,6 +1,7 @@
 import { isUuid } from '@/shared/kernel/domain/id';
 import type { MemberId, StopId } from '@/shared/kernel/domain/ids';
 import type { BookingItem } from './booking-item';
+import { isActualExpense } from './booking-progress';
 import type { BookingSourceKey } from './booking-vocabulary';
 
 /** Lo que bookings necesita de un integrante (lo da trips por su public-api). */
@@ -81,8 +82,9 @@ export function presentFor(key: ParsedSourceKey, people: TripPeople): readonly M
 }
 
 /**
- * **ParticipantResolver** (01 §5, D-16): manual > presencia > guardados > todos. En los pasos
- * automáticos no entran los integrantes de baja; el reparto manual se respeta tal cual (historial).
+ * **ParticipantResolver** (01 §5, D-16): manual > historial > presencia > guardados > todos. Un gasto
+ * real ya está repartido: se respeta lo guardado (o todos los registrados), bajas incluidas. En los
+ * pasos automáticos de lo previsto no entran los integrantes de baja; el reparto manual se respeta.
  * La presencia aplica a las partidas de alojamiento y transporte ligadas a la ruta, con D-18.
  */
 export function resolveParticipants(item: BookingItem, people: TripPeople): readonly MemberId[] {
@@ -91,6 +93,7 @@ export function resolveParticipants(item: BookingItem, people: TripPeople): read
   const { mode, ids } = item.participants;
   const stored = ids.filter((id) => known.has(id));
   if (mode === 'manual' && stored.length) return stored;
+  if (isActualExpense(item)) return stored.length ? stored : [...known];
   if (mode === 'auto') {
     const key = parseSourceKey(item.sourceKey);
     const present = key && key.kind !== 'activity' ? presentFor(key, people) : null;
@@ -101,4 +104,19 @@ export function resolveParticipants(item: BookingItem, people: TripPeople): read
   }
   const saved = stored.filter((id) => active.includes(id));
   return saved.length ? saved : active;
+}
+
+/**
+ * Fija el reparto automático cuando una partida **pasa** a ser gasto real, con la regla de lo previsto
+ * (presencia, sin bajas). Desde ahí `resolveParticipants` ya no lo mueve. Sin cambios si ya era real.
+ */
+export function freezeParticipants(
+  next: BookingItem,
+  previous: BookingItem | null,
+  people: TripPeople,
+): BookingItem {
+  if (!isActualExpense(next) || (previous && isActualExpense(previous))) return next;
+  if (next.participants.mode !== 'auto') return next;
+  const ids = resolveParticipants({ ...next, status: 'pending' }, people);
+  return { ...next, participants: { mode: 'auto', ids } };
 }

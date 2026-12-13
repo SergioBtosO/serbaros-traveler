@@ -4,6 +4,7 @@ import type { Instant } from '@/shared/kernel/domain/time';
 import type { BookingItem } from './booking-item';
 import {
   chosenPeople,
+  freezeParticipants,
   legKey,
   lodgingKey,
   parseSourceKey,
@@ -138,6 +139,38 @@ describe('Personas de una partida (D-18) y ParticipantResolver', () => {
       expect(
         resolveParticipants(item({ participants: { mode: 'manual', ids: [] } }), trip),
       ).toEqual([A, B, C]);
+    });
+  });
+
+  describe('gasto real: la baja no reescribe lo ya repartido (D-16)', () => {
+    const ids = [A, B, C, D];
+    const trip = people(
+      [
+        { id: A, status: 'confirmed' },
+        { id: B, status: 'confirmed' },
+        { id: C, status: 'inactive' },
+        { id: D, status: 'inactive' },
+      ],
+      [[S0, [A, B]]],
+    );
+    const real = { status: 'paid', payer: { kind: 'member', memberId: A } } as const;
+    const saved = { mode: 'auto', ids } as const;
+
+    it('real: conserva a las bajas; previsto: las quita', () => {
+      expect(resolveParticipants(item({ ...real, participants: saved }), trip)).toEqual(ids);
+      expect(resolveParticipants(item({ participants: saved }), trip)).toEqual([A, B]);
+    });
+
+    it('partida de ruta pagada: la presencia ya no cambia el reparto', () => {
+      const paid = item({ ...real, participants: saved, sourceKey: lodgingKey(S0) });
+      expect(resolveParticipants(paid, trip)).toEqual(ids);
+    });
+
+    it('al pasar a real se fija lo previsto; si ya era real, no cambia', () => {
+      const pending = item({ participants: saved, sourceKey: lodgingKey(S0) });
+      const paid = { ...pending, ...real };
+      expect(freezeParticipants(paid, pending, trip).participants.ids).toEqual([A, B]);
+      expect(freezeParticipants(paid, paid, trip)).toBe(paid);
     });
   });
 });
