@@ -111,6 +111,7 @@ interface Totals {
   paid: number;
   imputed: number;
   share: number;
+  fundShare: number;
   sent: number;
   received: number;
 }
@@ -132,7 +133,10 @@ function payerOf(payer: ExpensePayer): MemberId | 'fund' | null {
 export function calculateSettlement(input: SettlementInput): Settlement {
   const order = new Map(input.members.map((id, index) => [id, index]));
   const totals = new Map<MemberId, Totals>(
-    input.members.map((id) => [id, { paid: 0, imputed: 0, share: 0, sent: 0, received: 0 }]),
+    input.members.map((id) => [
+      id,
+      { paid: 0, imputed: 0, share: 0, fundShare: 0, sent: 0, received: 0 },
+    ]),
   );
   /** debts[deudor|acreedor] = céntimos de cuotas que el deudor debe al pagador. */
   const debts = new Map<string, number>();
@@ -152,7 +156,9 @@ export function calculateSettlement(input: SettlementInput): Settlement {
     else totals.get(payer)!.paid += amount;
     for (const [id, share] of splitEvenly(amount, participants)) {
       totals.get(id)!.share += share;
-      if (payer !== 'fund' && id !== payer) {
+      if (payer === 'fund') {
+        totals.get(id)!.fundShare += share;
+      } else if (id !== payer) {
         const key = pairKey(id, payer);
         debts.set(key, (debts.get(key) ?? 0) + share);
       }
@@ -191,7 +197,15 @@ export function calculateSettlement(input: SettlementInput): Settlement {
 
   const alreadyPaid = (from: MemberId, to: MemberId) => eur(paidByPair.get(pairKey(from, to)) ?? 0);
   const simplified = simplify(balances, alreadyPaid);
-  const pairwise = pairwiseTransfers(input.members, debts, paidByPair, alreadyPaid);
+  const pairwise = pairwiseTransfers(
+    input.members,
+    balances,
+    totals,
+    debts,
+    paidByPair,
+    alreadyPaid,
+    simplified.length === 0,
+  );
   const pending = simplified.reduce((sum, t) => sum + t.amount.amountMinor, 0);
   return {
     balances,
@@ -243,36 +257,171 @@ function simplify(
 }
 
 /**
- * Uno a uno (legacy l. 10367-10394): por cada par en orden de alta, lo que cada uno debe al otro por
- * cuotas menos lo que ya le pagó; se muestra el neto si llega a la tolerancia.
+ * Uno a uno (RN-58/59): parte de las deudas bilaterales (incluyendo la compensación del fondo común
+ * `imputed - fundShare`) menos los pagos directos, cancela ciclos, redirige sobrepagos (p. ej. pagos
+ * hechos en modo simplificado) y colapsa nodos ya saldados para que los flujos cuadren con `net` y
+ * queden vacíos cuando `settled === true`.
  */
 function pairwiseTransfers(
   members: readonly MemberId[],
+  balances: readonly MemberBalance[],
+  totals: ReadonlyMap<MemberId, Totals>,
   debts: ReadonlyMap<string, number>,
   paidByPair: ReadonlyMap<string, number>,
   alreadyPaid: (from: MemberId, to: MemberId) => Money,
+  settled: boolean,
 ): Transfer[] {
-  const owes = (from: MemberId, to: MemberId) =>
-    (debts.get(pairKey(from, to)) ?? 0) - (paidByPair.get(pairKey(from, to)) ?? 0);
+  if (settled) return [];
+
+  const expenseDebts = new Map(debts);
+  const byAmountDesc = (a: { amt: number }, b: { amt: number }) => b.amt - a.amt;
+  const fundDebtors: { id: MemberId; amt: number }[] = [];
+  const fundCreditors: { id: MemberId; amt: number }[] = [];
+  for (const id of members) {
+    const t = totals.get(id)!;
+    const fundNet = t.imputed - t.fundShare;
+    if (fundNet < 0) fundDebtors.push({ id, amt: -fundNet });
+    else if (fundNet > 0) fundCreditors.push({ id, amt: fundNet });
+  }
+  fundDebtors.sort(byAmountDesc);
+  fundCreditors.sort(byAmountDesc);
+  let fi = 0;
+  let fj = 0;
+  while (fi < fundDebtors.length && fj < fundCreditors.length) {
+    const amount = Math.min(fundDebtors[fi].amt, fundCreditors[fj].amt);
+    if (amount > 0) {
+      const key = pairKey(fundDebtors[fi].id, fundCreditors[fj].id);
+      expenseDebts.set(key, (expenseDebts.get(key) ?? 0) + amount);
+    }
+    fundDebtors[fi].amt -= amount;
+    fundCreditors[fj].amt -= amount;
+    if (fundDebtors[fi].amt === 0) fi++;
+    if (fundCreditors[fj].amt === 0) fj++;
+  }
+
+  const expenseNet = (u: MemberId, v: MemberId): number =>
+    Math.max(0, (expenseDebts.get(pairKey(u, v)) ?? 0) - (expenseDebts.get(pairKey(v, u)) ?? 0));
+
+  const edges = new Map<MemberId, Map<MemberId, number>>(members.map((id) => [id, new Map()]));
+  const getEdge = (u: MemberId, v: MemberId): number => edges.get(u)?.get(v) ?? 0;
+  const setEdge = (u: MemberId, v: MemberId, weight: number): void => {
+    const row = edges.get(u)!;
+    if (weight <= 0) row.delete(v);
+    else row.set(v, weight);
+  };
+  const addFlow = (u: MemberId, v: MemberId, delta: number): void => {
+    if (delta <= 0 || u === v) return;
+    const reverse = getEdge(v, u);
+    if (reverse >= delta) {
+      setEdge(v, u, reverse - delta);
+    } else if (reverse > 0) {
+      setEdge(v, u, 0);
+      setEdge(u, v, getEdge(u, v) + (delta - reverse));
+    } else {
+      setEdge(u, v, getEdge(u, v) + delta);
+    }
+  };
+
+  for (let a = 0; a < members.length; a++) {
+    for (let b = a + 1; b < members.length; b++) {
+      const [idA, idB] = [members[a], members[b]];
+      const raw =
+        (expenseDebts.get(pairKey(idA, idB)) ?? 0) -
+        (paidByPair.get(pairKey(idA, idB)) ?? 0) -
+        ((expenseDebts.get(pairKey(idB, idA)) ?? 0) - (paidByPair.get(pairKey(idB, idA)) ?? 0));
+      if (raw > 0) setEdge(idA, idB, raw);
+      else if (raw < 0) setEdge(idB, idA, -raw);
+    }
+  }
+
+  const cancelCycles = (): void => {
+    const findAndCancel = (): boolean => {
+      const state = new Map<MemberId, 0 | 1 | 2>();
+      const stack: MemberId[] = [];
+      const dfs = (u: MemberId): boolean => {
+        state.set(u, 1);
+        stack.push(u);
+        for (const v of members) {
+          if (getEdge(u, v) <= 0) continue;
+          const st = state.get(v) ?? 0;
+          if (st === 1) {
+            const cycle = [...stack.slice(stack.indexOf(v)), v];
+            let minFlow = Infinity;
+            for (let k = 0; k < cycle.length - 1; k++) {
+              minFlow = Math.min(minFlow, getEdge(cycle[k], cycle[k + 1]));
+            }
+            for (let k = 0; k < cycle.length - 1; k++) {
+              setEdge(cycle[k], cycle[k + 1], getEdge(cycle[k], cycle[k + 1]) - minFlow);
+            }
+            return true;
+          }
+          if (st === 0 && dfs(v)) return true;
+        }
+        stack.pop();
+        state.set(u, 2);
+        return false;
+      };
+      for (const m of members) {
+        if ((state.get(m) ?? 0) === 0 && dfs(m)) return true;
+      }
+      return false;
+    };
+    while (findAndCancel()) {
+      // Sigue cancelando hasta dejar un grafo acíclico dirigido.
+    }
+  };
+
+  cancelCycles();
+
+  const netByMember = new Map(balances.map((b) => [b.memberId, b.net.amountMinor]));
+  const redirect = (u: MemberId, v: MemberId, w: MemberId, delta: number): void => {
+    setEdge(u, v, getEdge(u, v) - delta);
+    setEdge(v, w, getEdge(v, w) - delta);
+    addFlow(u, w, delta);
+    cancelCycles();
+  };
+
+  let changed = true;
+  while (changed) {
+    changed = false;
+    // 1) Colapsa sobrepagos (p. ej. pagos hechos en modo simplificado que invierten una relación).
+    for (const u of members) {
+      for (const v of members) {
+        const uv = getEdge(u, v);
+        const cap = expenseNet(u, v);
+        if (uv <= cap) continue;
+        const w = members.find((cand) => cand !== u && getEdge(v, cand) > 0);
+        if (!w) continue;
+        redirect(u, v, w, Math.min(uv - cap, getEdge(v, w)));
+        changed = true;
+        break;
+      }
+      if (changed) break;
+    }
+    if (changed) continue;
+    // 2) Colapsa nodos de paso ya saldados (< 0,50 €) que conservan entrada y salida.
+    for (const v of members) {
+      if (Math.abs(netByMember.get(v) ?? 0) >= SETTLEMENT_TOLERANCE_MINOR) continue;
+      const u = members.find((cand) => getEdge(cand, v) > 0);
+      if (!u) continue;
+      const w = members.find((cand) => cand !== u && getEdge(v, cand) > 0);
+      if (!w) continue;
+      redirect(u, v, w, Math.min(getEdge(u, v), getEdge(v, w)));
+      changed = true;
+      break;
+    }
+  }
+
   const transfers: Transfer[] = [];
   for (let a = 0; a < members.length; a++) {
     for (let b = a + 1; b < members.length; b++) {
       const [idA, idB] = [members[a], members[b]];
-      const net = owes(idA, idB) - owes(idB, idA);
-      if (net >= SETTLEMENT_TOLERANCE_MINOR) {
-        transfers.push({
-          from: idA,
-          to: idB,
-          amount: eur(net),
-          alreadyPaid: alreadyPaid(idA, idB),
-        });
-      } else if (net <= -SETTLEMENT_TOLERANCE_MINOR) {
-        transfers.push({
-          from: idB,
-          to: idA,
-          amount: eur(-net),
-          alreadyPaid: alreadyPaid(idB, idA),
-        });
+      const ab = getEdge(idA, idB);
+      const ba = getEdge(idB, idA);
+      if (ab >= SETTLEMENT_TOLERANCE_MINOR) {
+        transfers.push({ from: idA, to: idB, amount: eur(ab), alreadyPaid: alreadyPaid(idA, idB) });
+      } else if (ba >= SETTLEMENT_TOLERANCE_MINOR) {
+        transfers.push({ from: idB, to: idA, amount: eur(ba), alreadyPaid: alreadyPaid(idB, idA) });
       }
     }
   }

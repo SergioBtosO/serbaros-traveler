@@ -310,7 +310,8 @@ describe('B1 · DuplicateTrip con Dexie real y finanzas completas (S06)', () => 
       const originalBal = (await env.balanceQuery.execute(tripId))!;
       expect(originalBal.settlement.balances.reduce((s, b) => s + b.net.amountMinor, 0)).toBe(0);
       const origHotel = originalBal.expenses.find((e) => e.title === 'Hotel Madrid')!;
-      expect(origHotel.participants).toEqual([ana, cris]);
+      // Zoe estaba al pagarse: la baja posterior no le quita su parte (D-16). Bea sigue fuera.
+      expect(origHotel.participants).toEqual([ana, cris, zoe]);
 
       // 4. Duplicar el viaje completo.
       const dupResult = await env.duplicate.execute(tripId);
@@ -363,7 +364,7 @@ describe('B1 · DuplicateTrip con Dexie real y finanzas completas (S06)', () => 
       const copyBea = copyTrip.members.find((m) => m.name === 'Bea')!;
       const copyCris = copyTrip.members.find((m) => m.name === 'Cris')!;
       const copyAna = copyTrip.members.find((m) => m.name === 'Ana')!;
-      expect(copyHotel.participants).toEqual([copyAna.id, copyCris.id]);
+      expect(copyHotel.participants).toEqual([copyAna.id, copyCris.id, copyZoe.id]);
       expect(copyHotel.participants).not.toContain(copyBea.id);
       const copyCena = copyBal.expenses.find((e) => e.title === 'Cena manual Zoe')!;
       expect(copyCena.payer).toEqual({ kind: 'member', memberId: copyZoe.id });

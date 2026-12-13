@@ -22,6 +22,7 @@ import {
   type BookingItem,
   type BookingItemInput,
   type BookingPayer,
+  NO_PAYER,
 } from '../domain/booking-item';
 import {
   BOOKING_CATEGORIES,
@@ -212,6 +213,9 @@ export class BookingItemDialogComponent {
     const base = this.item() ?? {
       sourceKey: draft?.sourceKey ?? null,
       routeStopRef: draft?.routeStopRef ?? null,
+      // Un alta aún no es gasto real: el reparto automático sigue la regla de lo previsto.
+      status: 'pending' as const,
+      payer: NO_PAYER,
       participants: { mode: 'auto' as const, ids: [] },
     };
     // El automático con los guardados de la partida: si la parada ya no está, caen en «guardados» y

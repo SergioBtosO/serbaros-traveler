@@ -1,3 +1,4 @@
+import type { BookingItemId } from '@/shared/kernel/domain/ids';
 import { normalizeForComparison } from '@/shared/kernel/domain/text';
 import type { BookingItem } from './booking-item';
 import { parseSourceKey } from './booking-people';
@@ -58,4 +59,19 @@ export function groupByDestination(
       }),
     };
   });
+}
+
+/** Partidas que no encajan en ningún destino o tramo (p. ej. Comida u Otros sin ciudad del viaje). */
+export function ungroupedItems(
+  groups: readonly DestinationGroup[],
+  items: readonly BookingItem[],
+): BookingItem[] {
+  const grouped = new Set<BookingItemId>();
+  for (const group of groups) {
+    for (const item of group.items) grouped.add(item.id);
+    if (group.leg) {
+      for (const item of group.leg.items) grouped.add(item.id);
+    }
+  }
+  return items.filter((item) => !grouped.has(item.id));
 }

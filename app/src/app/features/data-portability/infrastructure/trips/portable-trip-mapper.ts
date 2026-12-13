@@ -1,5 +1,5 @@
 import type { Trip } from '@/features/trips/public-api';
-import type { TripPlan } from '@/features/planning/public-api';
+import { countryKeyFromAtlasName, type TripPlan } from '@/features/planning/public-api';
 import type { Currency } from '@/shared/kernel/domain/currency';
 import { geoPoint } from '@/shared/kernel/domain/geo-point';
 import { isUuid } from '@/shared/kernel/domain/id';
@@ -392,7 +392,7 @@ function toStop(
     ...legacy(s.id),
     place: {
       name: cleanText(s.name) || 'Parada',
-      countryKey: null,
+      countryKey: countryKeyFromAtlasName(s.countryEn),
       countryNameEs: s.countryEs,
       countryNameEn: s.countryEn,
       point,

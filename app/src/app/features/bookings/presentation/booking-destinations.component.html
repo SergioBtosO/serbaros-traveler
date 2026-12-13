@@ -16,7 +16,7 @@
     </div>
   </div>
 
-  @if (!store.destinations().length) {
+  @if (!store.destinations().length && !store.ungroupedDestinations().length) {
     <p class="text-muted-foreground rounded-xl border border-dashed p-6 text-center text-sm">
       No hay destinos en la ruta todavía. Añade paradas en el Planificador para ver tus reservas
       organizadas por destino y transporte.
@@ -139,4 +139,29 @@
       </li>
     }
   </ol>
+
+  @let ungrouped = store.ungroupedDestinations();
+  @if (ungrouped.length) {
+    <section
+      aria-labelledby="ungrouped-destinations-title"
+      class="flex flex-col gap-2 rounded-lg border p-3"
+      data-testid="destination-ungrouped"
+    >
+      <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
+        <h4 id="ungrouped-destinations-title" class="font-semibold">
+          Sin destino asignado ({{ ungrouped.length }})
+        </h4>
+        <span class="text-muted-foreground text-xs">{{ real(ungrouped) }}</span>
+      </div>
+      <div class="flex flex-col gap-2">
+        @for (item of ungrouped; track item.id) {
+          <tr-booking-item-card
+            [item]="item"
+            (edit)="edit.emit($event)"
+            (remove)="remove.emit($event)"
+          />
+        }
+      </div>
+    </section>
+  }
 </section>

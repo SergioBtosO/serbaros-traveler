@@ -1,3 +1,4 @@
+import { freezeParticipants, resolveParticipants } from '../domain/booking-people';
 import type { Clock } from '@/shared/kernel/application/clock';
 import type { ExchangeRateProvider } from '@/shared/kernel/application/exchange-rate-provider';
 import type { IdGenerator } from '@/shared/kernel/application/id-generator';
@@ -210,12 +211,14 @@ export class SyncRouteBookings {
 function checkAssignments(
   input: BookingItemInput,
   before: BookingItem | null,
+  shared: readonly string[],
   inactive: ReadonlySet<string>,
 ): DomainError | null {
   const payer = input.payer.kind === 'member' ? input.payer.memberId : null;
   const beforePayer = before?.payer.kind === 'member' ? before.payer.memberId : null;
   if (payer && inactive.has(payer) && payer !== beforePayer) return BOOKING_ERRORS.payerInactive();
-  const already = new Set(before?.participants.ids ?? []);
+  // Lo guardado y lo que ya se le repartía (un gasto real sin guardados reparte entre todos).
+  const already = new Set<string>([...(before?.participants.ids ?? []), ...shared]);
   if (input.participants.ids.some((id) => inactive.has(id) && !already.has(id))) {
     return BOOKING_ERRORS.participantInactive();
   }
@@ -250,7 +253,8 @@ export class SaveBookingItem {
       ({ items }) => {
         const before = input.itemId ? items.find((i) => i.id === input.itemId) : null;
         if (input.itemId && !before) return err(BOOKING_ERRORS.itemNotFound());
-        const invalid = checkAssignments(input.item, before ?? null, inactive);
+        const shared = before ? resolveParticipants(before, { ...trip, presence: new Map() }) : [];
+        const invalid = checkAssignments(input.item, before ?? null, shared, inactive);
         if (invalid) return err(invalid);
         const saved = before
           ? updateBookingItem(before, input.item)
@@ -261,7 +265,11 @@ export class SaveBookingItem {
               this.clock.now(),
             );
         if (!saved.ok) return saved;
-        const stamped = table ? stampAppliedRate(saved.value, before ?? null, table) : saved.value;
+        // El formulario ya manda el reparto; solo se completa si llega vacío.
+        const frozen = saved.value.participants.ids.length
+          ? saved.value
+          : freezeParticipants(saved.value, before ?? null, { ...trip, presence: new Map() });
+        const stamped = table ? stampAppliedRate(frozen, before ?? null, table) : frozen;
         return ok({ save: [stamped], value: stamped });
       },
       (_, change) =>
@@ -289,6 +297,11 @@ export class CycleBookingStatus {
     private readonly workspace: BookingsWorkspace,
     /** D-48: al pasar a reservada o pagada, la partida sin tasa toma la del viaje. */
     private readonly rates: ExchangeRateProvider | null = null,
+    /** Personas y ruta, para fijar el reparto al pasar a gasto real. */
+    private readonly sources: {
+      trips: BookingTripReader;
+      routes: BookingRouteReader;
+    } | null = null,
   ) {}
 
   async execute(input: {
@@ -296,12 +309,14 @@ export class CycleBookingStatus {
     itemId: BookingItemId;
   }): Promise<Result<BookingItem, DomainError>> {
     const table = await tripTable(this.rates, input.tripId);
+    const people = await this.readPeople(input.tripId);
     const result = await this.workspace.edit(
       input.tripId,
       ({ items }) => {
         const item = items.find((i) => i.id === input.itemId);
         if (!item) return err(BOOKING_ERRORS.itemNotFound());
-        const cycled = cycleBookingStatus(item);
+        const changed = cycleBookingStatus(item);
+        const cycled = people ? freezeParticipants(changed, item, people) : changed;
         const next = table ? stampAppliedRate(cycled, item, table) : cycled;
         return ok({ save: [next], value: next });
       },
@@ -309,6 +324,12 @@ export class CycleBookingStatus {
         note(`Estado de "${change.value.title}" cambiado a ${STATUS_TEXT[change.value.status]}`),
     );
     return result.ok ? ok(result.value.value) : result;
+  }
+
+  private async readPeople(tripId: TripId) {
+    if (!this.sources) return null;
+    const plan = await this.sources.routes.read(tripId);
+    return this.sources.trips.read(tripId, plan?.stops ?? []);
   }
 }
 
