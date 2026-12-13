@@ -4,7 +4,7 @@ Todos los cambios notables de **Traveler by Serbaros** se documentan en este arc
 
 ## [1.0.0] - Sin publicar
 
-> Candidata del 13-dic-2026 (`development` / `staging`, pendiente de UAT `D-62` y aprobación explícita para crear el tag `v1.0.0`). La fecha se fija al etiquetar la release.
+> Candidata del 13-dic-2026 (`development` / `staging`, UAT `D-62` aceptada en `D-77`; pendiente de aprobación explícita para crear el tag `v1.0.0`). La fecha se fija al etiquetar la release.
 
 Primera versión estable **V1 (Local-First Web/PWA)** construida con Angular 22, TypeScript strict, Zard UI, Tailwind CSS v4, Dexie/IndexedDB, D3/TopoJSON y arquitectura Hexagonal + DDD ligero (`TV1-001`..`TV1-040`, `TVA-001`..`TVA-005`).
 
@@ -41,6 +41,17 @@ Primera versión estable **V1 (Local-First Web/PWA)** construida con Angular 22,
   - Importes con separador de miles siempre: `1.202,00 €` (`D-66`).
   - Despliegue Coolify en 3 entornos (`development`, `staging`, `production`), `lazy-chunks` en `prefetch` (`#84`/`#85`) para evitar pantallas en blanco al desplegar y recuperación ante `TRAVELER_ALREADY_STARTED` en portada (`#81`/`#83`).
 
+### Corregido (UAT del ciclo de viaje, 13-dic-2026)
+
+- Restaurar o importar un respaldo conserva los países de las paradas (`#94`).
+- Dar de baja a un integrante ya no reescribe los gastos pagados: conserva su parte y su saldo (`D-16`, `#94`).
+- La liquidación «Uno a uno» cuadra con los saldos (`#94`).
+- La meta del presupuesto se guarda en la moneda elegida (`#94`).
+- Las reservas de Comida y Otros sin ciudad se pueden editar y eliminar desde «Por destino» (`D-47`, `#94`).
+- Los orígenes se pueden editar y quitar en Rutas; se retira la conversión de parada en origen (`D-74`, `#94`).
+- Balance → Grupos muestra los tipos en español (`#96`).
+- La nota de una calificación muestra sus etiquetas, de «Malo» a «Imperdible» (`RN-49`, `D-76`, `#96`).
+
 ### Privacidad y seguridad
 
 - **Local-first sin telemetría (`D-07`, `D-52`, `D-61`):** cero analítica, cero cookies, cero peticiones de red pasivas; única salida de red opcional a `https://nominatim.openstreetmap.org` al pulsar «Buscar» en el Planificador.
@@ -50,4 +61,5 @@ Primera versión estable **V1 (Local-First Web/PWA)** construida con Angular 22,
 ### Limitaciones conocidas y hoja de ruta (`V1.1` / `V2`, `D-56`)
 
 - **Pospuesto a `V1.1`:** desglose por persona en la sección financiera de informes (`D-54`), tarjetas de hospedaje/comida/transporte en `P04`, actividad reciente en `P06` Notificaciones y trayectos propios `ownleg_*` en reservas.
+- **Sin comprobante en las reservas:** los archivos se adjuntan a los pagos, no a las reservas.
 - **Pospuesto a `V2` / `V2.x` / `V3`:** backend NestJS + PostgreSQL + OIDC, sincronización multi-dispositivo y app móvil nativa Capacitor.
