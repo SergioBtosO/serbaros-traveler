@@ -26,7 +26,7 @@ describe('GroupsPanelComponent (P28)', () => {
         {
           id: fundUuid(30) as GroupId,
           name: 'Pareja Norte',
-          types: ['Pareja'],
+          types: ['room', 'couple'],
           memberIds: [ANA.id, BEA.id],
         },
       ],
@@ -77,6 +77,11 @@ describe('GroupsPanelComponent (P28)', () => {
     const pills = Array.from(el.querySelectorAll('[data-testid="group-standing-pill"]')).map((n) =>
       n.textContent?.trim(),
     );
+    // L05: los tipos se muestran traducidos; uno libre del legacy se deja tal cual.
+    const types = Array.from(el.querySelectorAll('[data-testid="group-type"]')).map((n) =>
+      n.textContent?.trim(),
+    );
+    expect(types).toEqual(['Habitación', 'Pareja', 'Individual']);
     expect(pills[0]).toBe('Saldado');
     expect(pills[1]).toContain('A favor 50,00');
   });
