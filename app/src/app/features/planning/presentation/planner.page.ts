@@ -15,6 +15,7 @@ import { ConfirmDialogComponent } from '@/shared/ui/confirm-dialog.component';
 import type { TripId } from '@/shared/kernel/domain/ids';
 import { PlannerStore } from './planner.store';
 import { NightsSplitComponent } from './stops/nights-split.component';
+import { OriginsCardComponent } from './stops/origins-card.component';
 import { RouteBarComponent } from './stops/route-bar.component';
 import { RoutePreviewComponent } from './stops/route-preview.component';
 import { RouteStopsComponent } from './stops/route-stops.component';
@@ -27,6 +28,7 @@ import { RouteStopsComponent } from './stops/route-stops.component';
   imports: [
     ConfirmDialogComponent,
     NightsSplitComponent,
+    OriginsCardComponent,
     RouteBarComponent,
     RoutePreviewComponent,
     RouteStopsComponent,

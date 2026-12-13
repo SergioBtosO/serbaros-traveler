@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 import { Clock } from '@/shared/kernel/application/clock';
+import type { TripId } from '@/shared/kernel/domain/ids';
 import { ImageCompressor } from '@/shared/kernel/application/image-compressor';
 import { FixedClock } from '@/shared/kernel/testing/fixed-clock';
 import { ImmediateTransactionRunner } from '@/shared/kernel/testing/immediate-transaction-runner';
@@ -21,7 +22,7 @@ class FakeCompressor extends ImageCompressor {
   }
 }
 
-async function setup() {
+async function setup(tripId?: TripId) {
   const trips = new InMemoryTripRepository();
   const files = new InMemoryFileStorage();
   const clock = new FixedClock('2026-12-01T10:00:00.000Z');
@@ -50,11 +51,14 @@ async function setup() {
   });
 
   const fixture = TestBed.createComponent(TripFormDialogComponent);
+  if (tripId) {
+    fixture.componentRef.setInput('tripId', tripId);
+  }
   fixture.detectChanges();
   await fixture.whenStable();
   fixture.detectChanges();
 
-  return { fixture, trips, files };
+  return { fixture, trips, files, createTrip };
 }
 
 describe('TripFormDialogComponent (M02)', () => {
@@ -228,5 +232,194 @@ describe('TripFormDialogComponent (M02)', () => {
     expect(savedTrips).toHaveLength(1);
     expect(savedTrips[0]!.definition.dates.start).toBeNull();
     expect(savedTrips[0]!.definition.dates.end).toBeNull();
+  });
+
+  it('al editar, cambiar la moneda y teclear la meta en el mismo guardado la guarda en la nueva moneda sin convertirla', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(new Blob(['webp-bytes'], { type: 'image/webp' }), { status: 200 }),
+    );
+    const { trips, createTrip } = await setup();
+    const created = await createTrip.execute({
+      title: 'Viaje USD',
+      startDate: '2026-12-15' as never,
+      endDate: '2026-12-22' as never,
+      membersMin: 2,
+      membersMax: 4,
+      baseCurrency: 'USD',
+      budgetGoal: { scope: 'person', amount: { amountMinor: 100_000, currency: 'USD' } },
+      cover: null,
+    });
+    if (!created.ok) throw new Error('failed create');
+    TestBed.resetTestingModule();
+
+    const files = new InMemoryFileStorage();
+    const clock = new FixedClock('2026-12-01T10:00:00.000Z');
+    const ids = new SequentialIdGenerator();
+    const tx = new ImmediateTransactionRunner();
+    TestBed.configureTestingModule({
+      imports: [TripFormDialogComponent],
+      providers: [
+        provideRouter([]),
+        { provide: Clock, useValue: clock },
+        { provide: CreateTrip, useValue: createTrip },
+        { provide: UpdateTripDefinition, useValue: new UpdateTripDefinition(trips, clock) },
+        { provide: GetTripQuery, useValue: new GetTripQuery(trips) },
+        {
+          provide: SetTripCover,
+          useValue: new SetTripCover(trips, files, new FakeCompressor(), ids, clock, tx),
+        },
+        { provide: GetTripCoverQuery, useValue: new GetTripCoverQuery(files, trips) },
+        { provide: ActivatedRoute, useValue: { snapshot: { url: [] } } },
+      ],
+    });
+    const fixture = TestBed.createComponent(TripFormDialogComponent);
+    fixture.componentRef.setInput('tripId', created.value.id);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    (fixture.componentInstance as unknown as { setBaseCurrency(v: string): void }).setBaseCurrency(
+      'EUR',
+    );
+    const budgetInput = document.body.querySelector('#trip-budget-amount') as HTMLInputElement;
+    budgetInput.value = '2000';
+    budgetInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    const form = document.body.querySelector('#trip-form') as HTMLFormElement;
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    await new Promise((r) => setTimeout(r, 40));
+    fixture.detectChanges();
+
+    const updated = await trips.get(created.value.id);
+    expect(updated?.definition.baseCurrency).toBe('EUR');
+    expect(updated?.definition.budgetGoal?.amount).toEqual({
+      amountMinor: 200_000,
+      currency: 'EUR',
+    });
+    expect(
+      document.body.querySelector('[data-testid="trip-currency-notice"]')?.textContent,
+    ).toContain('2.000,00');
+  });
+
+  it('al editar, teclear primero la meta y cambiar después la moneda también la guarda en la nueva moneda', async () => {
+    const { trips, createTrip } = await setup();
+    const created = await createTrip.execute({
+      title: 'Viaje USD 2',
+      startDate: '2026-12-15' as never,
+      endDate: '2026-12-22' as never,
+      membersMin: 2,
+      membersMax: 4,
+      baseCurrency: 'USD',
+      budgetGoal: { scope: 'person', amount: { amountMinor: 100_000, currency: 'USD' } },
+      cover: null,
+    });
+    if (!created.ok) throw new Error('failed create');
+    TestBed.resetTestingModule();
+
+    const files = new InMemoryFileStorage();
+    const clock = new FixedClock('2026-12-01T10:00:00.000Z');
+    const ids = new SequentialIdGenerator();
+    const tx = new ImmediateTransactionRunner();
+    TestBed.configureTestingModule({
+      imports: [TripFormDialogComponent],
+      providers: [
+        provideRouter([]),
+        { provide: Clock, useValue: clock },
+        { provide: CreateTrip, useValue: createTrip },
+        { provide: UpdateTripDefinition, useValue: new UpdateTripDefinition(trips, clock) },
+        { provide: GetTripQuery, useValue: new GetTripQuery(trips) },
+        {
+          provide: SetTripCover,
+          useValue: new SetTripCover(trips, files, new FakeCompressor(), ids, clock, tx),
+        },
+        { provide: GetTripCoverQuery, useValue: new GetTripCoverQuery(files, trips) },
+        { provide: ActivatedRoute, useValue: { snapshot: { url: [] } } },
+      ],
+    });
+    const fixture = TestBed.createComponent(TripFormDialogComponent);
+    fixture.componentRef.setInput('tripId', created.value.id);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const budgetInput = document.body.querySelector('#trip-budget-amount') as HTMLInputElement;
+    budgetInput.value = '2000';
+    budgetInput.dispatchEvent(new Event('input'));
+    (fixture.componentInstance as unknown as { setBaseCurrency(v: string): void }).setBaseCurrency(
+      'EUR',
+    );
+    fixture.detectChanges();
+
+    const form = document.body.querySelector('#trip-form') as HTMLFormElement;
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    await new Promise((r) => setTimeout(r, 40));
+    fixture.detectChanges();
+
+    const updated = await trips.get(created.value.id);
+    expect(updated?.definition.baseCurrency).toBe('EUR');
+    expect(updated?.definition.budgetGoal?.amount).toEqual({
+      amountMinor: 200_000,
+      currency: 'EUR',
+    });
+  });
+
+  it('al editar, cambiar solo la moneda sin tocar la meta mantiene la conversión D-33', async () => {
+    const { trips, createTrip } = await setup();
+    const created = await createTrip.execute({
+      title: 'Viaje USD 3',
+      startDate: '2026-12-15' as never,
+      endDate: '2026-12-22' as never,
+      membersMin: 2,
+      membersMax: 4,
+      baseCurrency: 'USD',
+      budgetGoal: { scope: 'person', amount: { amountMinor: 100_000, currency: 'USD' } },
+      cover: null,
+    });
+    if (!created.ok) throw new Error('failed create');
+    TestBed.resetTestingModule();
+
+    const files = new InMemoryFileStorage();
+    const clock = new FixedClock('2026-12-01T10:00:00.000Z');
+    const ids = new SequentialIdGenerator();
+    const tx = new ImmediateTransactionRunner();
+    TestBed.configureTestingModule({
+      imports: [TripFormDialogComponent],
+      providers: [
+        provideRouter([]),
+        { provide: Clock, useValue: clock },
+        { provide: CreateTrip, useValue: createTrip },
+        { provide: UpdateTripDefinition, useValue: new UpdateTripDefinition(trips, clock) },
+        { provide: GetTripQuery, useValue: new GetTripQuery(trips) },
+        {
+          provide: SetTripCover,
+          useValue: new SetTripCover(trips, files, new FakeCompressor(), ids, clock, tx),
+        },
+        { provide: GetTripCoverQuery, useValue: new GetTripCoverQuery(files, trips) },
+        { provide: ActivatedRoute, useValue: { snapshot: { url: [] } } },
+      ],
+    });
+    const fixture = TestBed.createComponent(TripFormDialogComponent);
+    fixture.componentRef.setInput('tripId', created.value.id);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    (fixture.componentInstance as unknown as { setBaseCurrency(v: string): void }).setBaseCurrency(
+      'EUR',
+    );
+    fixture.detectChanges();
+
+    const form = document.body.querySelector('#trip-form') as HTMLFormElement;
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    await new Promise((r) => setTimeout(r, 40));
+    fixture.detectChanges();
+
+    const updated = await trips.get(created.value.id);
+    expect(updated?.definition.baseCurrency).toBe('EUR');
+    expect(updated?.definition.budgetGoal?.amount).toEqual({
+      amountMinor: 92_593,
+      currency: 'EUR',
+    });
   });
 });
