@@ -38,3 +38,4 @@ export {
   RemoveTripPlan,
   type TripPlanSummary,
 } from './application/trip-plan.use-cases';
+export { countryKeyFromAtlasName } from './domain/atlas-country-keys';

@@ -185,4 +185,62 @@ describe('BookingsPage (P15–P20)', () => {
       participants: { mode: 'auto', ids: [ANA, BEA] },
     });
   });
+
+  it('Comida y Otros sin ciudad del viaje se ven, editan y eliminan en Resumen y Por destino', async () => {
+    const { h, el, button, click, settle } = await setup();
+    await click(button('Aprobar y empezar a reservar'));
+    await click(document.querySelector<HTMLButtonElement>('[data-testid="confirm-dialog-ok"]')!);
+
+    for (const [cat, title] of [
+      ['food', 'Supermercado aeropuerto'],
+      ['other', 'Seguro médico'],
+    ] as const) {
+      await click(button('Nueva reserva'));
+      const category = document.querySelector<HTMLSelectElement>('#booking-category')!;
+      category.value = cat;
+      category.dispatchEvent(new Event('change'));
+      const titleInput = document.querySelector<HTMLInputElement>('#booking-title')!;
+      titleInput.value = title;
+      titleInput.dispatchEvent(new Event('input'));
+      const costInput = document.querySelector<HTMLInputElement>('#booking-cost')!;
+      costInput.value = '15';
+      costInput.dispatchEvent(new Event('input'));
+      await settle();
+      await click(button('Guardar reserva'));
+    }
+
+    const summaryOther = el.querySelector('[data-testid="booking-other-items"]')!;
+    expect(summaryOther.textContent).toContain('Supermercado aeropuerto');
+    expect(summaryOther.textContent).toContain('Seguro médico');
+
+    // Editar desde Resumen.
+    await click(
+      summaryOther.querySelector<HTMLButtonElement>(
+        '[aria-label="Editar Supermercado aeropuerto"]',
+      )!,
+    );
+    const titleInput = document.querySelector<HTMLInputElement>('#booking-title')!;
+    titleInput.value = 'Cena en escala';
+    titleInput.dispatchEvent(new Event('input'));
+    await settle();
+    await click(button('Guardar reserva'));
+    expect(el.querySelector('[data-testid="booking-other-items"]')?.textContent).toContain(
+      'Cena en escala',
+    );
+
+    // En «Por destino» salen visibles en «Sin destino asignado» y se pueden eliminar.
+    await click(el.querySelector<HTMLButtonElement>('[data-tab="itinerary"]')!);
+    const ungrouped = el.querySelector('[data-testid="destination-ungrouped"]')!;
+    expect(ungrouped.textContent).toContain('Cena en escala');
+    expect(ungrouped.textContent).toContain('Seguro médico');
+
+    await click(
+      ungrouped.querySelector<HTMLButtonElement>('[aria-label="Eliminar Seguro médico"]')!,
+    );
+    await click(document.querySelector<HTMLButtonElement>('[data-testid="confirm-dialog-ok"]')!);
+    expect(el.querySelector('[data-testid="destination-ungrouped"]')?.textContent).not.toContain(
+      'Seguro médico',
+    );
+    expect((await h.items.listByTrip(TRIP)).some((i) => i.title === 'Seguro médico')).toBe(false);
+  });
 });

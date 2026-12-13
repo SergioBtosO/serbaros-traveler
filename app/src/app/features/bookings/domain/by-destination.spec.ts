@@ -4,7 +4,7 @@ import type { Instant } from '@/shared/kernel/domain/time';
 import type { BookingItem } from './booking-item';
 import { activityKey, legKey, lodgingKey } from './booking-people';
 import type { BookingSourceKey } from './booking-vocabulary';
-import { groupByDestination } from './by-destination';
+import { groupByDestination, ungroupedItems } from './by-destination';
 import type { BookingRouteStop } from './route-to-booking-sync';
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -68,5 +68,15 @@ describe('Por destino (P20)', () => {
 
   it('un tramo cortado no tiene bloque', () => {
     expect(groupByDestination([stop(S0, 'A'), stop(S1, 'B', false)], [])[1]!.leg).toBeNull();
+  });
+
+  it('ungroupedItems recoge Comida u Otros sin ciudad del viaje y excluye los ya agrupados', () => {
+    const hotel = item({ sourceKey: lodgingKey(S1), routeStopRef: S1 });
+    const foodWithCity = item({ category: 'food', location: 'Roma' });
+    const foodNoCity = item({ category: 'food', title: 'Supermercado', location: 'Aeropuerto' });
+    const otherNoCity = item({ category: 'other', title: 'Seguro médico', location: '' });
+    const all = [hotel, foodWithCity, foodNoCity, otherNoCity];
+    const groups = groupByDestination(stops, all);
+    expect(ungroupedItems(groups, all)).toEqual([foodNoCity, otherNoCity]);
   });
 });
