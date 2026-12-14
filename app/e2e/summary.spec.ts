@@ -39,7 +39,7 @@ test('P08: Resumen con cuenta regresiva, preparación 0/3 y definición', async 
 
   // «Configurar» abre «Editar viaje» (outlet `modal`); al cerrarlo, el Resumen se recarga.
   const editModal = page.getByRole('dialog').filter({ hasText: 'Editar tu viaje' });
-  await page.getByRole('link', { name: 'Configurar' }).click();
+  await page.getByRole('button', { name: 'Configurar' }).click();
   await expect(editModal).toBeVisible();
   await advanceTripModalOnMobile(editModal);
   await editModal.getByRole('radio', { name: 'Por grupo' }).click();

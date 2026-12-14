@@ -219,7 +219,7 @@ test('P04: Dashboard · Finanzas con estimación del grupo, gasto real y moneda 
   await page.getByTestId('finances-currency').selectOption('USD');
   await expect(row).toContainText('US$');
 
-  await row.getByRole('link', { name: 'Presupuesto de Finanzas 2027' }).click();
+  await row.getByRole('button', { name: 'Presupuesto de Finanzas 2027' }).click();
   await expect(page).toHaveURL(/\/viajes\/[0-9a-f-]{36}\/planificador\/presupuesto$/);
 
   expect(errors).toEqual([]);
