@@ -1,5 +1,6 @@
 import type { ReceiptAttachment } from '@/shared/kernel/application/receipt-validation';
 import type { DomainError } from '@/shared/kernel/domain/domain-error';
+import type { ExpenseSplit } from '@/shared/kernel/domain/expense-split';
 import type { MemberId, TripId } from '@/shared/kernel/domain/ids';
 import type { Money } from '@/shared/kernel/domain/money';
 import { err, ok, type Result } from '@/shared/kernel/domain/result';
@@ -19,6 +20,7 @@ export interface CreateBookingExpenseCommand {
   readonly amount: Money;
   readonly payer: QuickExpensePayer;
   readonly participantIds: readonly MemberId[];
+  readonly split?: ExpenseSplit;
   readonly date: LocalDate | null;
   readonly notes: string;
   readonly receipt: ReceiptAttachment | null;
@@ -45,6 +47,7 @@ export class CreateBookingExpense {
         cost: command.amount,
         payer: command.payer,
         participants: { mode: 'manual', ids: [...command.participantIds] },
+        ...(command.split ? { split: command.split } : {}),
         startDate: command.date,
         endDate: null,
         location: '',

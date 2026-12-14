@@ -51,6 +51,24 @@ export class ExpenseControlPanelComponent {
     return `Pagó: ${this.store.memberName(e.payer.memberId)}`;
   }
 
+  protected splitSummary(e: Expense): string | null {
+    const s = e.split;
+    if (!s || s.kind === 'equal') return null;
+    if (s.kind === 'shares') {
+      const detail = s.entries
+        .map((entry) => `${this.store.memberName(entry.memberId)} ${entry.shares}×`)
+        .join(' · ');
+      return `Por partes: ${detail}`;
+    }
+    const detail = s.entries
+      .map(
+        (entry) =>
+          `${this.store.memberName(entry.memberId)} ${formatAmount({ amountMinor: entry.amountMinor, currency: e.amount.currency })}`,
+      )
+      .join(' · ');
+    return `Por importes: ${detail}`;
+  }
+
   protected onCategoryChange(value: string): void {
     this.store.categoryFilter.set(value === 'all' ? 'all' : (value as ExpenseCategory));
   }

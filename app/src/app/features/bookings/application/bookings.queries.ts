@@ -1,6 +1,7 @@
 import type { FileStorage } from '@/shared/kernel/application/file-storage';
 import type { IdGenerator } from '@/shared/kernel/application/id-generator';
 import type { Currency } from '@/shared/kernel/domain/currency';
+import { remapExpenseSplit } from '@/shared/kernel/domain/expense-split';
 import type { FileRef } from '@/shared/kernel/domain/file-ref';
 import type { Instant } from '@/shared/kernel/domain/time';
 import type { BookingItemId, FileId, MemberId, StopId, TripId } from '@/shared/kernel/domain/ids';
@@ -199,14 +200,16 @@ export class WorkspaceCopyTripBookings extends CopyTripBookings {
     for (const [index, item] of state.items.entries()) {
       const id = this.ids.next() as BookingItemId;
       map.set(item.id, id);
-      const { legacyId, receipt, receiptName, ...rest } = item;
+      const { legacyId, receipt, receiptName, split, ...rest } = item;
       void legacyId; // las copias no heredan la traza legacy
       const copiedReceipt = await this.copyReceipt(to, receipt ?? null, receiptName ?? '');
+      const copiedSplit = remapExpenseSplit(split, memberIds);
       await this.items.save({
         ...rest,
         id,
         tripId: to,
         ...copiedReceipt,
+        ...(copiedSplit && copiedSplit.kind !== 'equal' ? { split: copiedSplit } : {}),
         payer: remapPayer(item.payer),
         participants: remapParticipants(item.participants),
         routeStopRef: remapStop(item.routeStopRef, stops),

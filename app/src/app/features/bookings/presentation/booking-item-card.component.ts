@@ -30,6 +30,12 @@ export class BookingItemCardComponent {
   protected readonly statusClasses = STATUS_CLASSES;
   protected readonly cost = computed(() => formatAmount(this.item().cost));
   protected readonly people = computed(() => this.store.participantsOf(this.item()).length || 1);
+  protected readonly splitTag = computed(() => {
+    const kind = this.item().split?.kind;
+    if (kind === 'shares') return ' · partes';
+    if (kind === 'exact') return ' · importes';
+    return '';
+  });
   protected readonly dates = computed(() => {
     const { startDate, endDate } = this.item();
     if (!startDate) return '';

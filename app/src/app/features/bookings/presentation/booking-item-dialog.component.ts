@@ -19,6 +19,12 @@ import type { MemberId, StopId } from '@/shared/kernel/domain/ids';
 import { moneyFromDecimal, toDecimal } from '@/shared/kernel/domain/money';
 import { parseLocalDate } from '@/shared/kernel/domain/time';
 import {
+  ExpenseSplitEditorComponent,
+  initialSplitEditorValue,
+  resolveSplitEditorValue,
+  type SplitEditorValue,
+} from '@/shared/ui/expense-split-editor.component';
+import {
   MANUAL_DEFAULT_STATUS,
   type BookingItem,
   type BookingItemInput,
@@ -55,7 +61,7 @@ interface FormValue {
   cost: string;
   currency: Currency;
   payer: string;
-  participants: readonly MemberId[];
+  split: SplitEditorValue;
   url: string;
   notes: string;
   receiptFile: File | null;
@@ -73,7 +79,12 @@ const FUND = '__fund__';
  */
 @Component({
   selector: 'tr-booking-item-dialog',
-  imports: [...ZardDialogImports, ZardButtonComponent, ZardInputComponent],
+  imports: [
+    ...ZardDialogImports,
+    ExpenseSplitEditorComponent,
+    ZardButtonComponent,
+    ZardInputComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './booking-item-dialog.component.html',
 })
@@ -98,6 +109,14 @@ export class BookingItemDialogComponent {
   protected readonly form = signal<FormValue>(this.blank());
   protected readonly error = signal<string | null>(null);
   protected readonly busy = signal(false);
+
+  protected readonly parsedTotalMinor = computed(() => {
+    const f = this.form();
+    const parsed = f.cost.trim() === '' ? 0 : Number(f.cost.replace(',', '.'));
+    if (!Number.isFinite(parsed) || parsed <= 0) return 0;
+    const cost = moneyFromDecimal(parsed, f.currency);
+    return cost.ok && cost.value.amountMinor > 0 ? cost.value.amountMinor : 0;
+  });
 
   protected readonly heading = computed(() => {
     const title = FORM_HEADINGS[this.form().category];
@@ -128,19 +147,6 @@ export class BookingItemDialogComponent {
 
   protected patch(value: Partial<FormValue>): void {
     this.form.update((f) => ({ ...f, ...value }));
-  }
-
-  protected toggleParticipant(id: MemberId, checked: boolean): void {
-    const ids = this.form().participants.filter((p) => p !== id);
-    this.patch({ participants: checked ? [...ids, id] : ids });
-  }
-
-  protected selectAll(): void {
-    this.patch({
-      participants: this.people()
-        .filter((m) => m.status !== 'inactive')
-        .map((m) => m.id),
-    });
   }
 
   protected onReceiptSelected(event: Event): void {
@@ -191,6 +197,7 @@ export class BookingItemDialogComponent {
 
   private blank(draft: BookingDraft = { category: 'lodging' }): FormValue {
     const first = this.store.assignable()[0];
+    const currency = this.store.currency() ?? 'EUR';
     return {
       category: draft.category,
       status: MANUAL_DEFAULT_STATUS,
@@ -200,9 +207,13 @@ export class BookingItemDialogComponent {
       startDate: '',
       endDate: '',
       cost: '',
-      currency: this.store.currency() ?? 'EUR',
+      currency,
       payer: first?.id ?? '',
-      participants: this.store.assignable().map((m) => m.id) ?? [],
+      split: initialSplitEditorValue(
+        this.store.assignable().map((m) => m.id) ?? [],
+        undefined,
+        currency,
+      ),
       url: '',
       notes: '',
       receiptFile: null,
@@ -225,7 +236,11 @@ export class BookingItemDialogComponent {
       currency: item.cost.currency,
       payer:
         item.payer.kind === 'member' ? item.payer.memberId : item.payer.kind === 'fund' ? FUND : '',
-      participants: [...this.store.participantsOf(item)] as MemberId[],
+      split: initialSplitEditorValue(
+        [...this.store.participantsOf(item)] as MemberId[],
+        item.split,
+        item.cost.currency,
+      ),
       url: item.url ?? '',
       notes: item.notes,
       receiptFile: null,
@@ -251,6 +266,11 @@ export class BookingItemDialogComponent {
         : f.payer
           ? { kind: 'member', memberId: f.payer as MemberId }
           : { kind: 'none' };
+    const resolvedSplit =
+      f.split.kind === 'equal'
+        ? { ok: true as const, participantIds: f.split.selectedIds, split: undefined }
+        : resolveSplitEditorValue(f.split, this.people(), cost.value.amountMinor, f.currency);
+    if (!resolvedSplit.ok) return resolvedSplit.error;
     const draft = this.item() ? null : this.draft();
     const base = this.item() ?? {
       sourceKey: draft?.sourceKey ?? null,
@@ -260,22 +280,27 @@ export class BookingItemDialogComponent {
       payer: NO_PAYER,
       participants: { mode: 'auto' as const, ids: [] },
     };
-    // El automático con los guardados de la partida: si la parada ya no está, caen en «guardados» y
-    // editar solo el título no convierte el reparto en manual (D-45, revisión QA).
-    const auto = this.store.participantsOf({
-      ...(base as BookingItem),
-      participants: { mode: 'auto', ids: base.participants.ids },
-    });
-    const same =
-      auto.length === f.participants.length &&
-      auto.every((id) => f.participants.includes(id as MemberId));
+    let mode: 'auto' | 'manual' = 'manual';
+    if (!resolvedSplit.split) {
+      // El automático con los guardados de la partida: si la parada ya no está, caen en «guardados» y
+      // editar solo el título no convierte el reparto en manual (D-45, revisión QA).
+      const auto = this.store.participantsOf({
+        ...(base as BookingItem),
+        participants: { mode: 'auto', ids: base.participants.ids },
+      });
+      const same =
+        auto.length === resolvedSplit.participantIds.length &&
+        auto.every((id) => resolvedSplit.participantIds.includes(id as MemberId));
+      mode = same ? 'auto' : 'manual';
+    }
     return {
       category: f.category,
       status: f.status,
       title: f.title,
       cost: cost.value,
       payer,
-      participants: { mode: same ? 'auto' : 'manual', ids: [...f.participants] },
+      participants: { mode, ids: [...resolvedSplit.participantIds] },
+      ...(resolvedSplit.split ? { split: resolvedSplit.split } : {}),
       startDate,
       endDate,
       location: f.location,

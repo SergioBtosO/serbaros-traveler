@@ -1,4 +1,5 @@
 import type { AppliedExchangeRate } from '@/shared/kernel/domain/exchange-rates';
+import type { ExpenseSplit } from '@/shared/kernel/domain/expense-split';
 import type { FileRef } from '@/shared/kernel/domain/file-ref';
 import type { BookingItemId, MemberId } from '@/shared/kernel/domain/ids';
 import type { Money } from '@/shared/kernel/domain/money';
@@ -27,6 +28,8 @@ export interface Expense {
   readonly payer: ExpensePayer;
   /** Ya resueltos por bookings (`ParticipantResolver`, D-16/D-18). */
   readonly participants: readonly MemberId[];
+  /** Reparto desigual opcional (`shares` o `exact`). Si falta o es `equal`, reparte por igual. */
+  readonly split?: ExpenseSplit;
   readonly kind: 'actual' | 'planned';
   readonly receipt?: FileRef | null;
   readonly receiptName?: string;

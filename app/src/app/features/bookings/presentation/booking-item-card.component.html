@@ -35,7 +35,7 @@
   <p class="flex flex-wrap items-baseline justify-between gap-2 text-sm">
     <span class="font-semibold" data-testid="booking-cost">{{ cost() }}</span>
     <span class="text-muted-foreground text-xs" data-testid="booking-payer"
-      >{{ store.payerName(it) }} ({{ people() }}p)</span
+      >{{ store.payerName(it) }} ({{ people() }}p{{ splitTag() }})</span
     >
   </p>
   @if (it.notes) {
