@@ -1,4 +1,5 @@
 import type { AppliedExchangeRate } from '@/shared/kernel/domain/exchange-rates';
+import type { FileRef } from '@/shared/kernel/domain/file-ref';
 import type { BookingItemId, MemberId } from '@/shared/kernel/domain/ids';
 import type { Money } from '@/shared/kernel/domain/money';
 import type { ExpenseCategory } from './finance-vocabulary';
@@ -27,6 +28,8 @@ export interface Expense {
   /** Ya resueltos por bookings (`ParticipantResolver`, D-16/D-18). */
   readonly participants: readonly MemberId[];
   readonly kind: 'actual' | 'planned';
+  readonly receipt?: FileRef | null;
+  readonly receiptName?: string;
   readonly legacyId: string | null;
 }
 

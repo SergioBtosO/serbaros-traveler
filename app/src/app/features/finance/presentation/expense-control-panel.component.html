@@ -89,6 +89,17 @@
             }
           </select>
 
+          <button
+            z-button
+            type="button"
+            zSize="sm"
+            data-testid="control-add-expense-btn"
+            [zDisabled]="!store.canAddExpense()"
+            (click)="addExpense.emit()"
+          >
+            <ng-icon name="lucidePlus" aria-hidden="true" /> Añadir gasto
+          </button>
+
           <a
             [routerLink]="['..', 'reservas']"
             class="text-primary text-xs font-medium underline-offset-2 hover:underline"
@@ -128,11 +139,26 @@
                   {{ e.participants.length }} pers.
                 </p>
               </div>
-              <div class="shrink-0 text-right">
-                <p class="font-bold">{{ formatOriginal(e.amount) }}</p>
-                @if (e.amount.currency !== bal.displayCurrency) {
-                  <p class="text-muted-foreground text-[10px]">≈ {{ formatEur(e.amountEur) }}</p>
+              <div class="flex shrink-0 items-center gap-2 text-right">
+                @if (e.receipt) {
+                  <button
+                    z-button
+                    type="button"
+                    zType="outline"
+                    zSize="sm"
+                    data-testid="expense-receipt-btn"
+                    [attr.aria-label]="'Ver comprobante de ' + e.title"
+                    (click)="openReceipt.emit(e)"
+                  >
+                    <ng-icon name="lucidePaperclip" aria-hidden="true" /> Comprobante
+                  </button>
                 }
+                <div>
+                  <p class="font-bold">{{ formatOriginal(e.amount) }}</p>
+                  @if (e.amount.currency !== bal.displayCurrency) {
+                    <p class="text-muted-foreground text-[10px]">≈ {{ formatEur(e.amountEur) }}</p>
+                  }
+                </div>
               </div>
             </div>
           }

@@ -1,5 +1,8 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucidePaperclip, lucidePlus } from '@ng-icons/lucide';
+import { ZardButtonComponent } from '@/shared/components/button';
 import type { MemberId } from '@/shared/kernel/domain/ids';
 import type { Money } from '@/shared/kernel/domain/money';
 import { formatAmount } from '@/shared/kernel/domain/money-format';
@@ -10,16 +13,19 @@ import { BalanceStore } from './balance.store';
 
 /**
  * Pestaña «Control de gastos» de Balance (P26, D-03, D-13 R5, D-14, RN-55): distribución del
- * gasto real por categoría, resumen real vs. previsto y listado filtrable de partidas.
+ * gasto real por categoría, resumen real vs. previsto, alta rápida de gasto y listado filtrable.
  */
 @Component({
   selector: 'tr-expense-control-panel',
-  imports: [RouterLink],
+  imports: [RouterLink, NgIcon, ZardButtonComponent],
+  viewProviders: [provideIcons({ lucidePaperclip, lucidePlus })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './expense-control-panel.component.html',
 })
 export class ExpenseControlPanelComponent {
   protected readonly store = inject(BalanceStore);
+  readonly addExpense = output<void>();
+  readonly openReceipt = output<Expense>();
   protected readonly categories = EXPENSE_CATEGORIES;
   protected readonly categoryCopy = EXPENSE_CATEGORY_COPY;
 

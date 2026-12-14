@@ -57,6 +57,7 @@
                   [item]="item"
                   (edit)="edit.emit($event)"
                   (remove)="remove.emit($event)"
+                  (openReceipt)="openReceipt.emit($event)"
                 />
               } @empty {
                 <p class="text-muted-foreground text-xs">Sin reservas registradas aquí todavía.</p>
@@ -110,6 +111,7 @@
                 [item]="item"
                 (edit)="edit.emit($event)"
                 (remove)="remove.emit($event)"
+                (openReceipt)="openReceipt.emit($event)"
               />
             } @empty {
               <p class="text-muted-foreground text-xs">Sin reservas registradas aquí todavía.</p>
@@ -159,6 +161,7 @@
             [item]="item"
             (edit)="edit.emit($event)"
             (remove)="remove.emit($event)"
+            (openReceipt)="openReceipt.emit($event)"
           />
         }
       </div>

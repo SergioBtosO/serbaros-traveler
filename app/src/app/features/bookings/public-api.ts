@@ -31,6 +31,11 @@ export {
   type PortableTripBookings,
 } from './application/trip-bookings-portability';
 export {
+  CreateBookingExpense,
+  type CreateBookingExpenseCommand,
+  type QuickExpensePayer,
+} from './application/create-booking-expense.use-case';
+export {
   ListTripExpensesQuery,
   type TripExpense,
   type TripExpensePayer,

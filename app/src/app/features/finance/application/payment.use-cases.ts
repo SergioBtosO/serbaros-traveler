@@ -6,7 +6,14 @@ import type { IdGenerator } from '@/shared/kernel/application/id-generator';
 import type { TransactionRunner } from '@/shared/kernel/application/transaction-runner';
 import { memberRef } from '@/shared/kernel/domain/activity';
 import type { DomainError } from '@/shared/kernel/domain/domain-error';
-import { FILE_MIME_TYPES, type FileMimeType, type FileRef } from '@/shared/kernel/domain/file-ref';
+import {
+  cleanReceiptName,
+  RECEIPT_ACCEPT,
+  RECEIPT_MAX_BYTES,
+  sniffReceiptMime,
+  type ReceiptAttachment,
+} from '@/shared/kernel/application/receipt-validation';
+import { type FileMimeType, type FileRef } from '@/shared/kernel/domain/file-ref';
 import type { FileId, TripId } from '@/shared/kernel/domain/ids';
 import { err, ok, type Result } from '@/shared/kernel/domain/result';
 import { CALCULATION_CURRENCY, rateBetween } from '../domain/exchange';
@@ -15,43 +22,12 @@ import { FINANCE_ERRORS, persistenceError, receiptFileError } from './finance-er
 import type { FinanceTripReader, PaymentRepository } from './finance-ports';
 import type { PaymentsWorkspace } from './payments-workspace';
 
-/** Tope de un recibo (D-27, ADR-017): 5 MB, imagen o PDF, sin recomprimir para que se lea bien. */
-export const RECEIPT_MAX_BYTES = 5 * 1024 * 1024;
-
-const SNIFF_BYTES = 12;
-
-const startsWith = (bytes: Uint8Array, signature: readonly number[], offset = 0): boolean =>
-  bytes.length >= offset + signature.length &&
-  signature.every((byte, index) => bytes[offset + index] === byte);
-
-/**
- * Detecta el tipo real del comprobante por *magic bytes* (m3 de S06, ADR-017) sin fiarse de
- * `file.type`, que puede llegar vacío o manipulado.
- */
-async function sniffReceiptMime(blob: Blob): Promise<FileMimeType | null> {
-  const head = blob.slice(0, SNIFF_BYTES);
-  const bytes = new Uint8Array(await head.arrayBuffer());
-  if (startsWith(bytes, [0xff, 0xd8, 0xff])) return 'image/jpeg';
-  if (startsWith(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return 'image/png';
-  // 'RIFF'....'WEBP'
-  if (
-    startsWith(bytes, [0x52, 0x49, 0x46, 0x46]) &&
-    startsWith(bytes, [0x57, 0x45, 0x42, 0x50], 8)
-  ) {
-    return 'image/webp';
-  }
-  // '%PDF'
-  if (startsWith(bytes, [0x25, 0x50, 0x44, 0x46])) return 'application/pdf';
-  return null;
-}
-
-/** Lo que acepta el selector del comprobante (atributo `accept`). Decide `FileStorage` por *magic bytes*. */
-export const RECEIPT_ACCEPT = FILE_MIME_TYPES.join(',');
+export { RECEIPT_ACCEPT, RECEIPT_MAX_BYTES };
 
 export interface RegisterPaymentCommand {
   readonly tripId: TripId;
   readonly payment: PaymentInput;
-  readonly receipt: { readonly file: Blob; readonly name: string } | null;
+  readonly receipt: ReceiptAttachment | null;
 }
 
 /**
@@ -114,7 +90,7 @@ export class RegisterPayment {
         const payment: Payment = {
           ...draft.value,
           receipt,
-          receiptName: receipt ? (command.receipt?.name.trim().slice(0, 200) ?? '') : '',
+          receiptName: receipt && command.receipt ? cleanReceiptName(command.receipt.name) : '',
         };
         await this.payments.save(payment);
         return payment;

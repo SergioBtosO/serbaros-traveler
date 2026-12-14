@@ -29,6 +29,7 @@ export class BookingDestinationsComponent {
   readonly add = output<BookingDraft>();
   readonly edit = output<BookingItem>();
   readonly remove = output<BookingItem>();
+  readonly openReceipt = output<BookingItem>();
   /** Bloques abiertos (en memoria, como el legacy). */
   protected readonly open = signal<ReadonlySet<string>>(new Set());
   protected readonly money = formatAmount;

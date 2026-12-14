@@ -26,6 +26,8 @@ export class BookingsExpenseSource extends ExpenseSource {
         payer: e.payer,
         participants: e.participants,
         kind: e.kind,
+        ...(e.receipt !== undefined ? { receipt: e.receipt } : {}),
+        ...(e.receiptName ? { receiptName: e.receiptName } : {}),
         legacyId: e.legacyId,
       })),
     };

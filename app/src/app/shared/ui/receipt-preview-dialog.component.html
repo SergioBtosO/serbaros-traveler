@@ -1,0 +1,29 @@
+<z-dialog
+  [zVisible]="preview() !== null"
+  (zVisibleChange)="!$event && closed.emit()"
+  zWidth="min(48rem, calc(100vw - 2rem))"
+>
+  @if (preview(); as receipt) {
+    <z-dialog-header>
+      <z-dialog-title [zTitle]="receipt.name" />
+      <z-dialog-description [zDescription]="receipt.description || 'Comprobante adjunto.'" />
+    </z-dialog-header>
+    <div class="flex flex-col items-center gap-3 py-2">
+      @if (receipt.isImage) {
+        <img
+          [src]="receipt.url"
+          [alt]="receipt.name"
+          class="max-h-[60vh] rounded-lg border object-contain"
+        />
+      } @else {
+        <p class="text-muted-foreground text-sm">Archivo PDF adjunto listo para descargar.</p>
+      }
+    </div>
+    <z-dialog-footer>
+      <button z-button type="button" zType="outline" (click)="closed.emit()">Cerrar</button>
+      <button z-button type="button" (click)="download()">
+        <ng-icon name="lucideDownload" aria-hidden="true" /> Descargar
+      </button>
+    </z-dialog-footer>
+  }
+</z-dialog>

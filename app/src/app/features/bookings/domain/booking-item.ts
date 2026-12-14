@@ -10,6 +10,7 @@ import type {
   TripId,
 } from '@/shared/kernel/domain/ids';
 import type { Currency } from '@/shared/kernel/domain/currency';
+import type { FileRef } from '@/shared/kernel/domain/file-ref';
 import {
   LEGACY_2026_11,
   type AppliedExchangeRate,
@@ -80,6 +81,9 @@ export interface BookingItem {
    * `legacy-2026-11`.
    */
   readonly appliedRate?: AppliedExchangeRate;
+  /** Comprobante opcional adjunto (ADR-017, D-27: referencia en `FileStorage`). */
+  readonly receipt?: FileRef | null;
+  readonly receiptName?: string;
   readonly legacyId?: LegacyId;
   readonly meta: EntityMetadata;
 }

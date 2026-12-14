@@ -1,4 +1,5 @@
 import type { AppliedExchangeRate } from '@/shared/kernel/domain/exchange-rates';
+import type { FileRef } from '@/shared/kernel/domain/file-ref';
 import type { BookingItemId, MemberId, TripId } from '@/shared/kernel/domain/ids';
 import type { Money } from '@/shared/kernel/domain/money';
 import type { BookingPayer } from '../domain/booking-item';
@@ -31,6 +32,9 @@ export interface TripExpense {
   readonly participants: readonly MemberId[];
   /** **D-03/D-14**: `actual` si está reservada o pagada **con pagador**; si no, `planned`. */
   readonly kind: 'actual' | 'planned';
+  /** Comprobante opcional adjunto (ADR-017). */
+  readonly receipt?: FileRef | null;
+  readonly receiptName?: string;
   /** Id legacy (`bki_…`) si viene del payload legacy; si no, `null`. */
   readonly legacyId: string | null;
 }
@@ -86,6 +90,8 @@ export class WorkspaceListTripExpensesQuery extends ListTripExpensesQuery {
         payer: item.payer,
         participants: resolveParticipants(item, people),
         kind: isActualExpense(item) ? 'actual' : 'planned',
+        ...(item.receipt !== undefined ? { receipt: item.receipt } : {}),
+        ...(item.receiptName ? { receiptName: item.receiptName } : {}),
         legacyId: item.legacyId ?? null,
       })),
     };

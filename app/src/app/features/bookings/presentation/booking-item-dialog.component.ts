@@ -13,6 +13,7 @@ import {
 import { ZardButtonComponent } from '@/shared/components/button';
 import { ZardDialogImports } from '@/shared/components/dialog/dialog.imports';
 import { ZardInputComponent } from '@/shared/components/input';
+import { RECEIPT_ACCEPT, RECEIPT_MAX_BYTES } from '@/shared/kernel/application/receipt-validation';
 import { CURRENCIES, type Currency } from '@/shared/kernel/domain/currency';
 import type { MemberId, StopId } from '@/shared/kernel/domain/ids';
 import { moneyFromDecimal, toDecimal } from '@/shared/kernel/domain/money';
@@ -57,6 +58,10 @@ interface FormValue {
   participants: readonly MemberId[];
   url: string;
   notes: string;
+  receiptFile: File | null;
+  receiptName: string;
+  existingReceiptName: string;
+  removeReceipt: boolean;
 }
 
 const FUND = '__fund__';
@@ -89,6 +94,7 @@ export class BookingItemDialogComponent {
   }));
   protected readonly currencies = CURRENCIES;
   protected readonly fund = FUND;
+  protected readonly receiptAccept = RECEIPT_ACCEPT;
   protected readonly form = signal<FormValue>(this.blank());
   protected readonly error = signal<string | null>(null);
   protected readonly busy = signal(false);
@@ -137,6 +143,30 @@ export class BookingItemDialogComponent {
     });
   }
 
+  protected onReceiptSelected(event: Event): void {
+    const inputEl = event.target as HTMLInputElement;
+    const file = inputEl.files?.[0] ?? null;
+    if (!file) return;
+    if (file.size > RECEIPT_MAX_BYTES) {
+      this.error.set('El recibo pesa más de 5 MB. Elige uno más ligero.');
+      inputEl.value = '';
+      return;
+    }
+    this.error.set(null);
+    this.patch({ receiptFile: file, receiptName: file.name, removeReceipt: false });
+  }
+
+  protected clearReceipt(inputEl?: HTMLInputElement): void {
+    const hadExisting = Boolean(this.item()?.receipt);
+    this.patch({
+      receiptFile: null,
+      receiptName: '',
+      existingReceiptName: '',
+      removeReceipt: hadExisting,
+    });
+    if (inputEl) inputEl.value = '';
+  }
+
   protected async submit(event: Event): Promise<void> {
     event.preventDefault();
     const input = this.toInput();
@@ -144,8 +174,12 @@ export class BookingItemDialogComponent {
       this.error.set(input);
       return;
     }
+    const f = this.form();
     this.busy.set(true);
-    const error = await this.store.save(this.item()?.id ?? null, input);
+    const error = await this.store.save(this.item()?.id ?? null, input, {
+      ...(f.receiptFile ? { receipt: { file: f.receiptFile, name: f.receiptName } } : {}),
+      ...(f.removeReceipt && !f.receiptFile ? { removeReceipt: true } : {}),
+    });
     this.busy.set(false);
     if (error) {
       this.error.set(error);
@@ -171,6 +205,10 @@ export class BookingItemDialogComponent {
       participants: this.store.assignable().map((m) => m.id) ?? [],
       url: '',
       notes: '',
+      receiptFile: null,
+      receiptName: '',
+      existingReceiptName: '',
+      removeReceipt: false,
     };
   }
 
@@ -190,6 +228,10 @@ export class BookingItemDialogComponent {
       participants: [...this.store.participantsOf(item)] as MemberId[],
       url: item.url ?? '',
       notes: item.notes,
+      receiptFile: null,
+      receiptName: '',
+      existingReceiptName: item.receipt ? item.receiptName || 'comprobante' : '',
+      removeReceipt: false,
     };
   }
 

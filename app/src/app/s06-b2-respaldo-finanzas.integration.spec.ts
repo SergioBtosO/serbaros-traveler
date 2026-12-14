@@ -4,7 +4,9 @@ import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { provideAgendaFeature } from '@/features/agenda/agenda.providers';
 import { ConsumeLegacyAgendaPayload } from '@/features/agenda/application/consume-legacy-agenda.use-case';
 import { SetGateCheck } from '@/features/bookings/application/booking.use-cases';
+import { BookingItemRepository } from '@/features/bookings/application/booking-ports';
 import { provideBookingsFeature } from '@/features/bookings/bookings.providers';
+import { CreateBookingExpense } from '@/features/bookings/public-api';
 import { ApplyImport } from '@/features/data-portability/application/apply-import.use-case';
 import { ExportBackup } from '@/features/data-portability/application/export-backup.use-case';
 import { PreviewImport } from '@/features/data-portability/application/preview-import.use-case';
@@ -111,6 +113,8 @@ function setup() {
     exporter,
     files: injector.get(FileStorage),
     setGateCheck: injector.get(SetGateCheck),
+    bookingItemsRepo: injector.get(BookingItemRepository),
+    createExpense: injector.get(CreateBookingExpense),
     consumeAgenda: injector.get(ConsumeLegacyAgendaPayload),
     paymentsWorkspace: injector.get(PaymentsWorkspace),
     paymentsRepo: injector.get(PaymentRepository),
@@ -514,6 +518,56 @@ describe('S06 · B2: respaldo y restauración de finanzas (ADR-005)', () => {
       expect(await env.paymentsRepo.listByTrip(tripId)).toHaveLength(3);
       expect(await env.paymentsLog.find(tripId)).not.toBeNull();
       expect((await env.fundsRepo.get(tripId))?.closed).toBe(true);
+    } finally {
+      await env.db.delete();
+    }
+  });
+
+  it('exporta e importa como copia comprobantes adjuntos en partidas de reservas/gastos (D-46)', async () => {
+    const env = setup();
+    try {
+      const tripId = await seeded(env);
+      const bal = (await env.balanceQuery.execute(tripId))!;
+      const [m1, m2] = bal.members;
+      const receiptPng = syntheticFile('image/png', 160);
+      const added = await env.createExpense.execute({
+        tripId,
+        category: 'food',
+        title: 'Cena con ticket',
+        amount: { amountMinor: 4500, currency: 'EUR' },
+        payer: { kind: 'member', memberId: m1!.id },
+        participantIds: [m1!.id, m2!.id],
+        date: null,
+        notes: '',
+        receipt: { file: receiptPng, name: 'cena.png' },
+      });
+      if (!added.ok) throw new Error(added.error.code);
+
+      const noAttachText = await exported(env, DEFAULT);
+      const noAttachTrip = tripsIn(noAttachText)[0]!;
+      expect(noAttachTrip.v1?.bookings?.items.every((i) => !i.receipt && !i.receiptData)).toBe(
+        true,
+      );
+
+      const fullText = await exported(env, ALL);
+      const fullItem = tripsIn(fullText)[0]!.v1?.bookings?.items.find(
+        (i) => i.id === added.value.id,
+      );
+      expect(fullItem?.receipt).toBeTruthy();
+      expect(fullItem?.receiptData).toMatch(/^data:image\/png;base64,/);
+
+      await deleteAll(env);
+      await importText(env, fullText, { kind: 'copy' });
+      const copyId = (await env.gateway.list())[0]!.id as TripId;
+      const copied = (await env.bookingItemsRepo.listByTrip(copyId)).find(
+        (i) => i.title === 'Cena con ticket',
+      )!;
+      expect(copied.receiptName).toBe('cena.png');
+      expect(copied.receipt?.fileId).toBeTruthy();
+      expect(copied.receipt!.fileId).not.toBe(added.value.receipt!.fileId);
+      expect(await blobBytes((await env.files.get(copied.receipt!.fileId))!)).toEqual(
+        await blobBytes(receiptPng),
+      );
     } finally {
       await env.db.delete();
     }
