@@ -116,6 +116,7 @@
                 (openArea)="selectTab($event)"
                 (edit)="edit($event)"
                 (remove)="askDelete($event)"
+                (openReceipt)="openReceipt($event)"
               />
             }
             @case ('itinerary') {
@@ -123,6 +124,7 @@
                 (add)="add($event)"
                 (edit)="edit($event)"
                 (remove)="askDelete($event)"
+                (openReceipt)="openReceipt($event)"
               />
             }
             @default {
@@ -132,6 +134,7 @@
                 (add)="add({ category: area })"
                 (edit)="edit($event)"
                 (remove)="askDelete($event)"
+                (openReceipt)="openReceipt($event)"
               />
             }
           }
@@ -160,3 +163,4 @@
   confirmLabel="Eliminar reserva"
   (confirmed)="confirmDelete()"
 />
+<tr-receipt-preview-dialog [preview]="receiptPreview()" (closed)="closeReceipt()" />

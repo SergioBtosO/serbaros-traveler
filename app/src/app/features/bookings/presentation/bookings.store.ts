@@ -1,12 +1,14 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import type { DomainError } from '@/shared/kernel/domain/domain-error';
-import type { BookingItemId, StopId, TripId } from '@/shared/kernel/domain/ids';
+import type { ReceiptAttachment } from '@/shared/kernel/application/receipt-validation';
+import type { BookingItemId, FileId, StopId, TripId } from '@/shared/kernel/domain/ids';
 import type { Money } from '@/shared/kernel/domain/money';
 import type { Result } from '@/shared/kernel/domain/result';
 import {
   ApproveBookingGate,
   CycleBookingStatus,
   DeleteBookingItem,
+  GetBookingReceipt,
   ReopenBookingGate,
   SaveBookingItem,
   SetGateCheck,
@@ -40,6 +42,7 @@ export class BookingsStore {
   private readonly saveItem = inject(SaveBookingItem);
   private readonly cycleStatus = inject(CycleBookingStatus);
   private readonly deleteItem = inject(DeleteBookingItem);
+  private readonly getReceipt = inject(GetBookingReceipt, { optional: true });
 
   private tripId: TripId | null = null;
   private queue: Promise<unknown> = Promise.resolve();
@@ -188,11 +191,19 @@ export class BookingsStore {
     );
   }
 
-  save(itemId: BookingItemId | null, item: BookingItemInput): Promise<string | null> {
+  save(
+    itemId: BookingItemId | null,
+    item: BookingItemInput,
+    options?: { readonly receipt?: ReceiptAttachment | null; readonly removeReceipt?: boolean },
+  ): Promise<string | null> {
     return this.run(
-      (tripId) => this.saveItem.execute({ tripId, itemId, item }),
+      (tripId) => this.saveItem.execute({ tripId, itemId, item, ...options }),
       () => (itemId ? 'Reserva actualizada' : 'Reserva añadida'),
     );
+  }
+
+  loadReceiptBlob(fileId: FileId): Promise<Blob | null> {
+    return this.getReceipt ? this.getReceipt.execute(fileId) : Promise.resolve(null);
   }
 
   cycle(item: BookingItem): Promise<string | null> {

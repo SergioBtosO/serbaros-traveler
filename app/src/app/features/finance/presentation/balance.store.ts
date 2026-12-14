@@ -16,6 +16,7 @@ import {
   BalanceRouteSummaryReader,
   type BalanceRouteSummary,
 } from '../application/balance-route-summary-reader';
+import { ExpenseRecorder, type QuickExpenseInput } from '../application/expense-recorder';
 import type { FinanceMember } from '../application/finance-ports';
 import { GetTripBalanceQuery, type TripBalance } from '../application/get-trip-balance.query';
 import {
@@ -42,6 +43,7 @@ export type BalanceTab = 'summary' | 'settle' | 'control' | 'fund' | 'subgroups'
 export class BalanceStore {
   private readonly query = inject(GetTripBalanceQuery);
   private readonly registerPay = inject(RegisterPayment);
+  private readonly recordExpense = inject(ExpenseRecorder);
   private readonly deletePay = inject(DeletePayment);
   private readonly getReceipt = inject(GetPaymentReceipt);
   private readonly setRatesUc = inject(SetTripExchangeRates);
@@ -81,6 +83,7 @@ export class BalanceStore {
 
   readonly members = computed(() => this.balance()?.members ?? []);
   readonly activeMembers = computed(() => this.members().filter((m) => m.status !== 'inactive'));
+  readonly canAddExpense = computed(() => this.activeMembers().length >= 1);
   readonly isSettledBannerVisible = computed(() => {
     const b = this.balance();
     return Boolean(
@@ -210,6 +213,13 @@ export class BalanceStore {
     return this.run(
       (tripId) => this.registerPay.execute({ tripId, payment, receipt }),
       () => (payment.type === 'partial' ? 'Pago parcial registrado' : 'Pago registrado con éxito'),
+    );
+  }
+
+  registerQuickExpense(input: Omit<QuickExpenseInput, 'tripId'>): Promise<string | null> {
+    return this.run(
+      (tripId) => this.recordExpense.record({ ...input, tripId }),
+      () => 'Gasto registrado en el balance',
     );
   }
 

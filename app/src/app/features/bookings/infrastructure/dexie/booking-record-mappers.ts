@@ -3,8 +3,9 @@ import type {
   BookingItemRecord,
 } from '@/shared/infrastructure/db/bookings-tables';
 import { isCurrency } from '@/shared/kernel/domain/currency';
+import { FILE_MIME_TYPES, type FileRef } from '@/shared/kernel/domain/file-ref';
 import { isUuid } from '@/shared/kernel/domain/id';
-import type { BookingItemId, TripId } from '@/shared/kernel/domain/ids';
+import type { BookingItemId, FileId, TripId } from '@/shared/kernel/domain/ids';
 import { parseInstant, parseLocalDate } from '@/shared/kernel/domain/time';
 import type { BookingGate } from '../../domain/booking-gate';
 import type { BookingItem, BookingPayer } from '../../domain/booking-item';
@@ -94,6 +95,19 @@ function appliedRateOf(value: unknown, currency: string): BookingItem['appliedRa
 const optionalDate = (value: unknown): boolean =>
   value === null || (typeof value === 'string' && parseLocalDate(value) !== null);
 
+function validFileRef(raw: unknown): raw is FileRef {
+  const r = raw as Partial<FileRef> | null;
+  return (
+    !!r &&
+    typeof r.fileId === 'string' &&
+    isUuid(r.fileId) &&
+    typeof r.mimeType === 'string' &&
+    (FILE_MIME_TYPES as readonly string[]).includes(r.mimeType) &&
+    Number.isSafeInteger(r.sizeBytes) &&
+    (r.sizeBytes ?? -1) >= 0
+  );
+}
+
 export function toBookingItem(record: BookingItemRecord): BookingItem | null {
   const m = meta(record);
   const d = record.data as unknown as ItemData | undefined;
@@ -115,16 +129,30 @@ export function toBookingItem(record: BookingItemRecord): BookingItem | null {
       optionalDate(d.endDate) &&
       (d.url === null || (parseSafeUrl(d.url).ok && d.url !== '')) &&
       (d.routeStopRef === null || isUuid(d.routeStopRef)) &&
-      typeof d.manuallyEdited === 'boolean';
+      typeof d.manuallyEdited === 'boolean' &&
+      (d.receipt === undefined || d.receipt === null || validFileRef(d.receipt)) &&
+      (d.receiptName === undefined || typeof d.receiptName === 'string');
     if (!valid) return null;
   } catch {
     return null;
   }
-  const { appliedRate, ...rest } = d;
+  const { appliedRate, receipt, receiptName, ...rest } = d;
   const rate = appliedRateOf(appliedRate, d.cost.currency);
+  const normalizedReceipt: FileRef | null | undefined =
+    receipt === undefined
+      ? undefined
+      : receipt
+        ? {
+            fileId: receipt.fileId as FileId,
+            mimeType: receipt.mimeType,
+            sizeBytes: receipt.sizeBytes,
+          }
+        : null;
   return {
     ...rest,
     ...(rate ? { appliedRate: rate } : {}),
+    ...(normalizedReceipt !== undefined ? { receipt: normalizedReceipt } : {}),
+    ...(receiptName !== undefined ? { receiptName } : {}),
     id: record.id as BookingItemId,
     tripId: record.tripId as TripId,
     sourceKey: (record.sourceKey ?? null) as BookingItem['sourceKey'],

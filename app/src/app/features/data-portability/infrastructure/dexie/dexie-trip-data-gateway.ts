@@ -28,6 +28,7 @@ import type { ExistingTripSummary, ImportWarning } from '../../domain/import-pla
 import { IMAGE_MIME, RECEIPT_MIME, inspectDataUrl } from '../../domain/import-limits';
 import type {
   NativeAgenda,
+  NativeBookingItem,
   NativeBookings,
   NativeExperience,
   NativeFileRef,
@@ -152,6 +153,19 @@ export class DexieTripDataGateway extends TripDataGateway {
       return { bookings, agenda, ...(finance ? { finance } : {}), ...cover };
     }
     // D-46: con «incluir adjuntos», fotos y recibos cuyo blob está en el dispositivo van como data URL.
+    let exportedBookings = bookings;
+    if (bookings) {
+      const items: NativeBookingItem[] = [];
+      for (const item of bookings.items) {
+        const blob = item.receipt ? await this.files.get(item.receipt.fileId as FileId) : null;
+        items.push(
+          blob && item.receipt
+            ? { ...item, receiptData: await blobToDataUrl(blob, item.receipt.mimeType) }
+            : item,
+        );
+      }
+      exportedBookings = { ...bookings, items };
+    }
     let exportedAgenda = agenda;
     if (agenda) {
       const experiences: NativeExperience[] = [];
@@ -177,7 +191,7 @@ export class DexieTripDataGateway extends TripDataGateway {
       exportedFinance = { ...finance, payments };
     }
     return {
-      bookings,
+      bookings: exportedBookings,
       agenda: exportedAgenda,
       ...(exportedFinance ? { finance: exportedFinance } : {}),
       ...cover,
@@ -240,7 +254,18 @@ export class DexieTripDataGateway extends TripDataGateway {
     if (v1.bookings) {
       const r = this.restoreBookings.conform(tripId, v1.bookings);
       if (r.skipped > 0) warn('INVALID_RECORD_SKIPPED', `v1.bookings:${r.skipped}`);
-      bookings = r.data;
+      const embedded = new Map(
+        v1.bookings.items.flatMap((i): [string, string][] =>
+          typeof i.receiptData === 'string' ? [[i.id, i.receiptData]] : [],
+        ),
+      );
+      if (r.data) {
+        const items: NativeBookingItem[] = [];
+        for (const item of r.data.items) {
+          items.push(await this.conformBookingReceipt(item, embedded.get(item.id), warn));
+        }
+        bookings = { ...r.data, items };
+      }
     }
     let agenda: NativeAgenda | null = null;
     if (v1.agenda) {
@@ -375,16 +400,38 @@ export class DexieTripDataGateway extends TripDataGateway {
     return { ...p, receipt: res.ref, ...(res.data !== undefined ? { receiptData: res.data } : {}) };
   }
 
+  private async conformBookingReceipt(
+    item: NativeBookingItem,
+    data: string | undefined,
+    warn: Warn,
+  ): Promise<NativeBookingItem> {
+    if (!item.receipt && data === undefined) return item;
+    const res = await this.conformAttachmentRef(
+      item.receipt ?? null,
+      data,
+      'receipt',
+      'v1.bookings.receipt',
+      warn,
+    );
+    return {
+      ...item,
+      receipt: res.ref,
+      ...(res.data !== undefined ? { receiptData: res.data } : {}),
+    };
+  }
+
   async apply(changes: TripChanges): Promise<void> {
     const at = this.clock.now();
     const domains = changes.put.map((t) => ({ portable: t, ...toDomain(t, at, []) }));
     const putIds = new Set(domains.map((d) => d.trip.id as string));
     // Los blobs se leen antes de abrir la transacción y antes de que DeleteTrip borre `files`.
     const photos = new Map<string, readonly KeyedAttachmentToStore[]>();
+    const bookingReceipts = new Map<string, readonly KeyedAttachmentToStore[]>();
     const receipts = new Map<string, readonly KeyedAttachmentToStore[]>();
     const covers = new Map<string, FileToRestore>();
     for (const d of domains) {
       photos.set(d.trip.id, await this.photosOf(d.portable));
+      bookingReceipts.set(d.trip.id, await this.bookingReceiptsOf(d.portable));
       receipts.set(d.trip.id, await this.receiptsOf(d.portable));
       const cover = await this.coverOf(d.portable);
       if (cover) covers.set(d.trip.id, cover);
@@ -434,7 +481,16 @@ export class DexieTripDataGateway extends TripDataGateway {
         if (pendingHasContent(pending)) {
           await this.tables.legacyPayloads.put(toPayloadRecord(pending, at));
         }
-        if (v1?.bookings) await this.restoreBookings.execute(d.trip.id, v1.bookings);
+        if (v1?.bookings) {
+          await this.restoreBookings.execute(
+            d.trip.id,
+            await this.withStoredBookingReceipts(
+              d.trip.id,
+              v1.bookings,
+              bookingReceipts.get(d.trip.id) ?? [],
+            ),
+          );
+        }
         if (v1?.agenda) {
           await this.restoreAgenda.execute(
             d.trip.id,
@@ -491,6 +547,16 @@ export class DexieTripDataGateway extends TripDataGateway {
     return out;
   }
 
+  /** Blobs de los comprobantes de partidas de reservas/gastos (D-46). */
+  private async bookingReceiptsOf(trip: PortableTrip): Promise<readonly KeyedAttachmentToStore[]> {
+    const out: KeyedAttachmentToStore[] = [];
+    for (const item of trip.v1?.bookings?.items ?? []) {
+      const file = await this.readAttachmentBlob(item.receipt ?? null, item.receiptData);
+      if (file) out.push({ key: item.id, file });
+    }
+    return out;
+  }
+
   /** Blobs de los recibos de la sección nativa: incrustados (D-46) o los del dispositivo (restaurar). */
   private async receiptsOf(trip: PortableTrip): Promise<readonly KeyedAttachmentToStore[]> {
     const out: KeyedAttachmentToStore[] = [];
@@ -517,6 +583,33 @@ export class DexieTripDataGateway extends TripDataGateway {
         const { photoData: _data, ...rest } = e;
         void _data;
         return { ...rest, photo: e.photo ? (stored.get(e.itemKey) ?? null) : null };
+      }),
+    };
+  }
+
+  /** Guarda los comprobantes de reservas/gastos en `FileStorage` dentro de la transacción. */
+  private async withStoredBookingReceipts(
+    tripId: TripId,
+    bookings: NativeBookings,
+    receipts: readonly KeyedAttachmentToStore[],
+  ): Promise<NativeBookings> {
+    if (
+      receipts.length === 0 &&
+      !bookings.items.some((i) => i.receiptData !== undefined || Boolean(i.receipt))
+    ) {
+      return bookings;
+    }
+    const stored = new Map<string, NonNullable<NativeBookingItem['receipt']>>();
+    for (const receipt of receipts) {
+      stored.set(receipt.key, await this.files.put({ ...receipt.file, tripId }));
+    }
+    return {
+      ...bookings,
+      items: bookings.items.map((item) => {
+        const { receiptData: _data, ...rest } = item;
+        void _data;
+        if (item.receipt === undefined) return rest;
+        return { ...rest, receipt: item.receipt ? (stored.get(item.id) ?? null) : null };
       }),
     };
   }

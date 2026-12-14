@@ -10,6 +10,7 @@ import {
   SetTripExchangeRates,
 } from './application/exchange-rate.use-cases';
 import { BalanceRouteSummaryReader } from './application/balance-route-summary-reader';
+import { ExpenseRecorder } from './application/expense-recorder';
 import { ExpenseSource } from './application/expense-source';
 import {
   FinanceTripReader,
@@ -36,6 +37,7 @@ import {
 } from './application/trip-finance.use-cases';
 import { FINANCE_FUND_PROVIDERS } from './finance-fund.providers';
 import { PlanningBalanceRouteSummaryReader } from './infrastructure/acl/planning-balance-route-summary-reader';
+import { BookingsExpenseRecorder } from './infrastructure/acl/bookings-expense-recorder';
 import { BookingsExpenseSource } from './infrastructure/acl/bookings-expense-source';
 import { PendingPayloadFinanceReader } from './infrastructure/acl/pending-payload-finance-reader';
 import { TripsFinanceTripReader } from './infrastructure/acl/trips-finance-trip-reader';
@@ -57,6 +59,7 @@ import {
 export function provideFinanceFeature(): EnvironmentProviders {
   return makeEnvironmentProviders([
     { provide: ExpenseSource, useClass: BookingsExpenseSource },
+    { provide: ExpenseRecorder, useClass: BookingsExpenseRecorder },
     { provide: BalanceRouteSummaryReader, useClass: PlanningBalanceRouteSummaryReader },
     { provide: LegacyFinancePayloadReader, useClass: PendingPayloadFinanceReader },
     { provide: FinanceTripReader, useClass: TripsFinanceTripReader },

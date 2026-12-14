@@ -55,6 +55,19 @@
         <ng-icon name="lucideExternalLink" aria-hidden="true" /> Enlace
       </a>
     }
+    @if (it.receipt) {
+      <button
+        z-button
+        type="button"
+        zType="outline"
+        zSize="sm"
+        data-testid="booking-receipt-btn"
+        [attr.aria-label]="'Ver comprobante de ' + it.title"
+        (click)="openReceipt.emit(it)"
+      >
+        <ng-icon name="lucidePaperclip" aria-hidden="true" /> Comprobante
+      </button>
+    }
     <button
       z-button
       type="button"

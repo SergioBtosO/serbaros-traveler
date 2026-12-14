@@ -1,7 +1,9 @@
+import type { FileStorage } from '@/shared/kernel/application/file-storage';
 import type { IdGenerator } from '@/shared/kernel/application/id-generator';
 import type { Currency } from '@/shared/kernel/domain/currency';
+import type { FileRef } from '@/shared/kernel/domain/file-ref';
 import type { Instant } from '@/shared/kernel/domain/time';
-import type { BookingItemId, MemberId, StopId, TripId } from '@/shared/kernel/domain/ids';
+import type { BookingItemId, FileId, MemberId, StopId, TripId } from '@/shared/kernel/domain/ids';
 import { newMetadata } from '@/shared/kernel/domain/entity-metadata';
 import {
   referencesMember,
@@ -164,6 +166,7 @@ export class WorkspaceCopyTripBookings extends CopyTripBookings {
     private readonly gates: BookingGateRepository,
     private readonly items: BookingItemRepository,
     private readonly ids: IdGenerator,
+    private readonly files: FileStorage | null = null,
   ) {
     super();
   }
@@ -196,12 +199,14 @@ export class WorkspaceCopyTripBookings extends CopyTripBookings {
     for (const [index, item] of state.items.entries()) {
       const id = this.ids.next() as BookingItemId;
       map.set(item.id, id);
-      const { legacyId, ...rest } = item;
+      const { legacyId, receipt, receiptName, ...rest } = item;
       void legacyId; // las copias no heredan la traza legacy
+      const copiedReceipt = await this.copyReceipt(to, receipt ?? null, receiptName ?? '');
       await this.items.save({
         ...rest,
         id,
         tripId: to,
+        ...copiedReceipt,
         payer: remapPayer(item.payer),
         participants: remapParticipants(item.participants),
         routeStopRef: remapStop(item.routeStopRef, stops),
@@ -219,6 +224,27 @@ export class WorkspaceCopyTripBookings extends CopyTripBookings {
       });
     }
     return map;
+  }
+
+  private async copyReceipt(
+    tripId: TripId,
+    receipt: FileRef | null,
+    receiptName: string,
+  ): Promise<{ receipt?: FileRef | null; receiptName?: string }> {
+    if (!receipt || !this.files) {
+      return receipt === null ? { receipt: null, receiptName: '' } : {};
+    }
+    const blob = await this.files.get(receipt.fileId).catch(() => null);
+    if (!blob) return { receipt: null, receiptName: '' };
+    const stored = await this.files
+      .put({
+        fileId: this.ids.next() as FileId,
+        tripId,
+        mimeType: receipt.mimeType,
+        blob,
+      })
+      .catch(() => null);
+    return stored ? { receipt: stored, receiptName } : { receipt: null, receiptName: '' };
   }
 }
 

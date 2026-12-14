@@ -8,6 +8,11 @@ import { ContextualActionService } from '@/shared/ui/contextual-action.service';
 import { ZardButtonComponent } from '@/shared/components/button';
 import type { TripId } from '@/shared/kernel/domain/ids';
 import { ConfirmDialogComponent } from '@/shared/ui/confirm-dialog.component';
+import { ObjectUrls } from '@/shared/ui/lightbox/object-urls';
+import {
+  ReceiptPreviewDialogComponent,
+  type ReceiptPreview,
+} from '@/shared/ui/receipt-preview-dialog.component';
 import type { BookingItem } from '../domain/booking-item';
 import { BOOKING_AREAS, isBookingArea, type BookingArea } from '../domain/booking-progress';
 import { AREA_COPY } from './booking-labels';
@@ -37,10 +42,11 @@ type Tab = 'overview' | BookingArea | 'itinerary';
     ConfirmDialogComponent,
     GatePanelComponent,
     NgIcon,
+    ReceiptPreviewDialogComponent,
     ZardButtonComponent,
   ],
   viewProviders: [provideIcons({ lucideClipboardCheck, lucidePlus, lucideRefreshCw })],
-  providers: [BookingsStore],
+  providers: [BookingsStore, ObjectUrls],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './bookings.page.html',
 })
@@ -59,9 +65,11 @@ export class BookingsPage {
   /** Se conserva al cerrar: `confirmed` llega después de cerrarse el diálogo. */
   protected readonly toDelete = signal<BookingItem | null>(null);
   protected readonly deleteOpen = signal(false);
+  protected readonly receiptPreview = signal<ReceiptPreview | null>(null);
 
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly urls = inject(ObjectUrls);
   protected readonly contextualAction = inject(ContextualActionService);
   /** `:tripId` de la ruta o de sus antecesoras (`viajes/:tripId/reservas`). */
   protected readonly tripId = toSignal(
@@ -162,5 +170,28 @@ export class BookingsPage {
   protected saved(category: BookingItem['category']): void {
     if (this.tab() === 'itinerary') return;
     this.tab.set(isBookingArea(category) ? category : 'overview');
+  }
+
+  protected async openReceipt(item: BookingItem): Promise<void> {
+    if (!item.receipt) return;
+    const blob = await this.store.loadReceiptBlob(item.receipt.fileId);
+    if (!blob) {
+      this.store.error.set('No se encontró el archivo del comprobante en este navegador.');
+      return;
+    }
+    this.closeReceipt();
+    const url = this.urls.create(blob);
+    this.receiptPreview.set({
+      name: item.receiptName || 'comprobante-gasto',
+      url,
+      isImage: item.receipt.mimeType.startsWith('image/'),
+      description: 'Comprobante adjunto a la partida.',
+    });
+  }
+
+  protected closeReceipt(): void {
+    const current = this.receiptPreview();
+    if (current) this.urls.revoke(current.url);
+    this.receiptPreview.set(null);
   }
 }

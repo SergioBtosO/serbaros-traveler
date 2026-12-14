@@ -1,15 +1,16 @@
 import { ActivityLog, NoActivityLog } from '@/shared/kernel/application/activity-log';
 import type { Clock } from '@/shared/kernel/application/clock';
 import { ConcurrencyConflictError } from '@/shared/kernel/application/concurrency-conflict';
+import type { FileStorage, FileToStore } from '@/shared/kernel/application/file-storage';
 import type { TransactionRunner } from '@/shared/kernel/application/transaction-runner';
 import type { ActivityNote } from '@/shared/kernel/domain/activity';
 import type { DomainError } from '@/shared/kernel/domain/domain-error';
 import { touch } from '@/shared/kernel/domain/entity-metadata';
-import type { BookingItemId, TripId } from '@/shared/kernel/domain/ids';
+import type { BookingItemId, FileId, TripId } from '@/shared/kernel/domain/ids';
 import { err, ok, type Result } from '@/shared/kernel/domain/result';
 import { newBookingGate, type BookingGate } from '../domain/booking-gate';
 import type { BookingItem } from '../domain/booking-item';
-import { BOOKING_ERRORS } from './booking-errors';
+import { BOOKING_ERRORS, bookingReceiptFileError } from './booking-errors';
 import type { BookingGateRepository, BookingItemRepository } from './booking-ports';
 import { importLegacyBookings } from './legacy-booking-import';
 import type { LegacyBookingPayloadReader } from './legacy-booking-payload-reader';
@@ -29,6 +30,10 @@ export interface BookingsChange<T> {
   readonly gate?: BookingGate;
   readonly save?: readonly BookingItem[];
   readonly remove?: readonly BookingItemId[];
+  /** Comprobantes a escribir en `FileStorage` dentro de la misma transacción. */
+  readonly storeFiles?: readonly FileToStore[];
+  /** Comprobantes huérfanos a eliminar de `FileStorage` tras guardar o borrar la partida. */
+  readonly deleteFiles?: readonly FileId[];
   readonly value: T;
 }
 
@@ -51,6 +56,7 @@ export class BookingsWorkspace {
     private readonly tx: TransactionRunner,
     private readonly clock: Clock,
     private readonly activity: ActivityLog = new NoActivityLog(),
+    private readonly files: FileStorage | null = null,
   ) {}
 
   async read(tripId: TripId): Promise<BookingsState> {
@@ -84,6 +90,7 @@ export class BookingsWorkspace {
     describe?: DescribeBookingsChange<T>,
   ): Promise<Result<BookingsChange<T>, DomainError>> {
     let before: BookingsState | null = null;
+    let fileStage = false;
     let outcome: Result<BookingsChange<T>, DomainError>;
     try {
       outcome = await this.tx.run(async () => {
@@ -100,15 +107,30 @@ export class BookingsWorkspace {
         if (nextGate && nextGate !== state.gate) {
           await this.gates.save({ ...nextGate, meta: touch(state.gate.meta, now) });
         }
+        if ((changed.value.storeFiles?.length ?? 0) > 0) {
+          if (!this.files) return err(BOOKING_ERRORS.receiptNotStored());
+          fileStage = true;
+          for (const file of changed.value.storeFiles!) {
+            await this.files.put(file);
+          }
+          fileStage = false;
+        }
         const byId = new Map(state.items.map((i) => [i.id, i]));
         for (const item of changed.value.save ?? []) {
           const stored = byId.get(item.id);
           await this.items.save(stored ? { ...item, meta: touch(stored.meta, now) } : item);
         }
         for (const id of changed.value.remove ?? []) await this.items.delete(id);
+        if ((changed.value.deleteFiles?.length ?? 0) > 0 && this.files) {
+          for (const fileId of changed.value.deleteFiles!) {
+            await this.files.delete(fileId);
+          }
+        }
         return changed;
       });
     } catch (cause) {
+      const fileError = fileStage ? bookingReceiptFileError(cause) : null;
+      if (fileError) return err(fileError);
       return err(
         cause instanceof ConcurrencyConflictError
           ? BOOKING_ERRORS.conflict()

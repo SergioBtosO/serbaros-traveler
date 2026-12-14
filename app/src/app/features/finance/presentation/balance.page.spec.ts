@@ -22,6 +22,7 @@ import {
   RouteApprovalReader,
 } from '@/shared/kernel/application/approval-gate';
 import { BalanceRouteSummaryReader } from '../application/balance-route-summary-reader';
+import { ExpenseRecorder } from '../application/expense-recorder';
 import {
   ResetTripExchangeRates,
   SetTripExchangeRates,
@@ -168,6 +169,12 @@ async function renderBalance(approved = true) {
       { provide: FileStorage, useValue: files },
       { provide: FinanceTripReader, useValue: trips },
       { provide: ExpenseSource, useValue: expenses },
+      {
+        provide: ExpenseRecorder,
+        useValue: {
+          record: async () => ok('00000000-0000-4000-8000-000000000999' as BookingItemId),
+        } satisfies ExpenseRecorder,
+      },
       { provide: ExchangeRateProvider, useValue: rates },
       { provide: FundBalanceSource, useValue: fund },
       { provide: FundBalanceQuery, useValue: fundBalanceQuery },
