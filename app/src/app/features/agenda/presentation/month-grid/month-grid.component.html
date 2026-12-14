@@ -7,9 +7,11 @@
     <button
       z-button
       type="button"
-      zType="ghost"
+      zType="outline"
       zSize="icon"
+      class="rounded-full"
       aria-label="Mes anterior"
+      title="Mes anterior"
       (click)="shift(-1)"
     >
       <ng-icon name="lucideChevronLeft" aria-hidden="true" />
@@ -25,9 +27,11 @@
     <button
       z-button
       type="button"
-      zType="ghost"
+      zType="outline"
       zSize="icon"
+      class="rounded-full"
       aria-label="Mes siguiente"
+      title="Mes siguiente"
       (click)="shift(1)"
     >
       <ng-icon name="lucideChevronRight" aria-hidden="true" />
@@ -75,8 +79,15 @@
                     aria-hidden="true"
                   >
                     {{ dayOfMonth(date) }}
-                    @if (day?.dayNumber) {
-                      <span class="text-primary text-[10px]">D{{ day?.dayNumber }}</span>
+                    @if (day?.dayNumber; as dayNumber) {
+                      <span class="text-primary inline-flex items-center gap-0.5 text-[10px]"
+                        >{{ dayNumber }}
+                        <ng-icon
+                          name="lucideSun"
+                          size="11"
+                          class="shrink-0 opacity-80"
+                          aria-hidden="true"
+                      /></span>
                     }
                   </span>
                   @if (day?.stop; as stop) {

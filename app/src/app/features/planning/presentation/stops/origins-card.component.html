@@ -22,9 +22,10 @@
       <button
         z-button
         type="button"
-        zType="ghost"
+        zType="outline"
         zSize="icon"
-        class="size-9 shrink-0 md:size-7"
+        class="shrink-0"
+        title="Quién vive en el destino"
         aria-label="Quién vive en el destino"
         (click)="edit('destination')"
       >
@@ -49,28 +50,30 @@
             <p class="truncate text-sm font-semibold">{{ origin.name }}</p>
             <p class="text-muted-foreground truncate">{{ summary(origin) }}</p>
           </div>
-          <button
-            z-button
-            type="button"
-            zType="ghost"
-            zSize="icon"
-            class="size-9 md:size-7"
-            [attr.aria-label]="'Editar origen ' + origin.name"
-            (click)="edit(origin)"
-          >
-            <ng-icon name="lucidePencil" aria-hidden="true" />
-          </button>
-          <button
-            z-button
-            type="button"
-            zType="ghost"
-            zSize="icon"
-            class="size-9 md:size-7"
-            [attr.aria-label]="'Quitar origen ' + origin.name"
-            (click)="askRemove(origin)"
-          >
-            <ng-icon name="lucideTrash2" aria-hidden="true" />
-          </button>
+          <div class="flex shrink-0 items-center gap-2.5">
+            <button
+              z-button
+              type="button"
+              zType="outline"
+              zSize="icon"
+              title="Editar origen"
+              [attr.aria-label]="'Editar origen ' + origin.name"
+              (click)="edit(origin)"
+            >
+              <ng-icon name="lucidePencil" aria-hidden="true" />
+            </button>
+            <button
+              z-button
+              type="button"
+              zType="destructive"
+              zSize="icon"
+              title="Quitar origen"
+              [attr.aria-label]="'Quitar origen ' + origin.name"
+              (click)="askRemove(origin)"
+            >
+              <ng-icon name="lucideTrash2" aria-hidden="true" />
+            </button>
+          </div>
         </li>
       }
     </ul>

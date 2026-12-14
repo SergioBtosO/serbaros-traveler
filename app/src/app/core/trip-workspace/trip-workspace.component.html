@@ -17,7 +17,7 @@
   <!-- Volver atrás -->
   <a
     routerLink="/"
-    class="relative z-10 order-1 inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-full px-2.5 transition-colors lg:h-11 lg:px-3.5"
+    class="relative z-10 order-1 inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full px-2.5 transition-colors lg:px-3.5"
     [class]="
       cover()
         ? 'border border-white/20 bg-black/35 text-white backdrop-blur-md hover:bg-black/50 dark:border-white/16 dark:bg-[rgba(12,18,17,0.78)] dark:text-white dark:backdrop-blur-[10px] dark:hover:border-white/28 dark:hover:bg-[rgba(12,18,17,0.92)]'
@@ -124,19 +124,19 @@
 
 <!-- Floating Pill Dock + Contextual Extended FAB (Móvil <768px y Tablet Vertical 768px–1024px) -->
 <div
-  class="pointer-events-none fixed inset-x-3 bottom-[calc(14px+env(safe-area-inset-bottom))] z-30 flex items-center justify-center gap-[10px] md:inset-x-6 md:bottom-6 lg:hidden"
+  class="pointer-events-none fixed inset-x-2 bottom-[calc(14px+env(safe-area-inset-bottom))] z-30 flex items-center justify-center gap-2 md:inset-x-6 md:bottom-6 md:gap-[10px] lg:hidden"
   data-testid="floating-dock-container"
 >
   <nav
     aria-label="Fases del viaje"
-    class="pointer-events-auto flex h-[52px] items-center rounded-full border border-slate-900/[0.08] bg-white/85 px-1.5 shadow-[0_12px_32px_-8px_rgba(15,23,42,0.16),0_2px_8px_rgba(15,23,42,0.06)] backdrop-blur-[18px] dark:border-white/[0.14] dark:bg-[#0f1716]/85 dark:shadow-[0_12px_32px_rgba(0,0,0,0.45)] md:w-full md:max-w-[520px]"
+    class="pointer-events-auto flex h-[50px] items-center rounded-full border border-slate-900/[0.08] bg-white/85 px-1 shadow-[0_12px_32px_-8px_rgba(15,23,42,0.16),0_2px_8px_rgba(15,23,42,0.06)] backdrop-blur-[18px] dark:border-white/[0.14] dark:bg-[#0f1716]/85 dark:shadow-[0_12px_32px_rgba(0,0,0,0.45)] md:h-12 md:w-full md:max-w-[520px] md:px-1.5"
     data-testid="floating-pill-dock"
   >
-    <ul class="flex items-center gap-1 md:grid md:grid-cols-4">
+    <ul class="flex items-center md:grid md:grid-cols-4 md:gap-1">
       @for (phase of phases; track phase.path) {
         <li class="min-w-0">
           <a
-            class="text-muted-foreground hover:text-foreground flex min-h-11 items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-all duration-200 md:w-full"
+            class="text-muted-foreground hover:text-foreground flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-all duration-200 md:w-full md:px-3"
             [routerLink]="['/viajes', tripId(), phase.path]"
             routerLinkActive="bg-primary/15 text-teal-800! dark:text-primary! font-semibold"
             #dockRla="routerLinkActive"
@@ -162,14 +162,14 @@
   @if (contextualAction.dockToggles(); as toggles) {
     <div
       role="group"
-      class="pointer-events-auto flex h-[52px] shrink-0 items-center gap-0.5 rounded-full border border-slate-900/[0.08] bg-white/85 px-1.5 shadow-[0_12px_32px_-8px_rgba(15,23,42,0.16),0_2px_8px_rgba(15,23,42,0.06)] backdrop-blur-[18px] dark:border-white/[0.14] dark:bg-[#0f1716]/85 dark:shadow-[0_12px_32px_rgba(0,0,0,0.45)]"
+      class="pointer-events-auto flex h-[50px] shrink-0 items-center gap-2 rounded-full border border-slate-900/[0.08] bg-white/85 px-1.5 shadow-[0_12px_32px_-8px_rgba(15,23,42,0.16),0_2px_8px_rgba(15,23,42,0.06)] backdrop-blur-[18px] dark:border-white/[0.14] dark:bg-[#0f1716]/85 dark:shadow-[0_12px_32px_rgba(0,0,0,0.45)] md:h-12"
       data-testid="dock-toggles"
       [attr.aria-label]="toggles.label"
     >
       @for (option of toggles.options; track option.value) {
         <button
           type="button"
-          class="text-muted-foreground hover:text-foreground flex size-11 items-center justify-center rounded-full transition-colors"
+          class="text-muted-foreground hover:text-foreground flex size-11 touch-manipulation items-center justify-center rounded-full transition-all duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400/60"
           [class]="
             toggles.selected() === option.value
               ? 'bg-primary/15 text-teal-800! dark:text-primary!'
@@ -187,8 +187,8 @@
   } @else if (contextualAction.action(); as act) {
     <button
       type="button"
-      class="bg-primary text-primary-foreground pointer-events-auto inline-flex shrink-0 items-center justify-center rounded-full font-bold whitespace-nowrap shadow-[0_10px_24px_rgba(0,0,0,0.3)] transition-all duration-200 active:scale-95 disabled:opacity-50 md:h-[52px] md:w-auto md:gap-2 md:px-5 md:text-sm"
-      [class]="isScrolled() ? 'size-[52px] p-0' : 'h-[52px] gap-1.5 px-4 text-sm'"
+      class="bg-primary text-primary-foreground pointer-events-auto inline-flex shrink-0 touch-manipulation items-center justify-center rounded-full font-extrabold whitespace-nowrap shadow-[0_10px_24px_rgba(0,0,0,0.3)] transition-all duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400/60 disabled:pointer-events-none disabled:opacity-35 md:h-12 md:w-auto md:gap-2 md:px-5 md:text-sm"
+      [class]="isScrolled() ? 'size-[50px] p-0' : 'h-[50px] gap-1.5 px-4 text-[13px]'"
       [disabled]="act.disabled ?? false"
       [attr.aria-label]="act.label"
       data-testid="contextual-extended-fab"
@@ -226,7 +226,7 @@
 
   <a
     routerLink="/"
-    class="relative z-10 inline-flex size-10 shrink-0 items-center justify-center rounded-full transition-colors lg:size-11"
+    class="relative z-10 inline-flex size-11 shrink-0 items-center justify-center rounded-full transition-colors"
     [class]="
       cover()
         ? 'border border-white/20 bg-black/35 text-white backdrop-blur-md hover:bg-black/50 dark:border-white/16 dark:bg-[rgba(12,18,17,0.78)] dark:backdrop-blur-[10px] dark:hover:border-white/28 dark:hover:bg-[rgba(12,18,17,0.92)]'
@@ -242,7 +242,7 @@
       <!-- Como en iOS/Android: tocar el título de la barra fija vuelve al principio. -->
       <button
         type="button"
-        class="font-display min-w-0 truncate text-start text-sm font-bold lg:text-base"
+        class="font-display inline-flex min-h-11 min-w-0 items-center truncate text-start text-sm font-bold lg:min-h-8 lg:text-base"
         title="Volver arriba"
         data-testid="compact-trip-title"
         (click)="scrollToTop()"

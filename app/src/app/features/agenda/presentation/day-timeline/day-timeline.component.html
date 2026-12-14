@@ -5,32 +5,36 @@
       <button
         z-button
         type="button"
-        zType="ghost"
+        zType="outline"
         zSize="icon"
+        class="hidden size-8 shrink-0 rounded-full md:inline-flex"
         aria-label="Día anterior"
+        title="Día anterior"
         (click)="store.shiftDay(-1)"
       >
         <ng-icon name="lucideChevronLeft" aria-hidden="true" />
       </button>
       <ul
-        class="flex flex-1 gap-1.5 overflow-x-auto pb-1"
+        class="no-scrollbar flex flex-1 snap-x snap-mandatory gap-2 overflow-x-auto pb-1"
         data-testid="agenda-day-strip"
         trScrollFade
       >
         @for (d of store.days(); track d.date) {
-          <li>
+          <li class="shrink-0 snap-start">
             <button
               type="button"
-              class="flex min-w-14 flex-col items-center rounded-xl border px-2 py-1.5 text-xs"
+              class="flex min-h-11 min-w-14 touch-manipulation flex-col items-center rounded-xl border px-2 py-1.5 text-xs transition-all duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400/60"
               [class.bg-primary]="d.date === day.date"
               [class.text-primary-foreground]="d.date === day.date"
               [attr.aria-pressed]="d.date === day.date"
               [attr.aria-current]="d.date === store.today() ? 'date' : null"
-              [attr.aria-label]="longDate(d.date) + (d.dayNumber ? ', día ' + d.dayNumber : '')"
               (click)="store.select(d.date)"
             >
-              <span class="uppercase">{{ weekdayShort(d.date) }}</span>
-              <span class="text-base font-bold">{{ dayOfMonth(d.date) }}</span>
+              <span class="uppercase" aria-hidden="true">{{ weekdayShort(d.date) }}</span>
+              <span class="text-base font-bold" aria-hidden="true">{{ dayOfMonth(d.date) }}</span>
+              <span class="sr-only">
+                {{ longDate(d.date) }}{{ d.dayNumber ? ', día ' + d.dayNumber : '' }}
+              </span>
               @if (d.stop) {
                 <span
                   class="mt-0.5 h-1 w-6 rounded-full"
@@ -45,9 +49,11 @@
       <button
         z-button
         type="button"
-        zType="ghost"
+        zType="outline"
         zSize="icon"
+        class="hidden size-8 shrink-0 rounded-full md:inline-flex"
         aria-label="Día siguiente"
+        title="Día siguiente"
         (click)="store.shiftDay(1)"
       >
         <ng-icon name="lucideChevronRight" aria-hidden="true" />
@@ -86,14 +92,18 @@
           [class.opacity-70]="exp?.done"
           data-testid="agenda-item"
         >
-          <input
-            type="checkbox"
-            class="accent-primary mt-1 size-5 shrink-0"
-            [id]="'done-' + trackKey(item)"
-            [checked]="exp?.done ?? false"
-            [attr.aria-label]="'Hecho: ' + title(item)"
-            (change)="store.toggleDone(item, $any($event.target).checked)"
-          />
+          <label
+            class="-mt-1.5 -ml-2.5 flex size-11 shrink-0 cursor-pointer items-center justify-center touch-manipulation"
+          >
+            <input
+              type="checkbox"
+              class="accent-primary size-5 cursor-pointer rounded-md"
+              [id]="'done-' + trackKey(item)"
+              [checked]="exp?.done ?? false"
+              [attr.aria-label]="'Hecho: ' + title(item)"
+              (change)="store.toggleDone(item, $any($event.target).checked)"
+            />
+          </label>
           <ng-icon [name]="icon(item)" class="mt-1 shrink-0" aria-hidden="true" />
           <div class="min-w-0 flex-1">
             <p class="text-sm font-semibold" [class.line-through]="exp?.done">
@@ -121,12 +131,13 @@
               <p class="mt-1 text-xs italic">«{{ exp?.review }}»</p>
             }
           </div>
-          <div class="flex flex-wrap gap-1">
+          <div class="flex flex-wrap items-center gap-2">
             <button
               z-button
               type="button"
               zType="outline"
               zSize="sm"
+              class="h-9 rounded-xl px-3 md:h-9 lg:h-8"
               [attr.aria-label]="'Calificar ' + title(item)"
               (click)="rate.emit(item)"
             >
@@ -136,8 +147,10 @@
               <button
                 z-button
                 type="button"
-                zType="ghost"
-                zSize="sm"
+                zType="outline"
+                zSize="icon"
+                class="size-9 rounded-xl md:size-9 lg:size-8"
+                title="Ver foto"
                 [attr.aria-label]="'Ver foto de ' + title(item)"
                 (click)="viewPhoto.emit(item)"
               >
@@ -148,8 +161,10 @@
               <button
                 z-button
                 type="button"
-                zType="ghost"
-                zSize="sm"
+                zType="outline"
+                zSize="icon"
+                class="size-9 rounded-xl md:size-9 lg:size-8"
+                title="Editar actividad"
                 [attr.aria-label]="'Editar ' + title(item)"
                 (click)="editEntry.emit(entryId)"
               >
@@ -158,8 +173,10 @@
               <button
                 z-button
                 type="button"
-                zType="ghost"
-                zSize="sm"
+                zType="destructive"
+                zSize="icon"
+                class="ms-0.5 size-9 rounded-xl md:size-9 lg:size-8"
+                title="Eliminar actividad"
                 [attr.aria-label]="'Eliminar ' + title(item)"
                 (click)="removeEntry.emit(entryId)"
               >

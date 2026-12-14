@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { advanceTripModalOnMobile, submitTripModal } from './trip-modal';
+import { advanceTripModalOnMobile, fillTripDates, submitTripModal } from './trip-modal';
 
 /**
  * E2E de viajes (TV1-021, TV1-017 y TV1-019): crear, editar, duplicar y eliminar con el modal M02 y
@@ -44,8 +44,7 @@ async function createTrip(page: Page, title: string, start = inDays(14), end = i
     .click();
   await expect(modal(page).getByRole('heading', { name: 'Define tu viaje' })).toBeVisible();
   await modal(page).getByLabel('Título del viaje').fill(title);
-  await modal(page).getByLabel('Fecha de inicio').fill(start);
-  await modal(page).getByLabel('Fecha de regreso').fill(end);
+  await fillTripDates(modal(page), start, end);
   await submitTripModal(modal(page), 'Iniciar viaje');
   // Como el legacy, el viaje nuevo se abre en su espacio.
   await expect(page).toHaveURL(/\/viajes\/[0-9a-f-]{36}\/planificador$/);
@@ -67,9 +66,8 @@ test('crear un viaje: valida en el dominio, lo guarda y lo conserva al recargar'
   await page.goto('/viajes/nuevo');
   await expect(page).toHaveURL(/\/\(modal:nuevo-viaje\)$/);
   await modal(page).getByLabel('Título del viaje').fill('Japón');
-  await modal(page).getByLabel('Fecha de inicio').fill(inDays(20));
-  await modal(page).getByLabel('Fecha de regreso').fill(inDays(10));
-  const nextBtn = modal(page).getByRole('button', { name: 'Siguiente' });
+  await fillTripDates(modal(page), inDays(20), inDays(10));
+  const nextBtn = modal(page).getByRole('button', { name: 'Siguiente', exact: true });
   if (await nextBtn.isVisible()) {
     await nextBtn.click();
   } else {
@@ -187,5 +185,53 @@ test('las notificaciones de un viaje real llevan a su destino (TV1-019)', async 
   // Un viaje que no existe no abre su fase.
   await page.goto('/viajes/00000000-0000-4000-8000-000000000000/agenda');
   await expect(page.getByRole('heading', { name: 'Este viaje no existe' })).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+test('el selector unificado de fechas no se solapa en tablet (768px) y permite elegir rango', async ({
+  page,
+}) => {
+  test.skip(test.info().project.name !== 'escritorio', 'Prueba ancho tablet explícitamente');
+  const problems = await watch(page);
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await startAs(page, 'Viajera iPad');
+
+  await page.goto('/viajes/nuevo');
+  const dlg = modal(page);
+  await expect(dlg).toBeVisible();
+
+  const trigger = dlg.getByTestId('trip-date-range-trigger');
+  await expect(trigger).toBeVisible();
+  await trigger.click();
+
+  const panel = dlg.getByTestId('date-range-panel');
+  await expect(panel).toBeVisible();
+
+  // Verifica que ambos inputs nativos están apilados verticalmente sin solaparse ni desbordar el panel.
+  const layout = await page.evaluate(() => {
+    const start = document.querySelector('#trip-start-date')?.getBoundingClientRect();
+    const end = document.querySelector('#trip-end-date')?.getBoundingClientRect();
+    const panelRect = document
+      .querySelector('[data-testid="date-range-panel"]')
+      ?.getBoundingClientRect();
+    return { start, end, panelRect };
+  });
+  expect(layout.start).toBeTruthy();
+  expect(layout.end).toBeTruthy();
+  expect(layout.panelRect).toBeTruthy();
+  expect(layout.end!.top).toBeGreaterThanOrEqual(layout.start!.bottom);
+  expect(layout.start!.right).toBeLessThanOrEqual(layout.panelRect!.right + 1);
+  expect(layout.end!.right).toBeLessThanOrEqual(layout.panelRect!.right + 1);
+
+  // Elegir dos días en el calendario cierra el panel y actualiza el resumen unificado.
+  const cells = panel.locator('button[data-iso]');
+  const firstIso = await cells.nth(10).getAttribute('data-iso');
+  const secondIso = await cells.nth(14).getAttribute('data-iso');
+  await cells.nth(10).click();
+  await cells.nth(14).click();
+  await expect(panel).toHaveCount(0);
+  await expect(trigger).toContainText('4 noches');
+  expect(firstIso).toBeTruthy();
+  expect(secondIso).toBeTruthy();
   expect(problems).toEqual([]);
 });

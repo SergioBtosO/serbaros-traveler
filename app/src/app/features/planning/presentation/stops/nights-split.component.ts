@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideClock } from '@ng-icons/lucide';
+import { lucideClock, lucideMoon } from '@ng-icons/lucide';
 import { ZardCardComponent } from '@/shared/components/card';
 import { haversineKm } from '@/shared/kernel/domain/geo-point';
 import { PlannerStore } from '../planner.store';
@@ -32,7 +32,7 @@ interface SplitSegment {
 @Component({
   selector: 'tr-nights-split',
   imports: [NgIcon, ZardCardComponent],
-  viewProviders: [provideIcons({ lucideClock })],
+  viewProviders: [provideIcons({ lucideClock, lucideMoon })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './nights-split.component.html',
 })

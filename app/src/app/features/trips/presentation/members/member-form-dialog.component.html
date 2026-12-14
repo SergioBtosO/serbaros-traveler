@@ -458,28 +458,26 @@
     <div class="flex w-full gap-2 min-[600px]:hidden">
       @if (mobileStep() === 1) {
         <button
+          z-button
+          zSize="lg"
           type="button"
-          class="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#10D9B5] px-4 text-sm font-semibold text-[#080D1A] transition-colors hover:bg-[#0EC4A3]"
+          class="w-full bg-[#10D9B5] text-[#080D1A] hover:bg-[#0EC4A3]"
           (click)="nextStep()"
         >
           <span>Siguiente</span>
           <ng-icon name="lucideArrowRight" class="size-4" aria-hidden="true" />
         </button>
       } @else {
-        <button
-          z-button
-          zType="outline"
-          type="button"
-          class="flex min-h-11 items-center justify-center gap-1.5"
-          (click)="prevStep()"
-        >
+        <button z-button zType="outline" zSize="lg" type="button" (click)="prevStep()">
           <ng-icon name="lucideArrowLeft" class="size-4" aria-hidden="true" />
           <span>Volver</span>
         </button>
         <button
+          z-button
+          zSize="lg"
           type="submit"
           form="member-form"
-          class="flex min-h-11 flex-1 items-center justify-center rounded-xl bg-[#10D9B5] px-4 text-sm font-semibold text-[#080D1A] transition-colors hover:bg-[#0EC4A3] disabled:opacity-50"
+          class="flex-1 bg-[#10D9B5] text-[#080D1A] hover:bg-[#0EC4A3]"
           [disabled]="busy()"
         >
           Guardar integrante
@@ -489,13 +487,15 @@
 
     <!-- Footer tablet y escritorio (>= 600px) -->
     <div class="hidden w-full items-center justify-end gap-2.5 min-[600px]:flex">
-      <button z-button zType="outline" type="button" class="min-h-11" (click)="visible.set(false)">
+      <button z-button zType="outline" zSize="lg" type="button" (click)="visible.set(false)">
         Cancelar
       </button>
       <button
+        z-button
+        zSize="lg"
         type="submit"
         form="member-form"
-        class="flex min-h-11 items-center justify-center rounded-xl bg-[#10D9B5] px-5 text-sm font-semibold text-[#080D1A] transition-colors hover:bg-[#0EC4A3] disabled:opacity-50"
+        class="bg-[#10D9B5] text-[#080D1A] hover:bg-[#0EC4A3]"
         [disabled]="busy()"
       >
         Guardar integrante

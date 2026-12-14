@@ -1,0 +1,21 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": ["dist/**", "playwright-report/**", "test-results/**", "coverage/**"],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "createdAt": "2026-12-14T20:21:00.824Z",
+        "reason": "Fuente de marca fijada por D-64 y manual de marca"
+      },
+      {
+        "rule": "border-accent-on-rounded",
+        "value": "*",
+        "files": ["src/app/core/trip-workspace/planner-layout.component.ts"],
+        "createdAt": "2026-12-14T20:47:00.305Z",
+        "reason": "Falso positivo estático: lg:border-b-2 solo aplica con lg:rounded-none"
+      }
+    ]
+  }
+}

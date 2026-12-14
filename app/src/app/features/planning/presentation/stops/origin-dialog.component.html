@@ -84,11 +84,11 @@
           @for (member of store.origins()!.members; track member.id) {
             @let away = elsewhere(member.livesIn);
             <label
-              class="flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs"
+              class="flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-3 text-xs touch-manipulation"
             >
               <input
                 type="checkbox"
-                class="accent-primary size-4"
+                class="accent-primary size-5 rounded-md"
                 [checked]="residents().has(member.id)"
                 (change)="toggle(member.id, $any($event.target).checked)"
               />

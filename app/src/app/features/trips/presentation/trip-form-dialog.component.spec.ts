@@ -212,6 +212,7 @@ describe('TripFormDialogComponent (M02)', () => {
     fixture.detectChanges();
 
     expect(switchBtn.getAttribute('aria-checked')).toBe('true');
+    expect(document.body.querySelector('[data-testid="trip-date-range-trigger"]')).toBeNull();
     expect(document.body.querySelector('#trip-start-date')).toBeNull();
 
     const titleInput = document.body.querySelector('#trip-title') as HTMLInputElement;
@@ -420,6 +421,39 @@ describe('TripFormDialogComponent (M02)', () => {
     expect(updated?.definition.budgetGoal?.amount).toEqual({
       amountMinor: 92_593,
       currency: 'EUR',
+    });
+  });
+
+  it('elige inicio y regreso desde el selector unificado y los guarda en el viaje', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(new Blob(['webp-bytes'], { type: 'image/webp' }), { status: 200 }),
+    );
+    const { fixture, trips } = await setup();
+
+    const titleInput = document.body.querySelector('#trip-title') as HTMLInputElement;
+    titleInput.value = 'Rango unificado';
+    titleInput.dispatchEvent(new Event('input'));
+
+    const trigger = document.body.querySelector(
+      '[data-testid="trip-date-range-trigger"]',
+    ) as HTMLButtonElement;
+    trigger.click();
+    fixture.detectChanges();
+
+    (document.body.querySelector('button[data-iso="2026-12-10"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    (document.body.querySelector('button[data-iso="2026-12-18"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const form = document.body.querySelector('#trip-form') as HTMLFormElement;
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    await new Promise((r) => setTimeout(r, 40));
+
+    const saved = await trips.list();
+    expect(saved).toHaveLength(1);
+    expect(saved[0]!.definition.dates).toEqual({
+      start: '2026-12-10',
+      end: '2026-12-18',
     });
   });
 });

@@ -11,7 +11,7 @@
         <button
           type="button"
           role="tab"
-          class="focus-visible:ring-ring/50 border-border inline-flex min-h-10 shrink-0 items-center rounded-full border px-3.5 text-xs font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-3 lg:min-h-11 lg:rounded-none lg:border-0 lg:border-b-2 lg:px-3 lg:text-sm lg:font-normal"
+          class="focus-visible:ring-ring/50 border-border inline-flex min-h-11 shrink-0 items-center rounded-full border px-3.5 text-xs font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-3 lg:rounded-none lg:border-0 lg:border-b-2 lg:px-3 lg:text-sm lg:font-normal"
           [class]="
             store.tab() === t.id
               ? 'bg-primary/10 text-teal-800 dark:text-primary border-primary/50 font-semibold lg:bg-transparent lg:text-foreground lg:border-primary'
@@ -66,7 +66,7 @@
             z-button
             type="button"
             zType="outline"
-            zSize="sm"
+            zSize="default"
             data-testid="balance-rates-btn"
             (click)="ratesOpen.set(true)"
           >
@@ -75,7 +75,7 @@
           <button
             z-button
             type="button"
-            zSize="sm"
+            zSize="default"
             class="hidden lg:inline-flex"
             data-testid="balance-register-payment-btn"
             [zDisabled]="!store.canRegisterPayment()"
@@ -369,9 +369,10 @@
       <button
         z-button
         type="button"
-        zType="ghost"
-        zSize="sm"
+        zType="outline"
+        zSize="icon"
         class="shrink-0"
+        title="Cerrar aviso"
         aria-label="Cerrar aviso"
         (click)="store.clearApprovalNotice()"
       >

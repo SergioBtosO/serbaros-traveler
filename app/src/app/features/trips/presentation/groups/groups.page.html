@@ -106,13 +106,13 @@
               <li class="bg-card flex flex-col gap-2 rounded-xl border p-3">
                 <div class="flex items-center justify-between gap-2">
                   <h4 class="truncate text-sm font-bold">{{ group.name }}</h4>
-                  <div class="flex">
+                  <div class="flex items-center gap-2.5">
                     <button
                       z-button
                       type="button"
-                      zType="ghost"
+                      zType="outline"
                       zSize="icon"
-                      class="size-9 md:size-7"
+                      title="Editar grupo"
                       [attr.aria-label]="'Editar grupo ' + group.name"
                       (click)="edit(group)"
                     >
@@ -121,9 +121,9 @@
                     <button
                       z-button
                       type="button"
-                      zType="ghost"
+                      zType="destructive"
                       zSize="icon"
-                      class="size-9 md:size-7"
+                      title="Eliminar grupo"
                       [attr.aria-label]="'Eliminar grupo ' + group.name"
                       (click)="askRemove(group)"
                     >

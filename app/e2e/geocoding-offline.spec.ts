@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { submitTripModal } from './trip-modal';
+import { fillTripDates, submitTripModal } from './trip-modal';
 
 const NOMINATIM = 'https://nominatim.openstreetmap.org';
 
@@ -13,8 +13,7 @@ async function startInPlanner(page: Page) {
   await page.goto('/viajes/nuevo');
   const modal = page.getByRole('dialog');
   await modal.getByLabel('Título del viaje').fill('Ruta Geocoding');
-  await modal.getByLabel('Fecha de inicio').fill('2027-06-01');
-  await modal.getByLabel('Fecha de regreso').fill('2027-06-05');
+  await fillTripDates(modal, '2027-06-01', '2027-06-05');
   await submitTripModal(modal, 'Iniciar viaje');
   await expect(page).toHaveURL(/\/viajes\/[0-9a-f-]{36}\/planificador$/);
   await page
