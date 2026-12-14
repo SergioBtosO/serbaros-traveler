@@ -34,7 +34,8 @@
             type="submit"
             zType="secondary"
             zSize="icon"
-            class="size-8 shrink-0 rounded-full"
+            class="shrink-0 rounded-full"
+            title="Guardar nombre"
             aria-label="Guardar nombre"
           >
             <ng-icon name="lucideCheck" aria-hidden="true" />
@@ -42,9 +43,10 @@
           <button
             z-button
             type="button"
-            zType="ghost"
+            zType="outline"
             zSize="icon"
-            class="size-8 shrink-0 rounded-full"
+            class="shrink-0 rounded-full"
+            title="Cancelar"
             aria-label="Cancelar"
             (click)="cancelRename()"
           >
@@ -62,7 +64,7 @@
       }
 
       <!-- Acciones fijas a la derecha -->
-      <div class="ms-auto flex shrink-0 items-center gap-1.5">
+      <div class="ms-auto flex shrink-0 items-center gap-2">
         @if (current) {
           <button
             z-button
@@ -72,7 +74,8 @@
             zDropdown
             [zDropdownMenu]="routeMenu"
             zTrigger="click"
-            class="size-9 shrink-0 rounded-full md:size-8"
+            class="shrink-0 rounded-full"
+            title="Acciones de la ruta"
             [attr.aria-label]="'Acciones de ' + current.name"
             data-testid="route-actions-btn"
           >
@@ -117,7 +120,8 @@
             zDropdown
             [zDropdownMenu]="addRouteMenu"
             zTrigger="click"
-            class="size-9 shrink-0 rounded-full md:size-8"
+            class="shrink-0 rounded-full"
+            title="Añadir ruta"
             aria-label="Añadir ruta"
             data-testid="add-route-btn"
           >

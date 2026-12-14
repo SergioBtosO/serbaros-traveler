@@ -60,6 +60,7 @@
         zTrigger="click"
         data-testid="cover-glass-pill"
         class="pointer-events-auto shrink-0 rounded-full border backdrop-blur-md"
+        title="Acciones del viaje"
         [class]="
           cover()
             ? 'border-white/15 bg-black/45 text-white hover:bg-black/65'
@@ -196,7 +197,7 @@
       @if (temporal().highlight) {
         <a
           z-button
-          class="h-[42px] min-w-0 flex-1 rounded-[13px] px-3 text-xs font-semibold whitespace-nowrap"
+          class="h-11 min-w-0 flex-1 rounded-[13px] px-3 text-xs font-semibold whitespace-nowrap lg:h-10"
           [routerLink]="['/viajes', t.id, 'agenda']"
         >
           <ng-icon name="lucideCalendarDays" class="size-4! shrink-0" aria-hidden="true" />
@@ -205,7 +206,7 @@
         <a
           z-button
           zType="outline"
-          class="h-[42px] w-[42px] shrink-0 rounded-[13px] p-0 lg:w-auto lg:gap-1 lg:px-2 lg:text-[11px]"
+          class="size-11 shrink-0 rounded-[13px] p-0 lg:h-10 lg:w-auto lg:gap-1 lg:px-2 lg:text-[11px]"
           aria-label="Reservas"
           title="Reservas"
           [routerLink]="['/viajes', t.id, 'reservas']"
@@ -216,7 +217,7 @@
         <a
           z-button
           zType="outline"
-          class="h-[42px] w-[42px] shrink-0 rounded-[13px] p-0 lg:w-auto lg:gap-1 lg:px-2 lg:text-[11px]"
+          class="size-11 shrink-0 rounded-[13px] p-0 lg:h-10 lg:w-auto lg:gap-1 lg:px-2 lg:text-[11px]"
           aria-label="Planificador"
           title="Planificador"
           [routerLink]="['/viajes', t.id, 'planificador']"
@@ -227,7 +228,7 @@
         <a
           z-button
           zType="outline"
-          class="h-[42px] w-[42px] shrink-0 rounded-[13px] p-0 lg:w-auto lg:gap-1 lg:px-2 lg:text-[11px]"
+          class="size-11 shrink-0 rounded-[13px] p-0 lg:h-10 lg:w-auto lg:gap-1 lg:px-2 lg:text-[11px]"
           aria-label="Balance"
           title="Balance"
           [routerLink]="['/viajes', t.id, 'balance']"
@@ -238,7 +239,7 @@
       } @else {
         <a
           z-button
-          class="h-[42px] min-w-0 flex-1 rounded-[13px] px-3 text-xs font-semibold whitespace-nowrap"
+          class="h-11 min-w-0 flex-1 rounded-[13px] px-3 text-xs font-semibold whitespace-nowrap lg:h-10"
           [routerLink]="['/viajes', t.id, 'planificador']"
         >
           <ng-icon name="lucideMap" class="size-4! shrink-0" aria-hidden="true" />
@@ -247,7 +248,7 @@
         <a
           z-button
           zType="outline"
-          class="h-[42px] w-[42px] shrink-0 rounded-[13px] p-0 lg:w-auto lg:gap-1 lg:px-2 lg:text-[11px]"
+          class="size-11 shrink-0 rounded-[13px] p-0 lg:h-10 lg:w-auto lg:gap-1 lg:px-2 lg:text-[11px]"
           aria-label="Reservas"
           title="Reservas"
           [routerLink]="['/viajes', t.id, 'reservas']"
@@ -258,7 +259,7 @@
         <a
           z-button
           zType="outline"
-          class="h-[42px] w-[42px] shrink-0 rounded-[13px] p-0 lg:w-auto lg:gap-1 lg:px-2 lg:text-[11px]"
+          class="size-11 shrink-0 rounded-[13px] p-0 lg:h-10 lg:w-auto lg:gap-1 lg:px-2 lg:text-[11px]"
           aria-label="Agenda"
           title="Agenda"
           [routerLink]="['/viajes', t.id, 'agenda']"
@@ -269,7 +270,7 @@
         <a
           z-button
           zType="outline"
-          class="h-[42px] w-[42px] shrink-0 rounded-[13px] p-0 lg:w-auto lg:gap-1 lg:px-2 lg:text-[11px]"
+          class="size-11 shrink-0 rounded-[13px] p-0 lg:h-10 lg:w-auto lg:gap-1 lg:px-2 lg:text-[11px]"
           aria-label="Balance"
           title="Balance"
           [routerLink]="['/viajes', t.id, 'balance']"

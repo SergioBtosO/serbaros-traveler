@@ -207,7 +207,7 @@
                   >
                     <button
                       type="button"
-                      class="hover:bg-muted text-muted-foreground hover:text-foreground flex min-h-11 min-w-11 shrink-0 items-center justify-center text-base transition-colors"
+                      class="hover:bg-muted text-muted-foreground hover:text-foreground flex min-h-11 min-w-11 shrink-0 touch-manipulation items-center justify-center text-base transition-all duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400/60"
                       [attr.aria-label]="'Restar 1 al ' + field.label.toLowerCase()"
                       (click)="step(field.target, -1)"
                     >
@@ -230,7 +230,7 @@
                     />
                     <button
                       type="button"
-                      class="hover:bg-muted text-muted-foreground hover:text-foreground flex min-h-11 min-w-11 shrink-0 items-center justify-center text-base transition-colors"
+                      class="hover:bg-muted text-muted-foreground hover:text-foreground flex min-h-11 min-w-11 shrink-0 touch-manipulation items-center justify-center text-base transition-all duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400/60"
                       [attr.aria-label]="'Sumar 1 al ' + field.label.toLowerCase()"
                       (click)="step(field.target, 1)"
                     >
@@ -497,23 +497,26 @@
     @if (currencyNotice()) {
       <button
         z-button
+        zSize="lg"
         type="button"
-        class="min-h-11 bg-[#10D9B5] font-semibold text-[#080D1A] hover:bg-[#0EC4A3]"
+        class="w-full bg-[#10D9B5] text-[#080D1A] hover:bg-[#0EC4A3] md:w-auto"
         (click)="close()"
       >
         Entendido
       </button>
     } @else if (datesOnly) {
       <div class="flex w-full items-center justify-end gap-2.5">
-        <button z-button zType="outline" type="button" class="min-h-11" (click)="close()">
+        <button z-button zType="outline" zSize="lg" type="button" (click)="close()">
           Cancelar
         </button>
         @if (!loadError()) {
           <button
+            z-button
+            zSize="lg"
             type="submit"
             form="trip-form"
             data-testid="trip-dates-submit"
-            class="flex min-h-11 items-center justify-center rounded-xl bg-[#10D9B5] px-5 text-sm font-semibold text-[#080D1A] transition-colors hover:bg-[#0EC4A3] disabled:opacity-50"
+            class="bg-[#10D9B5] text-[#080D1A] hover:bg-[#0EC4A3]"
             [disabled]="busy() || coverBusy()"
           >
             {{ submitLabel() }}
@@ -526,8 +529,10 @@
         @if (mobileStep() === 1) {
           @if (!loadError()) {
             <button
+              z-button
+              zSize="lg"
               type="button"
-              class="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#10D9B5] px-4 text-sm font-semibold text-[#080D1A] transition-colors hover:bg-[#0EC4A3]"
+              class="w-full bg-[#10D9B5] text-[#080D1A] hover:bg-[#0EC4A3]"
               (click)="nextStep()"
             >
               <span>Siguiente</span>
@@ -535,21 +540,17 @@
             </button>
           }
         } @else {
-          <button
-            z-button
-            zType="outline"
-            type="button"
-            class="flex min-h-11 items-center justify-center gap-1.5"
-            (click)="prevStep()"
-          >
+          <button z-button zType="outline" zSize="lg" type="button" (click)="prevStep()">
             <ng-icon name="lucideArrowLeft" class="size-4" aria-hidden="true" />
             <span>Volver</span>
           </button>
           @if (!loadError()) {
             <button
+              z-button
+              zSize="lg"
               type="submit"
               form="trip-form"
-              class="flex min-h-11 flex-1 items-center justify-center rounded-xl bg-[#10D9B5] px-4 text-sm font-semibold text-[#080D1A] transition-colors hover:bg-[#0EC4A3] disabled:opacity-50"
+              class="flex-1 bg-[#10D9B5] text-[#080D1A] hover:bg-[#0EC4A3]"
               [disabled]="busy() || coverBusy()"
             >
               {{ submitLabel() }}
@@ -560,14 +561,16 @@
 
       <!-- Footer tablet y escritorio (>= 600px) -->
       <div class="hidden w-full items-center justify-end gap-2.5 min-[600px]:flex">
-        <button z-button zType="outline" type="button" class="min-h-11" (click)="close()">
+        <button z-button zType="outline" zSize="lg" type="button" (click)="close()">
           Cancelar
         </button>
         @if (!loadError()) {
           <button
+            z-button
+            zSize="lg"
             type="submit"
             form="trip-form"
-            class="flex min-h-11 items-center justify-center rounded-xl bg-[#10D9B5] px-5 text-sm font-semibold text-[#080D1A] transition-colors hover:bg-[#0EC4A3] disabled:opacity-50"
+            class="bg-[#10D9B5] text-[#080D1A] hover:bg-[#0EC4A3]"
             [disabled]="busy() || coverBusy()"
           >
             {{ submitLabel() }}

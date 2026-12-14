@@ -148,7 +148,7 @@
           (change)="onReceiptSelected($event)"
         />
         @if (f.receiptName) {
-          <button z-button type="button" zType="ghost" zSize="sm" (click)="clearReceipt()">
+          <button z-button type="button" zType="destructive" zSize="sm" (click)="clearReceipt()">
             Quitar ({{ f.receiptName }})
           </button>
         }

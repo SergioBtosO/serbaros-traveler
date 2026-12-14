@@ -70,15 +70,19 @@
               <tr>
                 <th scope="row" class="px-4 py-2.5 text-left font-semibold">
                   {{ row.title }}
-                  <div class="mt-1.5 font-normal whitespace-nowrap">
+                  <div class="mt-2 flex items-center gap-2 font-normal whitespace-nowrap">
                     <a
-                      class="hover:bg-muted inline-block rounded-md border px-2.5 py-1 text-xs font-semibold"
+                      z-button
+                      zType="outline"
+                      zSize="sm"
                       [routerLink]="['/viajes', row.id, 'planificador', 'presupuesto']"
                       [attr.aria-label]="'Presupuesto de ' + row.title"
                       >Presupuesto</a
                     >
                     <a
-                      class="hover:bg-muted ms-1 inline-block rounded-md border px-2.5 py-1 text-xs font-semibold"
+                      z-button
+                      zType="outline"
+                      zSize="sm"
                       [routerLink]="['/viajes', row.id, 'balance']"
                       [attr.aria-label]="'Balance de ' + row.title"
                       >Balance</a

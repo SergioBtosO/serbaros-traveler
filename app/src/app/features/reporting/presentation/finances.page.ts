@@ -7,6 +7,7 @@ import {
   signal,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { ZardButtonComponent } from '@/shared/components/button';
 import { ZardEmptyComponent } from '@/shared/components/empty';
 import type { Currency } from '@/shared/kernel/domain/currency';
 import { convertMoney } from '@/shared/kernel/domain/exchange-rates';
@@ -26,7 +27,7 @@ const CURRENCIES: readonly Currency[] = ['EUR', 'USD', 'COP'];
  */
 @Component({
   selector: 'tr-finances-page',
-  imports: [RouterLink, ZardEmptyComponent, LoadStateComponent],
+  imports: [RouterLink, ZardButtonComponent, ZardEmptyComponent, LoadStateComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './finances.page.html',
 })

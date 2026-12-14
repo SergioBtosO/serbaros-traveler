@@ -103,8 +103,10 @@
                       <ng-icon name="lucideScissors" aria-hidden="true" /> Tramo cortado
                     </span>
                     <button
+                      z-button
                       type="button"
-                      class="text-primary font-semibold hover:underline"
+                      zType="outline"
+                      zSize="sm"
                       [attr.aria-label]="'Reconectar el tramo a ' + stop.place.name"
                       (click)="store.setConnection(stop, true)"
                     >
@@ -121,7 +123,7 @@
                 >
                   <div
                     role="group"
-                    class="flex flex-wrap gap-0.5"
+                    class="flex flex-wrap gap-2"
                     [attr.aria-label]="
                       'Transporte de ' + previous.place.name + ' a ' + stop.place.name
                     "
@@ -132,7 +134,6 @@
                         type="button"
                         zType="ghost"
                         zSize="icon"
-                        class="size-8 md:size-7"
                         [class.text-muted-foreground]="stop.transportFromPrev !== option.mode"
                         [style.color]="
                           stop.transportFromPrev === option.mode
@@ -161,8 +162,10 @@
                     }
                   </div>
                   <button
+                    z-button
                     type="button"
-                    class="text-muted-foreground hover:bg-background hover:text-foreground inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 font-medium transition-colors md:min-h-7"
+                    zType="destructive"
+                    zSize="sm"
                     [attr.aria-label]="'Cortar el tramo a ' + stop.place.name"
                     title="Cortar el tramo: sin línea, sin km ni transporte"
                     (click)="store.setConnection(stop, false); openLegId.set(null)"
@@ -239,7 +242,7 @@
                 <div class="bg-muted/60 flex items-center rounded-lg border p-0.5">
                   <button
                     type="button"
-                    class="hover:bg-background flex size-8 items-center justify-center rounded-md disabled:opacity-40 md:size-7"
+                    class="hover:bg-background relative flex size-8 touch-manipulation items-center justify-center rounded-md transition-all duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400/60 disabled:pointer-events-none disabled:opacity-35 after:absolute after:-inset-1 after:content-[''] md:size-7 lg:after:hidden"
                     [attr.aria-label]="'Una noche menos en ' + stop.place.name"
                     [disabled]="stop.nights <= 0"
                     (click)="stepNights(stop, -1)"
@@ -258,7 +261,7 @@
                   />
                   <button
                     type="button"
-                    class="hover:bg-background flex size-8 items-center justify-center rounded-md md:size-7"
+                    class="hover:bg-background relative flex size-8 touch-manipulation items-center justify-center rounded-md transition-all duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400/60 after:absolute after:-inset-1 after:content-[''] md:size-7 lg:after:hidden"
                     [attr.aria-label]="'Una noche más en ' + stop.place.name"
                     (click)="stepNights(stop, 1)"
                   >
@@ -289,16 +292,16 @@
 
             <!-- Acciones: fila aparte en móvil; desde tablet, tras un divisor vertical -->
             <div
-              class="flex items-center justify-between gap-2 border-t pt-1 md:gap-0.5 md:border-t-0 md:border-l md:pt-0 md:ps-2"
+              class="flex items-center justify-between gap-2 border-t pt-1.5 md:gap-2 md:border-t-0 md:border-l md:pt-0 md:ps-2.5"
               data-testid="stop-actions"
             >
-              <div class="flex items-center gap-0.5">
+              <div class="flex items-center gap-2">
                 <button
                   z-button
                   type="button"
-                  zType="ghost"
+                  zType="outline"
                   zSize="icon"
-                  class="size-9 md:size-7"
+                  title="Subir parada"
                   [attr.aria-label]="'Subir ' + stop.place.name"
                   [zDisabled]="first"
                   (click)="store.moveStop(stop, -1)"
@@ -308,9 +311,9 @@
                 <button
                   z-button
                   type="button"
-                  zType="ghost"
+                  zType="outline"
                   zSize="icon"
-                  class="size-9 md:size-7"
+                  title="Bajar parada"
                   [attr.aria-label]="'Bajar ' + stop.place.name"
                   [zDisabled]="last"
                   (click)="store.moveStop(stop, 1)"
@@ -318,13 +321,13 @@
                   <ng-icon name="lucideArrowDown" aria-hidden="true" />
                 </button>
               </div>
-              <div class="flex items-center gap-0.5">
+              <div class="flex items-center gap-2.5">
                 <button
                   z-button
                   type="button"
-                  zType="ghost"
+                  zType="outline"
                   zSize="icon"
-                  class="size-9 md:size-7"
+                  title="Repetir al final de la ruta"
                   [attr.aria-label]="'Repetir ' + stop.place.name + ' al final de la ruta'"
                   (click)="store.repeatStop(stop)"
                 >
@@ -333,9 +336,9 @@
                 <button
                   z-button
                   type="button"
-                  zType="ghost"
+                  zType="destructive"
                   zSize="icon"
-                  class="text-destructive size-9 md:size-7"
+                  title="Quitar parada"
                   [attr.aria-label]="'Quitar ' + stop.place.name"
                   (click)="store.removeStop(stop)"
                 >

@@ -3,9 +3,11 @@
     <button
       z-button
       type="button"
-      zType="ghost"
+      zType="outline"
       zSize="icon"
+      class="rounded-full"
       aria-label="Semana anterior"
+      title="Semana anterior"
       (click)="store.shiftWeek(-1)"
     >
       <ng-icon name="lucideChevronLeft" aria-hidden="true" />
@@ -21,9 +23,11 @@
     <button
       z-button
       type="button"
-      zType="ghost"
+      zType="outline"
       zSize="icon"
+      class="rounded-full"
       aria-label="Semana siguiente"
+      title="Semana siguiente"
       (click)="store.shiftWeek(1)"
     >
       <ng-icon name="lucideChevronRight" aria-hidden="true" />

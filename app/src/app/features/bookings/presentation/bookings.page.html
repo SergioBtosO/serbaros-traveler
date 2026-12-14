@@ -61,13 +61,19 @@
               z-button
               type="button"
               zType="outline"
-              zSize="sm"
+              zSize="default"
               [zDisabled]="store.busy()"
               (click)="store.sync()"
             >
               <ng-icon name="lucideRefreshCw" aria-hidden="true" /> Sincronizar ruta
             </button>
-            <button z-button type="button" zSize="sm" class="hidden lg:inline-flex" (click)="add()">
+            <button
+              z-button
+              type="button"
+              zSize="default"
+              class="hidden lg:inline-flex"
+              (click)="add()"
+            >
               <ng-icon name="lucidePlus" aria-hidden="true" /> Nueva reserva
             </button>
           </div>
@@ -132,7 +138,7 @@
         </div>
 
         <div class="flex justify-end">
-          <button z-button type="button" zType="ghost" zSize="sm" (click)="store.reopen()">
+          <button z-button type="button" zType="outline" zSize="sm" (click)="store.reopen()">
             <ng-icon name="lucideClipboardCheck" aria-hidden="true" /> Ver estado de aprobación
           </button>
         </div>

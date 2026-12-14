@@ -142,10 +142,12 @@
       @if (people().length) {
         <div class="flex flex-wrap gap-3">
           @for (m of people(); track m.id) {
-            <label class="flex items-center gap-1.5 text-sm">
+            <label
+              class="flex min-h-11 cursor-pointer items-center gap-2 text-sm touch-manipulation"
+            >
               <input
                 type="checkbox"
-                class="size-4"
+                class="accent-primary size-5 rounded-md"
                 [checked]="f.participants.includes(m.id)"
                 (change)="toggleParticipant(m.id, $any($event.target).checked)"
               />
@@ -154,7 +156,7 @@
           }
         </div>
         <div>
-          <button z-button type="button" zType="ghost" zSize="sm" (click)="selectAll()">
+          <button z-button type="button" zType="outline" zSize="sm" (click)="selectAll()">
             Todos
           </button>
         </div>

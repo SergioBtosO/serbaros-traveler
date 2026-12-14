@@ -8,6 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
+import { ZardButtonComponent } from '@/shared/components/button';
 import {
   lucideArrowUp,
   lucideHouse,
@@ -58,7 +59,7 @@ const NEXT_SIZE: Readonly<Record<MapPanelSize, MapPanelSize>> = {
  */
 @Component({
   selector: 'tr-map-panel',
-  imports: [NgIcon, RouteBarComponent, RouteStyleComponent],
+  imports: [NgIcon, RouteBarComponent, RouteStyleComponent, ZardButtonComponent],
   viewProviders: [
     provideIcons({
       lucideArrowUp,

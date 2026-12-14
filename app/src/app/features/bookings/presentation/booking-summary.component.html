@@ -83,25 +83,29 @@
     <ul class="flex flex-col gap-1" data-testid="checklist">
       @for (task of store.gate()?.checklist ?? []; track task.id) {
         <li class="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            class="size-4"
-            [id]="'task-' + task.id"
-            [checked]="task.done"
-            (change)="store.updateChecklist({ kind: 'toggle', taskId: task.id })"
-          />
           <label
-            class="flex-1"
+            class="flex min-h-11 flex-1 cursor-pointer items-center gap-1 touch-manipulation"
             [for]="'task-' + task.id"
-            [class.line-through]="task.done"
-            [class.text-muted-foreground]="task.done"
-            >{{ task.text }}</label
           >
+            <span class="-ml-2.5 flex size-11 shrink-0 items-center justify-center">
+              <input
+                type="checkbox"
+                class="accent-primary size-5 rounded-md"
+                [id]="'task-' + task.id"
+                [checked]="task.done"
+                (change)="store.updateChecklist({ kind: 'toggle', taskId: task.id })"
+              />
+            </span>
+            <span [class.line-through]="task.done" [class.text-muted-foreground]="task.done">{{
+              task.text
+            }}</span>
+          </label>
           <button
             z-button
             type="button"
-            zType="ghost"
-            zSize="sm"
+            zType="destructive"
+            zSize="icon"
+            title="Quitar tarea"
             [attr.aria-label]="'Quitar tarea: ' + task.text"
             (click)="store.updateChecklist({ kind: 'remove', taskId: task.id })"
           >

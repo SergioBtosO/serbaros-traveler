@@ -146,9 +146,9 @@
                 <button
                   z-button
                   type="button"
-                  zType="ghost"
+                  zType="outline"
                   zSize="sm"
-                  class="h-7 shrink-0 px-2 text-xs"
+                  class="shrink-0"
                   (click)="editingGoal.set(true)"
                 >
                   Editar meta
@@ -181,9 +181,8 @@
                 <button
                   z-button
                   type="button"
-                  zType="ghost"
+                  zType="outline"
                   zSize="sm"
-                  class="h-7 px-2 text-xs"
                   (click)="editingGoal.set(true)"
                 >
                   Definir meta
@@ -209,7 +208,6 @@
               type="button"
               zType="outline"
               zSize="sm"
-              class="h-7 rounded-full px-2.5 text-xs"
               data-testid="budget-reset"
               title="Vuelve a las tarifas orientativas en todas las paradas"
               (click)="store.resetCustomRates()"
@@ -223,7 +221,7 @@
           @for (tier of tiers; track tier.value) {
             <button
               type="button"
-              class="h-8 rounded-md text-sm font-medium transition-colors focus-visible:ring-ring/50 focus-visible:ring-[3px] focus-visible:outline-none"
+              class="min-h-9 touch-manipulation rounded-md text-sm font-medium transition-all duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400/60 lg:min-h-8"
               [class]="
                 budget.tier === tier.value
                   ? 'bg-background text-foreground shadow-sm'
@@ -360,14 +358,13 @@
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 id="budget-detail-title" class="text-base font-semibold">Desglose por parada</h2>
         @if (store.stops().length > 0) {
-          <div class="flex items-center gap-1.5">
+          <div class="flex items-center gap-2">
             <div class="relative" #freeMenu>
               <button
                 z-button
                 type="button"
                 zType="outline"
                 zSize="sm"
-                class="h-8 rounded-full px-3 text-xs"
                 aria-haspopup="true"
                 [attr.aria-expanded]="freeMenuOpen()"
                 aria-controls="budget-free-menu"
@@ -400,11 +397,11 @@
                       @let line = estimate.stops[i];
                       <li>
                         <label
-                          class="hover:bg-accent flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm"
+                          class="hover:bg-accent flex min-h-11 cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm touch-manipulation"
                         >
                           <input
                             type="checkbox"
-                            class="accent-emerald-600 size-4"
+                            class="accent-emerald-600 size-5 rounded-md"
                             [checked]="line.freeStay"
                             [disabled]="stop.nights === 0"
                             (change)="store.setFreeStays([stop], $any($event.target).checked)"
@@ -419,13 +416,12 @@
                       </li>
                     }
                   </ul>
-                  <div class="mt-1.5 flex justify-between gap-2 border-t px-1 pt-2">
+                  <div class="mt-1.5 flex justify-between gap-2.5 border-t px-1 pt-2">
                     <button
                       z-button
                       type="button"
-                      zType="ghost"
+                      zType="outline"
                       zSize="sm"
-                      class="h-7 text-xs"
                       (click)="markAllFree(true)"
                     >
                       Marcar todas
@@ -433,9 +429,8 @@
                     <button
                       z-button
                       type="button"
-                      zType="ghost"
+                      zType="destructive"
                       zSize="sm"
-                      class="h-7 text-xs"
                       (click)="markAllFree(false)"
                     >
                       Quitar todas
@@ -447,9 +442,8 @@
             <button
               z-button
               type="button"
-              zType="ghost"
+              zType="outline"
               zSize="sm"
-              class="h-8 px-2.5 text-xs"
               data-testid="budget-expand-all"
               (click)="toggleAll()"
             >
@@ -631,9 +625,10 @@
                           <button
                             z-button
                             type="button"
-                            zType="ghost"
-                            zSize="sm"
-                            class="size-9 shrink-0 p-0"
+                            zType="outline"
+                            zSize="icon"
+                            class="shrink-0"
+                            title="Volver a tarifa orientativa"
                             [attr.aria-label]="
                               'Tarifa orientativa de hospedaje en ' + stop.place.name
                             "
@@ -674,9 +669,10 @@
                           <button
                             z-button
                             type="button"
-                            zType="ghost"
-                            zSize="sm"
-                            class="size-9 shrink-0 p-0"
+                            zType="outline"
+                            zSize="icon"
+                            class="shrink-0"
+                            title="Volver a tarifa orientativa"
                             [attr.aria-label]="'Tarifa orientativa de comida en ' + stop.place.name"
                             (click)="store.setRate(stop, 'food', '')"
                           >
@@ -729,9 +725,10 @@
                           <button
                             z-button
                             type="button"
-                            zType="ghost"
-                            zSize="sm"
-                            class="size-8 shrink-0 p-0"
+                            zType="outline"
+                            zSize="icon"
+                            class="shrink-0"
+                            title="Volver a tarifa orientativa"
                             [attr.aria-label]="
                               'Tarifa orientativa del tramo hasta ' + stop.place.name
                             "

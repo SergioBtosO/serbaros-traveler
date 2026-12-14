@@ -8,11 +8,7 @@
       class="bg-card flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm"
     >
       <span>Hola, {{ name }}. Crea tu primer viaje cuando quieras.</span>
-      <button
-        type="button"
-        class="text-muted-foreground hover:text-foreground text-xs underline"
-        (click)="welcomeNotice.set(false)"
-      >
+      <button z-button type="button" zType="outline" zSize="sm" (click)="welcomeNotice.set(false)">
         Ocultar
       </button>
     </p>
@@ -90,7 +86,7 @@
         <div
           role="group"
           aria-label="Filtrar viajes"
-          class="no-scrollbar flex items-center gap-1.5 overflow-x-auto tabular-nums"
+          class="no-scrollbar flex items-center gap-2 overflow-x-auto tabular-nums"
           data-testid="trips-filter-chips"
           trScrollFade
         >
@@ -163,7 +159,7 @@
         zDescription="Define título, fechas, integrantes y presupuesto estimado para abrir el Planificador."
       />
       <div class="flex justify-center">
-        <a z-button [routerLink]="newTrip">+ Nuevo viaje</a>
+        <a z-button zSize="lg" [routerLink]="newTrip">+ Nuevo viaje</a>
       </div>
     }
   </tr-load-state>
