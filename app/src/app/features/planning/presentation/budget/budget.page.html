@@ -52,7 +52,7 @@
         <label class="flex shrink-0 items-center gap-1.5 text-xs">
           <span class="text-muted-foreground hidden font-semibold sm:inline">Moneda</span>
           <select
-            class="border-input bg-background h-8 rounded-md border px-2 text-sm"
+            class="border-input bg-background h-11 rounded-md border px-2.5 text-sm lg:h-9"
             aria-label="Moneda del presupuesto"
             (change)="store.setCurrency($any($event.target).value)"
           >
@@ -217,11 +217,11 @@
             </button>
           }
         </div>
-        <div class="bg-muted grid grid-cols-3 gap-1 rounded-lg p-1">
+        <div class="bg-muted grid grid-cols-3 gap-2 rounded-lg p-1">
           @for (tier of tiers; track tier.value) {
             <button
               type="button"
-              class="min-h-9 touch-manipulation rounded-md text-sm font-medium transition-all duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400/60 lg:min-h-8"
+              class="min-h-11 touch-manipulation rounded-md text-sm font-medium transition-all duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400/60 lg:min-h-9"
               [class]="
                 budget.tier === tier.value
                   ? 'bg-background text-foreground shadow-sm'
@@ -346,7 +346,7 @@
 
       <details class="group text-xs">
         <summary
-          class="text-muted-foreground hover:text-foreground flex cursor-pointer list-none items-center gap-1.5 [&::-webkit-details-marker]:hidden"
+          class="text-muted-foreground hover:text-foreground flex min-h-11 cursor-pointer list-none items-center gap-1.5 lg:min-h-8 [&::-webkit-details-marker]:hidden"
         >
           <ng-icon name="lucideInfo" aria-hidden="true" />
           Cómo se calculan las tarifas y la moneda

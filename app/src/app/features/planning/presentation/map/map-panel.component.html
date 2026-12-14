@@ -1,7 +1,7 @@
 <div class="flex h-full min-h-0 flex-col">
   <button
     type="button"
-    class="flex min-h-6 w-full shrink-0 items-center justify-center pt-1.5 lg:hidden"
+    class="flex min-h-11 w-full shrink-0 items-center justify-center pt-1.5 lg:hidden"
     aria-label="Cambiar el tamaño del panel"
     data-testid="map-panel-handle"
     (click)="nextSize()"
@@ -13,7 +13,7 @@
   <div
     role="group"
     aria-label="Tamaño del panel"
-    class="flex shrink-0 justify-end gap-0.5 border-b px-1.5 py-1 max-lg:hidden"
+    class="flex shrink-0 justify-end gap-2 border-b px-1.5 py-1 max-lg:hidden"
   >
     @for (option of sizes; track option.value) {
       <button
@@ -112,7 +112,7 @@
               <li>
                 <button
                   type="button"
-                  class="hover:bg-muted/70 flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-start transition-colors"
+                  class="hover:bg-muted/70 flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-start transition-colors lg:min-h-10"
                   [class.bg-accent]="selectedId() === stop.id"
                   [attr.aria-current]="selectedId() === stop.id ? 'true' : null"
                   [attr.aria-label]="

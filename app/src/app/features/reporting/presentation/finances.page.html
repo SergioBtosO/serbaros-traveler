@@ -12,7 +12,7 @@
     <label class="flex items-center gap-2 text-sm">
       Moneda
       <select
-        class="bg-background h-9 rounded-md border px-2 text-sm"
+        class="bg-background h-11 rounded-md border px-2.5 text-sm lg:h-9"
         [value]="currency()"
         (change)="selectCurrency($any($event.target).value)"
         data-testid="finances-currency"

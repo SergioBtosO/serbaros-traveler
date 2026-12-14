@@ -4,7 +4,7 @@
     <button
       #trigger
       type="button"
-      class="border-primary bg-primary/10 text-foreground focus-visible:ring-ring/50 flex h-9 w-full min-w-0 items-center gap-2 rounded-full border px-3 text-xs font-semibold outline-none focus-visible:ring-3 md:h-[34px]"
+      class="border-primary bg-primary/10 text-foreground focus-visible:ring-ring/50 flex h-11 w-full min-w-0 items-center gap-2 rounded-full border px-3 text-xs font-semibold outline-none focus-visible:ring-3 lg:h-9"
       aria-haspopup="listbox"
       [attr.aria-expanded]="open()"
       [attr.aria-label]="'Ruta en edición: ' + route.name + '. Cambiar de ruta'"
@@ -84,7 +84,7 @@
         <button
           type="button"
           role="tab"
-          class="focus-visible:ring-ring/50 inline-flex h-[34px] max-w-[182px] shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold whitespace-nowrap transition-colors outline-none focus-visible:ring-3"
+          class="focus-visible:ring-ring/50 inline-flex h-11 max-w-[182px] shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold whitespace-nowrap transition-colors outline-none focus-visible:ring-3"
           [class]="
             option.editing
               ? 'border-primary bg-primary/10 text-foreground'

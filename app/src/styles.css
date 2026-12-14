@@ -129,6 +129,14 @@
     @apply bg-background text-foreground;
   }
 
+  button,
+  [role='button'],
+  [role='tab'],
+  a,
+  summary {
+    touch-action: manipulation;
+  }
+
   input[type='number']::-webkit-inner-spin-button,
   input[type='number']::-webkit-outer-spin-button {
     -webkit-appearance: none;

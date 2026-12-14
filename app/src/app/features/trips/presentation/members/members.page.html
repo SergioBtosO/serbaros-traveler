@@ -66,7 +66,7 @@
                 } @else {
                   <button
                     type="button"
-                    class="rounded-full border px-2 py-0.5 text-[11px] font-bold"
+                    class="relative inline-flex min-h-8 items-center rounded-full border px-3 py-1 text-[11px] font-bold after:absolute after:-inset-y-1.5 after:content-[''] lg:min-h-7 lg:after:hidden"
                     [class]="statusClass(member.status)"
                     [attr.aria-label]="
                       member.name +
@@ -144,7 +144,7 @@
                 </span>
               </p>
 
-              <div class="flex flex-wrap justify-end gap-2">
+              <div class="flex flex-wrap justify-end gap-3">
                 <button
                   z-button
                   type="button"

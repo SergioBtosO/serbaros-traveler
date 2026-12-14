@@ -28,11 +28,13 @@
               [class.text-primary-foreground]="d.date === day.date"
               [attr.aria-pressed]="d.date === day.date"
               [attr.aria-current]="d.date === store.today() ? 'date' : null"
-              [attr.aria-label]="longDate(d.date) + (d.dayNumber ? ', día ' + d.dayNumber : '')"
               (click)="store.select(d.date)"
             >
-              <span class="uppercase">{{ weekdayShort(d.date) }}</span>
-              <span class="text-base font-bold">{{ dayOfMonth(d.date) }}</span>
+              <span class="uppercase" aria-hidden="true">{{ weekdayShort(d.date) }}</span>
+              <span class="text-base font-bold" aria-hidden="true">{{ dayOfMonth(d.date) }}</span>
+              <span class="sr-only">
+                {{ longDate(d.date) }}{{ d.dayNumber ? ', día ' + d.dayNumber : '' }}
+              </span>
               @if (d.stop) {
                 <span
                   class="mt-0.5 h-1 w-6 rounded-full"

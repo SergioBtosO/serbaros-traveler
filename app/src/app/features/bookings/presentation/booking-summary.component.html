@@ -127,7 +127,7 @@
         [value]="newTask()"
         (input)="newTask.set($any($event.target).value)"
       />
-      <button z-button type="submit" zType="outline" aria-label="Añadir tarea">
+      <button z-button type="submit" zType="outline" title="Añadir tarea" aria-label="Añadir tarea">
         <ng-icon name="lucidePlus" aria-hidden="true" />
       </button>
     </form>

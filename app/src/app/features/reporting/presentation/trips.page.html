@@ -67,14 +67,15 @@
             type="text"
             placeholder="Buscar viajes"
             data-testid="trips-search-pill"
-            class="h-10 w-full rounded-full border-slate-900/10 bg-white/85 ps-10 pe-9 backdrop-blur-md dark:border-white/[0.12] dark:bg-[#141d1b]/80"
+            class="h-11 w-full rounded-full border-slate-900/10 bg-white/85 ps-10 pe-10 backdrop-blur-md dark:border-white/[0.12] dark:bg-[#141d1b]/80 lg:h-10"
             [value]="query()"
             (input)="query.set($any($event.target).value)"
           />
           @if (query()) {
             <button
               type="button"
-              class="text-muted-foreground hover:text-foreground absolute inset-y-0 end-2 my-auto flex size-7 items-center justify-center rounded-full"
+              class="text-muted-foreground hover:text-foreground absolute inset-y-0 end-1.5 my-auto flex size-8 items-center justify-center rounded-full after:absolute after:-inset-1.5 after:content-[''] lg:after:hidden"
+              title="Limpiar búsqueda"
               aria-label="Limpiar búsqueda"
               (click)="query.set('')"
             >
