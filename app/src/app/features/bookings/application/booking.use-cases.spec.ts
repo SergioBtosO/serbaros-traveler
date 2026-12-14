@@ -4,6 +4,7 @@ import { InMemoryFileStorage } from '@/shared/kernel/testing/in-memory-file-stor
 import type { Instant, LocalDate } from '@/shared/kernel/domain/time';
 import { BookingsWorkspace } from './bookings-workspace';
 import { CreateBookingExpense } from './create-booking-expense.use-case';
+import { bookingStats } from '../domain/booking-progress';
 import type { BookingItemInput } from '../domain/booking-item';
 
 const syntheticPng = () =>
@@ -675,5 +676,70 @@ describe('Gasto rápido desde Balance y comprobantes en partidas (ADR-017, C3)',
     });
     if (!backToEqual.ok) throw new Error(backToEqual.error.code);
     expect(backToEqual.value.split).toBeUndefined();
+  });
+
+  it('crea ingresos/devoluciones, resta en bookingStats, los conserva al copiar y vuelve a gasto al editar', async () => {
+    const u = setupWithFiles();
+
+    const expense = await u.createExpense.execute({
+      tripId: TRIP,
+      category: 'lodging',
+      title: 'Hotel',
+      amount: eurMoney(200),
+      payer: { kind: 'member', memberId: ANA },
+      participantIds: [ANA, BEA],
+      date: null,
+      notes: '',
+      receipt: null,
+    });
+    if (!expense.ok) throw new Error(expense.error.code);
+
+    const refund = await u.createExpense.execute({
+      tripId: TRIP,
+      category: 'lodging',
+      direction: 'income',
+      title: 'Devolución fianza',
+      amount: eurMoney(50),
+      payer: { kind: 'member', memberId: ANA },
+      participantIds: [ANA, BEA],
+      date: null,
+      notes: '',
+      receipt: null,
+    });
+    if (!refund.ok) throw new Error(refund.error.code);
+    expect(refund.value.direction).toBe('income');
+
+    const stats = bookingStats(await u.items.listByTrip(TRIP), 'EUR', 2);
+    expect(stats.real.amountMinor).toBe(15_000);
+    expect(stats.realPerPerson.amountMinor).toBe(7_500);
+
+    const copyTrip = '00000000-0000-4000-8000-000000000998' as TripId;
+    await u.copy.execute(
+      TRIP,
+      copyTrip,
+      new Map(),
+      new Map([
+        [ANA, ANA],
+        [BEA, BEA],
+      ]),
+      '2026-11-29T10:00:00.000Z' as Instant,
+    );
+    const copiedRefund = (await u.items.listByTrip(copyTrip)).find(
+      (i) => i.title === 'Devolución fianza',
+    )!;
+    expect(copiedRefund.direction).toBe('income');
+
+    const reverted = await u.save.execute({
+      tripId: TRIP,
+      itemId: refund.value.id,
+      item: manual({
+        title: 'Cargo extra',
+        category: 'lodging',
+        cost: eurMoney(50),
+        participants: { mode: 'manual', ids: [ANA, BEA] },
+      }),
+    });
+    if (!reverted.ok) throw new Error(reverted.error.code);
+    expect(reverted.value.direction).toBeUndefined();
   });
 });

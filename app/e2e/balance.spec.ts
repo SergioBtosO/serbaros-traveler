@@ -306,3 +306,92 @@ test('Reparto desigual Por importes y Por partes desde Balance y edición en Res
 
   expect(errors).toEqual([]);
 });
+
+test('Ingresos y devoluciones desde Balance: saldos netos, Control de gastos y Reservas', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+
+  await startAs(page, 'Ana Devolucion');
+  await newTrip(page, 'Viaje Devoluciones');
+  const plannerUrl = page.url();
+  const membersUrl = plannerUrl.replace(/\/planificador$/, '/planificador/integrantes');
+  const balanceUrl = plannerUrl.replace(/\/planificador$/, '/balance');
+  const bookingsUrl = plannerUrl.replace(/\/planificador$/, '/reservas');
+
+  await page.goto(membersUrl);
+  await clickAddMember(page);
+  const memberDialog = page.getByRole('dialog').filter({ hasText: 'Añadir integrante' });
+  await memberDialog.getByLabel('Nombre (obligatorio)').fill('Bruno Devolucion');
+  await submitMemberModal(memberDialog);
+  await expect(page.getByTestId('members-status')).toContainText(
+    'Bruno Devolucion añadido al viaje',
+  );
+
+  // 1. Registrar un gasto real de 200 € pagado por Ana.
+  await page.goto(balanceUrl);
+  await page.getByTestId('balance-quick-expense-btn').click();
+  const dialog = page.getByRole('dialog').filter({ hasText: 'Añadir gasto rápido' });
+  await dialog.locator('#quick-expense-title').fill('Hotel Fianza');
+  await dialog.locator('#quick-expense-amount').fill('200');
+  await dialog.getByTestId('quick-expense-submit').click();
+  await expect(dialog).toHaveCount(0);
+
+  // 2. Registrar devolución de 50 € recibida por Ana.
+  await page.getByTestId('balance-quick-expense-btn').click();
+  await page
+    .getByRole('dialog')
+    .filter({ hasText: 'Añadir gasto rápido' })
+    .getByTestId('quick-expense-dir-income')
+    .click();
+  const incomeDialog = page.getByRole('dialog').filter({ hasText: 'Añadir ingreso o devolución' });
+  await incomeDialog.locator('#quick-expense-title').fill('Devolución fianza');
+  await incomeDialog.locator('#quick-expense-amount').fill('50');
+  await incomeDialog.getByTestId('quick-expense-submit').click();
+  await expect(incomeDialog).toHaveCount(0);
+
+  // Liquidar: Bruno debe 75,00 € a Ana (100 - 25).
+  const transferCard = page.getByTestId('transfer-card');
+  await expect(transferCard).toContainText('Bruno Devolucion');
+  await expect(transferCard).toContainText('Ana Devolucion');
+  await expect(transferCard).toContainText('75,00');
+
+  // Resumen KPI: Gasto real 150,00 € y Devoluciones -50,00 €.
+  await page.getByRole('tab', { name: 'Resumen' }).click();
+  await expect(page.getByTestId('bal-kpi-actual')).toContainText('150,00');
+  await expect(page.getByTestId('bal-kpi-refunds')).toContainText('50,00');
+
+  // Control de gastos muestra la insignia Ingreso / dev. y persiste tras recargar.
+  await page.getByRole('tab', { name: 'Control de gastos' }).click();
+  const refundRow = page.getByTestId('expense-row').filter({ hasText: 'Devolución fianza' });
+  await expect(refundRow.getByTestId('expense-income-badge')).toBeVisible();
+  await expect(refundRow).toContainText('Recibió: Ana Devolucion');
+
+  await page.reload();
+  await page.getByRole('tab', { name: 'Control de gastos' }).click();
+  await expect(
+    page.getByTestId('expense-row').filter({ hasText: 'Devolución fianza' }),
+  ).toBeVisible();
+
+  // En Reservas también se distingue la devolución y conserva el modo al editarla.
+  await page.goto(bookingsUrl);
+  await page
+    .getByTestId('booking-gate')
+    .getByRole('button', { name: 'Aprobar y empezar a reservar' })
+    .click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Aprobar igualmente' }).click();
+
+  const card = page.getByTestId('booking-item').filter({ hasText: 'Devolución fianza' });
+  await expect(card.getByTestId('booking-income-badge')).toBeVisible();
+  await card.getByRole('button', { name: 'Editar Devolución fianza' }).click();
+  const editDialog = page.getByRole('dialog').filter({ hasText: 'Gasto de comida' });
+  await expect(editDialog.getByTestId('booking-dir-income')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await editDialog.getByRole('button', { name: 'Guardar reserva' }).click();
+  await expect(editDialog).toHaveCount(0);
+
+  expect(errors).toEqual([]);
+});

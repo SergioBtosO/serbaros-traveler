@@ -69,7 +69,11 @@ export class BookingDestinationsComponent {
     const currency = this.store.currency();
     return formatAmount({
       currency,
-      amountMinor: items.reduce((acc, i) => acc + convertMoney(i.cost, currency).amountMinor, 0),
+      amountMinor: items.reduce(
+        (acc, i) =>
+          acc + (i.direction === 'income' ? -1 : 1) * convertMoney(i.cost, currency).amountMinor,
+        0,
+      ),
     });
   }
 

@@ -10,7 +10,7 @@
  * - finance (S06): ListTripExpensesQuery, las partidas como gastos para el ACL `BookingItem → Expense`
  *   (C3, D-14, D-18).
  */
-export type { BookingCategory, BookingStatus } from './domain/booking-vocabulary';
+export type { BookingCategory, BookingDirection, BookingStatus } from './domain/booking-vocabulary';
 export {
   GetBookingSummariesQuery,
   type BookingSummary,

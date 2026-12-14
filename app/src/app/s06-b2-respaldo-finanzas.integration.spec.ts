@@ -640,4 +640,45 @@ describe('S06 · B2: respaldo y restauración de finanzas (ADR-005)', () => {
       await env.db.delete();
     }
   });
+
+  it('conserva ingresos y devoluciones (direction: income) tras exportar e importar como copia', async () => {
+    const env = setup();
+    try {
+      const tripId = await seeded(env);
+      await consumeBookings(env, tripId);
+      const bal = (await env.balanceQuery.execute(tripId))!;
+      const [m1, m2] = bal.members;
+
+      const added = await env.createExpense.execute({
+        tripId,
+        category: 'lodging',
+        direction: 'income',
+        title: 'Devolución fianza v6',
+        amount: { amountMinor: 4000, currency: 'EUR' },
+        payer: { kind: 'member', memberId: m1!.id },
+        participantIds: [m1!.id, m2!.id],
+        date: null,
+        notes: '',
+        receipt: null,
+      });
+      if (!added.ok) throw new Error(added.error.code);
+
+      const netsBefore = await memberNets(env, tripId);
+      const balBefore = (await env.balanceQuery.execute(tripId))!;
+      expect(balBefore.refundsEur.amountMinor).toBe(4000);
+
+      const text = await exported(env, ALL);
+      await deleteAll(env);
+      await importText(env, text, { kind: 'copy' });
+      const copyId = (await env.gateway.list())[0]!.id as TripId;
+
+      expect(await memberNets(env, copyId)).toEqual(netsBefore);
+      const copied = (await env.bookingItemsRepo.listByTrip(copyId)).find(
+        (i) => i.title === 'Devolución fianza v6',
+      )!;
+      expect(copied.direction).toBe('income');
+    } finally {
+      await env.db.delete();
+    }
+  });
 });

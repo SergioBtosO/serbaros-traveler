@@ -21,6 +21,7 @@ export class BookingsExpenseSource extends ExpenseSource {
         itemId: e.id,
         title: e.title,
         category: e.category,
+        ...(e.direction === 'income' ? { direction: 'income' as const } : {}),
         amount: e.amount,
         appliedRate: e.appliedRate,
         payer: e.payer,

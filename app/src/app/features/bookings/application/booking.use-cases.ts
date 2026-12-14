@@ -317,12 +317,14 @@ export class SaveBookingItem {
           value: withReceipt,
         });
       },
-      (_, change) =>
-        note(
+      (_, change) => {
+        const isIncome = change.value.direction === 'income';
+        return note(
           input.itemId
-            ? `Reserva/gasto actualizado: ${change.value.title}`
-            : `Nueva reserva/gasto: ${change.value.title} (${formatAmount(change.value.cost)})`,
-        ),
+            ? `${isIncome ? 'Ingreso/devolución actualizado' : 'Reserva/gasto actualizado'}: ${change.value.title}`
+            : `${isIncome ? 'Nuevo ingreso/devolución' : 'Nueva reserva/gasto'}: ${change.value.title} (${formatAmount(change.value.cost)})`,
+        );
+      },
     );
     return result.ok ? ok(result.value.value) : result;
   }

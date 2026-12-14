@@ -4,8 +4,18 @@
   zWidth="min(48rem, calc(100vw - 2rem))"
 >
   <z-dialog-header>
-    <z-dialog-title zTitle="Añadir gasto rápido" />
-    <z-dialog-description zDescription="Registra un gasto real del viaje sin salir de Balance." />
+    <z-dialog-title
+      [zTitle]="
+        form().direction === 'income' ? 'Añadir ingreso o devolución' : 'Añadir gasto rápido'
+      "
+    />
+    <z-dialog-description
+      [zDescription]="
+        form().direction === 'income'
+          ? 'Registra un reembolso o dinero devuelto sin salir de Balance.'
+          : 'Registra un gasto real del viaje sin salir de Balance.'
+      "
+    />
   </z-dialog-header>
 
   @if (visible()) {
@@ -17,14 +27,42 @@
     >
       @let f = form();
 
+      <div role="group" aria-label="Tipo de movimiento" class="flex flex-wrap gap-2 sm:col-span-2">
+        <button
+          z-button
+          type="button"
+          zSize="sm"
+          [zType]="f.direction === 'expense' ? 'default' : 'outline'"
+          [attr.aria-pressed]="f.direction === 'expense'"
+          data-testid="quick-expense-dir-expense"
+          (click)="patch({ direction: 'expense' })"
+        >
+          Gasto
+        </button>
+        <button
+          z-button
+          type="button"
+          zSize="sm"
+          [zType]="f.direction === 'income' ? 'default' : 'outline'"
+          [attr.aria-pressed]="f.direction === 'income'"
+          data-testid="quick-expense-dir-income"
+          (click)="patch({ direction: 'income' })"
+        >
+          Ingreso / devolución
+        </button>
+      </div>
+
       @if (!routeApproved()) {
         <p
           role="status"
           data-testid="quick-expense-draft-notice"
           class="rounded-xl border border-amber-500/40 bg-amber-500/[0.06] px-3 py-2 text-xs text-amber-800 sm:col-span-2 dark:border-amber-400/30 dark:bg-amber-400/[0.06] dark:text-amber-300"
         >
-          El viaje aún está en borrador en Reservas: este gasto se guardará como real y contará en
-          Balance.
+          {{
+            f.direction === 'income'
+              ? 'El viaje aún está en borrador en Reservas: este ingreso se guardará como real y descontará en Balance.'
+              : 'El viaje aún está en borrador en Reservas: este gasto se guardará como real y contará en Balance.'
+          }}
         </p>
       }
 
@@ -37,7 +75,9 @@
           required
           maxlength="120"
           autocomplete="off"
-          placeholder="Ej. Cena en el centro"
+          [placeholder]="
+            f.direction === 'income' ? 'Ej. Devolución de fianza' : 'Ej. Cena en el centro'
+          "
           [value]="f.title"
           (input)="patch({ title: $any($event.target).value })"
         />
@@ -72,7 +112,7 @@
       </label>
 
       <label class="flex flex-col gap-1 text-sm">
-        <span>Quién pagó</span>
+        <span>{{ f.direction === 'income' ? 'Quién recibió el dinero' : 'Quién pagó' }}</span>
         <select
           id="quick-expense-payer"
           class="border-input bg-background h-11 rounded-md border px-2 lg:h-9"
@@ -107,8 +147,13 @@
         [members]="activeMembers()"
         [totalMinor]="parsedTotalMinor()"
         [currency]="f.currency"
+        [legend]="
+          f.direction === 'income'
+            ? 'A quiénes corresponde la devolución'
+            : 'Entre quiénes se reparte'
+        "
         idPrefix="quick-expense"
-        emptyMessage="Añade al menos un integrante activo para repartir este gasto."
+        emptyMessage="Añade al menos un integrante activo para repartir este movimiento."
       />
 
       <div class="flex flex-col gap-1 sm:col-span-2">
@@ -189,7 +234,7 @@
       data-testid="quick-expense-submit"
       [zDisabled]="store.busy()"
     >
-      Guardar gasto
+      {{ form().direction === 'income' ? 'Guardar devolución' : 'Guardar gasto' }}
     </button>
   </z-dialog-footer>
 </z-dialog>

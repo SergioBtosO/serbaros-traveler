@@ -158,6 +158,14 @@
                       }
                       {{ formatEur(bal.totals.planned) }}
                     </p>
+                    @if (bal.refundsEur.amountMinor > 0) {
+                      <p
+                        class="text-xs text-emerald-700 dark:text-emerald-300"
+                        data-testid="bal-kpi-refunds"
+                      >
+                        Devoluciones: −{{ formatEur(bal.refundsEur) }}
+                      </p>
+                    }
                   </div>
 
                   <div class="bg-card rounded-xl border p-3.5">
