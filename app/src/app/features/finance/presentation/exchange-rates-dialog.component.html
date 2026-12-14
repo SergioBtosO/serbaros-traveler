@@ -44,7 +44,7 @@
 
   <z-dialog-footer>
     @if (isCustom()) {
-      <button z-button type="button" zType="ghost" [zDisabled]="store.busy()" (click)="reset()">
+      <button z-button type="button" zType="outline" [zDisabled]="store.busy()" (click)="reset()">
         Restablecer tasas por defecto
       </button>
     }

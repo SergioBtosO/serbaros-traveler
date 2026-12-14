@@ -1,0 +1,212 @@
+<div class="flex min-w-0 flex-col gap-2">
+  <button
+    #triggerBtn
+    type="button"
+    data-testid="trip-date-range-trigger"
+    class="bg-background flex min-h-11 w-full min-w-0 items-center justify-between gap-2 rounded-xl border px-3 py-2 text-start text-xs transition-colors duration-150 min-[600px]:text-sm"
+    [class]="borderClass()"
+    [attr.aria-expanded]="open()"
+    [attr.aria-controls]="panelId()"
+    [attr.aria-invalid]="startError() || endError() ? 'true' : 'false'"
+    (click)="toggle()"
+  >
+    <span class="flex min-w-0 flex-1 items-center gap-2">
+      <ng-icon
+        name="lucideCalendarRange"
+        class="size-4 shrink-0 text-[#10D9B5]"
+        aria-hidden="true"
+      />
+      <span class="sr-only">Fechas del viaje: </span>
+      <span class="min-w-0 truncate font-medium">{{ summaryText() }}</span>
+    </span>
+    <span class="flex shrink-0 items-center gap-1.5">
+      @if (nightsLabel(); as nights) {
+        <span
+          class="bg-primary/10 text-teal-800 dark:text-primary rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums"
+        >
+          {{ nights }}
+        </span>
+      }
+      <ng-icon
+        name="lucideChevronDown"
+        class="text-muted-foreground size-4 shrink-0 transition-transform duration-150"
+        [class.rotate-180]="open()"
+        aria-hidden="true"
+      />
+    </span>
+  </button>
+
+  @if (open()) {
+    <div
+      [id]="panelId()"
+      data-testid="date-range-panel"
+      class="border-border bg-card flex min-w-0 flex-col gap-3 rounded-xl border p-3 shadow-sm"
+    >
+      <!-- Paso activo: Inicio / Regreso -->
+      <div class="grid grid-cols-2 gap-2" role="group" aria-label="Elegir extremo del rango">
+        <button
+          type="button"
+          class="flex min-h-11 min-w-0 flex-col items-start justify-center rounded-xl border px-2.5 py-1.5 text-start text-xs transition-colors lg:min-h-9"
+          [class]="
+            picking() === 'start'
+              ? 'border-[#10D9B5] bg-[#10D9B5]/12 text-foreground'
+              : 'border-border bg-background/60 text-muted-foreground hover:text-foreground'
+          "
+          [attr.aria-pressed]="picking() === 'start'"
+          (click)="picking.set('start')"
+        >
+          <span class="text-[11px] font-semibold">Inicio</span>
+          <span class="w-full truncate font-bold">{{ startPillText() }}</span>
+        </button>
+        <button
+          type="button"
+          class="flex min-h-11 min-w-0 flex-col items-start justify-center rounded-xl border px-2.5 py-1.5 text-start text-xs transition-colors lg:min-h-9"
+          [class]="
+            picking() === 'end'
+              ? 'border-[#10D9B5] bg-[#10D9B5]/12 text-foreground'
+              : 'border-border bg-background/60 text-muted-foreground hover:text-foreground'
+          "
+          [attr.aria-pressed]="picking() === 'end'"
+          (click)="picking.set('end')"
+        >
+          <span class="text-[11px] font-semibold">Regreso</span>
+          <span class="w-full truncate font-bold">{{ endPillText() }}</span>
+        </button>
+      </div>
+
+      <!-- Cabecera mes y año -->
+      <div class="flex items-center justify-between gap-2">
+        <button
+          z-button
+          type="button"
+          zType="outline"
+          zSize="icon"
+          title="Mes anterior"
+          aria-label="Mes anterior"
+          (click)="shiftMonth(-1)"
+        >
+          <ng-icon name="lucideChevronLeft" class="size-4" aria-hidden="true" />
+        </button>
+        <div class="flex min-w-0 items-center gap-1.5">
+          <span class="truncate text-sm font-semibold capitalize">{{ viewMonthLabel() }}</span>
+          <select
+            aria-label="Año"
+            class="border-input bg-background h-11 rounded-lg border px-2 text-sm font-semibold lg:h-9"
+            [value]="viewYear()"
+            (change)="onYearSelect($event)"
+          >
+            @for (y of yearOptions(); track y) {
+              <option [value]="y" [selected]="viewYear() === y">{{ y }}</option>
+            }
+          </select>
+        </div>
+        <button
+          z-button
+          type="button"
+          zType="outline"
+          zSize="icon"
+          title="Mes siguiente"
+          aria-label="Mes siguiente"
+          (click)="shiftMonth(1)"
+        >
+          <ng-icon name="lucideChevronRight" class="size-4" aria-hidden="true" />
+        </button>
+      </div>
+
+      <!-- Cuadrícula de días -->
+      <div class="flex flex-col gap-1">
+        <div class="grid grid-cols-7 text-center" aria-hidden="true">
+          @for (wd of weekdays; track wd) {
+            <span class="text-muted-foreground py-1 text-[11px] font-semibold">{{ wd }}</span>
+          }
+        </div>
+        <div
+          class="grid grid-cols-7 gap-y-1"
+          role="grid"
+          aria-label="Calendario de fechas del viaje"
+          (mouseleave)="hoverIso.set(null)"
+        >
+          @for (cell of days(); track cell.iso) {
+            <button
+              type="button"
+              class="relative flex min-h-11 w-full items-center justify-center text-xs font-medium tabular-nums transition-colors after:absolute after:-inset-x-0.5 after:inset-y-0 after:content-[''] lg:min-h-9 lg:after:hidden"
+              [class]="dayButtonClass(cell)"
+              [attr.aria-label]="cell.ariaLabel"
+              [attr.aria-pressed]="cell.isStart || cell.isEnd"
+              [attr.data-iso]="cell.iso"
+              (mouseenter)="hoverIso.set(cell.iso)"
+              (click)="pickDay(cell.iso)"
+            >
+              {{ cell.day }}
+            </button>
+          }
+        </div>
+      </div>
+
+      <!-- Edición directa en 1 columna: nunca se superpone en Safari / iPad -->
+      <div class="border-border grid grid-cols-1 gap-2 border-t pt-2.5">
+        <div class="flex min-w-0 flex-col gap-1">
+          <label [for]="startInputId()" class="text-muted-foreground text-xs">
+            {{ startLabel() }}
+          </label>
+          <input
+            #startInput
+            z-input
+            [id]="startInputId()"
+            name="startDate"
+            type="date"
+            required
+            class="w-full max-w-full min-w-0 text-sm"
+            [value]="startDate()"
+            (input)="onNativeInput('start', $event)"
+            (blur)="onNativeBlur('start')"
+          />
+        </div>
+
+        <div class="flex min-w-0 flex-col gap-1">
+          <label [for]="endInputId()" class="text-muted-foreground text-xs">
+            {{ endLabel() }}
+          </label>
+          <input
+            #endInput
+            z-input
+            [id]="endInputId()"
+            name="endDate"
+            type="date"
+            required
+            class="w-full max-w-full min-w-0 text-sm"
+            [value]="endDate()"
+            (input)="onNativeInput('end', $event)"
+            (blur)="onNativeBlur('end')"
+          />
+        </div>
+
+        <div class="flex justify-end pt-0.5">
+          <button
+            z-button
+            type="button"
+            zType="outline"
+            zSize="sm"
+            data-testid="date-range-done"
+            (click)="closePanel()"
+          >
+            Listo
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  @if (startError(); as msg) {
+    <p id="trip-start-error" class="flex items-center gap-1 text-xs text-red-400">
+      <ng-icon name="lucideAlertCircle" class="size-3.5 shrink-0" aria-hidden="true" />
+      <span>{{ msg }}</span>
+    </p>
+  }
+  @if (endError(); as msg) {
+    <p id="trip-end-error" class="flex items-center gap-1 text-xs text-red-400">
+      <ng-icon name="lucideAlertCircle" class="size-3.5 shrink-0" aria-hidden="true" />
+      <span>{{ msg }}</span>
+    </p>
+  }
+</div>

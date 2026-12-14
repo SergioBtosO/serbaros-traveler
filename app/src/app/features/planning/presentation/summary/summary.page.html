@@ -82,7 +82,9 @@
         <div class="flex items-center justify-between gap-2">
           <h3 id="summary-definition-title" class="text-sm font-semibold">Definición y reglas</h3>
           <a
-            class="text-xs font-semibold underline underline-offset-2"
+            z-button
+            zType="outline"
+            zSize="sm"
             [routerLink]="['/', { outlets: { modal: ['editar-viaje', tripId()] } }]"
             >Configurar</a
           >
@@ -106,7 +108,7 @@
           <button
             z-button
             type="button"
-            zType="ghost"
+            zType="destructive"
             zSize="sm"
             [zDisabled]="activity().length === 0"
             (click)="confirmClear.set(true)"

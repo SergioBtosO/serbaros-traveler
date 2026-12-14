@@ -68,8 +68,11 @@
         <p class="mt-1 font-medium">{{ pop.origin.connectionSummary }}</p>
       }
       <button
+        z-button
         type="button"
-        class="text-primary mt-2 inline-flex items-center gap-1 font-semibold hover:underline"
+        zType="outline"
+        zSize="sm"
+        class="mt-2"
         data-testid="origin-popover-edit"
         (click)="editMembersClicked.emit(); closeOriginPopover()"
       >

@@ -250,13 +250,16 @@ describe('BudgetPage (TV1-030, P13)', () => {
       editingRoute(await stored()).stops.find((s) => s.id === stopId(11))!.customRates;
     expect(await kioto()).toEqual({ lodging: eur(0) });
     expect(text('budget-lodging')).toBe('200,00 €');
-    expect(text('budget-lodging-nights')).toBe('2N pago · 2N casa');
+    expect(text('budget-lodging-nights')?.replace(/\s+/g, ' ').trim()).toMatch(
+      /^2\s+pago\s*·\s*2\s+casa$/,
+    );
     expect(text('budget-stop-1')).toContain('Casa 0 €');
     expect(button('Restablecer (1)')).toBeDefined();
 
     // Selector en bloque: marca Seúl también.
     el.querySelector<HTMLButtonElement>('[data-testid="budget-free-toggle"]')!.click();
     await settle();
+    expect(text('budget-free-menu')).not.toContain('2N');
     const boxes = el.querySelectorAll<HTMLInputElement>(
       '[data-testid="budget-free-menu"] input[type="checkbox"]',
     );

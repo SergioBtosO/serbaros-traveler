@@ -52,7 +52,7 @@
         <label class="flex shrink-0 items-center gap-1.5 text-xs">
           <span class="text-muted-foreground hidden font-semibold sm:inline">Moneda</span>
           <select
-            class="border-input bg-background h-8 rounded-md border px-2 text-sm"
+            class="border-input bg-background h-11 rounded-md border px-2.5 text-sm lg:h-9"
             aria-label="Moneda del presupuesto"
             (change)="store.setCurrency($any($event.target).value)"
           >
@@ -146,9 +146,9 @@
                 <button
                   z-button
                   type="button"
-                  zType="ghost"
+                  zType="outline"
                   zSize="sm"
-                  class="h-7 shrink-0 px-2 text-xs"
+                  class="shrink-0"
                   (click)="editingGoal.set(true)"
                 >
                   Editar meta
@@ -181,9 +181,8 @@
                 <button
                   z-button
                   type="button"
-                  zType="ghost"
+                  zType="outline"
                   zSize="sm"
-                  class="h-7 px-2 text-xs"
                   (click)="editingGoal.set(true)"
                 >
                   Definir meta
@@ -209,7 +208,6 @@
               type="button"
               zType="outline"
               zSize="sm"
-              class="h-7 rounded-full px-2.5 text-xs"
               data-testid="budget-reset"
               title="Vuelve a las tarifas orientativas en todas las paradas"
               (click)="store.resetCustomRates()"
@@ -219,11 +217,11 @@
             </button>
           }
         </div>
-        <div class="bg-muted grid grid-cols-3 gap-1 rounded-lg p-1">
+        <div class="bg-muted grid grid-cols-3 gap-2 rounded-lg p-1">
           @for (tier of tiers; track tier.value) {
             <button
               type="button"
-              class="h-8 rounded-md text-sm font-medium transition-colors focus-visible:ring-ring/50 focus-visible:ring-[3px] focus-visible:outline-none"
+              class="min-h-11 touch-manipulation rounded-md text-sm font-medium transition-all duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400/60 lg:min-h-9"
               [class]="
                 budget.tier === tier.value
                   ? 'bg-background text-foreground shadow-sm'
@@ -251,16 +249,41 @@
               {{ format(estimate.lodging) }}
             </dd>
             <dd
-              class="text-muted-foreground text-[11px] leading-tight"
+              class="text-muted-foreground flex flex-wrap items-center gap-1 text-[11px] leading-tight"
               data-testid="budget-lodging-nights"
+              [attr.title]="nightsText(estimate.totalNights, estimate.freeNights)"
             >
-              <ng-icon
-                name="lucideMoon"
-                size="13"
-                class="inline-block shrink-0 align-[-2px] text-muted-foreground opacity-80"
-                aria-hidden="true"
-              />
-              {{ nightsText(estimate.totalNights, estimate.freeNights) }}
+              @if (estimate.freeNights > 0) {
+                <span class="inline-flex items-center gap-1"
+                  >{{ estimate.totalNights - estimate.freeNights }}
+                  <ng-icon
+                    name="lucideMoon"
+                    size="13"
+                    class="text-muted-foreground shrink-0 opacity-80"
+                    aria-hidden="true"
+                  />
+                  pago</span
+                >
+                <span aria-hidden="true">·</span>
+                <span class="inline-flex items-center gap-1"
+                  >{{ estimate.freeNights }}
+                  <ng-icon
+                    name="lucideMoon"
+                    size="13"
+                    class="text-muted-foreground shrink-0 opacity-80"
+                    aria-hidden="true"
+                  />
+                  casa</span
+                >
+              } @else {
+                <ng-icon
+                  name="lucideMoon"
+                  size="13"
+                  class="inline-block shrink-0 align-[-2px] text-muted-foreground opacity-80"
+                  aria-hidden="true"
+                />
+                {{ plural(estimate.totalNights, 'noche', 'noches') }}
+              }
             </dd>
           </div>
           <div class="min-w-0 px-2">
@@ -323,7 +346,7 @@
 
       <details class="group text-xs">
         <summary
-          class="text-muted-foreground hover:text-foreground flex cursor-pointer list-none items-center gap-1.5 [&::-webkit-details-marker]:hidden"
+          class="text-muted-foreground hover:text-foreground flex min-h-11 cursor-pointer list-none items-center gap-1.5 lg:min-h-8 [&::-webkit-details-marker]:hidden"
         >
           <ng-icon name="lucideInfo" aria-hidden="true" />
           Cómo se calculan las tarifas y la moneda
@@ -360,14 +383,13 @@
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 id="budget-detail-title" class="text-base font-semibold">Desglose por parada</h2>
         @if (store.stops().length > 0) {
-          <div class="flex items-center gap-1.5">
+          <div class="flex items-center gap-2">
             <div class="relative" #freeMenu>
               <button
                 z-button
                 type="button"
                 zType="outline"
                 zSize="sm"
-                class="h-8 rounded-full px-3 text-xs"
                 aria-haspopup="true"
                 [attr.aria-expanded]="freeMenuOpen()"
                 aria-controls="budget-free-menu"
@@ -400,11 +422,11 @@
                       @let line = estimate.stops[i];
                       <li>
                         <label
-                          class="hover:bg-accent flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm"
+                          class="hover:bg-accent flex min-h-11 cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm touch-manipulation"
                         >
                           <input
                             type="checkbox"
-                            class="accent-emerald-600 size-4"
+                            class="accent-emerald-600 size-5 rounded-md"
                             [checked]="line.freeStay"
                             [disabled]="stop.nights === 0"
                             (change)="store.setFreeStays([stop], $any($event.target).checked)"
@@ -412,20 +434,29 @@
                           <span class="min-w-0 flex-1 truncate"
                             >{{ i + 1 }}. {{ stop.place.name }}</span
                           >
-                          <span class="text-muted-foreground text-xs tabular-nums"
-                            >{{ stop.nights }}N</span
+                          <span
+                            class="text-muted-foreground inline-flex shrink-0 items-center gap-1 text-xs tabular-nums"
+                            [attr.title]="plural(stop.nights, 'noche', 'noches')"
+                            >{{ stop.nights }}
+                            <ng-icon
+                              name="lucideMoon"
+                              size="13"
+                              class="text-muted-foreground shrink-0 opacity-80"
+                              aria-hidden="true"
+                            /><span class="sr-only">{{
+                              stop.nights === 1 ? 'noche' : 'noches'
+                            }}</span></span
                           >
                         </label>
                       </li>
                     }
                   </ul>
-                  <div class="mt-1.5 flex justify-between gap-2 border-t px-1 pt-2">
+                  <div class="mt-1.5 flex justify-between gap-2.5 border-t px-1 pt-2">
                     <button
                       z-button
                       type="button"
-                      zType="ghost"
+                      zType="outline"
                       zSize="sm"
-                      class="h-7 text-xs"
                       (click)="markAllFree(true)"
                     >
                       Marcar todas
@@ -433,9 +464,8 @@
                     <button
                       z-button
                       type="button"
-                      zType="ghost"
+                      zType="destructive"
                       zSize="sm"
-                      class="h-7 text-xs"
                       (click)="markAllFree(false)"
                     >
                       Quitar todas
@@ -447,9 +477,8 @@
             <button
               z-button
               type="button"
-              zType="ghost"
+              zType="outline"
               zSize="sm"
-              class="h-8 px-2.5 text-xs"
               data-testid="budget-expand-all"
               (click)="toggleAll()"
             >
@@ -631,9 +660,10 @@
                           <button
                             z-button
                             type="button"
-                            zType="ghost"
-                            zSize="sm"
-                            class="size-9 shrink-0 p-0"
+                            zType="outline"
+                            zSize="icon"
+                            class="shrink-0"
+                            title="Volver a tarifa orientativa"
                             [attr.aria-label]="
                               'Tarifa orientativa de hospedaje en ' + stop.place.name
                             "
@@ -674,9 +704,10 @@
                           <button
                             z-button
                             type="button"
-                            zType="ghost"
-                            zSize="sm"
-                            class="size-9 shrink-0 p-0"
+                            zType="outline"
+                            zSize="icon"
+                            class="shrink-0"
+                            title="Volver a tarifa orientativa"
                             [attr.aria-label]="'Tarifa orientativa de comida en ' + stop.place.name"
                             (click)="store.setRate(stop, 'food', '')"
                           >
@@ -729,9 +760,10 @@
                           <button
                             z-button
                             type="button"
-                            zType="ghost"
-                            zSize="sm"
-                            class="size-8 shrink-0 p-0"
+                            zType="outline"
+                            zSize="icon"
+                            class="shrink-0"
+                            title="Volver a tarifa orientativa"
                             [attr.aria-label]="
                               'Tarifa orientativa del tramo hasta ' + stop.place.name
                             "

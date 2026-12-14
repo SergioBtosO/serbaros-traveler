@@ -14,6 +14,9 @@
     "arch": "depcruise src --config .dependency-cruiser.cjs",
     "arch:selftest": "node tools/arch-selftest/run.mjs",
     "check:cases": "node tools/check-financial-cases.mjs",
+    "audit:impeccable": "npx --yes impeccable@4.13.14 detect src/",
+    "audit:impeccable:live": "node tools/audit-impeccable-live.mjs",
+    "audit:ux": "playwright test e2e/ui-ux-audit.spec.ts --project=escritorio",
     "e2e": "playwright test",
     "verify": "npm run lint && npm run format:check && npm run typecheck && npm run arch && npm run arch:selftest && npm run check:cases && npm run test:ci && npm run build && npm run e2e"
   },
