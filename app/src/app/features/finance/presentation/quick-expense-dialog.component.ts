@@ -25,11 +25,16 @@ import {
 } from '@/shared/ui/expense-split-editor.component';
 import type { QuickExpensePayer } from '../application/expense-recorder';
 import type { FinanceMember } from '../application/finance-ports';
-import { EXPENSE_CATEGORIES, type ExpenseCategory } from '../domain/finance-vocabulary';
+import {
+  EXPENSE_CATEGORIES,
+  type ExpenseCategory,
+  type ExpenseDirection,
+} from '../domain/finance-vocabulary';
 import { EXPENSE_CATEGORY_COPY } from './balance-labels';
 import { BalanceStore } from './balance.store';
 
 interface QuickExpenseFormState {
+  direction: ExpenseDirection;
   title: string;
   amount: string;
   currency: Currency;
@@ -80,6 +85,7 @@ export class QuickExpenseDialogComponent {
   );
 
   protected readonly form = signal<QuickExpenseFormState>({
+    direction: 'expense',
     title: '',
     amount: '',
     currency: 'EUR',
@@ -109,6 +115,7 @@ export class QuickExpenseDialogComponent {
         this.formError.set(null);
         this.detailsOpen.set(false);
         this.form.set({
+          direction: 'expense',
           title: '',
           amount: '',
           currency,
@@ -192,6 +199,7 @@ export class QuickExpenseDialogComponent {
     const receipt = f.receiptFile ? { file: f.receiptFile, name: f.receiptName } : null;
     const err = await this.store.registerQuickExpense({
       category: f.category,
+      ...(f.direction === 'income' ? { direction: 'income' as const } : {}),
       title,
       amount: money.value,
       payer,

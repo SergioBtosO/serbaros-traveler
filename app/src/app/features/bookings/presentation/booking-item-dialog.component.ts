@@ -35,6 +35,7 @@ import {
   BOOKING_CATEGORIES,
   BOOKING_STATUSES,
   type BookingCategory,
+  type BookingDirection,
   type BookingSourceKey,
   type BookingStatus,
 } from '../domain/booking-vocabulary';
@@ -52,6 +53,7 @@ export interface BookingDraft {
 
 interface FormValue {
   category: BookingCategory;
+  direction: BookingDirection;
   status: BookingStatus;
   title: string;
   location: string;
@@ -200,6 +202,7 @@ export class BookingItemDialogComponent {
     const currency = this.store.currency() ?? 'EUR';
     return {
       category: draft.category,
+      direction: 'expense',
       status: MANUAL_DEFAULT_STATUS,
       title: draft.title ?? '',
       location: draft.location ?? '',
@@ -226,6 +229,7 @@ export class BookingItemDialogComponent {
   private fromItem(item: BookingItem): FormValue {
     return {
       category: item.category,
+      direction: item.direction ?? 'expense',
       status: item.status,
       title: item.title,
       location: item.location,
@@ -295,6 +299,7 @@ export class BookingItemDialogComponent {
     }
     return {
       category: f.category,
+      ...(f.direction === 'income' ? { direction: 'income' as const } : {}),
       status: f.status,
       title: f.title,
       cost: cost.value,

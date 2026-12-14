@@ -50,7 +50,11 @@ export function bookingStats(
   headcount: number,
 ): BookingStats {
   const sum = (list: readonly BookingItem[]): Money => ({
-    amountMinor: list.reduce((acc, i) => acc + convertMoney(i.cost, currency).amountMinor, 0),
+    amountMinor: list.reduce(
+      (acc, i) =>
+        acc + (i.direction === 'income' ? -1 : 1) * convertMoney(i.cost, currency).amountMinor,
+      0,
+    ),
     currency,
   });
   const done = items.filter(isDone).length;

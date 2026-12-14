@@ -87,7 +87,10 @@ export class BalanceStore {
   readonly isSettledBannerVisible = computed(() => {
     const b = this.balance();
     return Boolean(
-      b && b.members.length > 0 && b.totals.actual.amountMinor > 0 && b.settlement.settled,
+      b &&
+      b.members.length > 0 &&
+      b.expenses.some((e) => e.kind === 'actual' && e.amount.amountMinor > 0) &&
+      b.settlement.settled,
     );
   });
 
@@ -219,7 +222,10 @@ export class BalanceStore {
   registerQuickExpense(input: Omit<QuickExpenseInput, 'tripId'>): Promise<string | null> {
     return this.run(
       (tripId) => this.recordExpense.record({ ...input, tripId }),
-      () => 'Gasto registrado en el balance',
+      () =>
+        input.direction === 'income'
+          ? 'Ingreso o devolución registrado en el balance'
+          : 'Gasto registrado en el balance',
     );
   }
 

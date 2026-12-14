@@ -11,6 +11,10 @@ export type BookingCategory = (typeof BOOKING_CATEGORIES)[number];
 export const BOOKING_STATUSES = ['pending', 'reserved', 'paid'] as const;
 export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 
+/** Naturaleza de la partida: gasto (por defecto) o ingreso / devolución. */
+export const BOOKING_DIRECTIONS = ['expense', 'income'] as const;
+export type BookingDirection = (typeof BOOKING_DIRECTIONS)[number];
+
 /**
  * Clave de generación de una partida desde la ruta (legacy `sourceId`). `RouteToBookingSync` es
  * idempotente por `[tripId+sourceKey]` (RN-40): solo añade las claves que faltan.

@@ -18,6 +18,30 @@
       (submit)="submit($event)"
     >
       @let f = form();
+      <div role="group" aria-label="Tipo de movimiento" class="flex flex-wrap gap-2 sm:col-span-2">
+        <button
+          z-button
+          type="button"
+          zSize="sm"
+          [zType]="f.direction === 'expense' ? 'default' : 'outline'"
+          [attr.aria-pressed]="f.direction === 'expense'"
+          data-testid="booking-dir-expense"
+          (click)="patch({ direction: 'expense' })"
+        >
+          Gasto
+        </button>
+        <button
+          z-button
+          type="button"
+          zSize="sm"
+          [zType]="f.direction === 'income' ? 'default' : 'outline'"
+          [attr.aria-pressed]="f.direction === 'income'"
+          data-testid="booking-dir-income"
+          (click)="patch({ direction: 'income' })"
+        >
+          Ingreso / devolución
+        </button>
+      </div>
       <label class="flex flex-col gap-1 text-sm">
         <span>Categoría</span>
         <select
@@ -99,7 +123,9 @@
         />
       </div>
       <div class="flex flex-col gap-1">
-        <label for="booking-cost" class="text-sm">Costo real total</label>
+        <label for="booking-cost" class="text-sm">{{
+          f.direction === 'income' ? 'Importe devuelto' : 'Costo real total'
+        }}</label>
         <input
           z-input
           id="booking-cost"
@@ -124,7 +150,7 @@
         </select>
       </label>
       <label class="flex flex-col gap-1 text-sm sm:col-span-2">
-        <span>Pagado por</span>
+        <span>{{ f.direction === 'income' ? 'Recibido por' : 'Pagado por' }}</span>
         <select
           id="booking-payer"
           class="border-input bg-background h-9 rounded-md border px-2"

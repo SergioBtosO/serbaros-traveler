@@ -209,4 +209,36 @@ describe('QuickExpenseDialogComponent', () => {
       ],
     });
   });
+
+  it('cambia a modo Ingreso / devolución, adapta etiquetas y envía direction income', async () => {
+    const { calls, settle } = await setup(true);
+
+    (
+      document.querySelector('[data-testid="quick-expense-dir-income"]') as HTMLButtonElement
+    ).click();
+    await settle();
+    expect(document.body.textContent).toContain('Quién recibió el dinero');
+    expect(document.body.textContent).toContain('A quiénes corresponde la devolución');
+    expect(document.querySelector('[data-testid="quick-expense-submit"]')?.textContent).toContain(
+      'Guardar devolución',
+    );
+
+    const title = document.querySelector('#quick-expense-title') as HTMLInputElement;
+    title.value = 'Devolución fianza';
+    title.dispatchEvent(new Event('input'));
+
+    const amount = document.querySelector('#quick-expense-amount') as HTMLInputElement;
+    amount.value = '50';
+    amount.dispatchEvent(new Event('input'));
+    await settle();
+
+    (document.querySelector('[data-testid="quick-expense-submit"]') as HTMLButtonElement).click();
+    await settle();
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({
+      direction: 'income',
+      title: 'Devolución fianza',
+      amount: { amountMinor: 5000, currency: 'EUR' },
+    });
+  });
 });

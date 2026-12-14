@@ -5,7 +5,7 @@ import type { BookingItemId, MemberId, TripId } from '@/shared/kernel/domain/ids
 import type { Money } from '@/shared/kernel/domain/money';
 import type { Result } from '@/shared/kernel/domain/result';
 import type { LocalDate } from '@/shared/kernel/domain/time';
-import type { ExpenseCategory } from '../domain/finance-vocabulary';
+import type { ExpenseCategory, ExpenseDirection } from '../domain/finance-vocabulary';
 
 export type QuickExpensePayer =
   { readonly kind: 'member'; readonly memberId: MemberId } | { readonly kind: 'fund' };
@@ -13,6 +13,7 @@ export type QuickExpensePayer =
 export interface QuickExpenseInput {
   readonly tripId: TripId;
   readonly category: ExpenseCategory;
+  readonly direction?: ExpenseDirection;
   readonly title: string;
   readonly amount: Money;
   readonly payer: QuickExpensePayer;

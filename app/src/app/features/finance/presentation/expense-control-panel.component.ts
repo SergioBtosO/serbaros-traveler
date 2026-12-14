@@ -46,9 +46,12 @@ export class ExpenseControlPanelComponent {
   }
 
   protected payerLabel(e: Expense): string {
-    if (e.payer.kind === 'fund') return 'Fondo común';
+    if (e.payer.kind === 'fund') {
+      return e.direction === 'income' ? 'Recibió: Fondo común' : 'Fondo común';
+    }
     if (e.payer.kind === 'none') return 'Sin pagador';
-    return `Pagó: ${this.store.memberName(e.payer.memberId)}`;
+    const verb = e.direction === 'income' ? 'Recibió' : 'Pagó';
+    return `${verb}: ${this.store.memberName(e.payer.memberId)}`;
   }
 
   protected splitSummary(e: Expense): string | null {

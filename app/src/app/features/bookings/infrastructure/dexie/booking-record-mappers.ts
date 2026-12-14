@@ -10,7 +10,11 @@ import type { BookingItemId, FileId, TripId } from '@/shared/kernel/domain/ids';
 import { parseInstant, parseLocalDate } from '@/shared/kernel/domain/time';
 import type { BookingGate } from '../../domain/booking-gate';
 import type { BookingItem, BookingPayer } from '../../domain/booking-item';
-import { BOOKING_CATEGORIES, BOOKING_STATUSES } from '../../domain/booking-vocabulary';
+import {
+  BOOKING_CATEGORIES,
+  BOOKING_DIRECTIONS,
+  BOOKING_STATUSES,
+} from '../../domain/booking-vocabulary';
 import { parseSafeUrl } from '../../domain/safe-url';
 
 /** Versión del formato de `data`. Subirla exige un `upgrade` en TravelerDb y su test. */
@@ -140,6 +144,8 @@ export function toBookingItem(record: BookingItemRecord): BookingItem | null {
       isUuid(record.id) &&
       isUuid(record.tripId) &&
       (BOOKING_CATEGORIES as readonly string[]).includes(d.category) &&
+      (d.direction === undefined ||
+        (BOOKING_DIRECTIONS as readonly string[]).includes(d.direction)) &&
       (BOOKING_STATUSES as readonly string[]).includes(d.status) &&
       typeof d.title === 'string' &&
       Number.isSafeInteger(d.cost?.amountMinor) &&
@@ -161,7 +167,7 @@ export function toBookingItem(record: BookingItemRecord): BookingItem | null {
   } catch {
     return null;
   }
-  const { appliedRate, receipt, receiptName, split: _rawSplit, ...rest } = d;
+  const { appliedRate, receipt, receiptName, split: _rawSplit, direction, ...rest } = d;
   void _rawSplit;
   const rate = appliedRateOf(appliedRate, d.cost.currency);
   const normalizedReceipt: FileRef | null | undefined =
@@ -176,6 +182,7 @@ export function toBookingItem(record: BookingItemRecord): BookingItem | null {
         : null;
   return {
     ...rest,
+    ...(direction === 'income' ? { direction: 'income' as const } : {}),
     ...(rate ? { appliedRate: rate } : {}),
     ...(splitCheck.split && splitCheck.split.kind !== 'equal' ? { split: splitCheck.split } : {}),
     ...(normalizedReceipt !== undefined ? { receipt: normalizedReceipt } : {}),

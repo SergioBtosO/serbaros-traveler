@@ -6,7 +6,7 @@ import type { Money } from '@/shared/kernel/domain/money';
 import { err, ok, type Result } from '@/shared/kernel/domain/result';
 import type { LocalDate } from '@/shared/kernel/domain/time';
 import { MANUAL_DEFAULT_STATUS, type BookingItem } from '../domain/booking-item';
-import type { BookingCategory } from '../domain/booking-vocabulary';
+import type { BookingCategory, BookingDirection } from '../domain/booking-vocabulary';
 import { BOOKING_ERRORS } from './booking-errors';
 import type { SaveBookingItem } from './booking.use-cases';
 
@@ -16,6 +16,7 @@ export type QuickExpensePayer =
 export interface CreateBookingExpenseCommand {
   readonly tripId: TripId;
   readonly category: BookingCategory;
+  readonly direction?: BookingDirection;
   readonly title: string;
   readonly amount: Money;
   readonly payer: QuickExpensePayer;
@@ -42,6 +43,7 @@ export class CreateBookingExpense {
       itemId: null,
       item: {
         category: command.category,
+        ...(command.direction === 'income' ? { direction: 'income' as const } : {}),
         status: MANUAL_DEFAULT_STATUS,
         title: command.title,
         cost: command.amount,

@@ -25,7 +25,12 @@ import { moneyEquals, type Money } from '@/shared/kernel/domain/money';
 import { err, ok, type Result } from '@/shared/kernel/domain/result';
 import { cleanText } from '@/shared/kernel/domain/text';
 import type { Instant, LocalDate } from '@/shared/kernel/domain/time';
-import type { BookingCategory, BookingSourceKey, BookingStatus } from './booking-vocabulary';
+import type {
+  BookingCategory,
+  BookingDirection,
+  BookingSourceKey,
+  BookingStatus,
+} from './booking-vocabulary';
 import { parseSafeUrl, type SafeUrl } from './safe-url';
 
 export const BOOKING_TITLE_MAX = 120;
@@ -62,6 +67,8 @@ export interface BookingItem {
   readonly id: BookingItemId;
   readonly tripId: TripId;
   readonly category: BookingCategory;
+  /** Por defecto `'expense'`; si es `'income'`, representa un ingreso o devolución. */
+  readonly direction?: BookingDirection;
   readonly title: string;
   readonly status: BookingStatus;
   readonly cost: Money;
@@ -98,6 +105,7 @@ export interface BookingItem {
 /** Lo que llega del formulario (alta o edición). */
 export interface BookingItemInput {
   readonly category: BookingCategory;
+  readonly direction?: BookingDirection;
   readonly title: string;
   readonly status: BookingStatus;
   readonly cost: Money;
@@ -162,10 +170,12 @@ export function createBookingItem(
   const valid = validate(input);
   if (!valid.ok) return valid;
   const { split, ...fields } = valid.value;
+  const direction = input.direction === 'income' ? ('income' as const) : undefined;
   return ok({
     id,
     tripId,
     category: input.category,
+    ...(direction ? { direction } : {}),
     status: input.status,
     cost: input.cost,
     payer: input.payer,
@@ -205,11 +215,15 @@ export function updateBookingItem(
     sameIds(item.participants.ids, input.participants.ids) === false ||
     !expenseSplitEquals(item.split, split);
   const touched = !moneyEquals(item.cost, input.cost) || participantsChanged;
-  const { split: _prevSplit, ...base } = item;
+  const { split: _prevSplit, direction: _prevDirection, ...base } = item;
   void _prevSplit;
+  void _prevDirection;
+  const direction = input.direction === 'income' ? ('income' as const) : undefined;
+  const directionChanged = (item.direction ?? 'expense') !== (direction ?? 'expense');
   return ok({
     ...base,
     category: input.category,
+    ...(direction ? { direction } : {}),
     status: input.status,
     cost: input.cost,
     payer: input.payer,
@@ -218,7 +232,7 @@ export function updateBookingItem(
     startDate: input.startDate,
     endDate: input.endDate,
     ...fields,
-    manuallyEdited: item.manuallyEdited || (item.source !== null && touched),
+    manuallyEdited: item.manuallyEdited || (item.source !== null && (touched || directionChanged)),
   });
 }
 
