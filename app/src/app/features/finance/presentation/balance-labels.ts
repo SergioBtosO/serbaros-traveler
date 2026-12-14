@@ -33,6 +33,11 @@ const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   BOOKING_TITLE_TOO_LONG: 'El concepto supera los 120 caracteres.',
   BOOKING_AMOUNT_NOT_POSITIVE: 'El importe debe ser mayor que 0.',
   BOOKING_PARTICIPANTS_REQUIRED: 'Selecciona al menos un integrante para repartir el gasto.',
+  BOOKING_SPLIT_INVALID: 'El reparto desigual debe coincidir con los participantes seleccionados.',
+  BOOKING_SPLIT_SHARES_INVALID: 'Cada parte debe ser mayor que 0 (máximo 1000).',
+  BOOKING_SPLIT_EXACT_INVALID: 'Cada importe del reparto debe ser mayor que 0.',
+  BOOKING_SPLIT_SUM_MISMATCH:
+    'La suma de los importes del reparto debe coincidir con el total del gasto.',
   BOOKING_PAYER_INACTIVE: 'Un integrante dado de baja no puede ser el pagador.',
   BOOKING_PARTICIPANT_INACTIVE: 'Un integrante dado de baja no puede entrar en un reparto nuevo.',
   BOOKING_RECEIPT_NOT_STORED: 'No se pudo guardar el comprobante en este navegador.',

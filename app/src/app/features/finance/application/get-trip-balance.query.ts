@@ -82,6 +82,7 @@ export class GetTripBalanceQuery {
       amount: e.amountEur,
       payer: e.payer,
       participants: e.participants,
+      ...(e.split && e.split.kind !== 'equal' ? { split: e.split } : {}),
       kind: e.kind,
     }));
     const flows = payments.map((p) => ({ from: p.from, to: p.to, amount: paymentInEur(p) }));

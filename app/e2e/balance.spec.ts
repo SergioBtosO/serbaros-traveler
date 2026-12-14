@@ -214,3 +214,95 @@ test('Gasto rápido con comprobante desde Balance incluso en borrador de Reserva
 
   expect(errors).toEqual([]);
 });
+
+test('Reparto desigual Por importes y Por partes desde Balance y edición en Reservas', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+
+  await startAs(page, 'Ana Reparto');
+  await newTrip(page, 'Viaje Reparto Desigual');
+  const plannerUrl = page.url();
+  const membersUrl = plannerUrl.replace(/\/planificador$/, '/planificador/integrantes');
+  const balanceUrl = plannerUrl.replace(/\/planificador$/, '/balance');
+  const bookingsUrl = plannerUrl.replace(/\/planificador$/, '/reservas');
+
+  await page.goto(membersUrl);
+  await clickAddMember(page);
+  const memberDialog = page.getByRole('dialog').filter({ hasText: 'Añadir integrante' });
+  await memberDialog.getByLabel('Nombre (obligatorio)').fill('Bruno Reparto');
+  await submitMemberModal(memberDialog);
+  await expect(page.getByTestId('members-status')).toContainText('Bruno Reparto añadido al viaje');
+
+  // 1. Gasto rápido de 100 € pagado por Ana, repartido Por importes (70 € Ana / 30 € Bruno).
+  await page.goto(balanceUrl);
+  await page.getByTestId('balance-quick-expense-btn').click();
+  let dialog = page.getByRole('dialog').filter({ hasText: 'Añadir gasto rápido' });
+  await dialog.locator('#quick-expense-title').fill('Hotel desigual');
+  await dialog.locator('#quick-expense-amount').fill('100');
+  await dialog.getByTestId('quick-expense-mode-exact').click();
+  const exactInputs = dialog.locator('[data-testid^="quick-expense-exact-input-"]');
+  await exactInputs.nth(0).fill('70');
+  await exactInputs.nth(1).fill('30');
+  await expect(dialog.getByTestId('split-exact-summary')).toContainText('Cuadra exacto');
+  await dialog.getByTestId('quick-expense-submit').click();
+  await expect(dialog).toHaveCount(0);
+
+  // 2. Gasto rápido de 90 € pagado por Ana, repartido Por partes (2 partes Ana / 1 parte Bruno => 60 / 30).
+  await page.getByTestId('balance-quick-expense-btn').click();
+  dialog = page.getByRole('dialog').filter({ hasText: 'Añadir gasto rápido' });
+  await dialog.locator('#quick-expense-title').fill('Cena partes');
+  await dialog.locator('#quick-expense-amount').fill('90');
+  await dialog.getByTestId('quick-expense-mode-shares').click();
+  const shareInputs = dialog.locator('[data-testid^="quick-expense-share-input-"]');
+  await shareInputs.nth(0).fill('2');
+  await shareInputs.nth(1).fill('1');
+  await dialog.getByTestId('quick-expense-submit').click();
+  await expect(dialog).toHaveCount(0);
+
+  // Liquidar: Bruno debe 30 + 30 = 60,00 € a Ana.
+  const transferCard = page.getByTestId('transfer-card');
+  await expect(transferCard).toContainText('Bruno Reparto');
+  await expect(transferCard).toContainText('Ana Reparto');
+  await expect(transferCard).toContainText('60,00');
+
+  // Control de gastos muestra ambos desgloses y persiste tras recargar.
+  await page.getByRole('tab', { name: 'Control de gastos' }).click();
+  await expect(page.getByTestId('expense-row').filter({ hasText: 'Hotel desigual' })).toContainText(
+    'Por importes:',
+  );
+  await expect(page.getByTestId('expense-row').filter({ hasText: 'Cena partes' })).toContainText(
+    'Por partes:',
+  );
+
+  await page.reload();
+  await page.getByRole('tab', { name: 'Control de gastos' }).click();
+  await expect(page.getByTestId('expense-row').filter({ hasText: 'Cena partes' })).toContainText(
+    'Por partes:',
+  );
+
+  // Aprobar Reservas y editar la partida verificando que conserva su modo Por partes y 2 / 1.
+  await page.goto(bookingsUrl);
+  await page
+    .getByTestId('booking-gate')
+    .getByRole('button', { name: 'Aprobar y empezar a reservar' })
+    .click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Aprobar igualmente' }).click();
+
+  const card = page.getByTestId('booking-item').filter({ hasText: 'Cena partes' });
+  await expect(card.getByTestId('booking-payer')).toContainText('partes');
+  await card.getByRole('button', { name: 'Editar Cena partes' }).click();
+  const editDialog = page.getByRole('dialog').filter({ hasText: 'Gasto de comida' });
+  await expect(editDialog.getByTestId('booking-split-mode-shares')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(
+    editDialog.locator('[data-testid^="booking-split-share-input-"]').nth(0),
+  ).toHaveValue('2');
+  await editDialog.getByRole('button', { name: 'Guardar reserva' }).click();
+  await expect(editDialog).toHaveCount(0);
+
+  expect(errors).toEqual([]);
+});

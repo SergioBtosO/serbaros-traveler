@@ -1,4 +1,5 @@
 import type { AppliedExchangeRate } from '@/shared/kernel/domain/exchange-rates';
+import type { ExpenseSplit } from '@/shared/kernel/domain/expense-split';
 import type { FileRef } from '@/shared/kernel/domain/file-ref';
 import type { BookingItemId, MemberId, TripId } from '@/shared/kernel/domain/ids';
 import type { Money } from '@/shared/kernel/domain/money';
@@ -30,6 +31,7 @@ export interface TripExpense {
   readonly appliedRate: AppliedExchangeRate | null;
   readonly payer: TripExpensePayer;
   readonly participants: readonly MemberId[];
+  readonly split?: ExpenseSplit;
   /** **D-03/D-14**: `actual` si está reservada o pagada **con pagador**; si no, `planned`. */
   readonly kind: 'actual' | 'planned';
   /** Comprobante opcional adjunto (ADR-017). */
@@ -89,6 +91,7 @@ export class WorkspaceListTripExpensesQuery extends ListTripExpensesQuery {
         appliedRate: item.appliedRate ?? null,
         payer: item.payer,
         participants: resolveParticipants(item, people),
+        ...(item.split && item.split.kind !== 'equal' ? { split: item.split } : {}),
         kind: isActualExpense(item) ? 'actual' : 'planned',
         ...(item.receipt !== undefined ? { receipt: item.receipt } : {}),
         ...(item.receiptName ? { receiptName: item.receiptName } : {}),

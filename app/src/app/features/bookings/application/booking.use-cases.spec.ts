@@ -588,4 +588,92 @@ describe('Gasto rápido desde Balance y comprobantes en partidas (ADR-017, C3)',
     expect(removed.ok).toBe(true);
     expect(await u.files.get(copiedItem.receipt!.fileId)).toBeNull();
   });
+
+  it('guarda, valida, edita y remapea repartos desiguales (por partes y por importes)', async () => {
+    const u = setupWithFiles();
+
+    const mismatch = await u.createExpense.execute({
+      tripId: TRIP,
+      category: 'food',
+      title: 'Cena',
+      amount: eurMoney(100),
+      payer: { kind: 'member', memberId: ANA },
+      participantIds: [ANA, BEA],
+      split: {
+        kind: 'exact',
+        entries: [
+          { memberId: ANA, amountMinor: 6000 },
+          { memberId: BEA, amountMinor: 3000 },
+        ],
+      },
+      date: null,
+      notes: '',
+      receipt: null,
+    });
+    expect(mismatch.ok).toBe(false);
+    if (!mismatch.ok) expect(mismatch.error.code).toBe('BOOKING_SPLIT_SUM_MISMATCH');
+
+    const created = await u.createExpense.execute({
+      tripId: TRIP,
+      category: 'food',
+      title: 'Cena desigual',
+      amount: eurMoney(100),
+      payer: { kind: 'member', memberId: ANA },
+      participantIds: [ANA, BEA],
+      split: {
+        kind: 'exact',
+        entries: [
+          { memberId: ANA, amountMinor: 7000 },
+          { memberId: BEA, amountMinor: 3000 },
+        ],
+      },
+      date: null,
+      notes: '',
+      receipt: null,
+    });
+    if (!created.ok) throw new Error(created.error.code);
+    expect(created.value.split).toEqual({
+      kind: 'exact',
+      entries: [
+        { memberId: ANA, amountMinor: 7000 },
+        { memberId: BEA, amountMinor: 3000 },
+      ],
+    });
+
+    const newAna = '00000000-0000-4000-8000-000000000501' as MemberId;
+    const newBea = '00000000-0000-4000-8000-000000000502' as MemberId;
+    const copyTrip = '00000000-0000-4000-8000-000000000999' as TripId;
+    await u.copy.execute(
+      TRIP,
+      copyTrip,
+      new Map(),
+      new Map([
+        [ANA, newAna],
+        [BEA, newBea],
+      ]),
+      '2026-11-29T10:00:00.000Z' as Instant,
+    );
+    const copied = (await u.items.listByTrip(copyTrip))[0]!;
+    expect(copied.split).toEqual({
+      kind: 'exact',
+      entries: [
+        { memberId: newAna, amountMinor: 7000 },
+        { memberId: newBea, amountMinor: 3000 },
+      ],
+    });
+
+    // Cambiar de nuevo a igual elimina `split`.
+    const backToEqual = await u.save.execute({
+      tripId: TRIP,
+      itemId: created.value.id,
+      item: manual({
+        title: 'Cena igual',
+        category: 'food',
+        cost: eurMoney(100),
+        participants: { mode: 'manual', ids: [ANA, BEA] },
+      }),
+    });
+    if (!backToEqual.ok) throw new Error(backToEqual.error.code);
+    expect(backToEqual.value.split).toBeUndefined();
+  });
 });

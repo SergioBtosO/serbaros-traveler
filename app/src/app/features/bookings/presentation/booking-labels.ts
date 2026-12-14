@@ -115,6 +115,11 @@ const MESSAGES: Readonly<Record<string, string>> = {
   BOOKING_AMOUNT_NOT_POSITIVE: 'El importe del gasto debe ser mayor que 0.',
   BOOKING_PAYER_REQUIRED: 'Indica quién pagó este gasto o elige Fondo común.',
   BOOKING_PARTICIPANTS_REQUIRED: 'Selecciona al menos un integrante para repartir el gasto.',
+  BOOKING_SPLIT_INVALID: 'El reparto desigual debe coincidir con los participantes seleccionados.',
+  BOOKING_SPLIT_SHARES_INVALID: 'Cada parte debe ser mayor que 0 (máximo 1000).',
+  BOOKING_SPLIT_EXACT_INVALID: 'Cada importe del reparto debe ser mayor que 0.',
+  BOOKING_SPLIT_SUM_MISMATCH:
+    'La suma de los importes del reparto debe coincidir con el total del gasto.',
   BOOKING_RECEIPT_NOT_STORED: 'No se pudo guardar el comprobante en este navegador.',
   FILE_TOO_LARGE: 'El recibo pesa más de 5 MB. Elige uno más ligero.',
   FILE_MIME_NOT_ALLOWED: 'El recibo tiene que ser una imagen JPEG, PNG o WebP, o un PDF.',

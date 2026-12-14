@@ -16,8 +16,13 @@ import { RECEIPT_ACCEPT, RECEIPT_MAX_BYTES } from '@/shared/kernel/application/r
 import { CURRENCIES, type Currency } from '@/shared/kernel/domain/currency';
 import type { MemberId } from '@/shared/kernel/domain/ids';
 import { moneyFromDecimal } from '@/shared/kernel/domain/money';
-import { formatAmount } from '@/shared/kernel/domain/money-format';
 import { parseLocalDate } from '@/shared/kernel/domain/time';
+import {
+  ExpenseSplitEditorComponent,
+  initialSplitEditorValue,
+  resolveSplitEditorValue,
+  type SplitEditorValue,
+} from '@/shared/ui/expense-split-editor.component';
 import type { QuickExpensePayer } from '../application/expense-recorder';
 import type { FinanceMember } from '../application/finance-ports';
 import { EXPENSE_CATEGORIES, type ExpenseCategory } from '../domain/finance-vocabulary';
@@ -30,7 +35,7 @@ interface QuickExpenseFormState {
   currency: Currency;
   payer: string;
   category: ExpenseCategory;
-  participants: readonly MemberId[];
+  split: SplitEditorValue;
   date: string;
   notes: string;
   receiptFile: File | null;
@@ -45,7 +50,12 @@ const FUND = '__fund__';
  */
 @Component({
   selector: 'tr-quick-expense-dialog',
-  imports: [...ZardDialogImports, ZardButtonComponent, ZardInputComponent],
+  imports: [
+    ...ZardDialogImports,
+    ExpenseSplitEditorComponent,
+    ZardButtonComponent,
+    ZardInputComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './quick-expense-dialog.component.html',
 })
@@ -75,23 +85,19 @@ export class QuickExpenseDialogComponent {
     currency: 'EUR',
     payer: '',
     category: 'food',
-    participants: [],
+    split: initialSplitEditorValue([]),
     date: '',
     notes: '',
     receiptFile: null,
     receiptName: '',
   });
 
-  protected readonly perPersonHint = computed(() => {
+  protected readonly parsedTotalMinor = computed(() => {
     const f = this.form();
-    const count = f.participants.length;
-    if (count === 0) return '';
     const parsed = Number(f.amount.trim().replace(',', '.'));
-    if (!Number.isFinite(parsed) || parsed <= 0) return '';
+    if (!Number.isFinite(parsed) || parsed <= 0) return 0;
     const money = moneyFromDecimal(parsed, f.currency);
-    if (!money.ok || money.value.amountMinor <= 0) return '';
-    const share = Math.round(money.value.amountMinor / count);
-    return `≈ ${formatAmount({ amountMinor: share, currency: f.currency })} / persona (${count})`;
+    return money.ok && money.value.amountMinor > 0 ? money.value.amountMinor : 0;
   });
 
   constructor() {
@@ -99,15 +105,20 @@ export class QuickExpenseDialogComponent {
       if (!this.visible()) return;
       untracked(() => {
         const active = this.activeMembers();
+        const currency = this.displayCurrency();
         this.formError.set(null);
         this.detailsOpen.set(false);
         this.form.set({
           title: '',
           amount: '',
-          currency: this.displayCurrency(),
+          currency,
           payer: active[0]?.id ?? FUND,
           category: 'food',
-          participants: active.map((m) => m.id),
+          split: initialSplitEditorValue(
+            active.map((m) => m.id),
+            undefined,
+            currency,
+          ),
           date: '',
           notes: '',
           receiptFile: null,
@@ -119,15 +130,6 @@ export class QuickExpenseDialogComponent {
 
   protected patch(update: Partial<QuickExpenseFormState>): void {
     this.form.update((prev) => ({ ...prev, ...update }));
-  }
-
-  protected toggleParticipant(id: MemberId, checked: boolean): void {
-    const ids = this.form().participants.filter((p) => p !== id);
-    this.patch({ participants: checked ? [...ids, id] : ids });
-  }
-
-  protected selectAll(): void {
-    this.patch({ participants: this.activeMembers().map((m) => m.id) });
   }
 
   protected onReceiptSelected(event: Event): void {
@@ -170,8 +172,14 @@ export class QuickExpenseDialogComponent {
       this.formError.set('Indica quién pagó este gasto o elige Fondo común.');
       return;
     }
-    if (f.participants.length === 0) {
-      this.formError.set('Selecciona al menos un integrante para repartir el gasto.');
+    const split = resolveSplitEditorValue(
+      f.split,
+      this.activeMembers(),
+      money.value.amountMinor,
+      f.currency,
+    );
+    if (!split.ok) {
+      this.formError.set(split.error);
       return;
     }
     const date = f.date ? parseLocalDate(f.date) : null;
@@ -187,7 +195,8 @@ export class QuickExpenseDialogComponent {
       title,
       amount: money.value,
       payer,
-      participantIds: f.participants,
+      participantIds: split.participantIds,
+      ...(split.split ? { split: split.split } : {}),
       date,
       notes: f.notes,
       receipt,

@@ -572,4 +572,72 @@ describe('S06 · B2: respaldo y restauración de finanzas (ADR-005)', () => {
       await env.db.delete();
     }
   });
+
+  it('conserva repartos desiguales (por partes y por importes) tras exportar e importar como copia', async () => {
+    const env = setup();
+    try {
+      const tripId = await seeded(env);
+      await consumeBookings(env, tripId);
+      const bal = (await env.balanceQuery.execute(tripId))!;
+      const [m1, m2] = bal.members;
+
+      const byExact = await env.createExpense.execute({
+        tripId,
+        category: 'food',
+        title: 'Hotel desigual',
+        amount: { amountMinor: 10000, currency: 'EUR' },
+        payer: { kind: 'member', memberId: m1!.id },
+        participantIds: [m1!.id, m2!.id],
+        split: {
+          kind: 'exact',
+          entries: [
+            { memberId: m1!.id, amountMinor: 7000 },
+            { memberId: m2!.id, amountMinor: 3000 },
+          ],
+        },
+        date: null,
+        notes: '',
+        receipt: null,
+      });
+      if (!byExact.ok) throw new Error(byExact.error.code);
+
+      const byShares = await env.createExpense.execute({
+        tripId,
+        category: 'activities',
+        title: 'Entradas 2x1',
+        amount: { amountMinor: 9000, currency: 'EUR' },
+        payer: { kind: 'member', memberId: m2!.id },
+        participantIds: [m1!.id, m2!.id],
+        split: {
+          kind: 'shares',
+          entries: [
+            { memberId: m1!.id, shares: 2 },
+            { memberId: m2!.id, shares: 1 },
+          ],
+        },
+        date: null,
+        notes: '',
+        receipt: null,
+      });
+      if (!byShares.ok) throw new Error(byShares.error.code);
+
+      const netsBefore = await memberNets(env, tripId);
+      const text = await exported(env, ALL);
+      await deleteAll(env);
+      await importText(env, text, { kind: 'copy' });
+      const copyId = (await env.gateway.list())[0]!.id as TripId;
+      expect(await memberNets(env, copyId)).toEqual(netsBefore);
+
+      const copiedItems = await env.bookingItemsRepo.listByTrip(copyId);
+      const copiedExact = copiedItems.find((i) => i.title === 'Hotel desigual')!;
+      const copiedShares = copiedItems.find((i) => i.title === 'Entradas 2x1')!;
+      expect(copiedExact.split?.kind).toBe('exact');
+      expect(copiedShares.split?.kind).toBe('shares');
+      if (copiedExact.split?.kind === 'exact') {
+        expect(copiedExact.split.entries.every((e) => e.memberId !== m1!.id)).toBe(true);
+      }
+    } finally {
+      await env.db.delete();
+    }
+  });
 });

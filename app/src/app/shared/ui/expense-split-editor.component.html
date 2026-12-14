@@ -1,0 +1,140 @@
+@let val = value();
+<fieldset class="flex flex-col gap-2 rounded-lg border p-3">
+  <legend class="px-1 text-sm">{{ legend() }}</legend>
+
+  @if (members().length) {
+    <div role="group" aria-label="Modo de reparto" class="flex flex-wrap gap-2">
+      @for (k of kinds; track k) {
+        <button
+          z-button
+          type="button"
+          zSize="sm"
+          [zType]="val.kind === k ? 'default' : 'outline'"
+          [attr.data-testid]="idPrefix() + '-mode-' + k"
+          [attr.aria-pressed]="val.kind === k"
+          (click)="setKind(k)"
+        >
+          {{ kindLabels[k] }}
+        </button>
+      }
+    </div>
+
+    @switch (val.kind) {
+      @case ('equal') {
+        <div class="flex flex-wrap gap-3">
+          @for (m of members(); track m.id) {
+            <label
+              class="flex min-h-11 cursor-pointer items-center gap-2 text-sm touch-manipulation"
+            >
+              <input
+                type="checkbox"
+                class="accent-primary size-5 rounded-md"
+                [checked]="val.selectedIds.includes(m.id)"
+                (change)="toggleParticipant(m.id, $any($event.target).checked)"
+              />
+              {{ m.name }}
+            </label>
+          }
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <button z-button type="button" zType="outline" zSize="sm" (click)="selectAllEqual()">
+            Todos
+          </button>
+          @if (perPersonEqualHint(); as hint) {
+            <span class="text-muted-foreground text-xs" data-testid="quick-expense-share-hint">
+              {{ hint }}
+            </span>
+          }
+        </div>
+      }
+
+      @case ('shares') {
+        @let previews = sharePreviewByMember();
+        <div class="flex flex-col gap-2">
+          @for (m of members(); track m.id) {
+            <div class="flex items-center justify-between gap-2">
+              <label class="min-w-0 flex-1 truncate text-sm" [for]="idPrefix() + '-share-' + m.id">
+                {{ m.name }}
+                @if (previews[m.id]; as p) {
+                  <span class="text-muted-foreground text-xs">({{ p }})</span>
+                }
+              </label>
+              <div class="flex shrink-0 items-center gap-1.5">
+                <input
+                  z-input
+                  [id]="idPrefix() + '-share-' + m.id"
+                  type="number"
+                  min="0"
+                  step="0.5"
+                  inputmode="decimal"
+                  class="w-24 text-right"
+                  [attr.aria-label]="'Partes para ' + m.name"
+                  [attr.data-testid]="idPrefix() + '-share-input-' + m.id"
+                  [value]="val.sharesByMember[m.id] ?? ''"
+                  (input)="setShare(m.id, $any($event.target).value)"
+                />
+                <span class="text-muted-foreground text-xs">partes</span>
+              </div>
+            </div>
+          }
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <button z-button type="button" zType="outline" zSize="sm" (click)="resetAllSharesOne()">
+            Todas a 1
+          </button>
+          <span class="text-muted-foreground text-xs" data-testid="split-shares-total">
+            Total: {{ sharesTotal() }} partes
+          </span>
+        </div>
+      }
+
+      @case ('exact') {
+        <div class="flex flex-col gap-2">
+          @for (m of members(); track m.id) {
+            <div class="flex items-center justify-between gap-2">
+              <label class="min-w-0 flex-1 truncate text-sm" [for]="idPrefix() + '-exact-' + m.id">
+                {{ m.name }}
+              </label>
+              <div class="flex shrink-0 items-center gap-1.5">
+                <input
+                  z-input
+                  [id]="idPrefix() + '-exact-' + m.id"
+                  type="number"
+                  min="0"
+                  [attr.step]="currency() === 'COP' ? '1' : '0.01'"
+                  inputmode="decimal"
+                  class="w-28 text-right"
+                  [attr.aria-label]="'Importe para ' + m.name"
+                  [attr.data-testid]="idPrefix() + '-exact-input-' + m.id"
+                  [value]="val.exactByMember[m.id] ?? ''"
+                  (input)="setExact(m.id, $any($event.target).value)"
+                />
+                <span class="text-muted-foreground text-xs">{{ currency() }}</span>
+              </div>
+            </div>
+          }
+        </div>
+        @let summary = exactSummary();
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <button z-button type="button" zType="outline" zSize="sm" (click)="fillExactEqually()">
+            Repartir igual
+          </button>
+          <span
+            class="text-xs font-medium"
+            data-testid="split-exact-summary"
+            [class.text-emerald-700]="summary.tone === 'match'"
+            [class.dark:text-emerald-300]="summary.tone === 'match'"
+            [class.text-amber-700]="summary.tone === 'under'"
+            [class.dark:text-amber-300]="summary.tone === 'under'"
+            [class.text-destructive]="summary.tone === 'over'"
+            [class.text-muted-foreground]="summary.tone === 'muted'"
+          >
+            {{ summary.text }}
+          </span>
+        </div>
+      }
+    }
+  } @else {
+    <p class="text-muted-foreground text-xs">{{ emptyMessage() }}</p>
+  }
+</fieldset>

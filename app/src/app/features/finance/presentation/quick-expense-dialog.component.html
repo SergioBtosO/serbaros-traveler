@@ -100,40 +100,16 @@
         </select>
       </label>
 
-      <fieldset class="flex flex-col gap-2 rounded-lg border p-3 sm:col-span-2">
-        <legend class="px-1 text-sm">Entre quiénes se reparte</legend>
-        @if (activeMembers().length) {
-          <div class="flex flex-wrap gap-3">
-            @for (m of activeMembers(); track m.id) {
-              <label
-                class="flex min-h-11 cursor-pointer items-center gap-2 text-sm touch-manipulation"
-              >
-                <input
-                  type="checkbox"
-                  class="accent-primary size-5 rounded-md"
-                  [checked]="f.participants.includes(m.id)"
-                  (change)="toggleParticipant(m.id, $any($event.target).checked)"
-                />
-                {{ m.name }}
-              </label>
-            }
-          </div>
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <button z-button type="button" zType="outline" zSize="sm" (click)="selectAll()">
-              Todos
-            </button>
-            @if (perPersonHint(); as hint) {
-              <span class="text-muted-foreground text-xs" data-testid="quick-expense-share-hint">
-                {{ hint }}
-              </span>
-            }
-          </div>
-        } @else {
-          <p class="text-muted-foreground text-xs">
-            Añade al menos un integrante activo para repartir este gasto.
-          </p>
-        }
-      </fieldset>
+      <tr-expense-split-editor
+        class="sm:col-span-2"
+        [value]="f.split"
+        (valueChange)="patch({ split: $event })"
+        [members]="activeMembers()"
+        [totalMinor]="parsedTotalMinor()"
+        [currency]="f.currency"
+        idPrefix="quick-expense"
+        emptyMessage="Añade al menos un integrante activo para repartir este gasto."
+      />
 
       <div class="flex flex-col gap-1 sm:col-span-2">
         <label for="quick-expense-receipt" class="text-sm">

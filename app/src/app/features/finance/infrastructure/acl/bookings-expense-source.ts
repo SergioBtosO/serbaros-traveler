@@ -25,6 +25,7 @@ export class BookingsExpenseSource extends ExpenseSource {
         appliedRate: e.appliedRate,
         payer: e.payer,
         participants: e.participants,
+        ...(e.split && e.split.kind !== 'equal' ? { split: e.split } : {}),
         kind: e.kind,
         ...(e.receipt !== undefined ? { receipt: e.receipt } : {}),
         ...(e.receiptName ? { receiptName: e.receiptName } : {}),

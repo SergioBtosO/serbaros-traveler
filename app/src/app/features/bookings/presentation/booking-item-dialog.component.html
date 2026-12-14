@@ -138,35 +138,17 @@
         </select>
       </label>
 
-      <fieldset class="flex flex-col gap-2 rounded-lg border p-3 sm:col-span-2">
-        <legend class="px-1 text-sm">Participantes incluidos (reparto equitativo)</legend>
-        @if (people().length) {
-          <div class="flex flex-wrap gap-3">
-            @for (m of people(); track m.id) {
-              <label
-                class="flex min-h-11 cursor-pointer items-center gap-2 text-sm touch-manipulation"
-              >
-                <input
-                  type="checkbox"
-                  class="accent-primary size-5 rounded-md"
-                  [checked]="f.participants.includes(m.id)"
-                  (change)="toggleParticipant(m.id, $any($event.target).checked)"
-                />
-                {{ m.name }}
-              </label>
-            }
-          </div>
-          <div>
-            <button z-button type="button" zType="outline" zSize="sm" (click)="selectAll()">
-              Todos
-            </button>
-          </div>
-        } @else {
-          <p class="text-muted-foreground text-xs">
-            Añade integrantes al viaje para repartir este gasto.
-          </p>
-        }
-      </fieldset>
+      <tr-expense-split-editor
+        class="sm:col-span-2"
+        [value]="f.split"
+        (valueChange)="patch({ split: $event })"
+        [members]="people()"
+        [totalMinor]="parsedTotalMinor()"
+        [currency]="f.currency"
+        legend="Participantes incluidos y reparto"
+        idPrefix="booking-split"
+        emptyMessage="Añade integrantes al viaje para repartir este gasto."
+      />
 
       <div class="flex flex-col gap-1 sm:col-span-2">
         <label for="booking-url" class="text-sm">Enlace de reserva (opcional, http o https)</label>

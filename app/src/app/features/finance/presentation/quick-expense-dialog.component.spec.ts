@@ -159,4 +159,54 @@ describe('QuickExpenseDialogComponent', () => {
     expect((document.querySelector('#quick-expense-title') as HTMLInputElement).value).toBe('');
     expect((document.querySelector('#quick-expense-amount') as HTMLInputElement).value).toBe('');
   });
+
+  it('envía gasto rápido repartido por importes exactos y rechaza sumas descuadradas', async () => {
+    const { calls, settle } = await setup(true);
+
+    const title = document.querySelector('#quick-expense-title') as HTMLInputElement;
+    title.value = 'Cena desigual';
+    title.dispatchEvent(new Event('input'));
+
+    const amount = document.querySelector('#quick-expense-amount') as HTMLInputElement;
+    amount.value = '100';
+    amount.dispatchEvent(new Event('input'));
+    await settle();
+
+    (
+      document.querySelector('[data-testid="quick-expense-mode-exact"]') as HTMLButtonElement
+    ).click();
+    await settle();
+
+    const exactA = document.querySelector(
+      `[data-testid="quick-expense-exact-input-${ANA}"]`,
+    ) as HTMLInputElement;
+    exactA.value = '70';
+    exactA.dispatchEvent(new Event('input'));
+    await settle();
+
+    (document.querySelector('[data-testid="quick-expense-submit"]') as HTMLButtonElement).click();
+    await settle();
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+      'La suma de los importes del reparto debe coincidir con el total del gasto.',
+    );
+    expect(calls).toHaveLength(0);
+
+    const exactB = document.querySelector(
+      `[data-testid="quick-expense-exact-input-${LUIS}"]`,
+    ) as HTMLInputElement;
+    exactB.value = '30';
+    exactB.dispatchEvent(new Event('input'));
+    await settle();
+
+    (document.querySelector('[data-testid="quick-expense-submit"]') as HTMLButtonElement).click();
+    await settle();
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.split).toEqual({
+      kind: 'exact',
+      entries: [
+        { memberId: ANA, amountMinor: 7000 },
+        { memberId: LUIS, amountMinor: 3000 },
+      ],
+    });
+  });
 });
