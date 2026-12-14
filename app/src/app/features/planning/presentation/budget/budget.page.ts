@@ -105,9 +105,11 @@ export function goalTexts(goal: GoalProgress) {
   };
 }
 
-/** «4 noches», o «2N pago · 2N casa» si hay hospedaje gratuito. */
+/** «4 noches», o «2 noches pago · 2 noches casa» para title accesible y resumen sin N. */
 export function nightsText(total: number, free: number): string {
-  return free > 0 ? `${total - free}N pago · ${free}N casa` : plural(total, 'noche', 'noches');
+  return free > 0
+    ? `${plural(total - free, 'noche', 'noches')} pago · ${plural(free, 'noche', 'noches')} casa`
+    : plural(total, 'noche', 'noches');
 }
 
 /** `:tripId` de la ruta o de sus antecesoras (`viajes/:tripId/planificador/presupuesto`). */

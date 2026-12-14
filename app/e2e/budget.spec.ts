@@ -120,7 +120,7 @@ test('TV1-030: presupuesto por persona, estilo, moneda y tarifa personalizada', 
   // «🏠 Casa 0 €» en Valencia: el hospedaje queda en 0 y se conserva al cambiar de estilo.
   await page.getByRole('button', { name: 'Casa 0 € en Valencia' }).click();
   await expect(page.getByTestId('budget-lodging')).toHaveText('170,00\u00a0€');
-  await expect(page.getByTestId('budget-lodging-nights')).toHaveText('2N pago · 2N casa');
+  await expect(page.getByTestId('budget-lodging-nights')).toHaveText(/2\s+pago\s*·\s*2\s+casa/);
   await expect(page.getByTestId('budget-free-toggle')).toContainText('Casa 0 € (1)');
   await page.getByRole('button', { name: 'Confort' }).click();
   await expect(page.getByLabel('Hospedaje por noche en Valencia')).toHaveValue('0');

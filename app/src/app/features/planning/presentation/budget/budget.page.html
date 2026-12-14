@@ -249,16 +249,41 @@
               {{ format(estimate.lodging) }}
             </dd>
             <dd
-              class="text-muted-foreground text-[11px] leading-tight"
+              class="text-muted-foreground flex flex-wrap items-center gap-1 text-[11px] leading-tight"
               data-testid="budget-lodging-nights"
+              [attr.title]="nightsText(estimate.totalNights, estimate.freeNights)"
             >
-              <ng-icon
-                name="lucideMoon"
-                size="13"
-                class="inline-block shrink-0 align-[-2px] text-muted-foreground opacity-80"
-                aria-hidden="true"
-              />
-              {{ nightsText(estimate.totalNights, estimate.freeNights) }}
+              @if (estimate.freeNights > 0) {
+                <span class="inline-flex items-center gap-1"
+                  >{{ estimate.totalNights - estimate.freeNights }}
+                  <ng-icon
+                    name="lucideMoon"
+                    size="13"
+                    class="text-muted-foreground shrink-0 opacity-80"
+                    aria-hidden="true"
+                  />
+                  pago</span
+                >
+                <span aria-hidden="true">·</span>
+                <span class="inline-flex items-center gap-1"
+                  >{{ estimate.freeNights }}
+                  <ng-icon
+                    name="lucideMoon"
+                    size="13"
+                    class="text-muted-foreground shrink-0 opacity-80"
+                    aria-hidden="true"
+                  />
+                  casa</span
+                >
+              } @else {
+                <ng-icon
+                  name="lucideMoon"
+                  size="13"
+                  class="inline-block shrink-0 align-[-2px] text-muted-foreground opacity-80"
+                  aria-hidden="true"
+                />
+                {{ plural(estimate.totalNights, 'noche', 'noches') }}
+              }
             </dd>
           </div>
           <div class="min-w-0 px-2">
@@ -409,8 +434,18 @@
                           <span class="min-w-0 flex-1 truncate"
                             >{{ i + 1 }}. {{ stop.place.name }}</span
                           >
-                          <span class="text-muted-foreground text-xs tabular-nums"
-                            >{{ stop.nights }}N</span
+                          <span
+                            class="text-muted-foreground inline-flex shrink-0 items-center gap-1 text-xs tabular-nums"
+                            [attr.title]="plural(stop.nights, 'noche', 'noches')"
+                            >{{ stop.nights }}
+                            <ng-icon
+                              name="lucideMoon"
+                              size="13"
+                              class="text-muted-foreground shrink-0 opacity-80"
+                              aria-hidden="true"
+                            /><span class="sr-only">{{
+                              stop.nights === 1 ? 'noche' : 'noches'
+                            }}</span></span
                           >
                         </label>
                       </li>

@@ -50,8 +50,13 @@
         >
           <span class="flex w-full items-center justify-between text-xs font-bold uppercase">
             {{ weekdayShort(col.date) }} {{ dayOfMonth(col.date) }}
-            @if (col.day?.dayNumber) {
-              <span class="rounded-full border px-1.5 text-[10px]">D{{ col.day?.dayNumber }}</span>
+            @if (col.day?.dayNumber; as dayNumber) {
+              <span
+                class="inline-flex items-center gap-0.5 rounded-full border px-1.5 text-[10px]"
+                [attr.title]="'Día ' + dayNumber"
+                >{{ dayNumber }}
+                <ng-icon name="lucideSun" size="11" class="shrink-0 opacity-80" aria-hidden="true"
+              /></span>
             }
           </span>
           <span class="flex items-center gap-1.5 text-xs font-semibold">

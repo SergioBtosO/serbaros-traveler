@@ -8,7 +8,7 @@ import {
   Injector,
 } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideChevronLeft, lucideChevronRight } from '@ng-icons/lucide';
+import { lucideChevronLeft, lucideChevronRight, lucideSun } from '@ng-icons/lucide';
 import { ZardButtonComponent } from '@/shared/components/button';
 import type { LocalDate } from '@/shared/kernel/domain/time';
 import {
@@ -49,7 +49,7 @@ const KEY_DELTAS: Record<string, number> = {
 @Component({
   selector: 'tr-month-grid',
   imports: [NgIcon, ZardButtonComponent],
-  viewProviders: [provideIcons({ lucideChevronLeft, lucideChevronRight })],
+  viewProviders: [provideIcons({ lucideChevronLeft, lucideChevronRight, lucideSun })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './month-grid.component.html',
 })
