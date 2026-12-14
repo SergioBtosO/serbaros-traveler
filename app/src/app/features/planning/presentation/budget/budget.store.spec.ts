@@ -6,8 +6,10 @@ import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-gen
 import {
   GetBudgetContextQuery,
   ResetCustomRates,
+  SetBudgetGoal,
   SetBudgetSettings,
   SetCustomRate,
+  SetFreeStays,
 } from '../../application/budget.use-cases';
 import { PlanEditor } from '../../application/plan-editor';
 import { TravelRateCatalog } from '../../application/travel-rate-catalog';
@@ -46,6 +48,8 @@ async function setup() {
       { provide: SetBudgetSettings, useValue: new SetBudgetSettings(editor) },
       { provide: SetCustomRate, useValue: new SetCustomRate(editor) },
       { provide: ResetCustomRates, useValue: new ResetCustomRates(editor) },
+      { provide: SetFreeStays, useValue: new SetFreeStays(editor) },
+      { provide: SetBudgetGoal, useValue: new SetBudgetGoal(reader) },
     ],
   });
   const store = TestBed.inject(BudgetStore);

@@ -8,8 +8,10 @@ import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-gen
 import {
   GetBudgetContextQuery,
   ResetCustomRates,
+  SetBudgetGoal,
   SetBudgetSettings,
   SetCustomRate,
+  SetFreeStays,
 } from '../../application/budget.use-cases';
 import { PlanEditor } from '../../application/plan-editor';
 import type { TripBudgetContext } from '../../application/plan-trip-reader';
@@ -63,6 +65,8 @@ async function setup(
       { provide: SetBudgetSettings, useValue: new SetBudgetSettings(editor) },
       { provide: SetCustomRate, useValue: new SetCustomRate(editor) },
       { provide: ResetCustomRates, useValue: new ResetCustomRates(editor) },
+      { provide: SetFreeStays, useValue: new SetFreeStays(editor) },
+      { provide: SetBudgetGoal, useValue: new SetBudgetGoal(reader) },
       {
         provide: ActivatedRoute,
         useValue: {
@@ -85,28 +89,55 @@ async function setup(
   const text = (testId: string) =>
     el.querySelector(`[data-testid="${testId}"]`)?.textContent?.replace(/\s+/g, ' ').trim();
   const stored = async () => (await plans.get(tripId))!;
+  /** Despliega todas las paradas (el editor de cada una está plegado por defecto). */
+  const expandAll = async () => {
+    if (el.querySelector('[data-testid="budget-expand-all"]')?.textContent?.includes('Expandir')) {
+      el.querySelector<HTMLButtonElement>('[data-testid="budget-expand-all"]')!.click();
+      await settle();
+    }
+  };
+  const button = (name: string) =>
+    [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === name);
   const type = async (label: string, value: string) => {
+    await expandAll();
     const input = el.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!;
     input.value = value;
     input.dispatchEvent(new Event('change'));
     await settle();
   };
-  return { el, settle, text, stored, type };
+  return { el, settle, text, stored, type, expandAll, button, reader, tripId };
 }
 
 describe('BudgetPage (TV1-030, P13)', () => {
   it('resume por persona la ruta en edición: hospedaje, comida con el día extra y tramos', async () => {
-    const { text, el } = await setup();
+    const { text, el, expandAll } = await setup();
     // Tokio (0 n) → Kioto (2 n) → Seúl (2 n).
+    expect(text('budget-subtitle')).toContain('3 paradas · 4 noches');
     expect(text('budget-lodging')).toBe('400,00 €');
     expect(text('budget-food')).toBe('150,00 €');
     expect(text('budget-transport')).toBe('100,00 €');
     expect(text('budget-total')).toBe('650,00 €');
-    expect(el.textContent).toContain('Hospedaje (4n)');
-    expect(el.textContent).toContain('Comida (5d)');
+    expect(text('budget-lodging-nights')).toBe('4 noches');
+    expect(el.textContent).toContain('5 días');
     expect(el.textContent).toContain('2 tramos');
+    expect(el.querySelector('[data-testid="budget-share-bar"]')?.getAttribute('aria-label')).toBe(
+      'Hospedaje 62 % · Comida 23 % · Transporte 15 %',
+    );
+    // Filas compactas: subtotal de la parada y resumen de tarifas; el editor, plegado.
+    expect(el.querySelectorAll('li[data-testid^="budget-stop-"]')).toHaveLength(3);
+    expect(el.querySelector('[data-testid="budget-stop-1"] [title]')?.getAttribute('title')).toBe(
+      '2 noches · 2 días de comida',
+    );
+    expect(
+      el
+        .querySelector('[data-testid="budget-stop-1"] [data-testid="budget-stop-subtotal"]')
+        ?.textContent?.replace(/\s+/g, ' ')
+        .trim(),
+    ).toBe('310,00 €');
+    expect(el.querySelector('input[aria-label="Hospedaje por noche en Kioto"]')).toBeNull();
+    await expandAll();
     expect(el.textContent).toContain('Cerca de Gion');
-    expect(el.querySelectorAll('[data-testid^="budget-stop-"]')).toHaveLength(3);
+    expect(el.querySelector('input[aria-label="Hospedaje por noche en Kioto"]')).not.toBeNull();
     // El destino no tiene tramo de llegada.
     expect(el.querySelector('input[aria-label="Tramo hasta Tokio"]')).toBeNull();
   });
@@ -133,10 +164,11 @@ describe('BudgetPage (TV1-030, P13)', () => {
   });
 
   it('una tarifa escrita se guarda en la moneda del presupuesto (D-13); vacía vuelve a la orientativa', async () => {
-    const { text, stored, type, el, settle } = await setup();
+    const { text, stored, type, el, settle, button } = await setup();
+    expect(el.querySelector('[data-testid="budget-reset"]')).toBeNull();
     const rates = async (n: number) =>
       editingRoute(await stored()).stops.find((s) => s.id === stopId(n))!.customRates;
-    await type('Hotel por noche en Kioto', '60');
+    await type('Hospedaje por noche en Kioto', '60');
     expect(await rates(11)).toEqual({ lodging: eur(60) });
     expect(text('budget-lodging')).toBe('320,00 €');
 
@@ -145,17 +177,14 @@ describe('BudgetPage (TV1-030, P13)', () => {
     expect(await rates(12)).toEqual({ leg: eur(0) });
     expect(text('budget-transport')).toBe('50,00 €');
 
-    await type('Hotel por noche en Kioto', '');
+    await type('Hospedaje por noche en Kioto', '');
     expect(await rates(11)).toEqual({});
 
     await type('Comida por día en Kioto', '-5');
     expect(el.querySelector('[role="alert"]')?.textContent).toContain('importe válido');
 
-    const reset = [...el.querySelectorAll('button')].find(
-      (b) => b.textContent?.trim() === 'Restablecer',
-    )!;
-    expect(reset.disabled).toBe(false);
-    reset.click();
+    expect(button('Restablecer (1)')).toBeDefined();
+    el.querySelector<HTMLButtonElement>('[data-testid="budget-reset"]')!.click();
     await settle();
     expect(
       editingRoute(await stored()).stops.every((s) => Object.keys(s.customRates).length === 0),
@@ -172,11 +201,11 @@ describe('BudgetPage (TV1-030, P13)', () => {
     // 650 € × 3.
     expect(text('budget-group-total')).toBe('1.950,00 €');
     expect(text('budget-goal-label')).toBe('Meta del grupo (3 pers.)');
-    expect(text('budget-goal-values')).toBe('1.950,00 € / 3.000,00 € (65 %)');
+    expect(text('budget-goal-values')).toBe('3.000,00 € · 65 % (+1.050,00 €)');
     expect(text('budget-goal-note')).toContain('Disponible dentro de tu meta: 1.050,00 €');
     const bar = el.querySelector('[role="progressbar"]')!;
     expect(bar.getAttribute('aria-valuenow')).toBe('65');
-    expect(bar.firstElementChild?.className).toContain('bg-cyan-500');
+    expect(bar.firstElementChild?.className).toContain('bg-emerald-500');
     expect(el.querySelector('a[href*="editar-viaje"]')).not.toBeNull();
   });
 
@@ -187,10 +216,10 @@ describe('BudgetPage (TV1-030, P13)', () => {
     });
     expect(el.textContent).toContain('Total grupo (mín. 2 pers.)');
     expect(text('budget-goal-label')).toBe('Meta por persona');
-    expect(text('budget-goal-values')).toBe('650,00 € / 600,00 € (108 %)');
+    expect(text('budget-goal-values')).toBe('600,00 € · 108 % (−50,00 €)');
     expect(text('budget-goal-note')).toContain('Excede tu meta estimada por 50,00 €');
     expect(el.querySelector('[role="progressbar"]')?.firstElementChild?.className).toContain(
-      'bg-rose-500',
+      'bg-destructive',
     );
   });
 
@@ -210,5 +239,62 @@ describe('BudgetPage (TV1-030, P13)', () => {
   it('sin plan, avisa de que el viaje no existe', async () => {
     const { el } = await setup(null);
     expect(el.textContent).toContain('Este viaje ya no existe');
+  });
+
+  it('«🏠 Casa 0 €» por parada y en bloque: conserva el 0 al cambiar de estilo', async () => {
+    const { el, settle, text, stored, expandAll, button } = await setup();
+    await expandAll();
+    el.querySelector<HTMLButtonElement>('button[aria-label="Casa 0 € en Kioto"]')!.click();
+    await settle();
+    const kioto = async () =>
+      editingRoute(await stored()).stops.find((s) => s.id === stopId(11))!.customRates;
+    expect(await kioto()).toEqual({ lodging: eur(0) });
+    expect(text('budget-lodging')).toBe('200,00 €');
+    expect(text('budget-lodging-nights')).toBe('2N pago · 2N casa');
+    expect(text('budget-stop-1')).toContain('Casa 0 €');
+    expect(button('Restablecer (1)')).toBeDefined();
+
+    // Selector en bloque: marca Seúl también.
+    el.querySelector<HTMLButtonElement>('[data-testid="budget-free-toggle"]')!.click();
+    await settle();
+    const boxes = el.querySelectorAll<HTMLInputElement>(
+      '[data-testid="budget-free-menu"] input[type="checkbox"]',
+    );
+    expect([...boxes].map((b) => b.checked)).toEqual([false, true, false]);
+    // Tokio tiene 0 noches: no hay hospedaje que marcar.
+    expect(boxes[0].disabled).toBe(true);
+    boxes[2].checked = true;
+    boxes[2].dispatchEvent(new Event('change'));
+    await settle();
+    expect(text('budget-free-toggle')).toContain('Casa 0 € (2)');
+
+    button('Confort')!.click();
+    await settle();
+    expect(text('budget-lodging')).toBe('0,00 €');
+
+    // Desmarcar vuelve a la tarifa orientativa del estilo.
+    el.querySelector<HTMLButtonElement>('button[aria-label="Casa 0 € en Kioto"]')!.click();
+    await settle();
+    expect(await kioto()).toEqual({});
+    expect(text('budget-lodging')).toBe('400,00 €');
+  });
+
+  it('«Editar meta» cambia el importe de la meta y actualiza la barra', async () => {
+    const { el, settle, text, button, reader, tripId } = await setup(samplePlan(1), {
+      headcount: { count: 1, basis: 'registered' },
+      goal: null,
+    });
+    button('Definir meta')!.click();
+    await settle();
+    const input = el.querySelector<HTMLInputElement>('#budget-goal-input')!;
+    input.value = '1300';
+    input.closest('form')!.dispatchEvent(new Event('submit'));
+    await settle();
+    expect((await reader.budgetContext(tripId))?.goal).toEqual({
+      scope: 'person',
+      amount: eur(1300),
+    });
+    expect(text('budget-goal-values')).toBe('1.300,00 € · 50 % (+650,00 €)');
+    expect(el.querySelector('#budget-goal-input')).toBeNull();
   });
 });

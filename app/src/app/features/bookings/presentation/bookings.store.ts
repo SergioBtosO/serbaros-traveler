@@ -19,7 +19,7 @@ import { missingChecks, type GateCheck } from '../domain/booking-gate';
 import type { BookingItem, BookingItemInput } from '../domain/booking-item';
 import { resolveParticipants } from '../domain/booking-people';
 import { bookingStats } from '../domain/booking-progress';
-import { groupByDestination } from '../domain/by-destination';
+import { groupByDestination, ungroupedItems } from '../domain/by-destination';
 import { bookingErrorMessage, STATUS_LABELS } from './booking-labels';
 
 type LoadState = 'loading' | 'ready' | 'missing' | 'error';
@@ -68,6 +68,9 @@ export class BookingsStore {
   readonly headcount = computed(() => this.view()?.headcount ?? 1);
   readonly stats = computed(() => bookingStats(this.items(), this.currency(), this.headcount()));
   readonly destinations = computed(() => groupByDestination(this.stops(), this.items()));
+  readonly ungroupedDestinations = computed(() =>
+    ungroupedItems(this.destinations(), this.items()),
+  );
   readonly confirmedCount = computed(
     () => this.members().filter((m) => m.status === 'confirmed').length,
   );

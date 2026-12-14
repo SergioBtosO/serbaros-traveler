@@ -12,19 +12,58 @@
 @if (store.loading()) {
   <p class="text-muted-foreground text-sm">Cargando el presupuesto…</p>
 } @else if (store.budget(); as budget) {
-  <div class="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-12">
+  @let estimate = budget.estimate;
+
+  <!-- Total fijo en móvil y tableta cuando la tarjeta resumen sale de la pantalla (no desplaza nada). -->
+  <div
+    class="sticky top-[calc(var(--tr-mobile-header-offset,3rem)+112px)] z-[9] h-0 lg:hidden"
+    aria-hidden="true"
+  >
+    @if (!heroVisible()) {
+      <div
+        class="bg-background/95 border-border/80 budget-sticky-in mx-auto flex max-w-[740px] items-center justify-between gap-3 rounded-full border px-4 py-1.5 text-sm shadow-sm backdrop-blur-md"
+        data-testid="budget-sticky-total"
+      >
+        <span class="text-muted-foreground min-w-0 truncate text-xs">{{ store.routeName() }}</span>
+        <span class="shrink-0 font-bold whitespace-nowrap tabular-nums"
+          >Total: {{ format(estimate.perPerson) }} <span class="font-normal">/ pers.</span></span
+        >
+      </div>
+    }
+  </div>
+
+  <div
+    class="mx-auto grid w-full grid-cols-[minmax(0,1fr)] items-start gap-4 md:max-w-[740px] lg:max-w-none lg:grid-cols-[430px_minmax(0,1fr)] lg:gap-5.5"
+  >
+    <!-- Tarjeta resumen -->
     <section
+      z-card
       aria-labelledby="budget-summary-title"
-      class="space-y-4 rounded-xl border p-4 lg:sticky lg:top-4 lg:col-span-5"
+      class="gap-4 p-4 lg:sticky lg:top-[200px] lg:max-h-[calc(100dvh-212px)] lg:overflow-y-auto"
+      data-testid="budget-card"
     >
-      <h2 id="budget-summary-title" class="text-base font-semibold">
-        Presupuesto por persona
-        @if (store.routes().length <= 1) {
-          <span class="text-muted-foreground block text-xs font-normal"
-            >Ruta en edición: {{ store.routeName() }}</span
+      <div class="flex items-start justify-between gap-2.5">
+        <div class="min-w-0">
+          <h2 id="budget-summary-title" class="text-base font-semibold">Presupuesto por persona</h2>
+          <p class="text-muted-foreground truncate text-xs" data-testid="budget-subtitle">
+            {{ subtitle() }}
+          </p>
+        </div>
+        <label class="flex shrink-0 items-center gap-1.5 text-xs">
+          <span class="text-muted-foreground hidden font-semibold sm:inline">Moneda</span>
+          <select
+            class="border-input bg-background h-8 rounded-md border px-2 text-sm"
+            aria-label="Moneda del presupuesto"
+            (change)="store.setCurrency($any($event.target).value)"
           >
-        }
-      </h2>
+            @for (c of currencies; track c.value) {
+              <option [value]="c.value" [selected]="estimate.currency === c.value">
+                {{ c.label }}
+              </option>
+            }
+          </select>
+        </label>
+      </div>
 
       @if (store.routes().length > 1) {
         <tr-route-picker
@@ -35,266 +74,676 @@
         />
       }
 
-      <div class="flex flex-wrap items-end gap-3">
-        <fieldset class="min-w-0 flex-1">
-          <legend class="text-muted-foreground mb-1 text-xs font-semibold uppercase">
-            Estilo (tarifas orientativas)
-          </legend>
-          <div class="grid grid-cols-3 gap-1">
-            @for (tier of tiers; track tier.value) {
-              <button
-                z-button
-                type="button"
-                [zType]="budget.tier === tier.value ? 'default' : 'outline'"
-                zSize="sm"
-                [attr.aria-pressed]="budget.tier === tier.value"
-                (click)="store.setTier(tier.value, tier.label)"
+      <!-- Hero: total por persona, grupo y meta -->
+      <div #hero class="bg-muted/40 rounded-xl border px-3.5 py-3">
+        <div class="flex items-end justify-between gap-3">
+          <div class="min-w-0">
+            <p class="text-muted-foreground text-[11px] font-semibold tracking-wide uppercase">
+              Total por persona
+            </p>
+            <p
+              class="text-2xl leading-tight font-extrabold tabular-nums"
+              data-testid="budget-total"
+            >
+              {{ format(estimate.perPerson) }}
+            </p>
+          </div>
+          @if (budget.group; as group) {
+            <div
+              class="shrink-0 text-end"
+              data-testid="budget-group"
+              [title]="groupLabel(group.headcount)"
+            >
+              <p class="text-muted-foreground text-[11px] font-semibold tracking-wide uppercase">
+                Grupo (×{{ group.headcount.count }})
+              </p>
+              <p class="text-base font-extrabold tabular-nums" data-testid="budget-group-total">
+                {{ format(group.total) }}
+              </p>
+              <span class="sr-only">{{ groupLabel(group.headcount) }}</span>
+            </div>
+          }
+        </div>
+
+        @if (budget.goal || budget.group) {
+          <div class="mt-3 space-y-2 border-t pt-2.5" data-testid="budget-goal-block">
+            @if (editingGoal()) {
+              <form class="flex items-center gap-2" (submit)="saveGoal($event)">
+                <label
+                  class="text-muted-foreground shrink-0 text-xs font-semibold"
+                  for="budget-goal-input"
+                >
+                  {{ budget.goal?.scope === 'group' ? 'Meta del grupo' : 'Meta por persona' }}
+                </label>
+                <input
+                  z-input
+                  #goalInput
+                  id="budget-goal-input"
+                  type="number"
+                  min="0"
+                  inputmode="decimal"
+                  class="h-8 min-w-0 flex-1"
+                  [step]="step()"
+                  [value]="goalValue()"
+                  (keydown.escape)="editingGoal.set(false)"
+                />
+                <button z-button type="submit" zSize="sm" aria-label="Guardar la meta">
+                  <ng-icon name="lucideCheck" aria-hidden="true" />
+                </button>
+              </form>
+            } @else if (budget.goal; as goal) {
+              @let texts = goalTexts(goal);
+              <div
+                class="flex items-center justify-between gap-2 text-xs"
+                data-testid="budget-goal"
               >
-                {{ tier.label }}
-              </button>
+                <p class="min-w-0 tabular-nums">
+                  <span class="font-semibold" data-testid="budget-goal-label">{{
+                    texts.label
+                  }}</span>:
+                  <span data-testid="budget-goal-values">{{ texts.line }}</span>
+                </p>
+                <button
+                  z-button
+                  type="button"
+                  zType="ghost"
+                  zSize="sm"
+                  class="h-7 shrink-0 px-2 text-xs"
+                  (click)="editingGoal.set(true)"
+                >
+                  Editar meta
+                </button>
+              </div>
+              <div
+                class="bg-muted h-1.5 overflow-hidden rounded-full"
+                role="progressbar"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                [attr.aria-valuenow]="goal.percent > 100 ? 100 : goal.percent"
+                [attr.aria-valuetext]="goal.percent + ' % de la meta'"
+                [attr.aria-label]="texts.label"
+              >
+                <div
+                  class="h-full transition-all"
+                  [class]="texts.bar"
+                  [style.width]="texts.width"
+                ></div>
+              </div>
+              <p class="text-muted-foreground text-[11px]" data-testid="budget-goal-note">
+                {{ texts.note }}
+              </p>
+            } @else {
+              <div
+                class="flex items-center justify-between gap-2 text-xs"
+                data-testid="budget-goal-empty"
+              >
+                <span class="text-muted-foreground">Sin meta de presupuesto.</span>
+                <button
+                  z-button
+                  type="button"
+                  zType="ghost"
+                  zSize="sm"
+                  class="h-7 px-2 text-xs"
+                  (click)="editingGoal.set(true)"
+                >
+                  Definir meta
+                </button>
+              </div>
             }
           </div>
-        </fieldset>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="text-muted-foreground font-semibold uppercase">Moneda</span>
-          <select
-            class="border-input bg-background h-9 rounded-md border px-2 text-sm"
-            aria-label="Moneda del presupuesto"
-            (change)="store.setCurrency($any($event.target).value)"
-          >
-            @for (c of currencies; track c.value) {
-              <option [value]="c.value" [selected]="budget.estimate.currency === c.value">
-                {{ c.label }}
-              </option>
-            }
-          </select>
-        </label>
+        }
       </div>
 
-      <dl class="grid grid-cols-2 gap-2" data-testid="budget-summary">
-        <div class="bg-muted/40 rounded-lg border p-3">
-          <dt class="text-muted-foreground text-xs font-semibold uppercase">
-            Hospedaje ({{ budget.estimate.totalNights }}n)
-          </dt>
-          <dd class="font-semibold" data-testid="budget-lodging">
-            {{ format(budget.estimate.lodging) }}
-          </dd>
-          <dd class="text-muted-foreground text-xs">
-            ~{{ format(budget.estimate.avgLodgingPerNight) }}/n
-          </dd>
-        </div>
-        <div class="bg-muted/40 rounded-lg border p-3">
-          <dt class="text-muted-foreground text-xs font-semibold uppercase">
-            Comida ({{ budget.estimate.days }}d)
-          </dt>
-          <dd class="font-semibold" data-testid="budget-food">
-            {{ format(budget.estimate.food) }}
-          </dd>
-          <dd class="text-muted-foreground text-xs">
-            ~{{ format(budget.estimate.avgFoodPerDay) }}/d
-          </dd>
-        </div>
-        <div class="bg-muted/40 rounded-lg border p-3">
-          <dt class="text-muted-foreground text-xs font-semibold uppercase">Transporte</dt>
-          <dd class="font-semibold" data-testid="budget-transport">
-            {{ format(budget.estimate.transport) }}
-          </dd>
-          <dd class="text-muted-foreground text-xs">
-            {{ budget.estimate.legs }} {{ budget.estimate.legs === 1 ? 'tramo' : 'tramos' }}
-          </dd>
-        </div>
-        <div class="rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-3">
-          <dt class="text-xs font-semibold text-emerald-700 uppercase dark:text-emerald-300">
-            Total por persona
-          </dt>
-          <dd class="text-lg font-bold" data-testid="budget-total">
-            {{ format(budget.estimate.perPerson) }}
-          </dd>
-          <dd>
+      <!-- Estilo -->
+      <div class="space-y-1.5" role="group" aria-labelledby="budget-tier-label">
+        <div class="flex min-h-7 items-center justify-between gap-2">
+          <span
+            id="budget-tier-label"
+            class="text-muted-foreground text-[11px] font-semibold tracking-wide uppercase"
+          >
+            Estilo <span class="hidden sm:inline">(tarifas orientativas)</span>
+          </span>
+          @if (store.customCount() > 0) {
             <button
               z-button
               type="button"
               zType="outline"
               zSize="sm"
-              [zDisabled]="!store.hasCustomRates()"
+              class="h-7 rounded-full px-2.5 text-xs"
+              data-testid="budget-reset"
               title="Vuelve a las tarifas orientativas en todas las paradas"
               (click)="store.resetCustomRates()"
             >
-              Restablecer
+              <ng-icon name="lucideRotateCcw" aria-hidden="true" />
+              Restablecer ({{ store.customCount() }})
             </button>
-          </dd>
+          }
         </div>
-      </dl>
-
-      @if (budget.group; as group) {
-        <div
-          class="flex flex-wrap items-baseline justify-between gap-2 rounded-lg border p-3"
-          data-testid="budget-group"
-        >
-          <span class="text-muted-foreground text-xs font-semibold uppercase">{{
-            groupLabel(group.headcount)
-          }}</span>
-          <span class="font-semibold" data-testid="budget-group-total">{{
-            format(group.total)
-          }}</span>
+        <div class="bg-muted grid grid-cols-3 gap-1 rounded-lg p-1">
+          @for (tier of tiers; track tier.value) {
+            <button
+              type="button"
+              class="h-8 rounded-md text-sm font-medium transition-colors focus-visible:ring-ring/50 focus-visible:ring-[3px] focus-visible:outline-none"
+              [class]="
+                budget.tier === tier.value
+                  ? 'bg-background text-foreground shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
+              "
+              [attr.aria-pressed]="budget.tier === tier.value"
+              (click)="store.setTier(tier.value, tier.label)"
+            >
+              {{ tier.label }}
+            </button>
+          }
         </div>
-      }
+      </div>
 
-      @if (budget.goal; as goal) {
-        @let texts = goalTexts(goal);
-        <div class="space-y-2 rounded-lg border p-3" data-testid="budget-goal">
-          <div class="flex flex-wrap items-baseline justify-between gap-2 text-sm">
-            <span class="font-semibold" data-testid="budget-goal-label">{{ texts.label }}</span>
-            <span data-testid="budget-goal-values">{{ texts.values }}</span>
+      <!-- Desglose por concepto -->
+      <div class="space-y-2.5">
+        <dl class="divide-border grid grid-cols-3 divide-x" data-testid="budget-summary">
+          <div class="min-w-0 pe-2">
+            <dt
+              class="text-muted-foreground flex items-center gap-1.5 text-[11px] font-semibold uppercase"
+            >
+              <span class="size-2 shrink-0 rounded-full {{ shareColors.lodging }}"></span>Hospedaje
+            </dt>
+            <dd class="font-bold tabular-nums" data-testid="budget-lodging">
+              {{ format(estimate.lodging) }}
+            </dd>
+            <dd
+              class="text-muted-foreground text-[11px] leading-tight"
+              data-testid="budget-lodging-nights"
+            >
+              <ng-icon
+                name="lucideMoon"
+                size="13"
+                class="inline-block shrink-0 align-[-2px] text-muted-foreground opacity-80"
+                aria-hidden="true"
+              />
+              {{ nightsText(estimate.totalNights, estimate.freeNights) }}
+            </dd>
           </div>
+          <div class="min-w-0 px-2">
+            <dt
+              class="text-muted-foreground flex items-center gap-1.5 text-[11px] font-semibold uppercase"
+            >
+              <span class="size-2 shrink-0 rounded-full {{ shareColors.food }}"></span>Comida
+            </dt>
+            <dd class="font-bold tabular-nums" data-testid="budget-food">
+              {{ format(estimate.food) }}
+            </dd>
+            <dd class="text-muted-foreground text-[11px] leading-tight">
+              <ng-icon
+                name="lucideSun"
+                size="13"
+                class="inline-block shrink-0 align-[-2px] text-muted-foreground opacity-80"
+                aria-hidden="true"
+              />
+              {{ plural(estimate.days, 'día', 'días') }} · ~{{
+                format(estimate.avgFoodPerDay, { compact: true })
+              }}/día
+            </dd>
+          </div>
+          <div class="min-w-0 ps-2">
+            <dt
+              class="text-muted-foreground flex items-center gap-1.5 text-[11px] font-semibold uppercase"
+            >
+              <span class="size-2 shrink-0 rounded-full {{ shareColors.transport }}"></span
+              >Transporte
+            </dt>
+            <dd class="font-bold tabular-nums" data-testid="budget-transport">
+              {{ format(estimate.transport) }}
+            </dd>
+            <dd class="text-muted-foreground text-[11px] leading-tight">
+              {{ plural(estimate.legs, 'tramo', 'tramos') }}
+            </dd>
+          </div>
+        </dl>
+        @if (shares(); as share) {
           <div
-            class="bg-muted h-2 overflow-hidden rounded-full"
-            role="progressbar"
-            aria-valuemin="0"
-            aria-valuemax="100"
-            [attr.aria-valuenow]="goal.percent > 100 ? 100 : goal.percent"
-            [attr.aria-valuetext]="goal.percent + ' % de la meta'"
-            [attr.aria-label]="texts.label"
+            class="bg-muted flex h-2 w-full gap-px overflow-hidden rounded-full"
+            role="img"
+            [attr.aria-label]="share.label"
+            data-testid="budget-share-bar"
           >
-            <div
-              class="h-full transition-all"
-              [class]="texts.bar"
-              [style.width]="texts.width"
-            ></div>
+            @for (part of share.parts; track part.key) {
+              @if (part.percent > 0) {
+                <span
+                  class="h-full transition-[flex-grow] duration-300 {{ part.color }}"
+                  [style.flex-grow]="part.value"
+                ></span>
+              }
+            }
           </div>
-          <p class="text-muted-foreground text-xs" data-testid="budget-goal-note">
-            {{ texts.note }}
-            ·
+          <p class="text-muted-foreground text-[11px] tabular-nums" aria-hidden="true">
+            {{ share.label }}
+          </p>
+        }
+      </div>
+
+      <details class="group text-xs">
+        <summary
+          class="text-muted-foreground hover:text-foreground flex cursor-pointer list-none items-center gap-1.5 [&::-webkit-details-marker]:hidden"
+        >
+          <ng-icon name="lucideInfo" aria-hidden="true" />
+          Cómo se calculan las tarifas y la moneda
+          <ng-icon
+            name="lucideChevronDown"
+            class="transition-transform group-open:rotate-180"
+            aria-hidden="true"
+          />
+        </summary>
+        <div class="text-muted-foreground mt-2 space-y-1.5">
+          <p data-testid="budget-dashboard-note">
+            Inicio y Mis viajes estiman con la ruta de agenda y en euros; aquí ves la ruta en
+            edición.
+          </p>
+          <p>
+            Tarifas orientativas por ciudad y estilo. Las personalizadas (y «Casa 0 €») se conservan
+            al cambiar de estilo, se guardan en la moneda en que se escriben y se convierten para
+            mostrarlas.
+          </p>
+          <p>
+            La meta se cambia aquí o en
             <a
               class="underline underline-offset-2"
               [routerLink]="['/', { outlets: { modal: ['editar-viaje', tripId()] } }]"
-              >Cambiar la meta</a
-            >
+              >«Editar viaje»</a
+            >, donde también eliges si es por persona o del grupo.
           </p>
         </div>
-      } @else if (budget.group) {
-        <p class="text-muted-foreground text-xs" data-testid="budget-goal-empty">
-          Sin meta de presupuesto.
-          <a
-            class="underline underline-offset-2"
-            [routerLink]="['/', { outlets: { modal: ['editar-viaje', tripId()] } }]"
-            >Defínela en «Editar viaje»</a
-          >.
-        </p>
-      }
-
-      <p class="text-muted-foreground text-xs" data-testid="budget-dashboard-note">
-        Inicio y Mis viajes estiman con la ruta de agenda y en euros; aquí ves la ruta en edición.
-      </p>
-      <p class="text-muted-foreground text-xs">
-        Tarifas orientativas. Las personalizadas se guardan en la moneda en que se escriben y se
-        convierten para mostrarlas.
-      </p>
+      </details>
     </section>
 
-    <section aria-labelledby="budget-detail-title" class="min-w-0 space-y-3 lg:col-span-7">
-      <h2
-        id="budget-detail-title"
-        class="flex flex-wrap items-baseline justify-between gap-2 text-base font-semibold"
-      >
-        Desglose por parada
-        <span class="text-muted-foreground text-xs font-normal"
-          >Editable: hotel · comida · transporte</span
-        >
-      </h2>
+    <!-- Desglose por parada -->
+    <section aria-labelledby="budget-detail-title" class="min-w-0 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="budget-detail-title" class="text-base font-semibold">Desglose por parada</h2>
+        @if (store.stops().length > 0) {
+          <div class="flex items-center gap-1.5">
+            <div class="relative" #freeMenu>
+              <button
+                z-button
+                type="button"
+                zType="outline"
+                zSize="sm"
+                class="h-8 rounded-full px-3 text-xs"
+                aria-haspopup="true"
+                [attr.aria-expanded]="freeMenuOpen()"
+                aria-controls="budget-free-menu"
+                data-testid="budget-free-toggle"
+                (click)="freeMenuOpen.set(!freeMenuOpen())"
+              >
+                <ng-icon
+                  name="lucideHouse"
+                  size="13"
+                  class="inline-block shrink-0 align-[-2px]"
+                  aria-hidden="true"
+                />
+                Casa 0 € ({{ store.freeCount() }})
+                <ng-icon name="lucideChevronDown" aria-hidden="true" />
+              </button>
+              @if (freeMenuOpen()) {
+                <div
+                  id="budget-free-menu"
+                  role="group"
+                  aria-label="Hospedaje gratuito por parada"
+                  class="bg-popover text-popover-foreground absolute start-0 top-full z-20 mt-1.5 w-72 sm:start-auto sm:end-0 max-w-[calc(100vw-2rem)] rounded-xl border p-2 shadow-lg"
+                  data-testid="budget-free-menu"
+                  (keydown.escape)="closeFreeMenu()"
+                >
+                  <p class="text-muted-foreground px-2 pt-1 pb-2 text-xs">
+                    Paradas donde te alojas gratis (casa de un anfitrión).
+                  </p>
+                  <ul class="max-h-72 space-y-0.5 overflow-y-auto">
+                    @for (stop of store.stops(); track stop.id; let i = $index) {
+                      @let line = estimate.stops[i];
+                      <li>
+                        <label
+                          class="hover:bg-accent flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm"
+                        >
+                          <input
+                            type="checkbox"
+                            class="accent-emerald-600 size-4"
+                            [checked]="line.freeStay"
+                            [disabled]="stop.nights === 0"
+                            (change)="store.setFreeStays([stop], $any($event.target).checked)"
+                          />
+                          <span class="min-w-0 flex-1 truncate"
+                            >{{ i + 1 }}. {{ stop.place.name }}</span
+                          >
+                          <span class="text-muted-foreground text-xs tabular-nums"
+                            >{{ stop.nights }}N</span
+                          >
+                        </label>
+                      </li>
+                    }
+                  </ul>
+                  <div class="mt-1.5 flex justify-between gap-2 border-t px-1 pt-2">
+                    <button
+                      z-button
+                      type="button"
+                      zType="ghost"
+                      zSize="sm"
+                      class="h-7 text-xs"
+                      (click)="markAllFree(true)"
+                    >
+                      Marcar todas
+                    </button>
+                    <button
+                      z-button
+                      type="button"
+                      zType="ghost"
+                      zSize="sm"
+                      class="h-7 text-xs"
+                      (click)="markAllFree(false)"
+                    >
+                      Quitar todas
+                    </button>
+                  </div>
+                </div>
+              }
+            </div>
+            <button
+              z-button
+              type="button"
+              zType="ghost"
+              zSize="sm"
+              class="h-8 px-2.5 text-xs"
+              data-testid="budget-expand-all"
+              (click)="toggleAll()"
+            >
+              {{ allExpanded() ? 'Compactar' : 'Expandir todo' }}
+            </button>
+          </div>
+        }
+      </div>
 
       @if (store.stops().length === 0) {
         <p class="text-muted-foreground rounded-lg border border-dashed p-4 text-sm">
           Añade paradas en «Rutas» para estimar el presupuesto.
         </p>
       } @else {
-        <ol class="space-y-3">
+        <ol class="space-y-2">
           @for (stop of store.stops(); track stop.id; let i = $index) {
-            @let line = budget.estimate.stops[i];
-            <li class="rounded-lg border p-3" [attr.data-testid]="'budget-stop-' + i">
-              <div class="flex flex-wrap items-baseline justify-between gap-2">
-                <h3 class="font-semibold">{{ i + 1 }}. {{ stop.place.name }}</h3>
-                <span class="text-muted-foreground text-xs">
-                  {{ line.nights }} {{ line.nights === 1 ? 'noche' : 'noches' }} ·
-                  {{ line.foodDays }} {{ line.foodDays === 1 ? 'día' : 'días' }} de comida
-                </span>
-              </div>
-              @if (line.note) {
-                <p class="text-muted-foreground mt-1 text-xs">{{ line.note }}</p>
-              }
-
-              <div class="mt-3 grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
-                <label class="flex flex-col gap-1 text-sm">
-                  <span>
-                    Hotel por noche
-                    <span class="text-muted-foreground text-xs"
-                      >({{ line.customLodging ? 'personalizada' : 'orientativa' }})</span
-                    >
-                  </span>
-                  <input
-                    z-input
-                    type="number"
-                    min="0"
-                    inputmode="decimal"
-                    [step]="step()"
-                    [value]="inputValue(line.lodgingRate, line.customLodging)"
-                    [placeholder]="shownDecimal(line.lodgingRate)"
-                    [attr.aria-label]="'Hotel por noche en ' + stop.place.name"
-                    (change)="store.setRate(stop, 'lodging', $any($event.target).value)"
-                  />
-                  <span class="text-muted-foreground text-xs"
-                    >Subtotal {{ format(line.lodging) }}</span
+            @let line = estimate.stops[i];
+            @let open = expanded().has(stop.id);
+            <li
+              class="bg-card overflow-hidden rounded-xl border transition-shadow"
+              [class.shadow-sm]="open"
+              [attr.data-testid]="'budget-stop-' + i"
+            >
+              <button
+                type="button"
+                class="hover:bg-accent/40 focus-visible:ring-ring/50 flex w-full flex-col gap-0.5 px-3.5 py-2.5 text-start focus-visible:ring-[3px] focus-visible:outline-none"
+                [attr.aria-expanded]="open"
+                [attr.aria-controls]="'budget-stop-detail-' + i"
+                (click)="toggle(stop.id)"
+              >
+                <span class="flex w-full items-center gap-2">
+                  <span class="min-w-0 truncate font-semibold"
+                    >{{ i + 1 }}. {{ stop.place.name }}</span
                   >
-                </label>
-                <label class="flex flex-col gap-1 text-sm">
-                  <span>
-                    Comida por día
-                    <span class="text-muted-foreground text-xs"
-                      >({{ line.customFood ? 'personalizada' : 'orientativa' }})</span
-                    >
-                  </span>
-                  <input
-                    z-input
-                    type="number"
-                    min="0"
-                    inputmode="decimal"
-                    [step]="step()"
-                    [value]="inputValue(line.foodRate, line.customFood)"
-                    [placeholder]="shownDecimal(line.foodRate)"
-                    [attr.aria-label]="'Comida por día en ' + stop.place.name"
-                    (change)="store.setRate(stop, 'food', $any($event.target).value)"
-                  />
-                  <span class="text-muted-foreground text-xs"
-                    >Subtotal {{ format(line.food) }}</span
-                  >
-                </label>
-              </div>
-
-              @if (line.leg; as leg) {
-                <div class="bg-muted/30 mt-3 rounded-md border p-3 text-sm">
-                  @if (leg.connected) {
-                    <label class="flex flex-col gap-1">
-                      <span>
-                        Tramo desde la parada anterior · {{ transport(stop) }} · {{ leg.km }} km
-                        <span class="text-muted-foreground text-xs"
-                          >({{ leg.custom ? 'personalizado' : 'orientativo' }})</span
-                        >
-                      </span>
-                      <input
-                        z-input
-                        type="number"
-                        min="0"
-                        inputmode="decimal"
-                        [step]="step()"
-                        [value]="inputValue(leg.rate, leg.custom)"
-                        [placeholder]="shownDecimal(leg.rate)"
-                        [attr.aria-label]="'Tramo hasta ' + stop.place.name"
-                        (change)="store.setRate(stop, 'leg', $any($event.target).value)"
+                  @if (line.freeStay) {
+                    <z-badge
+                      zType="outline"
+                      class="shrink-0 border-emerald-500/40 bg-emerald-500/10 px-1.5 text-[10px] text-emerald-800 dark:text-emerald-300"
+                      ><ng-icon
+                        name="lucideHouse"
+                        size="13"
+                        class="inline-block shrink-0 align-[-2px]"
+                        aria-hidden="true"
                       />
-                      <span class="text-muted-foreground text-xs">{{ leg.description }}</span>
-                    </label>
-                  } @else {
-                    <p class="text-muted-foreground">Tramo cortado: no suma transporte.</p>
+                      Casa 0 €</z-badge
+                    >
+                  } @else if (line.customLodging || line.customFood || line.leg?.custom) {
+                    <z-badge
+                      zType="outline"
+                      class="shrink-0 border-amber-500/40 bg-amber-500/10 px-1.5 text-[10px] text-amber-800 dark:text-amber-300"
+                      >Editada</z-badge
+                    >
+                  }
+                  <span
+                    class="ms-auto shrink-0 font-semibold tabular-nums"
+                    data-testid="budget-stop-subtotal"
+                    >{{ format(line.subtotal) }}</span
+                  >
+                  <ng-icon
+                    name="lucideChevronDown"
+                    class="text-muted-foreground shrink-0 transition-transform duration-200"
+                    [class.rotate-180]="open"
+                    aria-hidden="true"
+                  />
+                </span>
+                <span
+                  class="text-muted-foreground flex flex-wrap items-center gap-x-1.5 text-xs tabular-nums"
+                >
+                  <span
+                    class="inline-flex items-center gap-1.5"
+                    [title]="
+                      plural(line.nights, 'noche', 'noches') +
+                      ' · ' +
+                      plural(line.foodDays, 'día', 'días') +
+                      ' de comida'
+                    "
+                    ><span class="inline-flex items-center gap-1"
+                      >{{ line.nights }}
+                      <ng-icon
+                        name="lucideMoon"
+                        size="13"
+                        class="text-muted-foreground shrink-0 opacity-80"
+                        aria-hidden="true" /></span
+                    ><span aria-hidden="true">·</span
+                    ><span class="inline-flex items-center gap-1"
+                      >{{ line.foodDays }}
+                      <ng-icon
+                        name="lucideSun"
+                        size="13"
+                        class="text-muted-foreground shrink-0 opacity-80"
+                        aria-hidden="true" /></span
+                  ></span>
+                  <span aria-hidden="true">·</span>
+                  <span class="inline-flex items-center gap-1"
+                    ><ng-icon
+                      name="lucideBedDouble"
+                      size="13"
+                      class="inline-block shrink-0 align-[-2px] text-muted-foreground opacity-80"
+                      aria-hidden="true"
+                    />{{ short(line.lodgingRate) }}/noche</span
+                  >
+                  <span aria-hidden="true">·</span>
+                  <span class="inline-flex items-center gap-1"
+                    ><ng-icon
+                      name="lucideUtensils"
+                      size="13"
+                      class="inline-block shrink-0 align-[-2px] text-muted-foreground opacity-80"
+                      aria-hidden="true"
+                    />{{ short(line.foodRate) }}/día</span
+                  >
+                  @if (line.leg; as leg) {
+                    <span aria-hidden="true">·</span>
+                    <span class="inline-flex items-center gap-1">
+                      <ng-icon [name]="transportIcon(stop)" aria-hidden="true" />
+                      {{ leg.connected ? short(leg.rate) : 'cortado' }}
+                    </span>
+                  }
+                </span>
+              </button>
+
+              @if (open) {
+                <div
+                  [id]="'budget-stop-detail-' + i"
+                  class="budget-detail-in space-y-2.5 border-t px-3.5 pt-3 pb-3.5"
+                >
+                  @if (line.note) {
+                    <p class="text-muted-foreground text-xs" data-testid="budget-stop-note">
+                      {{ line.note }}
+                    </p>
+                  }
+                  <div class="grid grid-cols-2 gap-2.5">
+                    <div class="flex min-w-0 flex-col gap-1">
+                      <div class="flex min-h-6 items-center justify-between gap-1.5">
+                        <label
+                          class="text-xs font-medium whitespace-nowrap"
+                          [for]="'budget-lodging-' + i"
+                        >
+                          Hospedaje / noche
+                          @if (line.customLodging && !line.freeStay) {
+                            <span class="text-muted-foreground font-normal">(personalizada)</span>
+                          }
+                        </label>
+                        <button
+                          type="button"
+                          class="focus-visible:ring-ring/50 shrink-0 rounded-full border px-1.5 py-0.5 leading-4 whitespace-nowrap sm:px-2 text-[11px] font-medium transition-colors focus-visible:ring-[3px] focus-visible:outline-none"
+                          [class]="
+                            line.freeStay
+                              ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-800 dark:text-emerald-300'
+                              : 'text-muted-foreground hover:text-foreground'
+                          "
+                          [attr.aria-pressed]="line.freeStay"
+                          [attr.aria-label]="'Casa 0 € en ' + stop.place.name"
+                          (click)="store.toggleFreeStay(stop)"
+                        >
+                          <ng-icon
+                            name="lucideHouse"
+                            size="13"
+                            class="inline-block shrink-0 align-[-2px]"
+                            aria-hidden="true"
+                          />
+                          <span class="hidden sm:inline">Casa </span>0 €
+                        </button>
+                      </div>
+                      <div class="flex items-center gap-1">
+                        <input
+                          z-input
+                          type="number"
+                          min="0"
+                          inputmode="decimal"
+                          class="h-9 min-w-0 flex-1"
+                          [id]="'budget-lodging-' + i"
+                          [step]="step()"
+                          [value]="inputValue(line.lodgingRate, line.customLodging)"
+                          [placeholder]="shownDecimal(line.lodgingRate)"
+                          [attr.aria-label]="'Hospedaje por noche en ' + stop.place.name"
+                          (change)="store.setRate(stop, 'lodging', $any($event.target).value)"
+                        />
+                        @if (line.customLodging) {
+                          <button
+                            z-button
+                            type="button"
+                            zType="ghost"
+                            zSize="sm"
+                            class="size-9 shrink-0 p-0"
+                            [attr.aria-label]="
+                              'Tarifa orientativa de hospedaje en ' + stop.place.name
+                            "
+                            (click)="store.setRate(stop, 'lodging', '')"
+                          >
+                            <ng-icon name="lucideRotateCcw" aria-hidden="true" />
+                          </button>
+                        }
+                      </div>
+                      <span class="text-muted-foreground text-[11px]"
+                        >Subtotal {{ format(line.lodging) }}</span
+                      >
+                    </div>
+                    <div class="flex min-w-0 flex-col gap-1">
+                      <div class="flex min-h-6 items-center">
+                        <label class="text-xs font-medium" [for]="'budget-food-' + i">
+                          Comida / día
+                          <span class="text-muted-foreground font-normal"
+                            >({{ line.customFood ? 'personalizada' : 'orientativa' }})</span
+                          >
+                        </label>
+                      </div>
+                      <div class="flex items-center gap-1">
+                        <input
+                          z-input
+                          type="number"
+                          min="0"
+                          inputmode="decimal"
+                          class="h-9 min-w-0 flex-1"
+                          [id]="'budget-food-' + i"
+                          [step]="step()"
+                          [value]="inputValue(line.foodRate, line.customFood)"
+                          [placeholder]="shownDecimal(line.foodRate)"
+                          [attr.aria-label]="'Comida por día en ' + stop.place.name"
+                          (change)="store.setRate(stop, 'food', $any($event.target).value)"
+                        />
+                        @if (line.customFood) {
+                          <button
+                            z-button
+                            type="button"
+                            zType="ghost"
+                            zSize="sm"
+                            class="size-9 shrink-0 p-0"
+                            [attr.aria-label]="'Tarifa orientativa de comida en ' + stop.place.name"
+                            (click)="store.setRate(stop, 'food', '')"
+                          >
+                            <ng-icon name="lucideRotateCcw" aria-hidden="true" />
+                          </button>
+                        }
+                      </div>
+                      <span class="text-muted-foreground text-[11px]"
+                        >Subtotal {{ format(line.food) }}</span
+                      >
+                    </div>
+                  </div>
+
+                  @if (line.leg; as leg) {
+                    <div class="bg-muted/40 flex items-center gap-2 rounded-lg px-3 py-2 text-xs">
+                      @if (leg.connected) {
+                        <ng-icon [name]="transportIcon(stop)" class="shrink-0" aria-hidden="true" />
+                        <span class="min-w-0 flex-1">
+                          <span class="font-medium"
+                            >{{ transport(stop) }} · {{ kmText(leg.km) }}</span
+                          >
+                          <span
+                            class="text-muted-foreground mt-1 flex items-center gap-1.5 text-[11px] font-semibold"
+                            data-testid="budget-leg-kind"
+                          >
+                            <ng-icon name="lucideInfo" aria-hidden="true" />
+                            {{ leg.custom ? 'Personalizado' : 'Orientativo' }}
+                          </span>
+                          <span
+                            class="text-muted-foreground mt-0.5 block space-y-0.5 ps-5 text-[11px]"
+                          >
+                            @for (part of legParts(leg.description); track $index) {
+                              <span class="block">{{ part }}</span>
+                            }
+                          </span>
+                        </span>
+                        <input
+                          z-input
+                          type="number"
+                          min="0"
+                          inputmode="decimal"
+                          class="h-8 w-24 shrink-0"
+                          [step]="step()"
+                          [value]="inputValue(leg.rate, leg.custom)"
+                          [placeholder]="shownDecimal(leg.rate)"
+                          [attr.aria-label]="'Tramo hasta ' + stop.place.name"
+                          (change)="store.setRate(stop, 'leg', $any($event.target).value)"
+                        />
+                        @if (leg.custom) {
+                          <button
+                            z-button
+                            type="button"
+                            zType="ghost"
+                            zSize="sm"
+                            class="size-8 shrink-0 p-0"
+                            [attr.aria-label]="
+                              'Tarifa orientativa del tramo hasta ' + stop.place.name
+                            "
+                            (click)="store.setRate(stop, 'leg', '')"
+                          >
+                            <ng-icon name="lucideRotateCcw" aria-hidden="true" />
+                          </button>
+                        }
+                      } @else {
+                        <p class="text-muted-foreground">Tramo cortado: no suma transporte.</p>
+                      }
+                    </div>
                   }
                 </div>
               }

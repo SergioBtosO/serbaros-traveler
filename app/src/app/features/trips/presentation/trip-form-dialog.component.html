@@ -321,7 +321,7 @@
                   [attr.aria-describedby]="
                     visibleError('budgetAmount') ? 'trip-budget-error' : null
                   "
-                  (input)="patch({ budgetAmount: $any($event.target).value })"
+                  (input)="setBudgetAmount($any($event.target).value)"
                   (blur)="touch('budgetAmount')"
                 />
               </div>

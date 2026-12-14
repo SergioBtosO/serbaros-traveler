@@ -2,7 +2,7 @@ import type { Currency } from '@/shared/kernel/domain/currency';
 import { convertMoney, type ExchangeRateTable } from '@/shared/kernel/domain/exchange-rates';
 import type { StopId } from '@/shared/kernel/domain/ids';
 import { roundHalfEven, zeroMoney, type Money } from '@/shared/kernel/domain/money';
-import type { Stop } from './stop';
+import { isFreeStay, type Stop } from './stop';
 
 /** Tarifas de una parada por persona (RN-33): hospedaje por noche y comida por día. */
 export interface StopRates {
@@ -36,6 +36,8 @@ export interface StopBudget {
   readonly foodRate: Money;
   readonly customLodging: boolean;
   readonly customFood: boolean;
+  /** Hospedaje gratuito (tarifa personalizada de 0, `isFreeStay`). */
+  readonly freeStay: boolean;
   readonly note: string | null;
   readonly lodging: Money;
   readonly food: Money;
@@ -48,12 +50,16 @@ export interface StopBudget {
     readonly description: string;
     readonly cost: Money;
   } | null;
+  /** Hospedaje + comida + tramo de llegada, en la moneda del presupuesto. */
+  readonly subtotal: Money;
 }
 
 /** Presupuesto estimado por persona de una ruta (legacy `calculateFullBudgetSummary`). */
 export interface BudgetEstimate {
   readonly currency: Currency;
   readonly totalNights: number;
+  /** Noches en paradas con hospedaje gratuito; el resto son de pago. */
+  readonly freeNights: number;
   /** Días de comida (D-02): noches + 1, o 0 si la ruta no tiene paradas. */
   readonly days: number;
   readonly lodging: Money;
@@ -117,6 +123,8 @@ export function estimateBudget(
         cost: stop.connectedFromPrev ? convert(rate) : zeroMoney(currency),
       };
     }
+    const lodging = convert(times(lodgingRate, stop.nights));
+    const food = convert(times(foodRate, foodDays));
     return {
       stopId: stop.id,
       nights: stop.nights,
@@ -125,10 +133,12 @@ export function estimateBudget(
       foodRate,
       customLodging: stop.customRates.lodging !== undefined,
       customFood: stop.customRates.food !== undefined,
+      freeStay: isFreeStay(stop),
       note: tabled.note,
-      lodging: convert(times(lodgingRate, stop.nights)),
-      food: convert(times(foodRate, foodDays)),
+      lodging,
+      food,
       leg,
+      subtotal: sum([lodging, food, ...(leg ? [leg.cost] : [])], currency),
     };
   });
 
@@ -149,6 +159,7 @@ export function estimateBudget(
   return {
     currency,
     totalNights,
+    freeNights: stops.reduce((total, s) => total + (isFreeStay(s) ? s.nights : 0), 0),
     days,
     lodging,
     food,

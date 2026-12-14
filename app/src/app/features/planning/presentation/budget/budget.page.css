@@ -1,0 +1,19 @@
+/* Apertura suave del detalle de una parada y del total fijo (sin animación si se pide menos movimiento). */
+@keyframes budget-slide-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.budget-detail-in,
+.budget-sticky-in {
+  animation: budget-slide-in 180ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .budget-detail-in,
+  .budget-sticky-in {
+    animation: none;
+  }
+}

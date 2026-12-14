@@ -63,15 +63,19 @@ test('TV1-030: presupuesto por persona, estilo, moneda y tarifa personalizada', 
 
   // Estándar: Madrid 85 €/n (tabla de ciudad) y Valencia 75 €/n (tabla de España); 5 días de comida.
   const summary = page.getByTestId('budget-summary');
-  await expect(summary).toContainText('Hospedaje (4n)');
-  await expect(summary).toContainText('Comida (5d)');
+  await expect(page.getByTestId('budget-lodging-nights')).toHaveText('4 noches');
+  await expect(summary).toContainText('5 días');
   await expect(summary).toContainText('1 tramo');
   await expect(page.getByTestId('budget-lodging')).toHaveText('320,00\u00a0€');
   await expect(page.getByRole('button', { name: 'Estándar' })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
-  await expect(page.getByTestId('budget-stop-1')).toContainText('2 noches · 3 días de comida');
+  // Filas compactas: noches y días de comida; el editor se despliega al tocar la fila.
+  await expect(
+    page.getByTestId('budget-stop-1').getByTitle('2 noches · 3 días de comida'),
+  ).toBeVisible();
+  await expect(page.getByLabel('Hospedaje por noche en Valencia')).toHaveCount(0);
   const standard = await page.getByTestId('budget-total').innerText();
 
   // Confort sube el total; en USD se muestra con «$».
@@ -89,8 +93,9 @@ test('TV1-030: presupuesto por persona, estilo, moneda y tarifa personalizada', 
   await expect(page.getByTestId('budget-total')).toHaveText(standard);
 
   // Una tarifa personalizada en Valencia (50 €/n) cambia el hospedaje y sobrevive a la recarga.
-  await expect(page.getByRole('button', { name: 'Restablecer' })).toBeDisabled();
-  const valenciaHotel = page.getByLabel('Hotel por noche en Valencia');
+  await expect(page.getByTestId('budget-reset')).toHaveCount(0);
+  await page.getByTestId('budget-expand-all').click();
+  const valenciaHotel = page.getByLabel('Hospedaje por noche en Valencia');
   await valenciaHotel.fill('50');
   await valenciaHotel.press('Tab');
   await expect(page.getByTestId('budget-lodging')).toHaveText('270,00\u00a0€');
@@ -103,13 +108,24 @@ test('TV1-030: presupuesto por persona, estilo, moneda y tarifa personalizada', 
   await page.screenshot({ path: test.info().outputPath('presupuesto.png'), fullPage: true });
 
   await page.reload();
-  await expect(page.getByLabel('Hotel por noche en Valencia')).toHaveValue('50');
+  await page.getByTestId('budget-expand-all').click();
+  await expect(page.getByLabel('Hospedaje por noche en Valencia')).toHaveValue('50');
   await expect(page.getByTestId('budget-lodging')).toHaveText('270,00\u00a0€');
 
-  await page.getByRole('button', { name: 'Restablecer' }).click();
+  await page.getByRole('button', { name: 'Restablecer (1)' }).click();
   await expect(page.getByTestId('budget-lodging')).toHaveText('320,00\u00a0€');
   await expect(page.getByTestId('budget-total')).toHaveText(standard);
-  await expect(page.getByLabel('Hotel por noche en Valencia')).toHaveValue('');
+  await expect(page.getByLabel('Hospedaje por noche en Valencia')).toHaveValue('');
+
+  // «🏠 Casa 0 €» en Valencia: el hospedaje queda en 0 y se conserva al cambiar de estilo.
+  await page.getByRole('button', { name: 'Casa 0 € en Valencia' }).click();
+  await expect(page.getByTestId('budget-lodging')).toHaveText('170,00\u00a0€');
+  await expect(page.getByTestId('budget-lodging-nights')).toHaveText('2N pago · 2N casa');
+  await expect(page.getByTestId('budget-free-toggle')).toContainText('Casa 0 € (1)');
+  await page.getByRole('button', { name: 'Confort' }).click();
+  await expect(page.getByLabel('Hospedaje por noche en Valencia')).toHaveValue('0');
+  await page.getByRole('button', { name: 'Restablecer (1)' }).click();
+  await expect(page.getByTestId('budget-free-toggle')).toContainText('Casa 0 € (0)');
 
   expect(errors).toEqual([]);
 });
@@ -145,7 +161,8 @@ test('TV1-030: total del grupo, meta de grupo, conversión de la meta (D-33) y d
 
   // Meta de grupo de 3000 € desde «Editar viaje»; al cerrar el modal se ve en el presupuesto.
   const modal = page.getByRole('dialog').filter({ hasText: 'Editar tu viaje' });
-  await page.getByRole('link', { name: 'Defínela en «Editar viaje»' }).click();
+  await page.getByText('Cómo se calculan las tarifas y la moneda').click();
+  await page.getByRole('link', { name: '«Editar viaje»' }).click();
   await expect(modal).toBeVisible();
   await advanceTripModalOnMobile(modal);
   await modal.getByRole('radio', { name: 'Por grupo' }).click();
@@ -155,12 +172,12 @@ test('TV1-030: total del grupo, meta de grupo, conversión de la meta (D-33) y d
   await expect(page.getByTestId('budget-goal-label')).toHaveText('Meta del grupo (1 pers.)');
   // 290 € de 3000 €: 9,67 % → 10 %.
   await expect(page.getByTestId('budget-goal-values')).toHaveText(
-    '290,00\u00a0€ / 3.000,00\u00a0€ (10 %)',
+    '3.000,00\u00a0€ · 10 % (+2.710,00\u00a0€)',
   );
   await expect(page.getByTestId('budget-goal-note')).toContainText('Disponible dentro de tu meta');
 
   // D-33: al cambiar la moneda base, la meta en EUR se convierte y se avisa del nuevo importe.
-  await page.getByRole('link', { name: 'Cambiar la meta' }).click();
+  await page.getByRole('link', { name: '«Editar viaje»' }).click();
   await expect(modal).toBeVisible();
   await advanceTripModalOnMobile(modal);
   await modal.getByRole('combobox', { name: 'Moneda base' }).click();
@@ -172,7 +189,15 @@ test('TV1-030: total del grupo, meta de grupo, conversión de la meta (D-33) y d
   await modal.getByRole('button', { name: 'Entendido' }).click();
   await expect(modal).toHaveCount(0);
   // El presupuesto sigue en EUR: 3240 $ vuelven a ser 3000 €.
-  await expect(page.getByTestId('budget-goal-values')).toContainText('/ 3.000,00\u00a0€');
+  await expect(page.getByTestId('budget-goal-values')).toContainText('3.000,00\u00a0€ ·');
+
+  // «Editar meta» en línea: cambia el importe (en la moneda del presupuesto) sin abrir el modal.
+  await page.getByRole('button', { name: 'Editar meta' }).click();
+  await page.locator('#budget-goal-input').fill('580');
+  await page.getByRole('button', { name: 'Guardar la meta' }).click();
+  await expect(page.getByTestId('budget-goal-values')).toHaveText(
+    '580,00\u00a0€ · 50 % (+290,00\u00a0€)',
+  );
 
   // Dashboard: coste estimado por persona y del grupo, en EUR y con la ruta de agenda (legacy
   // computeTripMetricsEur); antes de TV1-030 salía 0.

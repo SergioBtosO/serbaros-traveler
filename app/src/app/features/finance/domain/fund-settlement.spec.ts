@@ -168,4 +168,49 @@ describe('FON-01..04 de extremo a extremo: FundRefundCalculator + SettlementCalc
     const { settlement } = settle(settled.value);
     expect(summary(back, settlement).net).toEqual({ A: '16.66', B: '-3.33', C: '-13.33' });
   });
+
+  it('uno a uno cuadra al céntimo con balances.net en FON-01, FON-02 y FON-04 y queda vacío al saldar', () => {
+    for (const id of ['FON-01', 'FON-02', 'FON-04']) {
+      const c = all.find((x) => x.id === id)!;
+      const { fund, order, spent, settle } = scenario(c, false);
+      const { settlement } = settle(fund);
+      for (const b of settlement.balances) {
+        const flow =
+          settlement.pairwise
+            .filter((t) => t.to === b.memberId)
+            .reduce((s, t) => s + t.amount.amountMinor, 0) -
+          settlement.pairwise
+            .filter((t) => t.from === b.memberId)
+            .reduce((s, t) => s + t.amount.amountMinor, 0);
+        expect(flow).toBe(b.net.amountMinor);
+      }
+
+      const settled = calculateSettlement({
+        members: order,
+        expenses: c.input.items.map((item, i) => ({
+          itemId: uuid(600 + i) as BookingItemId,
+          amount: eur(item.cost),
+          payer:
+            item.payerId === '__fund__'
+              ? { kind: 'fund' }
+              : {
+                  kind: 'member',
+                  memberId: order[c.input.travelers.findIndex((t) => t.id === item.payerId)]!,
+                },
+          participants: item.participantIds.map(
+            (p) => order[c.input.travelers.findIndex((t) => t.id === p)]!,
+          ),
+          kind: item.status === 'paid' || item.status === 'reserved' ? 'actual' : 'planned',
+        })),
+        payments: settlement.simplified.map((t) => ({ from: t.from, to: t.to, amount: t.amount })),
+        imputedContributions: computeFundStatement({
+          ...fund,
+          spent,
+          memberOrder: order,
+        }).members.map((p) => ({ memberId: p.memberId, amount: p.imputed })),
+      });
+      expect(settled.settled).toBe(true);
+      expect(settled.pairwise).toEqual([]);
+    }
+  });
 });

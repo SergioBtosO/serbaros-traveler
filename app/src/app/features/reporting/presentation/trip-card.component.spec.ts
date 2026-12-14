@@ -42,14 +42,13 @@ class FakeCovers extends TripCoverSource {
 
 @Component({
   imports: [TripCardComponent],
-  template: `<tr-trip-card [trip]="trip()" [variant]="variant()" />`,
+  template: `<tr-trip-card [trip]="trip()" />`,
 })
 class HostComponent {
   readonly trip = signal(metrics());
-  readonly variant = signal<'recent' | 'full'>('full');
 }
 
-async function render(covers = new FakeCovers(), variant: 'recent' | 'full' = 'full') {
+async function render(covers = new FakeCovers()) {
   vi.spyOn(URL, 'createObjectURL').mockReturnValue(
     `blob:${globalThis.location.origin}/00000001-0000-4000-8000-000000000000`,
   );
@@ -63,7 +62,6 @@ async function render(covers = new FakeCovers(), variant: 'recent' | 'full' = 'f
     ],
   });
   const fixture = TestBed.createComponent(HostComponent);
-  fixture.componentInstance.variant.set(variant);
   const settle = async () => {
     fixture.detectChanges();
     await fixture.whenStable();
@@ -103,12 +101,6 @@ describe('TripCardComponent: portada (RN-07)', () => {
     await settle();
     expect(covers.calls).toEqual(['t1', 't1']);
     expect(header()).toBeNull();
-  });
-
-  it('la tarjeta reciente de Inicio no la lee, como el legacy', async () => {
-    const { covers, img } = await render(new FakeCovers(), 'recent');
-    expect(covers.calls).toEqual([]);
-    expect(img()).toBeNull();
   });
 
   it('si la lectura falla, sigue sin portada', async () => {

@@ -1,5 +1,8 @@
 import type { Currency } from '@/shared/kernel/domain/currency';
+import { domainError, type DomainError } from '@/shared/kernel/domain/domain-error';
 import type { TripId } from '@/shared/kernel/domain/ids';
+import type { Money } from '@/shared/kernel/domain/money';
+import { err, ok, type Result } from '@/shared/kernel/domain/result';
 import {
   PlanTripReader,
   type TripActivityLine,
@@ -14,7 +17,7 @@ import {
 export class StubPlanTripReader extends PlanTripReader {
   constructor(
     private readonly currencies: ReadonlyMap<string, Currency> = new Map(),
-    private readonly contexts: ReadonlyMap<string, TripBudgetContext> = new Map(),
+    private readonly contexts: Map<string, TripBudgetContext> = new Map(),
     private readonly overviews: ReadonlyMap<string, TripOverview> = new Map(),
   ) {
     super();
@@ -41,5 +44,22 @@ export class StubPlanTripReader extends PlanTripReader {
 
   async clearActivity(tripId: TripId): Promise<void> {
     this.lines.delete(tripId);
+  }
+
+  /** Cambia la meta del contexto conocido, como haría Trip Management. */
+  async setBudgetGoalAmount(
+    tripId: TripId,
+    amount: Money | null,
+  ): Promise<Result<null, DomainError>> {
+    const context = this.contexts.get(tripId);
+    if (!context) return err(domainError('TRIP_NOT_FOUND', 'El viaje no existe'));
+    this.contexts.set(tripId, {
+      ...context,
+      goal:
+        amount && amount.amountMinor > 0
+          ? { scope: context.goal?.scope ?? 'person', amount }
+          : null,
+    });
+    return ok(null);
   }
 }

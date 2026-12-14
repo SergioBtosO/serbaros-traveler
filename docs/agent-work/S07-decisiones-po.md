@@ -53,3 +53,12 @@ Son las siete decisiones de arranque de Sprint 7 (`TV1-038`, `TV1-039`, `TV1-040
 - **Orden.** Con la ronda aprobada, se aplican las condiciones en el PR #72, se pone el CI en verde (incluido el E2E de `TV1-027` reactivado, `D-68`) y solo entonces se pasa a la preview en Netlify (`D-59`), la prueba física (`D-60`) y la UAT (`D-62`).
 - **Defectos críticos (`D-62`).** `D-66` (fixtures financieros) y `D-70` (pagos en borrador) tocan los criterios 1 y 2. Si quedan sin resolver, bloquean el tag.
 - **Documentación derivada.** Al cerrar la ronda se actualizan `CHANGELOG.md`, `docs/release/V1-checklist.md` (cifras del 03-dic desfasadas), `parity-matrix.md` (bloque S07), `ADR-008`, `ADR-023`, `offline-matrix.md` y `hexagonal-architecture.md` (`shared/ui/` y comandos de `bookings`).
+
+## Ronda 12: UAT de ciclo de viaje (13-dic-2026)
+
+| ID | Pregunta | Decisión del PO | Cambia respecto al legacy | Afecta a |
+| --- | --- | --- | --- | --- |
+| D-74 | `RN-17` (`U11`, M1 de UAT) · ¿Se conserva el botón de la casita para convertir una parada de la ruta en origen? | **Aprobada opción 1 (13-dic).** **Una parada no se convierte en origen**; `RN-17` ya no aplica en la UI (se retira el botón de la casita de las tarjetas de paradas). Al registrar un origen en Integrantes («Vive en») puede elegirse la misma ciudad que una parada sin convertir ni eliminar la parada, y se mantiene `<tr-origins-card />` en Rutas para editar y quitar orígenes (`RN-16`). *Nota:* `parity-matrix.md` se sincronizará al integrar los cambios en curso de `C1`/`C2`. | Sí (`RN-17` deja de aplicarse en UI) | `planning/presentation/stops/route-stops.component.*`, `origins-card.component.html`, `groups.page.html`, `planner.page.spec.ts`, `parity-matrix.md` |
+| D-75 | `E06` de la UAT · ¿Se acepta una reserva de 0 €? | **Sí (13-dic).** 0 € es un coste válido (actividades o alojamientos gratuitos). Negativo y sin nombre se siguen rechazando. | No | `bookings` (sin cambio de código) |
+| D-76 | `C01` de la UAT · `RN-49`: ¿se muestran las etiquetas de la nota? | **Sí (13-dic).** El diálogo de calificación muestra «Malo, Regular, Bueno, Muy bueno, Imperdible» junto al número. | No (recupera `STAR_LABELS`) | `agenda` |
+| D-77 | `D-62` · ¿Se da por aceptada la UAT con la ejecución automatizada en staging? | **Aceptada (13-dic).** El PO acepta como `D-62` la UAT del ciclo de viaje (72 casos, compilación `1ef506a5`) y confirma la PWA instalada y funcionando. No autoriza por sí sola el tag ni la publicación. | No | `V1-checklist.md` §4 |

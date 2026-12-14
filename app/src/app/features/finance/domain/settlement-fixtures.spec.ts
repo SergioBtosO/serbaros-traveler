@@ -283,4 +283,164 @@ describe('Casos financieros de S00 en el Balance (TV1-035)', () => {
     expect(empty.balances).toEqual([]);
     expect(empty.settled).toBe(true);
   });
+
+  it('uno a uno cuadra con los saldos tras pagos simplificados y queda vacío al saldar (BAL-01)', () => {
+    const c = byId('BAL-01');
+    // Pago parcial simplificado: B paga 38,33 € a A y queda saldado.
+    const partial = calculateSettlement(inputOf(c, { payments: [pay('B', 'A', parse('38.33'))] }));
+    expect(partial.settled).toBe(false);
+    expect(partial.pairwise.some((t) => t.from === 'B' || t.to === 'B')).toBe(false);
+    for (const b of partial.balances) {
+      const flow =
+        partial.pairwise
+          .filter((t) => t.to === b.memberId)
+          .reduce((s, t) => s + t.amount.amountMinor, 0) -
+        partial.pairwise
+          .filter((t) => t.from === b.memberId)
+          .reduce((s, t) => s + t.amount.amountMinor, 0);
+      expect(flow).toBe(b.net.amountMinor);
+    }
+
+    // Todos los pagos simplificados: cuentas saldadas y uno a uno también vacío.
+    const settled = calculateSettlement(
+      inputOf(c, {
+        payments: [
+          pay('B', 'A', parse('38.33')),
+          pay('C', 'A', parse('13.33')),
+          pay('C', 'D', parse('22.50')),
+        ],
+      }),
+    );
+    expect(settled.settled).toBe(true);
+    expect(settled.simplified).toEqual([]);
+    expect(settled.pairwise).toEqual([]);
+  });
+
+  it('uno a uno cancela cadena de 3 personas y refleja el fondo común (FON-01, FON-02, FON-04)', () => {
+    const chainInput: SettlementInput = {
+      members: [id('A'), id('B'), id('C')],
+      expenses: [
+        {
+          itemId: 'E1' as BookingItemId,
+          amount: parse('100.00'),
+          payer: { kind: 'member', memberId: id('A') },
+          participants: [id('A'), id('B')],
+          kind: 'actual',
+        },
+        {
+          itemId: 'E2' as BookingItemId,
+          amount: parse('100.00'),
+          payer: { kind: 'member', memberId: id('B') },
+          participants: [id('B'), id('C')],
+          kind: 'actual',
+        },
+      ],
+      payments: [pay('C', 'A', parse('20.00'))],
+      imputedContributions: [],
+    };
+    const partialChain = calculateSettlement(chainInput);
+    expect(partialChain.pairwise).toEqual([
+      {
+        from: id('C'),
+        to: id('A'),
+        amount: parse('30.00'),
+        alreadyPaid: parse('20.00'),
+      },
+    ]);
+
+    const settledChain = calculateSettlement({
+      ...chainInput,
+      payments: [pay('C', 'A', parse('50.00'))],
+    });
+    expect(settledChain.settled).toBe(true);
+    expect(settledChain.pairwise).toEqual([]);
+  });
+
+  it('UAT L01 (A1): Uno a uno cuadra al céntimo con el fondo común y queda vacío tras saldar', () => {
+    const uatMembers = [id('Ana'), id('Bruno'), id('Carla'), id('Elena'), id('Diego')];
+    const expenses: SettlementExpense[] = [
+      {
+        itemId: 'G1' as BookingItemId,
+        amount: parse('400.00'),
+        payer: { kind: 'member', memberId: id('Ana') },
+        participants: [id('Ana'), id('Bruno'), id('Carla'), id('Diego')],
+        kind: 'actual',
+      },
+      {
+        itemId: 'G2' as BookingItemId,
+        amount: parse('90.00'),
+        payer: { kind: 'member', memberId: id('Bruno') },
+        participants: [id('Ana'), id('Bruno'), id('Carla')],
+        kind: 'actual',
+      },
+      {
+        itemId: 'G3' as BookingItemId,
+        amount: parse('240.00'),
+        payer: { kind: 'fund' },
+        participants: [id('Ana'), id('Bruno'), id('Carla'), id('Diego')],
+        kind: 'actual',
+      },
+      {
+        itemId: 'X' as BookingItemId,
+        amount: parse('10.00'),
+        payer: { kind: 'member', memberId: id('Ana') },
+        participants: uatMembers,
+        kind: 'actual',
+      },
+      {
+        itemId: 'N' as BookingItemId,
+        amount: parse('33.00'),
+        payer: { kind: 'none' },
+        participants: uatMembers,
+        kind: 'planned',
+      },
+    ];
+    const imputedContributions = [
+      { memberId: id('Ana'), amount: parse('80.00') },
+      { memberId: id('Bruno'), amount: parse('80.00') },
+      { memberId: id('Carla'), amount: parse('80.00') },
+    ];
+
+    const before = calculateSettlement({
+      members: uatMembers,
+      expenses,
+      payments: [],
+      imputedContributions,
+    });
+    expect(netsOf(before)).toEqual(
+      expectedNets({
+        Ana: '298.00',
+        Bruno: '-22.00',
+        Carla: '-112.00',
+        Elena: '-2.00',
+        Diego: '-162.00',
+      }),
+    );
+    for (const b of before.balances) {
+      const flow =
+        before.pairwise
+          .filter((t) => t.to === b.memberId)
+          .reduce((s, t) => s + t.amount.amountMinor, 0) -
+        before.pairwise
+          .filter((t) => t.from === b.memberId)
+          .reduce((s, t) => s + t.amount.amountMinor, 0);
+      expect(flow).toBe(b.net.amountMinor);
+    }
+
+    const after = calculateSettlement({
+      members: uatMembers,
+      expenses,
+      payments: [
+        pay('Diego', 'Ana', parse('60.00')),
+        pay('Diego', 'Ana', parse('102.00')),
+        pay('Carla', 'Ana', parse('112.00')),
+        pay('Elena', 'Ana', parse('2.00')),
+        pay('Bruno', 'Ana', parse('22.00')),
+      ],
+      imputedContributions,
+    });
+    expect(after.settled).toBe(true);
+    expect(after.simplified).toEqual([]);
+    expect(after.pairwise).toEqual([]);
+  });
 });
