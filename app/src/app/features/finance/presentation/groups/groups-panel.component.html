@@ -56,8 +56,11 @@
                   <div class="flex flex-wrap items-center gap-1.5">
                     <h4 class="truncate text-sm font-semibold">{{ g.name }}</h4>
                     @for (type of g.types; track type) {
-                      <span class="rounded-full border px-2 py-0.5 text-[10px] font-medium">
-                        {{ type }}
+                      <span
+                        class="rounded-full border px-2 py-0.5 text-[10px] font-medium"
+                        data-testid="group-type"
+                      >
+                        {{ typeLabel(type) }}
                       </span>
                     }
                     @if (g.source === 'legacy') {

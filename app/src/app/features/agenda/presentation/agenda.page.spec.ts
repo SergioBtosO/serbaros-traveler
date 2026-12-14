@@ -271,6 +271,25 @@ describe('AgendaPage (P21–P24)', () => {
     ).toBe(true);
   });
 
+  it('cada nota lleva su etiqueta, de «Malo» a «Imperdible» (RN-49)', async () => {
+    const { el, settle } = await render();
+    el.querySelector<HTMLButtonElement>('[aria-label^="Calificar"]')!.click();
+    await settle();
+    const labels = [1, 2, 3, 4, 5].map((n) =>
+      document
+        .querySelector(`[data-testid="experience-rating-${n}"]`)!
+        .closest('label')!
+        .textContent!.trim(),
+    );
+    expect(labels).toEqual([
+      '1 · Malo',
+      '2 · Regular',
+      '3 · Bueno',
+      '4 · Muy bueno',
+      '5 · Imperdible',
+    ]);
+  });
+
   it('borrar una entrada pide confirmación (D-21, RN-52)', async () => {
     const { el, settle, entries } = await render();
     el.querySelector<HTMLButtonElement>('[data-testid="agenda-add-entry"]')!.click();

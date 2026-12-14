@@ -35,6 +35,8 @@ export class ExperienceDialogComponent {
 
   protected readonly accept = PHOTO_MIME_TYPES.join(',');
   protected readonly stars = [1, 2, 3, 4, 5];
+  /** Etiquetas de cada nota (RN-49, legacy `STAR_LABELS`, l. 12287). */
+  protected readonly ratingLabels = ['Malo', 'Regular', 'Bueno', 'Muy bueno', 'Imperdible'];
   protected readonly done = signal(false);
   protected readonly rating = signal<number | null>(null);
   protected readonly review = signal('');
