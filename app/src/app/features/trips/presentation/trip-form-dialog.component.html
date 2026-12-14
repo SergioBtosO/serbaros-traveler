@@ -126,69 +126,17 @@
               Fechas por definir. Deberás indicarlas antes de aprobar el viaje para reservas.
             </p>
           } @else {
-            <div class="grid grid-cols-2 gap-3">
-              <div class="flex flex-col gap-1">
-                <label for="trip-start-date" class="text-muted-foreground text-xs"
-                  >Fecha de inicio</label
-                >
-                <input
-                  #startDateInput
-                  z-input
-                  id="trip-start-date"
-                  name="startDate"
-                  type="date"
-                  required
-                  class="min-h-11 px-2.5 text-xs transition-colors duration-150 min-[600px]:px-3 min-[600px]:text-sm"
-                  [class]="fieldBorderClass('startDate')"
-                  [value]="form().startDate"
-                  [attr.aria-invalid]="visibleError('startDate') ? 'true' : 'false'"
-                  [attr.aria-describedby]="visibleError('startDate') ? 'trip-start-error' : null"
-                  (input)="patch({ startDate: $any($event.target).value })"
-                  (blur)="touch('startDate')"
-                />
-                @if (visibleError('startDate'); as msg) {
-                  <p id="trip-start-error" class="flex items-center gap-1 text-xs text-red-400">
-                    <ng-icon
-                      name="lucideAlertCircle"
-                      class="size-3.5 shrink-0"
-                      aria-hidden="true"
-                    />
-                    <span>{{ msg }}</span>
-                  </p>
-                }
-              </div>
-
-              <div class="flex flex-col gap-1">
-                <label for="trip-end-date" class="text-muted-foreground text-xs"
-                  >Fecha de regreso</label
-                >
-                <input
-                  #endDateInput
-                  z-input
-                  id="trip-end-date"
-                  name="endDate"
-                  type="date"
-                  required
-                  class="min-h-11 px-2.5 text-xs transition-colors duration-150 min-[600px]:px-3 min-[600px]:text-sm"
-                  [class]="fieldBorderClass('endDate')"
-                  [value]="form().endDate"
-                  [attr.aria-invalid]="visibleError('endDate') ? 'true' : 'false'"
-                  [attr.aria-describedby]="visibleError('endDate') ? 'trip-end-error' : null"
-                  (input)="patch({ endDate: $any($event.target).value })"
-                  (blur)="touch('endDate')"
-                />
-                @if (visibleError('endDate'); as msg) {
-                  <p id="trip-end-error" class="flex items-center gap-1 text-xs text-red-400">
-                    <ng-icon
-                      name="lucideAlertCircle"
-                      class="size-3.5 shrink-0"
-                      aria-hidden="true"
-                    />
-                    <span>{{ msg }}</span>
-                  </p>
-                }
-              </div>
-            </div>
+            <tr-date-range-picker
+              [startDate]="form().startDate"
+              [endDate]="form().endDate"
+              [borderClass]="dateRangeBorderClass()"
+              [startError]="visibleError('startDate')"
+              [endError]="visibleError('endDate')"
+              [defaultOpen]="datesOnly"
+              (startDateChange)="patch({ startDate: $event })"
+              (endDateChange)="patch({ endDate: $event })"
+              (blurred)="touch($event === 'start' ? 'startDate' : 'endDate')"
+            />
           }
         </fieldset>
 

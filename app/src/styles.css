@@ -147,6 +147,11 @@
     -moz-appearance: textfield;
     appearance: textfield; /* Added for general compatibility */
   }
+
+  input[type='date'] {
+    max-width: 100%;
+    min-width: 0;
+  }
 }
 
 .no-scrollbar {
