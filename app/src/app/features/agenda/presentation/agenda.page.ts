@@ -92,7 +92,8 @@ export class AgendaPage {
   protected readonly photos = signal<readonly AgendaPhoto[]>([]);
   protected readonly photoStart = signal(0);
   protected readonly approveOpen = signal(false);
-  protected readonly checklistCollapsed = signal(false);
+  /** Elección del usuario; sin ella, el aviso se pliega solo cuando no queda nada pendiente. */
+  protected readonly checklistToggled = signal<boolean | null>(null);
   protected readonly checklistWasPending = signal(false);
   protected readonly checklistDismissed = signal(false);
 
@@ -106,6 +107,9 @@ export class AgendaPage {
   );
   protected readonly extraWarnings = computed(() =>
     (this.agenda()?.schedule.warnings ?? []).filter((w) => w.kind !== 'no-start-date'),
+  );
+  protected readonly checklistCollapsed = computed(
+    () => this.checklistToggled() ?? !this.checklistPending(),
   );
   protected readonly showChecklist = computed(
     () =>

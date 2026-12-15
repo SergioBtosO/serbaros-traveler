@@ -331,6 +331,11 @@ describe('AgendaPage (P21–P24)', () => {
     expect(el.querySelector('[data-testid="agenda-provisional-notice"]')?.textContent).toContain(
       'Completado',
     );
+    // Completado: se pliega solo a una línea.
+    expect(el.querySelector('[data-testid="agenda-approve-route-btn"]')).toBeNull();
+    expect(el.querySelector('[data-testid="agenda-checklist-toggle"]')?.textContent?.trim()).toBe(
+      'Ver ajustes',
+    );
     expect(el.querySelector('[data-testid="agenda-approval-toast"]')?.textContent).toContain(
       'Ruta aprobada · Datos sincronizados en Agenda y Balance',
     );
