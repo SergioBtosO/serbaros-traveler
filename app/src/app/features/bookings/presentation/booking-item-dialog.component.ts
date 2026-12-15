@@ -14,7 +14,7 @@ import { ZardButtonComponent } from '@/shared/components/button';
 import { ZardDialogImports } from '@/shared/components/dialog/dialog.imports';
 import { ZardInputComponent } from '@/shared/components/input';
 import { RECEIPT_ACCEPT, RECEIPT_MAX_BYTES } from '@/shared/kernel/application/receipt-validation';
-import { CURRENCIES, type Currency } from '@/shared/kernel/domain/currency';
+import { CURRENCIES, currencyInputStep, type Currency } from '@/shared/kernel/domain/currency';
 import type { MemberId, StopId } from '@/shared/kernel/domain/ids';
 import { moneyFromDecimal, toDecimal } from '@/shared/kernel/domain/money';
 import { parseLocalDate } from '@/shared/kernel/domain/time';
@@ -106,6 +106,7 @@ export class BookingItemDialogComponent {
     label: value === 'paid' ? 'Pagado / Confirmado' : STATUS_LABELS[value],
   }));
   protected readonly currencies = CURRENCIES;
+  protected readonly currencyInputStep = currencyInputStep;
   protected readonly fund = FUND;
   protected readonly receiptAccept = RECEIPT_ACCEPT;
   protected readonly form = signal<FormValue>(this.blank());

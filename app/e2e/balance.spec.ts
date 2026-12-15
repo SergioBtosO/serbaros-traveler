@@ -395,3 +395,68 @@ test('Ingresos y devoluciones desde Balance: saldos netos, Control de gastos y R
 
   expect(errors).toEqual([]);
 });
+
+test('Más monedas (ADR-024): tasa propia de JPY, gasto en JPY y persistencia en Balance', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+
+  await startAs(page, 'Ana Yen');
+  await newTrip(page, 'Viaje Japon');
+  const plannerUrl = page.url();
+  const membersUrl = plannerUrl.replace(/\/planificador$/, '/planificador/integrantes');
+  const balanceUrl = plannerUrl.replace(/\/planificador$/, '/balance');
+
+  await page.goto(membersUrl);
+  await clickAddMember(page);
+  const memberDialog = page.getByRole('dialog').filter({ hasText: 'Añadir integrante' });
+  await memberDialog.getByLabel('Nombre (obligatorio)').fill('Bruno Yen');
+  await submitMemberModal(memberDialog);
+  await expect(page.getByTestId('members-status')).toContainText('Bruno Yen añadido al viaje');
+
+  await page.goto(balanceUrl);
+
+  // Abrir Tasas, desplegar otras monedas y fijar 1 EUR = 170 JPY.
+  await page.getByTestId('balance-rates-btn').click();
+  const ratesDialog = page.getByRole('dialog').filter({ hasText: 'Tasas de cambio del viaje' });
+  await ratesDialog.getByTestId('rates-toggle-more').click();
+  await ratesDialog.locator('#rate-jpy').fill('170');
+  await ratesDialog.getByTestId('rates-submit').click();
+  await expect(ratesDialog).toHaveCount(0);
+  await expect(page.getByTestId('balance-subtitle')).toContainText('trip-1');
+
+  // Registrar gasto de 17.000 JPY (= 100 EUR) pagado por Ana -> Bruno debe 50,00 € a Ana.
+  await page.getByTestId('balance-quick-expense-btn').click();
+  const dialog = page.getByRole('dialog').filter({ hasText: 'Añadir gasto rápido' });
+  await dialog.locator('#quick-expense-title').fill('Shinkansen Tokio');
+  await dialog.locator('#quick-expense-currency').selectOption('JPY');
+  await dialog.locator('#quick-expense-amount').fill('17000');
+  await dialog.getByTestId('quick-expense-submit').click();
+  await expect(dialog).toHaveCount(0);
+
+  const transferCard = page.getByTestId('transfer-card');
+  await expect(transferCard).toContainText('Bruno Yen');
+  await expect(transferCard).toContainText('Ana Yen');
+  await expect(transferCard).toContainText('50,00');
+
+  // Control de gastos muestra 17.000 JPY y persiste tras recargar.
+  await page.getByRole('tab', { name: 'Control de gastos' }).click();
+  const row = page.getByTestId('expense-row').filter({ hasText: 'Shinkansen Tokio' });
+  await expect(row).toContainText('17.000');
+  await expect(row).toContainText('JPY');
+
+  await page.reload();
+  await page.getByRole('tab', { name: 'Control de gastos' }).click();
+  await expect(
+    page.getByTestId('expense-row').filter({ hasText: 'Shinkansen Tokio' }),
+  ).toContainText('JPY');
+
+  // Al reabrir Tasas, JPY aparece directamente sin desplegar «Otras monedas».
+  await page.getByTestId('balance-rates-btn').click();
+  const reopenedRates = page.getByRole('dialog').filter({ hasText: 'Tasas de cambio del viaje' });
+  await expect(reopenedRates.locator('#rate-jpy')).toHaveValue('170');
+  await reopenedRates.getByRole('button', { name: 'Cancelar' }).click();
+
+  expect(errors).toEqual([]);
+});

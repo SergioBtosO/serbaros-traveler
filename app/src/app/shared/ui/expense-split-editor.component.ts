@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, model } from '@angular/core';
 import { ZardButtonComponent } from '@/shared/components/button';
 import { ZardInputComponent } from '@/shared/components/input';
-import type { Currency } from '@/shared/kernel/domain/currency';
+import { currencyInputStep, CURRENCY_META, type Currency } from '@/shared/kernel/domain/currency';
 import {
   allocateSplitMinor,
   EXPENSE_SPLIT_KINDS,
@@ -34,7 +34,7 @@ export const SPLIT_KIND_LABELS: Readonly<Record<ExpenseSplitKind, string>> = {
 };
 
 function minorToDecimalInput(amountMinor: number, currency: Currency): string {
-  const decimals = currency === 'COP' ? 0 : 2;
+  const decimals = CURRENCY_META[currency].displayDecimals;
   return toDecimal({ amountMinor, currency }).toFixed(decimals);
 }
 
@@ -192,6 +192,8 @@ export class ExpenseSplitEditorComponent {
     }
     return Math.round(total * 100) / 100;
   });
+
+  protected readonly currencyStep = computed(() => currencyInputStep(this.currency()));
 
   protected readonly sharePreviewByMember = computed<Readonly<Record<string, string>>>(() => {
     const total = this.totalMinor();

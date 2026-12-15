@@ -1,5 +1,6 @@
 import type { ActivityLog } from '@/shared/kernel/application/activity-log';
 import type { Clock } from '@/shared/kernel/application/clock';
+import { NON_BASE_CURRENCIES, type NonBaseCurrency } from '@/shared/kernel/domain/currency';
 import { newMetadata, touch } from '@/shared/kernel/domain/entity-metadata';
 import type { DomainError } from '@/shared/kernel/domain/domain-error';
 import type { TripId } from '@/shared/kernel/domain/ids';
@@ -14,14 +15,15 @@ import type {
 
 export interface SetTripExchangeRatesCommand {
   readonly tripId: TripId;
-  /** Unidades por 1 EUR escritas por el usuario (hasta 6 decimales, D-48). */
-  readonly usd: string;
-  readonly cop: string;
+  /** Unidades por 1 EUR escritas por el usuario (hasta 6 decimales, D-48, ADR-024). */
+  readonly rates: Readonly<Partial<Record<NonBaseCurrency, string>>>;
 }
 
+const NON_BASE_SET: ReadonlySet<string> = new Set(NON_BASE_CURRENCIES);
+
 /**
- * Caso de uso SetTripExchangeRates (D-48): fija tasas propias para un viaje en `tripExchangeRates`.
- * No recalcula los gastos, pagos ni aportes ya registrados: cada uno guarda su `appliedRate`.
+ * Caso de uso SetTripExchangeRates (D-48, ADR-024): fija tasas propias para un viaje en
+ * `tripExchangeRates`. No recalcula lo ya registrado: cada partida/pago/aporte guarda su `appliedRate`.
  */
 export class SetTripExchangeRates {
   constructor(
@@ -37,11 +39,21 @@ export class SetTripExchangeRates {
     const trip = await this.trips.read(command.tripId);
     if (!trip) return err(FINANCE_ERRORS.tripNotFound());
 
-    const usd = parseDecimalRateToFraction(command.usd);
-    const cop = parseDecimalRateToFraction(command.cop);
-    if (!usd || !cop) return err(FINANCE_ERRORS.ratesInvalid());
+    const entries = Object.entries(command.rates);
+    if (entries.length === 0) return err(FINANCE_ERRORS.ratesInvalid());
 
-    const rates: TripRates = { USD: usd, COP: cop };
+    const parsedRates: Partial<Record<NonBaseCurrency, string>> = {};
+    const summaryParts: string[] = [];
+    for (const [currency, raw] of entries) {
+      if (!NON_BASE_SET.has(currency) || typeof raw !== 'string') {
+        return err(FINANCE_ERRORS.ratesInvalid());
+      }
+      const fraction = parseDecimalRateToFraction(raw);
+      if (!fraction) return err(FINANCE_ERRORS.ratesInvalid());
+      parsedRates[currency as NonBaseCurrency] = fraction;
+      summaryParts.push(`${raw.trim()} ${currency}`);
+    }
+    const rates: TripRates = parsedRates;
     const now = this.clock.now();
     try {
       const existing = await this.repository.get(command.tripId);
@@ -57,7 +69,7 @@ export class SetTripExchangeRates {
       await this.activity
         .record(command.tripId, {
           category: 'balance',
-          text: `Tasas propias del viaje actualizadas (1 EUR = ${command.usd.trim()} USD · ${command.cop.trim()} COP)`,
+          text: `Tasas propias del viaje actualizadas (1 EUR = ${summaryParts.join(' · ')})`,
         })
         .catch(() => undefined);
       return ok(next);

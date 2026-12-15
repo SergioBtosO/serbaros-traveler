@@ -1,3 +1,4 @@
+import { LEGACY_2026_11 } from '@/shared/kernel/domain/exchange-rates';
 import {
   ANA,
   BEA,
@@ -83,6 +84,7 @@ describe('WorkspaceListTripExpensesQuery (ACL BookingItem → Expense, C3)', () 
       forTrip: async () => ({
         version: 'viaje-v1',
         rates: {
+          ...LEGACY_2026_11.rates,
           EUR: { numerator: 1n, denominator: 1n },
           USD: { numerator: 11n, denominator: 10n },
           COP: { numerator: 4000n, denominator: 1n },

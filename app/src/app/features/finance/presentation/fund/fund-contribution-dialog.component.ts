@@ -13,7 +13,7 @@ import { ZardButtonComponent } from '@/shared/components/button';
 import { ZardDialogImports } from '@/shared/components/dialog/dialog.imports';
 import { ZardInputComponent } from '@/shared/components/input';
 import { Clock } from '@/shared/kernel/application/clock';
-import { CURRENCIES, type Currency } from '@/shared/kernel/domain/currency';
+import { CURRENCIES, currencyInputStep, type Currency } from '@/shared/kernel/domain/currency';
 import type { MemberId } from '@/shared/kernel/domain/ids';
 import { moneyFromDecimal } from '@/shared/kernel/domain/money';
 import { parseLocalDate } from '@/shared/kernel/domain/time';
@@ -47,6 +47,7 @@ export class FundContributionDialogComponent {
   readonly contributors = input.required<readonly FundTripMember[]>();
 
   protected readonly currencies = CURRENCIES;
+  protected readonly currencyInputStep = currencyInputStep;
   protected readonly methods = PAYMENT_METHODS;
   protected readonly formError = signal<string | null>(null);
   protected readonly form = signal<ContributionForm>({

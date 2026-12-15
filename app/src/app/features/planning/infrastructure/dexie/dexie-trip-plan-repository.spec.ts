@@ -63,7 +63,7 @@ describe('DexieTripPlanRepository', () => {
       {
         ...record,
         tripId: planTripId(4),
-        data: { ...data, budget: { ...data.budget, displayCurrency: 'GBP' } },
+        data: { ...data, budget: { ...data.budget, displayCurrency: 'XYZ' } },
       },
     ];
     await db.tripPlans.bulkPut(invalid);

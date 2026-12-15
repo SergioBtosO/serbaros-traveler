@@ -631,10 +631,10 @@ describe('validateTripPlan: forma de los datos externos (M4)', () => {
       'PAINT_STYLE_INVALID',
     );
     expect(
-      code(withStop(plan, { customRates: { food: { amountMinor: 100, currency: 'GBP' } } })),
+      code(withStop(plan, { customRates: { food: { amountMinor: 100, currency: 'XYZ' } } })),
     ).toBe('CUSTOM_RATE_INVALID');
     expect(
-      code({ ...plan, budget: { tier: 'mid', displayCurrency: 'GBP' } } as unknown as TripPlan),
+      code({ ...plan, budget: { tier: 'mid', displayCurrency: 'XYZ' } } as unknown as TripPlan),
     ).toBe('CURRENCY_INVALID');
     expect(
       code({ ...plan, budget: { tier: 'lujo', displayCurrency: 'EUR' } } as unknown as TripPlan),

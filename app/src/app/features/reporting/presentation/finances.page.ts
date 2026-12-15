@@ -9,14 +9,12 @@ import {
 import { RouterLink } from '@angular/router';
 import { ZardButtonComponent } from '@/shared/components/button';
 import { ZardEmptyComponent } from '@/shared/components/empty';
-import type { Currency } from '@/shared/kernel/domain/currency';
+import { CURRENCIES, isCurrency, type Currency } from '@/shared/kernel/domain/currency';
 import { convertMoney } from '@/shared/kernel/domain/exchange-rates';
 import { formatAmount } from '@/shared/kernel/domain/money-format';
 import { summarizeFinances } from '../domain/dashboard-summary';
 import { DashboardStore } from './dashboard.store';
 import { LoadStateComponent } from './load-state.component';
-
-const CURRENCIES: readonly Currency[] = ['EUR', 'USD', 'COP'];
 
 /**
  * Dashboard · Finanzas (P04, legacy «Finanzas globales», L9369-9403): por viaje, personas efectivas,
@@ -49,6 +47,6 @@ export class FinancesPage implements OnInit {
   }
 
   protected selectCurrency(value: string): void {
-    if ((CURRENCIES as readonly string[]).includes(value)) this.currency.set(value as Currency);
+    if (isCurrency(value)) this.currency.set(value);
   }
 }

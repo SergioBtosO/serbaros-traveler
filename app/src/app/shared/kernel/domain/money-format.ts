@@ -1,11 +1,13 @@
 /// <reference lib="es2023.intl" />
 // `useGrouping: 'always'` (Intl.NumberFormat v3) solo está tipado en es2023.intl; el resto del
 // proyecto sigue en ES2022.
-import type { Currency } from './currency';
+import { CURRENCIES, CURRENCY_META, type Currency } from './currency';
 import { MONEY_SCALE, roundHalfEven, type Money } from './money';
 
-/** Decimales que se muestran por moneda (D-13, R8): 2 en EUR y USD, 0 en COP. */
-export const DISPLAY_DECIMALS: Readonly<Record<Currency, number>> = { EUR: 2, USD: 2, COP: 0 };
+/** Decimales que se muestran por moneda (D-13, R8, ADR-024): 0 en COP/JPY/CLP, 2 en el resto. */
+export const DISPLAY_DECIMALS: Readonly<Record<Currency, number>> = Object.fromEntries(
+  CURRENCIES.map((c) => [c, CURRENCY_META[c].displayDecimals]),
+) as Readonly<Record<Currency, number>>;
 
 /** Opciones de `formatAmount`. */
 export interface AmountFormatOptions {

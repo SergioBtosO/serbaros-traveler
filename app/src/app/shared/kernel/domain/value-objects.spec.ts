@@ -66,12 +66,15 @@ describe('EntityMetadata (TVA-006)', () => {
   });
 });
 
-describe('Currency (RN-04)', () => {
-  it('admite EUR, USD y COP, sin distinguir mayúsculas', () => {
+describe('Currency (RN-04, ADR-024)', () => {
+  it('admite las 12 monedas del catálogo sin distinguir mayúsculas y rechaza desconocidas', () => {
     expect(parseCurrency('eur')).toBe('EUR');
     expect(parseCurrency(' COP ')).toBe('COP');
-    expect(parseCurrency('GBP')).toBeNull();
+    expect(parseCurrency('jpy')).toBe('JPY');
+    expect(parseCurrency('gbp')).toBe('GBP');
+    expect(parseCurrency('XYZ')).toBeNull();
     expect(isCurrency('USD')).toBe(true);
+    expect(isCurrency('MXN')).toBe(true);
     expect(isCurrency(42)).toBe(false);
   });
 });

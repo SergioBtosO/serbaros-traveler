@@ -334,7 +334,11 @@
           [draft]="paymentDraft()"
         />
 
-        <tr-exchange-rates-dialog [(visible)]="ratesOpen" [table]="bal.table" />
+        <tr-exchange-rates-dialog
+          [(visible)]="ratesOpen"
+          [table]="bal.table"
+          [usedCurrencies]="usedCurrencies()"
+        />
       }
     }
   }
