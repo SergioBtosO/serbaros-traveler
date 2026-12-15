@@ -1,3 +1,4 @@
+import { LEGACY_2026_11 } from '@/shared/kernel/domain/exchange-rates';
 import type { BookingItemId, MemberId, RouteId, StopId, TripId } from '@/shared/kernel/domain/ids';
 import type { Instant, LocalDate } from '@/shared/kernel/domain/time';
 import {
@@ -114,6 +115,7 @@ describe('D-48: la partida guarda la tasa con que se convierte a EUR', () => {
   const table = {
     version: 'viaje-v1',
     rates: {
+      ...LEGACY_2026_11.rates,
       EUR: { numerator: 1n, denominator: 1n },
       USD: { numerator: 11n, denominator: 10n },
       COP: { numerator: 4000n, denominator: 1n },

@@ -55,11 +55,19 @@ describe('Conversión con la tasa aplicada (D-48, D-13 R2)', () => {
     expect(toCalculationCurrency(m(1_000, 'USD'), wrong, LEGACY_2026_11)).toEqual(m(926, 'EUR'));
   });
 
-  it('la tabla de un viaje con tasas propias conserva EUR = 1', () => {
+  it('la tabla de un viaje con tasas propias admite mapa parcial y hereda referencia (ADR-024)', () => {
     const table = tripRateTable('viaje-v2', { USD: '11/10', COP: '4000/1' });
     expect(table?.version).toBe('viaje-v2');
     expect(rateBetween(table!, 'COP', 'EUR').rate).toBe('1/4000');
+    expect(rateBetween(table!, 'EUR', 'JPY').rate).toBe('165/1');
+
+    const partial = tripRateTable('viaje-v3', { JPY: '170/1' });
+    expect(rateBetween(partial!, 'EUR', 'JPY').rate).toBe('170/1');
+    expect(rateBetween(partial!, 'EUR', 'USD').rate).toBe('108/100');
+
+    expect(tripRateTable('empty', {})).toBeNull();
     expect(tripRateTable('x', { USD: '0/1', COP: '1/1' })).toBeNull();
+    expect(tripRateTable('bad', { XYZ: '2/1' } as never)).toBeNull();
   });
 
   it('convierte tasas decimales de entrada en fracciones exactas (hasta 6 decimales)', () => {

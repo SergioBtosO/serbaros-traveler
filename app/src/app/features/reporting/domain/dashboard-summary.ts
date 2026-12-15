@@ -1,3 +1,4 @@
+import type { Currency } from '@/shared/kernel/domain/currency';
 import type { Instant, LocalDate } from '@/shared/kernel/domain/time';
 
 /**
@@ -47,8 +48,8 @@ export interface TripMetrics {
   readonly routeApproved?: boolean;
 }
 
-/** Monedas en que se muestran importes (RN-04). */
-export type DisplayCurrency = 'EUR' | 'USD' | 'COP';
+/** Monedas en que se muestran importes (RN-04, ADR-024). */
+export type DisplayCurrency = Currency;
 
 /** Países del atlas 110m que usa el legacy cuando aún no tiene la geometría cargada (RN-32). */
 export const WORLD_COUNTRIES_FALLBACK = 177;

@@ -199,7 +199,7 @@ describe('JsonLegacyFormatReader · normalización (punto fijo de normalizeTripO
       [k: string]: unknown;
     };
     trip['campoRaro'] = 1;
-    trip['budgetCurrency'] = 'GBP';
+    trip['budgetCurrency'] = 'XYZ';
     const parsed = parseFile({ trips: [trip] });
     expect(parsed.trips[0]!.budgetCurrency).toBe(parsed.trips[0]!.tripMeta.baseCurrency);
     expect(codes(parsed.warnings)).toEqual(

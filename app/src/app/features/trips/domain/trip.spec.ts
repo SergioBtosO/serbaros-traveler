@@ -898,7 +898,7 @@ describe('validateTrip: forma de los datos externos (M4)', () => {
     expect(
       code({ ...trip, definition: { ...def, dates: { start: '2027-13-01', end: null } } } as Trip),
     ).toBe('TRIP_DATE_INVALID');
-    expect(code({ ...trip, definition: { ...def, baseCurrency: 'GBP' } } as unknown as Trip)).toBe(
+    expect(code({ ...trip, definition: { ...def, baseCurrency: 'XYZ' } } as unknown as Trip)).toBe(
       'CURRENCY_INVALID',
     );
     expect(

@@ -25,7 +25,7 @@ import { ZardDialogImports } from '@/shared/components/dialog/dialog.imports';
 import { ZardInputComponent } from '@/shared/components/input';
 import { ZardSelectImports } from '@/shared/components/select/select.imports';
 import { Clock } from '@/shared/kernel/application/clock';
-import { isCurrency } from '@/shared/kernel/domain/currency';
+import { currencyInputStep, isCurrency } from '@/shared/kernel/domain/currency';
 import type { DomainError } from '@/shared/kernel/domain/domain-error';
 import type { TripId } from '@/shared/kernel/domain/ids';
 import { formatAmount } from '@/shared/kernel/domain/money-format';
@@ -144,6 +144,7 @@ export class TripFormDialogComponent implements OnInit {
 
   private readonly clock = inject(Clock);
   protected readonly currencies = CURRENCY_OPTIONS;
+  protected readonly currencyInputStep = currencyInputStep;
   protected readonly defaultCovers = DEFAULT_COVERS;
   protected readonly scopes: readonly { value: BudgetGoalScope; label: string }[] = [
     { value: 'person', label: 'Por persona' },

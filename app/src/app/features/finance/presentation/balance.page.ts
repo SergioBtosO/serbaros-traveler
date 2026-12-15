@@ -106,6 +106,16 @@ export class BalancePage {
     return `Se eliminará el pago de ${this.store.memberName(p.from)} a ${this.store.memberName(p.to)} (${formatAmount(p.amount)}) del historial.`;
   });
 
+  protected readonly usedCurrencies = computed(() => {
+    const bal = this.store.balance();
+    if (!bal) return [];
+    return [
+      bal.displayCurrency,
+      ...bal.expenses.map((e) => e.amount.currency),
+      ...bal.payments.map((p) => p.amount.currency),
+    ];
+  });
+
   constructor() {
     effect(() => {
       const id = this.tripId();

@@ -2,7 +2,7 @@ import type { Currency } from '@/shared/kernel/domain/currency';
 import type { DomainError } from '@/shared/kernel/domain/domain-error';
 import { convertMoney, type ExchangeRateTable } from '@/shared/kernel/domain/exchange-rates';
 import { toDecimal, type Money } from '@/shared/kernel/domain/money';
-import { formatAmount } from '@/shared/kernel/domain/money-format';
+import { DISPLAY_DECIMALS, formatAmount } from '@/shared/kernel/domain/money-format';
 import { CALCULATION_CURRENCY } from '../domain/exchange';
 import type { ExpenseCategory } from '../domain/finance-vocabulary';
 
@@ -81,7 +81,7 @@ export function displayDecimalFromEur(
     displayCurrency === CALCULATION_CURRENCY
       ? eurMoney
       : convertMoney(eurMoney, displayCurrency, table);
-  const decimals = displayCurrency === 'COP' ? 0 : 2;
+  const decimals = DISPLAY_DECIMALS[displayCurrency];
   return toDecimal(converted).toFixed(decimals);
 }
 

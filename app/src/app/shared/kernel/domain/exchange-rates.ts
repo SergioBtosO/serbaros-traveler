@@ -26,13 +26,25 @@ export interface AppliedExchangeRate {
   readonly rate: string;
 }
 
-/** Tabla `legacy-2026-11` (legacy `CURRENCY_RATES`, l. 5435): 1 EUR = 1,08 USD = 4650 COP. */
+/**
+ * Tabla `legacy-2026-11` (legacy `CURRENCY_RATES`, l. 5435; ampliada por ADR-024): EUR = 1, USD = 1,08
+ * y COP = 4650 se conservan exactos; las demás monedas parten de tasas de referencia editables.
+ */
 export const LEGACY_2026_11: ExchangeRateTable = {
   version: 'legacy-2026-11',
   rates: {
     EUR: { numerator: 1n, denominator: 1n },
     USD: { numerator: 108n, denominator: 100n },
     COP: { numerator: 4650n, denominator: 1n },
+    GBP: { numerator: 85n, denominator: 100n },
+    MXN: { numerator: 215n, denominator: 10n },
+    JPY: { numerator: 165n, denominator: 1n },
+    CHF: { numerator: 94n, denominator: 100n },
+    CAD: { numerator: 150n, denominator: 100n },
+    BRL: { numerator: 63n, denominator: 10n },
+    ARS: { numerator: 1100n, denominator: 1n },
+    CLP: { numerator: 1050n, denominator: 1n },
+    PEN: { numerator: 405n, denominator: 100n },
   },
 };
 

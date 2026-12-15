@@ -341,7 +341,7 @@ describe('BalancePage (P25, P26, M05, D-48, D-50)', () => {
     expect(el.querySelectorAll('[data-testid="expense-row"]')).toHaveLength(1);
   });
 
-  it('permite fijar tasas propias del viaje (D-48)', async () => {
+  it('permite fijar tasas propias del viaje (D-48) y otras monedas (ADR-024)', async () => {
     const { fixture, settle } = await renderBalance();
     const el = fixture.nativeElement as HTMLElement;
 
@@ -353,10 +353,23 @@ describe('BalancePage (P25, P26, M05, D-48, D-50)', () => {
     usdInput.dispatchEvent(new Event('input'));
     await settle();
 
+    (document.querySelector('[data-testid="rates-toggle-more"]') as HTMLButtonElement).click();
+    await settle();
+
+    const jpyInput = document.querySelector('#rate-jpy') as HTMLInputElement;
+    jpyInput.value = '170';
+    jpyInput.dispatchEvent(new Event('input'));
+    await settle();
+
     (document.querySelector('[data-testid="rates-submit"]') as HTMLButtonElement).click();
     await settle();
 
     expect(el.querySelector('[data-testid="balance-subtitle"]')?.textContent).toContain('trip-1');
+
+    // Al reabrir, JPY sigue visible como moneda principal al tener tasa personalizada.
+    (el.querySelector('[data-testid="balance-rates-btn"]') as HTMLButtonElement).click();
+    await settle();
+    expect((document.querySelector('#rate-jpy') as HTMLInputElement)?.value).toBe('170');
   });
 
   it('integra Fondo común (P27/M06) y Grupos (P28) en Balance actualizando el KPI', async () => {
