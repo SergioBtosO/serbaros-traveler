@@ -112,6 +112,22 @@ const MESSAGES: Readonly<Record<string, string>> = {
   BOOKING_TITLE_TOO_LONG: 'El nombre es demasiado largo (máximo 120 caracteres).',
   BOOKING_TEXT_TOO_LONG: 'Algún texto es demasiado largo (máximo 2000 caracteres).',
   BOOKING_COST_NEGATIVE: 'El coste no puede ser negativo.',
+  BOOKING_AMOUNT_NOT_POSITIVE: 'El importe del gasto debe ser mayor que 0.',
+  BOOKING_PAYER_REQUIRED: 'Indica quién pagó este gasto o elige Fondo común.',
+  BOOKING_PARTICIPANTS_REQUIRED: 'Selecciona al menos un integrante para repartir el gasto.',
+  BOOKING_SPLIT_INVALID: 'El reparto desigual debe coincidir con los participantes seleccionados.',
+  BOOKING_SPLIT_SHARES_INVALID: 'Cada parte debe ser mayor que 0 (máximo 1000).',
+  BOOKING_SPLIT_EXACT_INVALID: 'Cada importe del reparto debe ser mayor que 0.',
+  BOOKING_SPLIT_SUM_MISMATCH:
+    'La suma de los importes del reparto debe coincidir con el total del gasto.',
+  BOOKING_RECEIPT_NOT_STORED: 'No se pudo guardar el comprobante en este navegador.',
+  FILE_TOO_LARGE: 'El recibo pesa más de 5 MB. Elige uno más ligero.',
+  FILE_MIME_NOT_ALLOWED: 'El recibo tiene que ser una imagen JPEG, PNG o WebP, o un PDF.',
+  FILE_MIME_MISMATCH: 'El archivo no es del tipo que dice ser. Prueba con otro.',
+  FILE_QUOTA_EXCEEDED:
+    'No queda espacio en este navegador para el recibo. No se ha borrado nada: exporta un respaldo o quita adjuntos grandes y vuelve a intentarlo.',
+  FILE_STORAGE_UNAVAILABLE:
+    'No se pudo guardar el recibo en este navegador. No se ha borrado nada.',
   BOOKING_URL_UNSAFE: 'El enlace debe empezar por http:// o https://.',
   DATE_RANGE_END_BEFORE_START: 'La fecha de fin no puede ser anterior a la de inicio.',
   CHECKLIST_TASK_EMPTY: 'Escribe la tarea antes de añadirla.',

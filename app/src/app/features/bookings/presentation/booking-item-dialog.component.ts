@@ -13,10 +13,17 @@ import {
 import { ZardButtonComponent } from '@/shared/components/button';
 import { ZardDialogImports } from '@/shared/components/dialog/dialog.imports';
 import { ZardInputComponent } from '@/shared/components/input';
+import { RECEIPT_ACCEPT, RECEIPT_MAX_BYTES } from '@/shared/kernel/application/receipt-validation';
 import { CURRENCIES, type Currency } from '@/shared/kernel/domain/currency';
 import type { MemberId, StopId } from '@/shared/kernel/domain/ids';
 import { moneyFromDecimal, toDecimal } from '@/shared/kernel/domain/money';
 import { parseLocalDate } from '@/shared/kernel/domain/time';
+import {
+  ExpenseSplitEditorComponent,
+  initialSplitEditorValue,
+  resolveSplitEditorValue,
+  type SplitEditorValue,
+} from '@/shared/ui/expense-split-editor.component';
 import {
   MANUAL_DEFAULT_STATUS,
   type BookingItem,
@@ -28,6 +35,7 @@ import {
   BOOKING_CATEGORIES,
   BOOKING_STATUSES,
   type BookingCategory,
+  type BookingDirection,
   type BookingSourceKey,
   type BookingStatus,
 } from '../domain/booking-vocabulary';
@@ -45,6 +53,7 @@ export interface BookingDraft {
 
 interface FormValue {
   category: BookingCategory;
+  direction: BookingDirection;
   status: BookingStatus;
   title: string;
   location: string;
@@ -54,9 +63,13 @@ interface FormValue {
   cost: string;
   currency: Currency;
   payer: string;
-  participants: readonly MemberId[];
+  split: SplitEditorValue;
   url: string;
   notes: string;
+  receiptFile: File | null;
+  receiptName: string;
+  existingReceiptName: string;
+  removeReceipt: boolean;
 }
 
 const FUND = '__fund__';
@@ -68,7 +81,12 @@ const FUND = '__fund__';
  */
 @Component({
   selector: 'tr-booking-item-dialog',
-  imports: [...ZardDialogImports, ZardButtonComponent, ZardInputComponent],
+  imports: [
+    ...ZardDialogImports,
+    ExpenseSplitEditorComponent,
+    ZardButtonComponent,
+    ZardInputComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './booking-item-dialog.component.html',
 })
@@ -89,9 +107,18 @@ export class BookingItemDialogComponent {
   }));
   protected readonly currencies = CURRENCIES;
   protected readonly fund = FUND;
+  protected readonly receiptAccept = RECEIPT_ACCEPT;
   protected readonly form = signal<FormValue>(this.blank());
   protected readonly error = signal<string | null>(null);
   protected readonly busy = signal(false);
+
+  protected readonly parsedTotalMinor = computed(() => {
+    const f = this.form();
+    const parsed = f.cost.trim() === '' ? 0 : Number(f.cost.replace(',', '.'));
+    if (!Number.isFinite(parsed) || parsed <= 0) return 0;
+    const cost = moneyFromDecimal(parsed, f.currency);
+    return cost.ok && cost.value.amountMinor > 0 ? cost.value.amountMinor : 0;
+  });
 
   protected readonly heading = computed(() => {
     const title = FORM_HEADINGS[this.form().category];
@@ -124,17 +151,28 @@ export class BookingItemDialogComponent {
     this.form.update((f) => ({ ...f, ...value }));
   }
 
-  protected toggleParticipant(id: MemberId, checked: boolean): void {
-    const ids = this.form().participants.filter((p) => p !== id);
-    this.patch({ participants: checked ? [...ids, id] : ids });
+  protected onReceiptSelected(event: Event): void {
+    const inputEl = event.target as HTMLInputElement;
+    const file = inputEl.files?.[0] ?? null;
+    if (!file) return;
+    if (file.size > RECEIPT_MAX_BYTES) {
+      this.error.set('El recibo pesa más de 5 MB. Elige uno más ligero.');
+      inputEl.value = '';
+      return;
+    }
+    this.error.set(null);
+    this.patch({ receiptFile: file, receiptName: file.name, removeReceipt: false });
   }
 
-  protected selectAll(): void {
+  protected clearReceipt(inputEl?: HTMLInputElement): void {
+    const hadExisting = Boolean(this.item()?.receipt);
     this.patch({
-      participants: this.people()
-        .filter((m) => m.status !== 'inactive')
-        .map((m) => m.id),
+      receiptFile: null,
+      receiptName: '',
+      existingReceiptName: '',
+      removeReceipt: hadExisting,
     });
+    if (inputEl) inputEl.value = '';
   }
 
   protected async submit(event: Event): Promise<void> {
@@ -144,8 +182,12 @@ export class BookingItemDialogComponent {
       this.error.set(input);
       return;
     }
+    const f = this.form();
     this.busy.set(true);
-    const error = await this.store.save(this.item()?.id ?? null, input);
+    const error = await this.store.save(this.item()?.id ?? null, input, {
+      ...(f.receiptFile ? { receipt: { file: f.receiptFile, name: f.receiptName } } : {}),
+      ...(f.removeReceipt && !f.receiptFile ? { removeReceipt: true } : {}),
+    });
     this.busy.set(false);
     if (error) {
       this.error.set(error);
@@ -157,8 +199,10 @@ export class BookingItemDialogComponent {
 
   private blank(draft: BookingDraft = { category: 'lodging' }): FormValue {
     const first = this.store.assignable()[0];
+    const currency = this.store.currency() ?? 'EUR';
     return {
       category: draft.category,
+      direction: 'expense',
       status: MANUAL_DEFAULT_STATUS,
       title: draft.title ?? '',
       location: draft.location ?? '',
@@ -166,17 +210,26 @@ export class BookingItemDialogComponent {
       startDate: '',
       endDate: '',
       cost: '',
-      currency: this.store.currency() ?? 'EUR',
+      currency,
       payer: first?.id ?? '',
-      participants: this.store.assignable().map((m) => m.id) ?? [],
+      split: initialSplitEditorValue(
+        this.store.assignable().map((m) => m.id) ?? [],
+        undefined,
+        currency,
+      ),
       url: '',
       notes: '',
+      receiptFile: null,
+      receiptName: '',
+      existingReceiptName: '',
+      removeReceipt: false,
     };
   }
 
   private fromItem(item: BookingItem): FormValue {
     return {
       category: item.category,
+      direction: item.direction ?? 'expense',
       status: item.status,
       title: item.title,
       location: item.location,
@@ -187,9 +240,17 @@ export class BookingItemDialogComponent {
       currency: item.cost.currency,
       payer:
         item.payer.kind === 'member' ? item.payer.memberId : item.payer.kind === 'fund' ? FUND : '',
-      participants: [...this.store.participantsOf(item)] as MemberId[],
+      split: initialSplitEditorValue(
+        [...this.store.participantsOf(item)] as MemberId[],
+        item.split,
+        item.cost.currency,
+      ),
       url: item.url ?? '',
       notes: item.notes,
+      receiptFile: null,
+      receiptName: '',
+      existingReceiptName: item.receipt ? item.receiptName || 'comprobante' : '',
+      removeReceipt: false,
     };
   }
 
@@ -209,6 +270,11 @@ export class BookingItemDialogComponent {
         : f.payer
           ? { kind: 'member', memberId: f.payer as MemberId }
           : { kind: 'none' };
+    const resolvedSplit =
+      f.split.kind === 'equal'
+        ? { ok: true as const, participantIds: f.split.selectedIds, split: undefined }
+        : resolveSplitEditorValue(f.split, this.people(), cost.value.amountMinor, f.currency);
+    if (!resolvedSplit.ok) return resolvedSplit.error;
     const draft = this.item() ? null : this.draft();
     const base = this.item() ?? {
       sourceKey: draft?.sourceKey ?? null,
@@ -218,22 +284,28 @@ export class BookingItemDialogComponent {
       payer: NO_PAYER,
       participants: { mode: 'auto' as const, ids: [] },
     };
-    // El automático con los guardados de la partida: si la parada ya no está, caen en «guardados» y
-    // editar solo el título no convierte el reparto en manual (D-45, revisión QA).
-    const auto = this.store.participantsOf({
-      ...(base as BookingItem),
-      participants: { mode: 'auto', ids: base.participants.ids },
-    });
-    const same =
-      auto.length === f.participants.length &&
-      auto.every((id) => f.participants.includes(id as MemberId));
+    let mode: 'auto' | 'manual' = 'manual';
+    if (!resolvedSplit.split) {
+      // El automático con los guardados de la partida: si la parada ya no está, caen en «guardados» y
+      // editar solo el título no convierte el reparto en manual (D-45, revisión QA).
+      const auto = this.store.participantsOf({
+        ...(base as BookingItem),
+        participants: { mode: 'auto', ids: base.participants.ids },
+      });
+      const same =
+        auto.length === resolvedSplit.participantIds.length &&
+        auto.every((id) => resolvedSplit.participantIds.includes(id as MemberId));
+      mode = same ? 'auto' : 'manual';
+    }
     return {
       category: f.category,
+      ...(f.direction === 'income' ? { direction: 'income' as const } : {}),
       status: f.status,
       title: f.title,
       cost: cost.value,
       payer,
-      participants: { mode: same ? 'auto' : 'manual', ids: [...f.participants] },
+      participants: { mode, ids: [...resolvedSplit.participantIds] },
+      ...(resolvedSplit.split ? { split: resolvedSplit.split } : {}),
       startDate,
       endDate,
       location: f.location,

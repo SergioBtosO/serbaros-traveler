@@ -19,40 +19,58 @@ export interface ExpenseTotals {
   readonly planned: Money;
 }
 
-export function expenseTotals(expenses: readonly Pick<SettlementExpense, 'amount' | 'kind'>[]) {
+export function expenseTotals(
+  expenses: readonly Pick<SettlementExpense, 'amount' | 'kind' | 'direction'>[],
+) {
   let actual = 0;
   let planned = 0;
   for (const e of expenses) {
-    if (e.kind === 'actual') actual += e.amount.amountMinor;
-    else planned += e.amount.amountMinor;
+    const delta = (e.direction === 'income' ? -1 : 1) * e.amount.amountMinor;
+    if (e.kind === 'actual') actual += delta;
+    else planned += delta;
   }
   return { actual: eur(actual), planned: eur(planned) } satisfies ExpenseTotals;
+}
+
+/** Suma de ingresos y devoluciones reales en EUR (P25/P26). */
+export function refundsTotal(
+  expenses: readonly Pick<SettlementExpense, 'amount' | 'kind' | 'direction'>[],
+): Money {
+  let total = 0;
+  for (const e of expenses) {
+    if (e.kind === 'actual' && e.direction === 'income') total += e.amount.amountMinor;
+  }
+  return eur(total);
 }
 
 /** Gasto real por categoría (barras de «Control de gastos», legacy l. 10657-10741). */
 export interface CategoryTotal {
   readonly category: ExpenseCategory;
   readonly amount: Money;
-  /** Porcentaje entero sobre el gasto real, half-up (D-13, R5). */
+  /** Porcentaje entero sobre el gasto real neto positivo, half-up (D-13, R5). */
   readonly percent: number;
 }
 
 export function categoryTotals(
-  expenses: readonly (Pick<SettlementExpense, 'amount' | 'kind'> & {
+  expenses: readonly (Pick<SettlementExpense, 'amount' | 'kind' | 'direction'> & {
     readonly category: ExpenseCategory;
   })[],
 ): readonly CategoryTotal[] {
   const sums = new Map<ExpenseCategory, number>(EXPENSE_CATEGORIES.map((c) => [c, 0]));
   for (const e of expenses) {
-    if (e.kind === 'actual') sums.set(e.category, sums.get(e.category)! + e.amount.amountMinor);
+    if (e.kind === 'actual') {
+      const delta = (e.direction === 'income' ? -1 : 1) * e.amount.amountMinor;
+      sums.set(e.category, sums.get(e.category)! + delta);
+    }
   }
-  const total = [...sums.values()].reduce((a, b) => a + b, 0);
+  const positiveTotal = [...sums.values()].reduce((a, b) => a + Math.max(0, b), 0);
   return EXPENSE_CATEGORIES.map((category) => {
     const amount = sums.get(category)!;
+    const positive = Math.max(0, amount);
     return {
       category,
       amount: eur(amount),
-      percent: total > 0 ? Math.floor((amount * 100) / total + 0.5) : 0,
+      percent: positiveTotal > 0 ? Math.floor((positive * 100) / positiveTotal + 0.5) : 0,
     };
   });
 }

@@ -332,4 +332,47 @@ describe('Portada de V1 en la sección nativa (M2)', () => {
     });
     expect('cover' in old.v1).toBe(false);
   });
+
+  it('cuenta, omite y remapea comprobantes adjuntos en partidas de bookings', () => {
+    const receiptId = '55555555-5555-4555-8555-555555555555';
+    const withBookingReceipt: NativeSections = {
+      bookings: {
+        schema: 1,
+        gate: { createdAt: 'a', updatedAt: 'a', data: {} },
+        items: [
+          {
+            id: U1,
+            sourceKey: null,
+            legacyId: null,
+            code: '',
+            receipt: { fileId: receiptId, mimeType: 'image/png', sizeBytes: 120 },
+            receiptData: 'data:image/png;base64,iVBORw0=',
+            createdAt: 'a',
+            updatedAt: 'a',
+            data: {},
+          },
+        ],
+      },
+      agenda: null,
+    };
+    expect(countNative(withBookingReceipt).attachments).toBe(1);
+    expect(nativeIds(withBookingReceipt).has(receiptId)).toBe(true);
+
+    const stripped = stripNative(withBookingReceipt, {
+      includePersonalData: true,
+      includeAttachments: false,
+    });
+    expect(stripped.attachments).toBe(1);
+    expect(stripped.v1.bookings!.items[0]!.receipt).toBeNull();
+    expect(stripped.v1.bookings!.items[0]!.receiptData).toBeUndefined();
+
+    let n = 0;
+    const remapped = remapUuids(
+      withBookingReceipt,
+      new Map(),
+      () => `00000000-0000-4000-8000-00000000001${++n}`,
+      nativeIds(withBookingReceipt),
+    );
+    expect(remapped.bookings!.items[0]!.receipt!.fileId).not.toBe(receiptId);
+  });
 });

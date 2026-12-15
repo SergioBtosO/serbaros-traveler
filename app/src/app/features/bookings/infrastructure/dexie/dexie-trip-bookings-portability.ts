@@ -26,12 +26,14 @@ import {
 
 const portableItem = (item: BookingItem): PortableBookingItemRecord => {
   const record = toBookingItemRecord(item);
-  const { code, ...data } = record.data as Record<string, unknown>;
+  const { code, receipt: _receipt, ...data } = record.data as Record<string, unknown>;
+  void _receipt;
   return {
     id: record.id,
     sourceKey: record.sourceKey ?? null,
     legacyId: record.legacyId ?? null,
     code: typeof code === 'string' ? code : '',
+    ...(item.receipt ? { receipt: { ...item.receipt } } : {}),
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
     data,
@@ -74,6 +76,12 @@ function rehydrate(tripId: TripId, data: PortableTripBookings): Rehydrated {
   const out: BookingItem[] = [];
   for (const raw of items) {
     const legacyId = raw?.legacyId ? parseLegacyId(String(raw.legacyId)) : null;
+    const receiptPatch =
+      raw?.receipt !== undefined
+        ? raw.receipt
+          ? { receipt: raw.receipt }
+          : { receipt: null, receiptName: '' }
+        : {};
     const record: BookingItemRecord = {
       id: String(raw?.id ?? ''),
       tripId,
@@ -83,7 +91,11 @@ function rehydrate(tripId: TripId, data: PortableTripBookings): Rehydrated {
       version: 1,
       createdAt: String(raw?.createdAt ?? '') as Instant,
       updatedAt: String(raw?.updatedAt ?? '') as Instant,
-      data: { ...(raw?.data ?? {}), code: typeof raw?.code === 'string' ? raw.code : '' },
+      data: {
+        ...(raw?.data ?? {}),
+        code: typeof raw?.code === 'string' ? raw.code : '',
+        ...receiptPatch,
+      },
     };
     // Ids y claves de generación únicos dentro del viaje (RN-40: la sincronización no duplica).
     const duplicated = seen.has(record.id) || (!!record.sourceKey && keys.has(record.sourceKey));

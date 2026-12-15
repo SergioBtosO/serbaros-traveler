@@ -1,10 +1,16 @@
 import type { AppliedExchangeRate } from '@/shared/kernel/domain/exchange-rates';
+import type { ExpenseSplit } from '@/shared/kernel/domain/expense-split';
+import type { FileRef } from '@/shared/kernel/domain/file-ref';
 import type { BookingItemId, MemberId, TripId } from '@/shared/kernel/domain/ids';
 import type { Money } from '@/shared/kernel/domain/money';
 import type { BookingPayer } from '../domain/booking-item';
 import { resolveParticipants, type TripPeople } from '../domain/booking-people';
 import { isActualExpense } from '../domain/booking-progress';
-import type { BookingCategory, BookingStatus } from '../domain/booking-vocabulary';
+import type {
+  BookingCategory,
+  BookingDirection,
+  BookingStatus,
+} from '../domain/booking-vocabulary';
 import type { BookingRouteReader, BookingTripReader } from './booking-ports';
 import type { BookingsWorkspace } from './bookings-workspace';
 import { headcount } from './bookings.queries';
@@ -21,6 +27,7 @@ export type TripExpensePayer = BookingPayer;
 export interface TripExpense {
   readonly id: BookingItemId;
   readonly category: BookingCategory;
+  readonly direction?: BookingDirection;
   readonly title: string;
   readonly status: BookingStatus;
   /** Coste en la moneda en que se guardó la partida (D-48: la conversión la hace finance). */
@@ -29,8 +36,12 @@ export interface TripExpense {
   readonly appliedRate: AppliedExchangeRate | null;
   readonly payer: TripExpensePayer;
   readonly participants: readonly MemberId[];
+  readonly split?: ExpenseSplit;
   /** **D-03/D-14**: `actual` si está reservada o pagada **con pagador**; si no, `planned`. */
   readonly kind: 'actual' | 'planned';
+  /** Comprobante opcional adjunto (ADR-017). */
+  readonly receipt?: FileRef | null;
+  readonly receiptName?: string;
   /** Id legacy (`bki_…`) si viene del payload legacy; si no, `null`. */
   readonly legacyId: string | null;
 }
@@ -79,13 +90,17 @@ export class WorkspaceListTripExpensesQuery extends ListTripExpensesQuery {
       expenses: items.map((item) => ({
         id: item.id,
         category: item.category,
+        ...(item.direction === 'income' ? { direction: 'income' as const } : {}),
         title: item.title,
         status: item.status,
         amount: item.cost,
         appliedRate: item.appliedRate ?? null,
         payer: item.payer,
         participants: resolveParticipants(item, people),
+        ...(item.split && item.split.kind !== 'equal' ? { split: item.split } : {}),
         kind: isActualExpense(item) ? 'actual' : 'planned',
+        ...(item.receipt !== undefined ? { receipt: item.receipt } : {}),
+        ...(item.receiptName ? { receiptName: item.receiptName } : {}),
         legacyId: item.legacyId ?? null,
       })),
     };

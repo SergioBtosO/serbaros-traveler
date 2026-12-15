@@ -111,10 +111,10 @@
           <z-card
             role="status"
             data-testid="agenda-provisional-notice"
-            class="border-amber-500/40 bg-amber-500/[0.06] p-3.5 dark:border-amber-400/30 dark:bg-amber-400/[0.06]"
+            class="border-amber-500/40 bg-amber-500/[0.06] gap-0 px-3 py-2 dark:border-amber-400/30 dark:bg-amber-400/[0.06]"
           >
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex flex-wrap items-center gap-2">
+              <div class="flex min-w-0 flex-1 basis-60 flex-wrap items-center gap-x-2 gap-y-1">
                 <span class="text-sm font-semibold">
                   {{
                     checklistPending()
@@ -127,6 +127,17 @@
                     {{ dates() }} · {{ a.routeName || 'Ruta aprobada' }}
                   </span>
                 }
+                @if (checklistCollapsed() && extraWarnings().length) {
+                  <span
+                    data-testid="agenda-warnings"
+                    class="text-xs text-amber-800 dark:text-amber-200"
+                  >
+                    ⚠ {{ warningMessage(extraWarnings()[0]) }}
+                    @if (extraWarnings().length > 1) {
+                      (+{{ extraWarnings().length - 1 }})
+                    }
+                  </span>
+                }
               </div>
               <div class="flex items-center gap-2.5">
                 <button
@@ -135,7 +146,7 @@
                   zType="outline"
                   zSize="sm"
                   data-testid="agenda-checklist-toggle"
-                  (click)="checklistCollapsed.set(!checklistCollapsed())"
+                  (click)="checklistToggled.set(!checklistCollapsed())"
                 >
                   {{ checklistCollapsed() ? 'Ver ajustes' : 'Ocultar detalle' }}
                 </button>

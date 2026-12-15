@@ -29,6 +29,7 @@ export class BookingDestinationsComponent {
   readonly add = output<BookingDraft>();
   readonly edit = output<BookingItem>();
   readonly remove = output<BookingItem>();
+  readonly openReceipt = output<BookingItem>();
   /** Bloques abiertos (en memoria, como el legacy). */
   protected readonly open = signal<ReadonlySet<string>>(new Set());
   protected readonly money = formatAmount;
@@ -68,7 +69,11 @@ export class BookingDestinationsComponent {
     const currency = this.store.currency();
     return formatAmount({
       currency,
-      amountMinor: items.reduce((acc, i) => acc + convertMoney(i.cost, currency).amountMinor, 0),
+      amountMinor: items.reduce(
+        (acc, i) =>
+          acc + (i.direction === 'income' ? -1 : 1) * convertMoney(i.cost, currency).amountMinor,
+        0,
+      ),
     });
   }
 

@@ -10,16 +10,27 @@ import type {
   TripId,
 } from '@/shared/kernel/domain/ids';
 import type { Currency } from '@/shared/kernel/domain/currency';
+import type { FileRef } from '@/shared/kernel/domain/file-ref';
 import {
   LEGACY_2026_11,
   type AppliedExchangeRate,
   type ExchangeRateTable,
 } from '@/shared/kernel/domain/exchange-rates';
+import {
+  expenseSplitEquals,
+  validateExpenseSplit,
+  type ExpenseSplit,
+} from '@/shared/kernel/domain/expense-split';
 import { moneyEquals, type Money } from '@/shared/kernel/domain/money';
 import { err, ok, type Result } from '@/shared/kernel/domain/result';
 import { cleanText } from '@/shared/kernel/domain/text';
 import type { Instant, LocalDate } from '@/shared/kernel/domain/time';
-import type { BookingCategory, BookingSourceKey, BookingStatus } from './booking-vocabulary';
+import type {
+  BookingCategory,
+  BookingDirection,
+  BookingSourceKey,
+  BookingStatus,
+} from './booking-vocabulary';
 import { parseSafeUrl, type SafeUrl } from './safe-url';
 
 export const BOOKING_TITLE_MAX = 120;
@@ -56,11 +67,15 @@ export interface BookingItem {
   readonly id: BookingItemId;
   readonly tripId: TripId;
   readonly category: BookingCategory;
+  /** Por defecto `'expense'`; si es `'income'`, representa un ingreso o devolución. */
+  readonly direction?: BookingDirection;
   readonly title: string;
   readonly status: BookingStatus;
   readonly cost: Money;
   readonly payer: BookingPayer;
   readonly participants: BookingParticipants;
+  /** Reparto desigual opcional (`shares` o `exact`). Si falta o es `equal`, reparte por igual. */
+  readonly split?: ExpenseSplit;
   readonly startDate: LocalDate | null;
   readonly endDate: LocalDate | null;
   readonly location: string;
@@ -80,6 +95,9 @@ export interface BookingItem {
    * `legacy-2026-11`.
    */
   readonly appliedRate?: AppliedExchangeRate;
+  /** Comprobante opcional adjunto (ADR-017, D-27: referencia en `FileStorage`). */
+  readonly receipt?: FileRef | null;
+  readonly receiptName?: string;
   readonly legacyId?: LegacyId;
   readonly meta: EntityMetadata;
 }
@@ -87,11 +105,13 @@ export interface BookingItem {
 /** Lo que llega del formulario (alta o edición). */
 export interface BookingItemInput {
   readonly category: BookingCategory;
+  readonly direction?: BookingDirection;
   readonly title: string;
   readonly status: BookingStatus;
   readonly cost: Money;
   readonly payer: BookingPayer;
   readonly participants: BookingParticipants;
+  readonly split?: ExpenseSplit;
   readonly startDate: LocalDate | null;
   readonly endDate: LocalDate | null;
   readonly location: string;
@@ -112,6 +132,7 @@ interface ValidFields {
   readonly location: string;
   readonly code: string;
   readonly notes: string;
+  readonly split: ExpenseSplit | undefined;
 }
 
 function validate(input: BookingItemInput): Result<ValidFields, DomainError> {
@@ -133,7 +154,10 @@ function validate(input: BookingItemInput): Result<ValidFields, DomainError> {
   if ([notes, location, code].some((t) => t.length > BOOKING_TEXT_MAX)) {
     return err(domainError('BOOKING_TEXT_TOO_LONG', `Máximo ${BOOKING_TEXT_MAX} caracteres`));
   }
-  return ok({ title, url: url.value, location, code, notes });
+  const split = validateExpenseSplit(input.split, input.cost.amountMinor, input.participants.ids);
+  if (!split.ok) return split;
+  const normalizedSplit = split.value && split.value.kind !== 'equal' ? split.value : undefined;
+  return ok({ title, url: url.value, location, code, notes, split: normalizedSplit });
 }
 
 /** Alta manual (RN-43: el formulario parte de «reservado»). Nunca se recalcula (D-45). */
@@ -145,17 +169,24 @@ export function createBookingItem(
 ): Result<BookingItem, DomainError> {
   const valid = validate(input);
   if (!valid.ok) return valid;
+  const { split, ...fields } = valid.value;
+  const direction = input.direction === 'income' ? ('income' as const) : undefined;
   return ok({
     id,
     tripId,
     category: input.category,
+    ...(direction ? { direction } : {}),
     status: input.status,
     cost: input.cost,
     payer: input.payer,
-    participants: { mode: input.participants.mode, ids: [...input.participants.ids] },
+    participants: {
+      mode: split ? 'manual' : input.participants.mode,
+      ids: [...input.participants.ids],
+    },
+    ...(split ? { split } : {}),
     startDate: input.startDate,
     endDate: input.endDate,
-    ...valid.value,
+    ...fields,
     sourceKey: input.sourceKey ?? null,
     source: null,
     routeStopRef: input.routeStopRef ?? null,
@@ -177,21 +208,31 @@ export function updateBookingItem(
 ): Result<BookingItem, DomainError> {
   const valid = validate(input);
   if (!valid.ok) return valid;
+  const { split, ...fields } = valid.value;
+  const nextMode = split ? 'manual' : input.participants.mode;
   const participantsChanged =
-    item.participants.mode !== input.participants.mode ||
-    sameIds(item.participants.ids, input.participants.ids) === false;
+    item.participants.mode !== nextMode ||
+    sameIds(item.participants.ids, input.participants.ids) === false ||
+    !expenseSplitEquals(item.split, split);
   const touched = !moneyEquals(item.cost, input.cost) || participantsChanged;
+  const { split: _prevSplit, direction: _prevDirection, ...base } = item;
+  void _prevSplit;
+  void _prevDirection;
+  const direction = input.direction === 'income' ? ('income' as const) : undefined;
+  const directionChanged = (item.direction ?? 'expense') !== (direction ?? 'expense');
   return ok({
-    ...item,
+    ...base,
     category: input.category,
+    ...(direction ? { direction } : {}),
     status: input.status,
     cost: input.cost,
     payer: input.payer,
-    participants: { mode: input.participants.mode, ids: [...input.participants.ids] },
+    participants: { mode: nextMode, ids: [...input.participants.ids] },
+    ...(split ? { split } : {}),
     startDate: input.startDate,
     endDate: input.endDate,
-    ...valid.value,
-    manuallyEdited: item.manuallyEdited || (item.source !== null && touched),
+    ...fields,
+    manuallyEdited: item.manuallyEdited || (item.source !== null && (touched || directionChanged)),
   });
 }
 

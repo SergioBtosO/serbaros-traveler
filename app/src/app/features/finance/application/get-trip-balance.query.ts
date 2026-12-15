@@ -6,6 +6,7 @@ import { zeroMoney, type Money } from '@/shared/kernel/domain/money';
 import {
   categoryTotals,
   expenseTotals,
+  refundsTotal,
   type CategoryTotal,
   type ExpenseTotals,
 } from '../domain/balance';
@@ -36,6 +37,7 @@ export interface TripBalance {
   readonly table: ExchangeRateTable;
   readonly settlement: Settlement;
   readonly totals: ExpenseTotals;
+  readonly refundsEur: Money;
   readonly categories: readonly CategoryTotal[];
   readonly expenses: readonly BalanceExpense[];
   /** Del más reciente al más antiguo (legacy l. 10610). */
@@ -82,6 +84,8 @@ export class GetTripBalanceQuery {
       amount: e.amountEur,
       payer: e.payer,
       participants: e.participants,
+      ...(e.split && e.split.kind !== 'equal' ? { split: e.split } : {}),
+      ...(e.direction === 'income' ? { direction: 'income' as const } : {}),
       kind: e.kind,
     }));
     const flows = payments.map((p) => ({ from: p.from, to: p.to, amount: paymentInEur(p) }));
@@ -98,6 +102,7 @@ export class GetTripBalanceQuery {
       table,
       settlement,
       totals: expenseTotals(settlementExpenses),
+      refundsEur: refundsTotal(settlementExpenses),
       categories: categoryTotals(expenses.map((e) => ({ ...e, amount: e.amountEur }))),
       expenses,
       payments: [...payments].reverse(),

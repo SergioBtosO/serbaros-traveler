@@ -132,3 +132,266 @@ test('TV1-035: Balance, Control de gastos, M05 con recibo, confirmación D-21 y 
 
   expect(errors).toEqual([]);
 });
+
+test('Gasto rápido con comprobante desde Balance incluso en borrador de Reservas', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+
+  await startAs(page, 'Viajero Rápido');
+  await newTrip(page, 'Escapada Balance');
+  const plannerUrl = page.url();
+  const membersUrl = plannerUrl.replace(/\/planificador$/, '/planificador/integrantes');
+  const balanceUrl = plannerUrl.replace(/\/planificador$/, '/balance');
+  const bookingsUrl = plannerUrl.replace(/\/planificador$/, '/reservas');
+
+  await page.goto(membersUrl);
+  await clickAddMember(page);
+  const memberDialog = page.getByRole('dialog').filter({ hasText: 'Añadir integrante' });
+  await memberDialog.getByLabel('Nombre (obligatorio)').fill('Clara Prueba');
+  await submitMemberModal(memberDialog);
+  await expect(page.getByTestId('members-status')).toContainText('Clara Prueba añadido al viaje');
+
+  // Con Reservas todavía en borrador, el botón «Añadir gasto» en Balance está habilitado.
+  await page.goto(balanceUrl);
+  await expect(page.getByTestId('balance-provisional-badge')).toBeVisible();
+  const quickBtn = page.getByTestId('balance-quick-expense-btn');
+  await expect(quickBtn).toBeEnabled();
+  await quickBtn.click();
+
+  const dialog = page.getByRole('dialog').filter({ hasText: 'Añadir gasto rápido' });
+  await expect(dialog.getByTestId('quick-expense-draft-notice')).toBeVisible();
+  await dialog.locator('#quick-expense-title').fill('Cena tapas');
+  await dialog.locator('#quick-expense-amount').fill('60');
+  await dialog.locator('#quick-expense-receipt').evaluate((el) => {
+    const input = el as HTMLInputElement;
+    const pngBytes = new Uint8Array([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44,
+      0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1f,
+      0x15, 0xc4, 0x89, 0x00, 0x00, 0x00, 0x0a, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0x00,
+      0x01, 0x00, 0x00, 0x05, 0x00, 0x01, 0x0d, 0x0a, 0x2d, 0xb4, 0x00, 0x00, 0x00, 0x00, 0x49,
+      0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+    ]);
+    const file = new File([pngBytes], 'cena.png', { type: 'image/png' });
+    const transfer = new DataTransfer();
+    transfer.items.add(file);
+    input.files = transfer.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await dialog.locator('summary').click();
+  await dialog.locator('#quick-expense-notes').fill('En Sevilla');
+  await dialog.getByTestId('quick-expense-submit').click();
+
+  await page.getByRole('tab', { name: 'Resumen' }).click();
+  await expect(page.getByTestId('bal-kpi-actual')).toContainText('60,00');
+
+  await page.getByRole('tab', { name: 'Control de gastos' }).click();
+  const expenseRow = page.getByTestId('expense-row').filter({ hasText: 'Cena tapas' });
+  await expect(expenseRow).toHaveCount(1);
+  await expenseRow.getByTestId('expense-receipt-btn').click();
+  const preview = page.getByRole('dialog').filter({ hasText: 'cena.png' });
+  await expect(preview.locator('img')).toBeVisible();
+  await preview.getByRole('button', { name: 'Cerrar' }).click();
+
+  // Persiste tras recargar y al aprobar Reservas aparece también allí con su comprobante.
+  await page.reload();
+  await page.getByRole('tab', { name: 'Control de gastos' }).click();
+  await expect(page.getByTestId('expense-row').filter({ hasText: 'Cena tapas' })).toHaveCount(1);
+
+  await page.goto(bookingsUrl);
+  await page
+    .getByTestId('booking-gate')
+    .getByRole('button', { name: 'Aprobar y empezar a reservar' })
+    .click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Aprobar igualmente' }).click();
+  const bookingCard = page.getByTestId('booking-item').filter({ hasText: 'Cena tapas' });
+  await expect(bookingCard).toHaveCount(1);
+  await bookingCard.getByTestId('booking-receipt-btn').click();
+  const bookingPreview = page.getByRole('dialog').filter({ hasText: 'cena.png' });
+  await expect(bookingPreview.locator('img')).toBeVisible();
+  await bookingPreview.getByRole('button', { name: 'Cerrar' }).click();
+
+  expect(errors).toEqual([]);
+});
+
+test('Reparto desigual Por importes y Por partes desde Balance y edición en Reservas', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+
+  await startAs(page, 'Ana Reparto');
+  await newTrip(page, 'Viaje Reparto Desigual');
+  const plannerUrl = page.url();
+  const membersUrl = plannerUrl.replace(/\/planificador$/, '/planificador/integrantes');
+  const balanceUrl = plannerUrl.replace(/\/planificador$/, '/balance');
+  const bookingsUrl = plannerUrl.replace(/\/planificador$/, '/reservas');
+
+  await page.goto(membersUrl);
+  await clickAddMember(page);
+  const memberDialog = page.getByRole('dialog').filter({ hasText: 'Añadir integrante' });
+  await memberDialog.getByLabel('Nombre (obligatorio)').fill('Bruno Reparto');
+  await submitMemberModal(memberDialog);
+  await expect(page.getByTestId('members-status')).toContainText('Bruno Reparto añadido al viaje');
+
+  // 1. Gasto rápido de 100 € pagado por Ana, repartido Por importes (70 € Ana / 30 € Bruno).
+  await page.goto(balanceUrl);
+  await page.getByTestId('balance-quick-expense-btn').click();
+  let dialog = page.getByRole('dialog').filter({ hasText: 'Añadir gasto rápido' });
+  await dialog.locator('#quick-expense-title').fill('Hotel desigual');
+  await dialog.locator('#quick-expense-amount').fill('100');
+  await dialog.getByTestId('quick-expense-mode-exact').click();
+  const exactInputs = dialog.locator('[data-testid^="quick-expense-exact-input-"]');
+  await exactInputs.nth(0).fill('70');
+  await exactInputs.nth(1).fill('30');
+  await expect(dialog.getByTestId('split-exact-summary')).toContainText('Cuadra exacto');
+  await dialog.getByTestId('quick-expense-submit').click();
+  await expect(dialog).toHaveCount(0);
+
+  // 2. Gasto rápido de 90 € pagado por Ana, repartido Por partes (2 partes Ana / 1 parte Bruno => 60 / 30).
+  await page.getByTestId('balance-quick-expense-btn').click();
+  dialog = page.getByRole('dialog').filter({ hasText: 'Añadir gasto rápido' });
+  await dialog.locator('#quick-expense-title').fill('Cena partes');
+  await dialog.locator('#quick-expense-amount').fill('90');
+  await dialog.getByTestId('quick-expense-mode-shares').click();
+  const shareInputs = dialog.locator('[data-testid^="quick-expense-share-input-"]');
+  await shareInputs.nth(0).fill('2');
+  await shareInputs.nth(1).fill('1');
+  await dialog.getByTestId('quick-expense-submit').click();
+  await expect(dialog).toHaveCount(0);
+
+  // Liquidar: Bruno debe 30 + 30 = 60,00 € a Ana.
+  const transferCard = page.getByTestId('transfer-card');
+  await expect(transferCard).toContainText('Bruno Reparto');
+  await expect(transferCard).toContainText('Ana Reparto');
+  await expect(transferCard).toContainText('60,00');
+
+  // Control de gastos muestra ambos desgloses y persiste tras recargar.
+  await page.getByRole('tab', { name: 'Control de gastos' }).click();
+  await expect(page.getByTestId('expense-row').filter({ hasText: 'Hotel desigual' })).toContainText(
+    'Por importes:',
+  );
+  await expect(page.getByTestId('expense-row').filter({ hasText: 'Cena partes' })).toContainText(
+    'Por partes:',
+  );
+
+  await page.reload();
+  await page.getByRole('tab', { name: 'Control de gastos' }).click();
+  await expect(page.getByTestId('expense-row').filter({ hasText: 'Cena partes' })).toContainText(
+    'Por partes:',
+  );
+
+  // Aprobar Reservas y editar la partida verificando que conserva su modo Por partes y 2 / 1.
+  await page.goto(bookingsUrl);
+  await page
+    .getByTestId('booking-gate')
+    .getByRole('button', { name: 'Aprobar y empezar a reservar' })
+    .click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Aprobar igualmente' }).click();
+
+  const card = page.getByTestId('booking-item').filter({ hasText: 'Cena partes' });
+  await expect(card.getByTestId('booking-payer')).toContainText('partes');
+  await card.getByRole('button', { name: 'Editar Cena partes' }).click();
+  const editDialog = page.getByRole('dialog').filter({ hasText: 'Gasto de comida' });
+  await expect(editDialog.getByTestId('booking-split-mode-shares')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(
+    editDialog.locator('[data-testid^="booking-split-share-input-"]').nth(0),
+  ).toHaveValue('2');
+  await editDialog.getByRole('button', { name: 'Guardar reserva' }).click();
+  await expect(editDialog).toHaveCount(0);
+
+  expect(errors).toEqual([]);
+});
+
+test('Ingresos y devoluciones desde Balance: saldos netos, Control de gastos y Reservas', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+
+  await startAs(page, 'Ana Devolucion');
+  await newTrip(page, 'Viaje Devoluciones');
+  const plannerUrl = page.url();
+  const membersUrl = plannerUrl.replace(/\/planificador$/, '/planificador/integrantes');
+  const balanceUrl = plannerUrl.replace(/\/planificador$/, '/balance');
+  const bookingsUrl = plannerUrl.replace(/\/planificador$/, '/reservas');
+
+  await page.goto(membersUrl);
+  await clickAddMember(page);
+  const memberDialog = page.getByRole('dialog').filter({ hasText: 'Añadir integrante' });
+  await memberDialog.getByLabel('Nombre (obligatorio)').fill('Bruno Devolucion');
+  await submitMemberModal(memberDialog);
+  await expect(page.getByTestId('members-status')).toContainText(
+    'Bruno Devolucion añadido al viaje',
+  );
+
+  // 1. Registrar un gasto real de 200 € pagado por Ana.
+  await page.goto(balanceUrl);
+  await page.getByTestId('balance-quick-expense-btn').click();
+  const dialog = page.getByRole('dialog').filter({ hasText: 'Añadir gasto rápido' });
+  await dialog.locator('#quick-expense-title').fill('Hotel Fianza');
+  await dialog.locator('#quick-expense-amount').fill('200');
+  await dialog.getByTestId('quick-expense-submit').click();
+  await expect(dialog).toHaveCount(0);
+
+  // 2. Registrar devolución de 50 € recibida por Ana.
+  await page.getByTestId('balance-quick-expense-btn').click();
+  await page
+    .getByRole('dialog')
+    .filter({ hasText: 'Añadir gasto rápido' })
+    .getByTestId('quick-expense-dir-income')
+    .click();
+  const incomeDialog = page.getByRole('dialog').filter({ hasText: 'Añadir ingreso o devolución' });
+  await incomeDialog.locator('#quick-expense-title').fill('Devolución fianza');
+  await incomeDialog.locator('#quick-expense-amount').fill('50');
+  await incomeDialog.getByTestId('quick-expense-submit').click();
+  await expect(incomeDialog).toHaveCount(0);
+
+  // Liquidar: Bruno debe 75,00 € a Ana (100 - 25).
+  const transferCard = page.getByTestId('transfer-card');
+  await expect(transferCard).toContainText('Bruno Devolucion');
+  await expect(transferCard).toContainText('Ana Devolucion');
+  await expect(transferCard).toContainText('75,00');
+
+  // Resumen KPI: Gasto real 150,00 € y Devoluciones -50,00 €.
+  await page.getByRole('tab', { name: 'Resumen' }).click();
+  await expect(page.getByTestId('bal-kpi-actual')).toContainText('150,00');
+  await expect(page.getByTestId('bal-kpi-refunds')).toContainText('50,00');
+
+  // Control de gastos muestra la insignia Ingreso / dev. y persiste tras recargar.
+  await page.getByRole('tab', { name: 'Control de gastos' }).click();
+  const refundRow = page.getByTestId('expense-row').filter({ hasText: 'Devolución fianza' });
+  await expect(refundRow.getByTestId('expense-income-badge')).toBeVisible();
+  await expect(refundRow).toContainText('Recibió: Ana Devolucion');
+
+  await page.reload();
+  await page.getByRole('tab', { name: 'Control de gastos' }).click();
+  await expect(
+    page.getByTestId('expense-row').filter({ hasText: 'Devolución fianza' }),
+  ).toBeVisible();
+
+  // En Reservas también se distingue la devolución y conserva el modo al editarla.
+  await page.goto(bookingsUrl);
+  await page
+    .getByTestId('booking-gate')
+    .getByRole('button', { name: 'Aprobar y empezar a reservar' })
+    .click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Aprobar igualmente' }).click();
+
+  const card = page.getByTestId('booking-item').filter({ hasText: 'Devolución fianza' });
+  await expect(card.getByTestId('booking-income-badge')).toBeVisible();
+  await card.getByRole('button', { name: 'Editar Devolución fianza' }).click();
+  const editDialog = page.getByRole('dialog').filter({ hasText: 'Gasto de comida' });
+  await expect(editDialog.getByTestId('booking-dir-income')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await editDialog.getByRole('button', { name: 'Guardar reserva' }).click();
+  await expect(editDialog).toHaveCount(0);
+
+  expect(errors).toEqual([]);
+});

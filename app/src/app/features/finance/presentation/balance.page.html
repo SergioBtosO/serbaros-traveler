@@ -75,6 +75,17 @@
           <button
             z-button
             type="button"
+            zType="outline"
+            zSize="default"
+            data-testid="balance-quick-expense-btn"
+            [zDisabled]="!store.canAddExpense()"
+            (click)="openQuickExpense()"
+          >
+            <ng-icon name="lucidePlus" aria-hidden="true" /> Añadir gasto
+          </button>
+          <button
+            z-button
+            type="button"
             zSize="default"
             class="hidden lg:inline-flex"
             data-testid="balance-register-payment-btn"
@@ -147,6 +158,14 @@
                       }
                       {{ formatEur(bal.totals.planned) }}
                     </p>
+                    @if (bal.refundsEur.amountMinor > 0) {
+                      <p
+                        class="text-xs text-emerald-700 dark:text-emerald-300"
+                        data-testid="bal-kpi-refunds"
+                      >
+                        Devoluciones: −{{ formatEur(bal.refundsEur) }}
+                      </p>
+                    }
                   </div>
 
                   <div class="bg-card rounded-xl border p-3.5">
@@ -282,7 +301,10 @@
               />
             }
             @case ('control') {
-              <tr-expense-control-panel />
+              <tr-expense-control-panel
+                (addExpense)="openQuickExpense()"
+                (openReceipt)="openExpenseReceipt($event)"
+              />
             }
             @case ('fund') {
               <tr-fund-panel
@@ -296,6 +318,13 @@
             }
           }
         </div>
+
+        <tr-quick-expense-dialog
+          [(visible)]="quickExpenseOpen"
+          [members]="bal.members"
+          [displayCurrency]="bal.displayCurrency"
+          [routeApproved]="store.routeApproved()"
+        />
 
         <tr-payment-dialog
           [(visible)]="paymentOpen"
@@ -318,35 +347,7 @@
     (confirmed)="confirmDeletePayment()"
   />
 
-  <z-dialog
-    [zVisible]="receiptPreview() !== null"
-    (zVisibleChange)="!$event && closeReceipt()"
-    zWidth="min(48rem, calc(100vw - 2rem))"
-  >
-    @if (receiptPreview(); as receipt) {
-      <z-dialog-header>
-        <z-dialog-title [zTitle]="receipt.name" />
-        <z-dialog-description zDescription="Comprobante adjunto al pago." />
-      </z-dialog-header>
-      <div class="flex flex-col items-center gap-3 py-2">
-        @if (receipt.isImage) {
-          <img
-            [src]="receipt.url"
-            [alt]="receipt.name"
-            class="max-h-[60vh] rounded-lg border object-contain"
-          />
-        } @else {
-          <p class="text-muted-foreground text-sm">Archivo PDF adjunto listo para descargar.</p>
-        }
-      </div>
-      <z-dialog-footer>
-        <button z-button type="button" zType="outline" (click)="closeReceipt()">Cerrar</button>
-        <button z-button type="button" (click)="downloadReceipt()">
-          <ng-icon name="lucideDownload" aria-hidden="true" /> Descargar
-        </button>
-      </z-dialog-footer>
-    }
-  </z-dialog>
+  <tr-receipt-preview-dialog [preview]="receiptPreview()" (closed)="closeReceipt()" />
 
   @if (tripId(); as id) {
     <tr-approval-gate-dialog

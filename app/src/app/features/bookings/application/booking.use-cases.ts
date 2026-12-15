@@ -1,12 +1,20 @@
 import { freezeParticipants, resolveParticipants } from '../domain/booking-people';
 import type { Clock } from '@/shared/kernel/application/clock';
 import type { ExchangeRateProvider } from '@/shared/kernel/application/exchange-rate-provider';
+import type { FileStorage, FileToStore } from '@/shared/kernel/application/file-storage';
 import type { IdGenerator } from '@/shared/kernel/application/id-generator';
+import {
+  cleanReceiptName,
+  RECEIPT_MAX_BYTES,
+  sniffReceiptMime,
+  type ReceiptAttachment,
+} from '@/shared/kernel/application/receipt-validation';
 import type { ActivityNote } from '@/shared/kernel/domain/activity';
-import type { ExchangeRateTable } from '@/shared/kernel/domain/exchange-rates';
 import type { DomainError } from '@/shared/kernel/domain/domain-error';
+import type { ExchangeRateTable } from '@/shared/kernel/domain/exchange-rates';
+import type { FileMimeType, FileRef } from '@/shared/kernel/domain/file-ref';
+import type { BookingItemId, FileId, TripId } from '@/shared/kernel/domain/ids';
 import { formatAmount } from '@/shared/kernel/domain/money-format';
-import type { BookingItemId, TripId } from '@/shared/kernel/domain/ids';
 import { err, ok, type Result } from '@/shared/kernel/domain/result';
 import {
   addChecklistTask,
@@ -243,11 +251,35 @@ export class SaveBookingItem {
     tripId: TripId;
     itemId: BookingItemId | null;
     item: BookingItemInput;
+    receipt?: ReceiptAttachment | null;
+    removeReceipt?: boolean;
   }): Promise<Result<BookingItem, DomainError>> {
+    let receiptMime: FileMimeType | null = null;
+    if (input.receipt) {
+      if (input.receipt.file.size > RECEIPT_MAX_BYTES) return err(BOOKING_ERRORS.receiptTooLarge());
+      receiptMime = await sniffReceiptMime(input.receipt.file).catch(() => null);
+      if (!receiptMime) return err(BOOKING_ERRORS.receiptType());
+    }
     const trip = await this.trips.read(input.tripId, []);
     if (!trip) return err(BOOKING_ERRORS.tripNotFound());
     const table = await tripTable(this.rates, input.tripId);
     const inactive = new Set(trip.members.filter((m) => m.status === 'inactive').map((m) => m.id));
+    const receiptFileId = receiptMime ? (this.ids.next() as FileId) : null;
+    const receiptRef: FileRef | null =
+      receiptFileId && receiptMime && input.receipt
+        ? { fileId: receiptFileId, mimeType: receiptMime, sizeBytes: input.receipt.file.size }
+        : null;
+    const storeFiles: readonly FileToStore[] =
+      receiptFileId && receiptMime && input.receipt
+        ? [
+            {
+              fileId: receiptFileId,
+              tripId: input.tripId,
+              mimeType: receiptMime,
+              blob: input.receipt.file,
+            },
+          ]
+        : [];
     const result = await this.workspace.edit(
       input.tripId,
       ({ items }) => {
@@ -270,14 +302,29 @@ export class SaveBookingItem {
           ? saved.value
           : freezeParticipants(saved.value, before ?? null, { ...trip, presence: new Map() });
         const stamped = table ? stampAppliedRate(frozen, before ?? null, table) : frozen;
-        return ok({ save: [stamped], value: stamped });
+        const withReceipt: BookingItem =
+          receiptRef && input.receipt
+            ? { ...stamped, receipt: receiptRef, receiptName: cleanReceiptName(input.receipt.name) }
+            : input.removeReceipt
+              ? { ...stamped, receipt: null, receiptName: '' }
+              : stamped;
+        const deleteFiles: readonly FileId[] =
+          (receiptRef || input.removeReceipt) && before?.receipt ? [before.receipt.fileId] : [];
+        return ok({
+          save: [withReceipt],
+          ...(storeFiles.length ? { storeFiles } : {}),
+          ...(deleteFiles.length ? { deleteFiles } : {}),
+          value: withReceipt,
+        });
       },
-      (_, change) =>
-        note(
+      (_, change) => {
+        const isIncome = change.value.direction === 'income';
+        return note(
           input.itemId
-            ? `Reserva/gasto actualizado: ${change.value.title}`
-            : `Nueva reserva/gasto: ${change.value.title} (${formatAmount(change.value.cost)})`,
-        ),
+            ? `${isIncome ? 'Ingreso/devolución actualizado' : 'Reserva/gasto actualizado'}: ${change.value.title}`
+            : `${isIncome ? 'Nuevo ingreso/devolución' : 'Nueva reserva/gasto'}: ${change.value.title} (${formatAmount(change.value.cost)})`,
+        );
+      },
     );
     return result.ok ? ok(result.value.value) : result;
   }
@@ -346,10 +393,23 @@ export class DeleteBookingItem {
       ({ items }) => {
         const item = items.find((i) => i.id === input.itemId);
         if (!item) return err(BOOKING_ERRORS.itemNotFound());
-        return ok({ remove: [item.id], value: item.title });
+        return ok({
+          remove: [item.id],
+          ...(item.receipt ? { deleteFiles: [item.receipt.fileId] } : {}),
+          value: item.title,
+        });
       },
       (_, change) => note(`Reserva eliminada: ${change.value}`),
     );
     return result.ok ? ok(result.value.value) : result;
+  }
+}
+
+/** Consulta GetBookingReceipt: binario del comprobante adjunto a una partida. */
+export class GetBookingReceipt {
+  constructor(private readonly files: FileStorage) {}
+
+  execute(fileId: FileId): Promise<Blob | null> {
+    return this.files.get(fileId).catch(() => null);
   }
 }

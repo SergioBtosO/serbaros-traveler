@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideExternalLink, lucidePencil, lucideTrash2 } from '@ng-icons/lucide';
+import { lucideExternalLink, lucidePaperclip, lucidePencil, lucideTrash2 } from '@ng-icons/lucide';
 import { ZardButtonComponent } from '@/shared/components/button';
 import { formatAmount } from '@/shared/kernel/domain/money-format';
 import type { BookingItem } from '../domain/booking-item';
@@ -14,7 +14,9 @@ import { BookingsStore } from './bookings.store';
 @Component({
   selector: 'tr-booking-item-card',
   imports: [NgIcon, ZardButtonComponent],
-  viewProviders: [provideIcons({ lucideExternalLink, lucidePencil, lucideTrash2 })],
+  viewProviders: [
+    provideIcons({ lucideExternalLink, lucidePaperclip, lucidePencil, lucideTrash2 }),
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './booking-item-card.component.html',
 })
@@ -23,10 +25,17 @@ export class BookingItemCardComponent {
   readonly item = input.required<BookingItem>();
   readonly edit = output<BookingItem>();
   readonly remove = output<BookingItem>();
+  readonly openReceipt = output<BookingItem>();
   protected readonly statuses = STATUS_LABELS;
   protected readonly statusClasses = STATUS_CLASSES;
   protected readonly cost = computed(() => formatAmount(this.item().cost));
   protected readonly people = computed(() => this.store.participantsOf(this.item()).length || 1);
+  protected readonly splitTag = computed(() => {
+    const kind = this.item().split?.kind;
+    if (kind === 'shares') return ' · partes';
+    if (kind === 'exact') return ' · importes';
+    return '';
+  });
   protected readonly dates = computed(() => {
     const { startDate, endDate } = this.item();
     if (!startDate) return '';

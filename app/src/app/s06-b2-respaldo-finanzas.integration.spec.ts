@@ -4,7 +4,9 @@ import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { provideAgendaFeature } from '@/features/agenda/agenda.providers';
 import { ConsumeLegacyAgendaPayload } from '@/features/agenda/application/consume-legacy-agenda.use-case';
 import { SetGateCheck } from '@/features/bookings/application/booking.use-cases';
+import { BookingItemRepository } from '@/features/bookings/application/booking-ports';
 import { provideBookingsFeature } from '@/features/bookings/bookings.providers';
+import { CreateBookingExpense } from '@/features/bookings/public-api';
 import { ApplyImport } from '@/features/data-portability/application/apply-import.use-case';
 import { ExportBackup } from '@/features/data-portability/application/export-backup.use-case';
 import { PreviewImport } from '@/features/data-portability/application/preview-import.use-case';
@@ -111,6 +113,8 @@ function setup() {
     exporter,
     files: injector.get(FileStorage),
     setGateCheck: injector.get(SetGateCheck),
+    bookingItemsRepo: injector.get(BookingItemRepository),
+    createExpense: injector.get(CreateBookingExpense),
     consumeAgenda: injector.get(ConsumeLegacyAgendaPayload),
     paymentsWorkspace: injector.get(PaymentsWorkspace),
     paymentsRepo: injector.get(PaymentRepository),
@@ -514,6 +518,165 @@ describe('S06 · B2: respaldo y restauración de finanzas (ADR-005)', () => {
       expect(await env.paymentsRepo.listByTrip(tripId)).toHaveLength(3);
       expect(await env.paymentsLog.find(tripId)).not.toBeNull();
       expect((await env.fundsRepo.get(tripId))?.closed).toBe(true);
+    } finally {
+      await env.db.delete();
+    }
+  });
+
+  it('exporta e importa como copia comprobantes adjuntos en partidas de reservas/gastos (D-46)', async () => {
+    const env = setup();
+    try {
+      const tripId = await seeded(env);
+      const bal = (await env.balanceQuery.execute(tripId))!;
+      const [m1, m2] = bal.members;
+      const receiptPng = syntheticFile('image/png', 160);
+      const added = await env.createExpense.execute({
+        tripId,
+        category: 'food',
+        title: 'Cena con ticket',
+        amount: { amountMinor: 4500, currency: 'EUR' },
+        payer: { kind: 'member', memberId: m1!.id },
+        participantIds: [m1!.id, m2!.id],
+        date: null,
+        notes: '',
+        receipt: { file: receiptPng, name: 'cena.png' },
+      });
+      if (!added.ok) throw new Error(added.error.code);
+
+      const noAttachText = await exported(env, DEFAULT);
+      const noAttachTrip = tripsIn(noAttachText)[0]!;
+      expect(noAttachTrip.v1?.bookings?.items.every((i) => !i.receipt && !i.receiptData)).toBe(
+        true,
+      );
+
+      const fullText = await exported(env, ALL);
+      const fullItem = tripsIn(fullText)[0]!.v1?.bookings?.items.find(
+        (i) => i.id === added.value.id,
+      );
+      expect(fullItem?.receipt).toBeTruthy();
+      expect(fullItem?.receiptData).toMatch(/^data:image\/png;base64,/);
+
+      await deleteAll(env);
+      await importText(env, fullText, { kind: 'copy' });
+      const copyId = (await env.gateway.list())[0]!.id as TripId;
+      const copied = (await env.bookingItemsRepo.listByTrip(copyId)).find(
+        (i) => i.title === 'Cena con ticket',
+      )!;
+      expect(copied.receiptName).toBe('cena.png');
+      expect(copied.receipt?.fileId).toBeTruthy();
+      expect(copied.receipt!.fileId).not.toBe(added.value.receipt!.fileId);
+      expect(await blobBytes((await env.files.get(copied.receipt!.fileId))!)).toEqual(
+        await blobBytes(receiptPng),
+      );
+    } finally {
+      await env.db.delete();
+    }
+  });
+
+  it('conserva repartos desiguales (por partes y por importes) tras exportar e importar como copia', async () => {
+    const env = setup();
+    try {
+      const tripId = await seeded(env);
+      await consumeBookings(env, tripId);
+      const bal = (await env.balanceQuery.execute(tripId))!;
+      const [m1, m2] = bal.members;
+
+      const byExact = await env.createExpense.execute({
+        tripId,
+        category: 'food',
+        title: 'Hotel desigual',
+        amount: { amountMinor: 10000, currency: 'EUR' },
+        payer: { kind: 'member', memberId: m1!.id },
+        participantIds: [m1!.id, m2!.id],
+        split: {
+          kind: 'exact',
+          entries: [
+            { memberId: m1!.id, amountMinor: 7000 },
+            { memberId: m2!.id, amountMinor: 3000 },
+          ],
+        },
+        date: null,
+        notes: '',
+        receipt: null,
+      });
+      if (!byExact.ok) throw new Error(byExact.error.code);
+
+      const byShares = await env.createExpense.execute({
+        tripId,
+        category: 'activities',
+        title: 'Entradas 2x1',
+        amount: { amountMinor: 9000, currency: 'EUR' },
+        payer: { kind: 'member', memberId: m2!.id },
+        participantIds: [m1!.id, m2!.id],
+        split: {
+          kind: 'shares',
+          entries: [
+            { memberId: m1!.id, shares: 2 },
+            { memberId: m2!.id, shares: 1 },
+          ],
+        },
+        date: null,
+        notes: '',
+        receipt: null,
+      });
+      if (!byShares.ok) throw new Error(byShares.error.code);
+
+      const netsBefore = await memberNets(env, tripId);
+      const text = await exported(env, ALL);
+      await deleteAll(env);
+      await importText(env, text, { kind: 'copy' });
+      const copyId = (await env.gateway.list())[0]!.id as TripId;
+      expect(await memberNets(env, copyId)).toEqual(netsBefore);
+
+      const copiedItems = await env.bookingItemsRepo.listByTrip(copyId);
+      const copiedExact = copiedItems.find((i) => i.title === 'Hotel desigual')!;
+      const copiedShares = copiedItems.find((i) => i.title === 'Entradas 2x1')!;
+      expect(copiedExact.split?.kind).toBe('exact');
+      expect(copiedShares.split?.kind).toBe('shares');
+      if (copiedExact.split?.kind === 'exact') {
+        expect(copiedExact.split.entries.every((e) => e.memberId !== m1!.id)).toBe(true);
+      }
+    } finally {
+      await env.db.delete();
+    }
+  });
+
+  it('conserva ingresos y devoluciones (direction: income) tras exportar e importar como copia', async () => {
+    const env = setup();
+    try {
+      const tripId = await seeded(env);
+      await consumeBookings(env, tripId);
+      const bal = (await env.balanceQuery.execute(tripId))!;
+      const [m1, m2] = bal.members;
+
+      const added = await env.createExpense.execute({
+        tripId,
+        category: 'lodging',
+        direction: 'income',
+        title: 'Devolución fianza v6',
+        amount: { amountMinor: 4000, currency: 'EUR' },
+        payer: { kind: 'member', memberId: m1!.id },
+        participantIds: [m1!.id, m2!.id],
+        date: null,
+        notes: '',
+        receipt: null,
+      });
+      if (!added.ok) throw new Error(added.error.code);
+
+      const netsBefore = await memberNets(env, tripId);
+      const balBefore = (await env.balanceQuery.execute(tripId))!;
+      expect(balBefore.refundsEur.amountMinor).toBe(4000);
+
+      const text = await exported(env, ALL);
+      await deleteAll(env);
+      await importText(env, text, { kind: 'copy' });
+      const copyId = (await env.gateway.list())[0]!.id as TripId;
+
+      expect(await memberNets(env, copyId)).toEqual(netsBefore);
+      const copied = (await env.bookingItemsRepo.listByTrip(copyId)).find(
+        (i) => i.title === 'Devolución fianza v6',
+      )!;
+      expect(copied.direction).toBe('income');
     } finally {
       await env.db.delete();
     }
