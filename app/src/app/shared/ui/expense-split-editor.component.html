@@ -101,7 +101,7 @@
                   [id]="idPrefix() + '-exact-' + m.id"
                   type="number"
                   min="0"
-                  [attr.step]="currency() === 'COP' ? '1' : '0.01'"
+                  [attr.step]="currencyStep()"
                   inputmode="decimal"
                   class="w-28 text-right"
                   [attr.aria-label]="'Importe para ' + m.name"

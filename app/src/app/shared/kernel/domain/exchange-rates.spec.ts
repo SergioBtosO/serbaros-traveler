@@ -28,4 +28,13 @@ describe('convertMoney (ADR-018, D-13)', () => {
     expect(convertMoney(same, 'EUR')).toBe(same);
     expect(convertMoney(m(-10_800, 'USD'), 'EUR')).toEqual(m(-10_000, 'EUR'));
   });
+
+  it('ADR-024: convierte con tasas de referencia para monedas ampliadas (GBP, JPY, MXN)', () => {
+    // 1 EUR = 0,85 GBP → 85 GBP = 100 EUR
+    expect(convertMoney(m(8_500, 'GBP'), 'EUR')).toEqual(m(10_000, 'EUR'));
+    // 1 EUR = 165 JPY → 16.500 JPY (amountMinor 1_650_000) = 100 EUR
+    expect(convertMoney(m(1_650_000, 'JPY'), 'EUR')).toEqual(m(10_000, 'EUR'));
+    // 100 EUR = 2.150 MXN
+    expect(convertMoney(m(10_000, 'EUR'), 'MXN')).toEqual(m(215_000, 'MXN'));
+  });
 });

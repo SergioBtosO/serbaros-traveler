@@ -131,7 +131,7 @@
           id="booking-cost"
           type="number"
           min="0"
-          step="0.01"
+          [attr.step]="currencyInputStep(f.currency)"
           inputmode="decimal"
           [value]="f.cost"
           (input)="patch({ cost: $any($event.target).value })"

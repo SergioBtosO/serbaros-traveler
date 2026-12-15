@@ -1,4 +1,5 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
+import type { NonBaseCurrency } from '@/shared/kernel/domain/currency';
 import type { DomainError } from '@/shared/kernel/domain/domain-error';
 import type { FileId, MemberId, TripId } from '@/shared/kernel/domain/ids';
 import type { Result } from '@/shared/kernel/domain/result';
@@ -236,9 +237,11 @@ export class BalanceStore {
     );
   }
 
-  setExchangeRates(usd: string, cop: string): Promise<string | null> {
+  setExchangeRates(
+    rates: Readonly<Partial<Record<NonBaseCurrency, string>>>,
+  ): Promise<string | null> {
     return this.run(
-      (tripId) => this.setRatesUc.execute({ tripId, usd, cop }),
+      (tripId) => this.setRatesUc.execute({ tripId, rates }),
       () => 'Tasas del viaje actualizadas (sin cambiar lo ya registrado)',
     );
   }

@@ -100,12 +100,14 @@ describe('Adaptadores Dexie de finance-saldos (fake-indexeddb)', () => {
 
     await ratesRepo.save({
       tripId: TRIP_1,
-      rates: { USD: '120/100', COP: '5000/1' },
+      rates: { USD: '120/100', COP: '5000/1', JPY: '170/1' },
       meta: { createdAt: NOW, updatedAt: NOW, version: 1 },
     });
     const custom = await rateProvider.forTrip(TRIP_1);
     expect(custom.version).toBe('trip-1');
     expect(custom.rates.USD).toEqual({ numerator: 120n, denominator: 100n });
+    expect(custom.rates.JPY).toEqual({ numerator: 170n, denominator: 1n });
+    expect(custom.rates.GBP).toEqual(LEGACY_2026_11.rates.GBP);
 
     await ratesRepo.delete(TRIP_1);
     expect((await rateProvider.forTrip(TRIP_1)).version).toBe('legacy-2026-11');

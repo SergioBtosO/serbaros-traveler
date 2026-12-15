@@ -78,8 +78,8 @@
         z-input
         id="payment-amount"
         type="number"
-        step="0.01"
-        min="0.01"
+        [attr.step]="currencyInputStep(f.currency)"
+        [attr.min]="currencyInputStep(f.currency)"
         required
         [value]="f.amount"
         (input)="patch({ amount: $any($event.target).value })"

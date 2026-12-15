@@ -36,4 +36,11 @@ describe('formatAmount (D-50)', () => {
     expect(formatAmount(m(0, 'EUR'))).toBe(nb('0,00 €'));
     expect(formatAmount(m(-40, 'EUR'), { compact: true })).toBe(nb('0 €'));
   });
+
+  it('ADR-024: JPY y CLP sin decimales; GBP y MXN con dos decimales', () => {
+    expect(formatAmount(m(1_650_000, 'JPY'))).toBe(nb('16.500 JPY'));
+    expect(formatAmount(m(105_000, 'CLP'))).toBe(nb('1.050 CLP'));
+    expect(formatAmount(m(8_550, 'GBP'))).toBe(nb('85,50 GBP'));
+    expect(formatAmount(m(21_525, 'MXN'))).toBe(nb('215,25 MXN'));
+  });
 });

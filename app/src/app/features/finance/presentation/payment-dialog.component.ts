@@ -13,7 +13,7 @@ import { ZardButtonComponent } from '@/shared/components/button';
 import { ZardDialogImports } from '@/shared/components/dialog/dialog.imports';
 import { ZardInputComponent } from '@/shared/components/input';
 import { Clock } from '@/shared/kernel/application/clock';
-import { CURRENCIES, type Currency } from '@/shared/kernel/domain/currency';
+import { CURRENCIES, currencyInputStep, type Currency } from '@/shared/kernel/domain/currency';
 import type { ExchangeRateTable } from '@/shared/kernel/domain/exchange-rates';
 import type { MemberId } from '@/shared/kernel/domain/ids';
 import { moneyFromDecimal, type Money } from '@/shared/kernel/domain/money';
@@ -69,6 +69,7 @@ export class PaymentDialogComponent {
   readonly draft = input<PaymentDraft>({});
 
   protected readonly currencies = CURRENCIES;
+  protected readonly currencyInputStep = currencyInputStep;
   protected readonly methods = PAYMENT_METHODS;
   protected readonly types = PAYMENT_TYPES;
   protected readonly receiptAccept = RECEIPT_ACCEPT;

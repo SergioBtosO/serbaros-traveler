@@ -13,7 +13,7 @@ import { ZardButtonComponent } from '@/shared/components/button';
 import { ZardDialogImports } from '@/shared/components/dialog/dialog.imports';
 import { ZardInputComponent } from '@/shared/components/input';
 import { RECEIPT_ACCEPT, RECEIPT_MAX_BYTES } from '@/shared/kernel/application/receipt-validation';
-import { CURRENCIES, type Currency } from '@/shared/kernel/domain/currency';
+import { CURRENCIES, currencyInputStep, type Currency } from '@/shared/kernel/domain/currency';
 import type { MemberId } from '@/shared/kernel/domain/ids';
 import { moneyFromDecimal } from '@/shared/kernel/domain/money';
 import { parseLocalDate } from '@/shared/kernel/domain/time';
@@ -73,6 +73,7 @@ export class QuickExpenseDialogComponent {
   readonly routeApproved = input.required<boolean>();
 
   protected readonly currencies = CURRENCIES;
+  protected readonly currencyInputStep = currencyInputStep;
   protected readonly categories = EXPENSE_CATEGORIES;
   protected readonly categoryCopy = EXPENSE_CATEGORY_COPY;
   protected readonly fund = FUND;
