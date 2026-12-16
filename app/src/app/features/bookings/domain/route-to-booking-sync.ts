@@ -61,6 +61,7 @@ export interface SyncInput {
 export interface SyncResult {
   readonly added: readonly BookingItem[];
   readonly recalculated: readonly BookingItem[];
+  readonly removed: readonly BookingItemId[];
 }
 
 interface Candidate {
@@ -134,11 +135,37 @@ function candidates(plan: BookingRoutePlan, people: TripPeople): Candidate[] {
   return out;
 }
 
+const AUTO_LODGING_TITLE = /^Alojamiento en .+ \(\d+ noches?\)$/;
+const AUTO_LEG_TITLE = /^(Avión|Tren|Bus|Automóvil|Moto|Caminando|Barco): .+ → .+$/;
+const AUTO_NOTES = /^Generado desde la ruta \(.+\)$/;
+
+const isAutoTitle = (item: BookingItem): boolean =>
+  item.source?.kind === 'lodging'
+    ? AUTO_LODGING_TITLE.test(item.title)
+    : item.source?.kind === 'leg'
+      ? AUTO_LEG_TITLE.test(item.title)
+      : false;
+
+const isAutoNotes = (item: BookingItem): boolean =>
+  item.notes === '' || AUTO_NOTES.test(item.notes);
+
+/** Cuántas paradas o tramos de la ruta de agenda aún no tienen partida en Reservas. */
+export function countMissingRouteBookings(
+  plan: BookingRoutePlan,
+  people: TripPeople,
+  existing: readonly BookingItem[],
+): number {
+  const keys = new Set(
+    existing.map((i) => i.sourceKey).filter((k): k is BookingSourceKey => k !== null),
+  );
+  return candidates(plan, people).filter((c) => !keys.has(c.key)).length;
+}
+
 /**
  * **RouteToBookingSync** (RN-39/40/42, D-18, D-45). Idempotente por `sourceKey`: solo añade las
- * claves que faltan y nunca borra. Coste = estimación por persona × personas de D-18, y el reparto con
- * esas mismas personas. Si las personas cambian, recalcula coste y reparto **solo** de las generadas
- * que siguen `pending` y sin edición manual. Trayectos propios y actividades no se generan aquí.
+ * claves que faltan, recalcula las generadas que siguen `pending` y sin edición manual (coste,
+ * reparto y textos generados como noches/medio de transporte/personas) y retira las generadas
+ * pendientes sin editar ni recibo que ya no corresponden a ninguna parada o tramo vigente.
  */
 export function syncRouteToBookings(input: SyncInput): SyncResult {
   const { plan, people, existing } = input;
@@ -150,17 +177,33 @@ export function syncRouteToBookings(input: SyncInput): SyncResult {
   const payer = people.members.find((m) => m.status !== 'inactive');
   const added: BookingItem[] = [];
   const recalculated: BookingItem[] = [];
+  const candidateList = candidates(plan, people);
+  const activeKeys = new Set(candidateList.map((c) => c.key));
 
-  for (const c of candidates(plan, people)) {
+  for (const c of candidateList) {
     const cost = times(c.perPerson, c.people.count);
     const current = byKey.get(c.key);
     if (current) {
       for (const item of current) {
         if (!isRecalculable(item)) continue;
+        const nextTitle = isAutoTitle(item) ? c.title : item.title;
+        const nextLocation = isAutoTitle(item) ? c.location : item.location;
+        const nextNotes = isAutoNotes(item) ? c.notes(c.people) : item.notes;
         const same =
-          moneyEquals(item.cost, cost) && item.participants.ids.join() === c.people.ids.join();
+          moneyEquals(item.cost, cost) &&
+          item.participants.ids.join() === c.people.ids.join() &&
+          item.title === nextTitle &&
+          item.location === nextLocation &&
+          item.notes === nextNotes;
         if (!same) {
-          recalculated.push({ ...item, cost, participants: { mode: 'auto', ids: c.people.ids } });
+          recalculated.push({
+            ...item,
+            title: nextTitle,
+            location: nextLocation,
+            notes: nextNotes,
+            cost,
+            participants: { mode: 'auto', ids: c.people.ids },
+          });
         }
       }
       continue;
@@ -188,5 +231,17 @@ export function syncRouteToBookings(input: SyncInput): SyncResult {
       meta: newMetadata(batchInstant(input.at, added.length)),
     });
   }
-  return { added, recalculated };
+
+  const removed: BookingItemId[] = [];
+  for (const item of existing) {
+    if (
+      isRecalculable(item) &&
+      item.sourceKey !== null &&
+      !item.receipt &&
+      !activeKeys.has(item.sourceKey)
+    ) {
+      removed.push(item.id);
+    }
+  }
+  return { added, recalculated, removed };
 }
