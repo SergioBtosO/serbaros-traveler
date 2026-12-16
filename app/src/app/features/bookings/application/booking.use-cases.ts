@@ -148,16 +148,19 @@ export class UpdateChecklist {
   }
 }
 
-/** Resultado de una sincronización: partidas añadidas y recalculadas (D-45). */
+/** Resultado de una sincronización: partidas añadidas, recalculadas y obsoletas retiradas (D-45). */
 export interface SyncSummary {
   readonly added: number;
   readonly recalculated: number;
+  readonly removed: number;
 }
 
 /**
- * Comando SyncRouteBookings («Sincronizar ruta», RN-40, D-45): añade las claves que faltan y recalcula
- * las generadas pendientes sin edición manual. Con `addMissing: false` solo recalcula: lo usa Reservas
- * al abrirse con la puerta aprobada, para reflejar un integrante que se confirmó después.
+ * Comando SyncRouteBookings («Sincronizar ruta», RN-40, D-45): añade las claves que faltan,
+ * recalcula las generadas pendientes sin edición manual (incluyendo título, ubicación y notas) y
+ * retira las generadas pendientes que quedaron obsoletas (parada borrada, 0 noches o tramo cortado).
+ * Con `addMissing: false` solo recalcula y retira obsoletas: lo usa Reservas al abrirse con la puerta
+ * aprobada, sin recrear las que el usuario eliminó a mano.
  */
 export class SyncRouteBookings {
   constructor(
@@ -176,21 +179,32 @@ export class SyncRouteBookings {
     if (!context.ok) return context;
     const current = await this.workspace.read(input.tripId);
     const preview = this.plan(input, current.items, context.value);
-    if (!preview.added.length && !preview.recalculated.length)
-      return ok({ added: 0, recalculated: 0 });
+    if (!preview.added.length && !preview.recalculated.length && !preview.removed.length) {
+      return ok({ added: 0, recalculated: 0, removed: 0 });
+    }
     const result = await this.workspace.edit(
       input.tripId,
       ({ items }) => {
-        const { added, recalculated } = this.plan(input, items, context.value);
+        const { added, recalculated, removed } = this.plan(input, items, context.value);
         return ok({
           save: [...recalculated, ...added],
-          value: { added: added.length, recalculated: recalculated.length },
+          ...(removed.length ? { remove: removed } : {}),
+          value: {
+            added: added.length,
+            recalculated: recalculated.length,
+            removed: removed.length,
+          },
         });
       },
-      (_, change) =>
-        change.value.added
-          ? note(`${change.value.added} reservas sincronizadas desde la ruta`)
-          : null,
+      (_, change) => {
+        const { added, removed } = change.value;
+        if (added && removed) {
+          return note(`${added} reservas sincronizadas y ${removed} obsoletas retiradas`);
+        }
+        if (added) return note(`${added} reservas sincronizadas desde la ruta`);
+        if (removed) return note(`${removed} reservas pendientes retiradas al actualizar la ruta`);
+        return null;
+      },
     );
     return result.ok ? ok(result.value.value) : result;
   }
