@@ -7,6 +7,7 @@ import { routeDistanceKm, routeNights } from '../domain/route-metrics';
 import { agendaRoute, copyTripPlan, validateTripPlan, type TripPlan } from '../domain/trip-plan';
 import { estimateBudget } from '../domain/budget-estimate';
 import { rateLookup } from './budget.use-cases';
+import type { PlanReadBarrier } from './plan-editor';
 import type { TravelRateCatalog } from './travel-rate-catalog';
 import type { TripPlanRepository } from './trip-plan-repository';
 
@@ -72,9 +73,13 @@ export class ImportTripPlan {
 
 /** Consulta GetTripPlanQuery: el plan completo de un viaje, o `null` si aún no tiene (export, S04). */
 export class GetTripPlanQuery {
-  constructor(private readonly plans: TripPlanRepository) {}
+  constructor(
+    private readonly plans: TripPlanRepository,
+    private readonly barrier?: PlanReadBarrier,
+  ) {}
 
-  execute(tripId: TripId): Promise<TripPlan | null> {
+  async execute(tripId: TripId): Promise<TripPlan | null> {
+    await this.barrier?.whenIdle(tripId);
     return this.plans.get(tripId);
   }
 }
@@ -106,9 +111,11 @@ export class GetPlanSummariesQuery {
   constructor(
     private readonly plans: TripPlanRepository,
     private readonly catalog: TravelRateCatalog,
+    private readonly barrier?: PlanReadBarrier,
   ) {}
 
   async execute(tripIds: readonly TripId[]): Promise<readonly TripPlanSummary[]> {
+    await this.barrier?.whenIdle();
     const plans = await this.plans.getMany(tripIds);
     return plans.map((plan) => {
       const route = agendaRoute(plan);
@@ -154,9 +161,13 @@ export interface AgendaStop {
 
 /** Consulta GetAgendaStopsQuery (TV1-029): las paradas de la ruta de agenda, en orden. */
 export class GetAgendaStopsQuery {
-  constructor(private readonly plans: TripPlanRepository) {}
+  constructor(
+    private readonly plans: TripPlanRepository,
+    private readonly barrier?: PlanReadBarrier,
+  ) {}
 
   async execute(tripId: TripId): Promise<readonly AgendaStop[]> {
+    await this.barrier?.whenIdle(tripId);
     const plan = await this.plans.get(tripId);
     return plan ? agendaRoute(plan).stops.map((s) => ({ id: s.id, name: s.place.name })) : [];
   }

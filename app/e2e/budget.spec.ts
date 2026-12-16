@@ -207,3 +207,35 @@ test('TV1-030: total del grupo, meta de grupo, conversión de la meta (D-33) y d
 
   expect(errors).toEqual([]);
 });
+
+test('Quitar una parada en Rutas y abrir Presupuesto al instante no muestra la parada eliminada', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await startAs(page, 'Viajera Sincro');
+  await newTrip(page, 'Viaje sin fantasmas');
+
+  const status = page.getByTestId('planner-status');
+  for (const [query, city] of [
+    ['madr', /Madrid/],
+    ['barc', /Barcelona/],
+  ] as const) {
+    await page.getByLabel('Buscar ciudad').fill(query);
+    await page.getByTestId('city-results').getByRole('button', { name: city }).first().click();
+    await expect(status).toContainText('añadida');
+  }
+
+  // Quitar Madrid y pasar de inmediato a Presupuesto sin esperar al aviso de guardado.
+  await page.getByRole('button', { name: 'Quitar Madrid' }).click();
+  await page
+    .getByRole('navigation', { name: 'Secciones del Planificador' })
+    .getByRole('link', { name: 'Presupuesto' })
+    .click();
+
+  await expect(page.getByTestId('budget-subtitle')).toContainText('1 parada');
+  await expect(page.getByTestId('budget-stop-0')).toContainText('Barcelona');
+  await expect(page.locator('[data-testid^="budget-stop-"]', { hasText: 'Madrid' })).toHaveCount(0);
+
+  expect(errors).toEqual([]);
+});

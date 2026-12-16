@@ -22,13 +22,21 @@ export interface PlanChange<T> {
 /** Qué anota en la bitácora un comando que se ha guardado (RN-10); `null` si no anota nada. */
 export type DescribeChange<T> = (before: TripPlan, change: PlanChange<T>) => ActivityNote | null;
 
+/** Barrera de lectura: espera a que terminen las escrituras pendientes de `PlanEditor`. */
+export interface PlanReadBarrier {
+  whenIdle(tripId?: TripId): Promise<void>;
+}
+
 /**
  * Servicio de aplicación de los comandos del Planificador (S04): lee el plan, aplica un comando del
- * dominio, registra la escritura (`touch`) y guarda con control optimista (O2). Un viaje recién creado
- * aún no tiene plan: se crea aquí, con «Ruta 1» vacía y los ajustes por defecto en la moneda base del
- * viaje (legacy `normalizeTripObject`). Si el comando falla, no se guarda nada.
+ * dominio, registra la escritura (`touch`) y guarda con control optimista (O2). Serializa las
+ * escrituras por viaje para evitar conflictos optimistas entre pantallas y permite a las lecturas
+ * esperar a que no queden guardados en curso.
  */
-export class PlanEditor {
+export class PlanEditor implements PlanReadBarrier {
+  private readonly tails = new Map<TripId, Promise<void>>();
+  private readonly listeners = new Set<(plan: TripPlan) => void>();
+
   constructor(
     private readonly plans: TripPlanRepository,
     private readonly trips: PlanTripReader,
@@ -36,6 +44,27 @@ export class PlanEditor {
     private readonly clock: Clock,
     private readonly activity: ActivityLog = new NoActivityLog(),
   ) {}
+
+  /** Suscribe un oyente a cada plan guardado; devuelve función para cancelar la suscripción. */
+  subscribe(listener: (plan: TripPlan) => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  /** Espera a que terminen las ediciones en curso de un viaje (o de todos si se omite). */
+  async whenIdle(tripId?: TripId): Promise<void> {
+    if (tripId) {
+      while (this.tails.has(tripId)) {
+        await this.tails.get(tripId);
+      }
+      return;
+    }
+    while (this.tails.size > 0) {
+      await Promise.all([...this.tails.values()]);
+    }
+  }
 
   /**
    * `describe` anota el cambio en la bitácora (RN-10) tras guardarlo. La bitácora no manda: si no se
@@ -46,32 +75,57 @@ export class PlanEditor {
     change: (plan: TripPlan) => Result<PlanChange<T>, DomainError>,
     describe?: DescribeChange<T>,
   ): Promise<Result<PlanChange<T>, DomainError>> {
-    const current = await this.load(tripId);
-    if (!current.ok) return current;
-    const changed = change(current.value.plan);
-    if (!changed.ok) return changed;
-    const plan: TripPlan = current.value.isNew
-      ? changed.value.plan
-      : { ...changed.value.plan, meta: touch(changed.value.plan.meta, this.clock.now()) };
+    const previous = this.tails.get(tripId) ?? Promise.resolve();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const tail = previous.then(() => gate);
+    this.tails.set(tripId, tail);
+
     try {
-      await this.plans.save(plan);
-    } catch (cause) {
-      return err(
-        cause instanceof ConcurrencyConflictError
-          ? PLAN_ERRORS.conflict()
-          : PLAN_ERRORS.notPersisted(cause),
-      );
-    }
-    const result: PlanChange<T> = { plan, value: changed.value.value };
-    const note = describe?.(current.value.plan, result) ?? null;
-    if (note) {
+      await previous;
+      const current = await this.load(tripId);
+      if (!current.ok) return current;
+      const changed = change(current.value.plan);
+      if (!changed.ok) return changed;
+      const plan: TripPlan = current.value.isNew
+        ? changed.value.plan
+        : { ...changed.value.plan, meta: touch(changed.value.plan.meta, this.clock.now()) };
       try {
-        await this.activity.record(tripId, note);
+        await this.plans.save(plan);
+      } catch (cause) {
+        return err(
+          cause instanceof ConcurrencyConflictError
+            ? PLAN_ERRORS.conflict()
+            : PLAN_ERRORS.notPersisted(cause),
+        );
+      }
+      const result: PlanChange<T> = { plan, value: changed.value.value };
+      this.notify(plan);
+      const note = describe?.(current.value.plan, result) ?? null;
+      if (note) {
+        try {
+          await this.activity.record(tripId, note);
+        } catch {
+          // Bitácora no disponible: el cambio ya está guardado.
+        }
+      }
+      return ok(result);
+    } finally {
+      if (this.tails.get(tripId) === tail) this.tails.delete(tripId);
+      release();
+    }
+  }
+
+  private notify(plan: TripPlan): void {
+    for (const listener of [...this.listeners]) {
+      try {
+        listener(plan);
       } catch {
-        // Bitácora no disponible: el cambio ya está guardado.
+        // Un fallo en un oyente no invalida una escritura ya confirmada.
       }
     }
-    return ok(result);
   }
 
   /** El plan guardado, o uno nuevo si el viaje existe y aún no tiene. */
