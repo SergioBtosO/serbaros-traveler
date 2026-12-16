@@ -2,6 +2,7 @@ import type { TransactionRunner } from '@/shared/kernel/application/transaction-
 import type { DomainError } from '@/shared/kernel/domain/domain-error';
 import type { StopId, TripId } from '@/shared/kernel/domain/ids';
 import { err, ok, type Result } from '@/shared/kernel/domain/result';
+import { normalizeForComparison } from '@/shared/kernel/domain/text';
 import { editingRoute, removeStop, type TripPlan } from '../domain/trip-plan';
 import { ACTIVITY } from './activity-notes';
 import type { PlanEditor } from './plan-editor';
@@ -37,15 +38,20 @@ export class ConvertStopToOrigin {
             input.tripId,
             (plan) => {
               const route = editingRoute(plan);
+              const wasDestination =
+                route.id === plan.agendaRouteId && route.stops[0]?.id === input.stopId;
               const removed = removeStop(plan, route.id, input.stopId);
               // `removeStop` ya falla con STOP_NOT_FOUND si la parada no está en la ruta.
               const stop = route.stops.find((s) => s.id === input.stopId)!;
-              return removed.ok ? ok({ plan: removed.value, value: stop }) : removed;
+              return removed.ok
+                ? ok({ plan: removed.value, value: { stop, wasDestination } })
+                : removed;
             },
             (before) => ACTIVITY.stopConverted(before, input.stopId),
           );
           if (!changed.ok) throw new ConvertError(changed.error);
-          const { place } = changed.value.value;
+          const { stop, wasDestination } = changed.value.value;
+          const { place } = stop;
           const added = await this.origins.add(input.tripId, {
             name: place.name,
             countryName: place.countryNameEs,
@@ -54,8 +60,29 @@ export class ConvertStopToOrigin {
           // RN-15: si la ciudad ya era un origen, basta con quitar la parada (legacy).
           if (!added.ok && added.error.code !== 'ORIGIN_DUPLICATED')
             throw new ConvertError(added.error);
-          const origins = added.ok ? added.value : await this.origins.snapshot(input.tripId);
+          let origins = added.ok ? added.value : await this.origins.snapshot(input.tripId);
           if (!origins) throw new ConvertError({ code: 'TRIP_NOT_FOUND', message: 'Sin viaje' });
+
+          if (wasDestination) {
+            const destResidents = origins.members.filter((m) => m.livesIn === 'destination');
+            if (destResidents.length > 0) {
+              const key = normalizeForComparison(place.name);
+              const target =
+                origins.origins.find((o) => normalizeForComparison(o.name) === key) ?? null;
+              if (target) {
+                const existingResidentIds = origins.members
+                  .filter((m) => m.livesIn === target.id)
+                  .map((m) => m.id);
+                const mergedIds = Array.from(
+                  new Set([...existingResidentIds, ...destResidents.map((m) => m.id)]),
+                );
+                const updated = await this.origins.update(input.tripId, target.id, null, mergedIds);
+                if (!updated.ok) throw new ConvertError(updated.error);
+                origins = updated.value;
+              }
+            }
+          }
+
           return { plan: changed.value.plan, origins };
         }),
       );

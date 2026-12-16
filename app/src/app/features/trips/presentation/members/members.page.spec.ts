@@ -3,8 +3,10 @@ import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import { FixedClock } from '@/shared/kernel/testing/fixed-clock';
 import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-generator';
+import { TripCitySearch, type CitySearchResponse } from '../../application/city-search';
 import { GetTripQuery } from '../../application/get-trip.query';
 import { MemberReferences } from '../../application/member-references';
+import { AddOrigin } from '../../application/origin.use-cases';
 import {
   AddMember,
   ConfigureMemberFields,
@@ -38,6 +40,17 @@ class NoReferences extends MemberReferences {
   }
 }
 
+class FakeCitySearch extends TripCitySearch {
+  async search(query: string, scope: 'popular' | 'world'): Promise<CitySearchResponse> {
+    const q = query.trim().toLowerCase();
+    const cities = [
+      { name: 'Tokio', countryNameEs: 'Japón', point: { lat: 35.68, lon: 139.69 } },
+      { name: 'Madrid', countryNameEs: 'España', point: { lat: 40.42, lon: -3.7 } },
+    ].filter((c) => c.name.toLowerCase().includes(q));
+    return { scope, status: 'done', results: cities };
+  }
+}
+
 async function setup(trip: Trip = sampleTrip(1)) {
   const trips = new InMemoryTripRepository([trip]);
   const editor = new TripEditor(trips, new FixedClock());
@@ -48,11 +61,14 @@ async function setup(trip: Trip = sampleTrip(1)) {
     snapshot: { paramMap: convertToParamMap({}) },
     paramMap: new BehaviorSubject(convertToParamMap({})),
   };
+  const ids = new SequentialIdGenerator();
   TestBed.configureTestingModule({
     imports: [MembersPage],
     providers: [
       { provide: GetTripQuery, useValue: new GetTripQuery(trips) },
-      { provide: AddMember, useValue: new AddMember(editor, new SequentialIdGenerator()) },
+      { provide: AddMember, useValue: new AddMember(editor, ids) },
+      { provide: AddOrigin, useValue: new AddOrigin(editor, ids) },
+      { provide: TripCitySearch, useValue: new FakeCitySearch() },
       { provide: UpdateMember, useValue: new UpdateMember(editor) },
       { provide: SetMemberStatus, useValue: new SetMemberStatus(editor) },
       { provide: DeactivateMember, useValue: new DeactivateMember(editor) },
@@ -318,5 +334,54 @@ describe('MembersPage (TV1-029, P11)', () => {
     await settle();
     const created = (await saved()).members.find((m) => m.name === 'Lucía');
     expect(created?.livesIn).toBe(madridId);
+  });
+
+  it('en itinerario personalizado, elegir la ciudad de destino en «Sale desde» marca destino sin duplicar origen', async () => {
+    const { settle, button, type, saved } = await setup();
+    button('Añadir').click();
+    await settle();
+    type('#member-name', 'Sofía');
+    document.querySelector<HTMLInputElement>('input[role="switch"]')!.click();
+    await settle();
+
+    type('#member-depart-from', 'Tok');
+    await settle();
+    document
+      .querySelector<HTMLButtonElement>('[data-testid=member-depart-results] button')!
+      .click();
+    await settle();
+
+    expect(document.querySelector('#member-arrival')).toBeNull();
+    button('Guardar integrante').click();
+    await settle();
+
+    const trip = await saved();
+    const sofia = trip.members.find((m) => m.name === 'Sofía');
+    expect(sofia?.livesIn).toBe('destination');
+    expect(trip.origins).toEqual([]);
+  });
+
+  it('en itinerario personalizado, elegir otra ciudad en «Sale desde» crea el origen y asigna su id', async () => {
+    const { settle, button, type, saved } = await setup();
+    button('Añadir').click();
+    await settle();
+    type('#member-name', 'Marco');
+    document.querySelector<HTMLInputElement>('input[role="switch"]')!.click();
+    await settle();
+
+    type('#member-depart-from', 'Mad');
+    await settle();
+    document
+      .querySelector<HTMLButtonElement>('[data-testid=member-depart-results] button')!
+      .click();
+    await settle();
+
+    button('Guardar integrante').click();
+    await settle();
+
+    const trip = await saved();
+    const marco = trip.members.find((m) => m.name === 'Marco');
+    expect(trip.origins.map((o) => o.name)).toEqual(['Madrid']);
+    expect(marco?.livesIn).toBe(trip.origins[0]!.id);
   });
 });

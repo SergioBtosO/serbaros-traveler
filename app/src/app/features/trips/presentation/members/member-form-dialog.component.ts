@@ -407,12 +407,25 @@ export class MemberFormDialogComponent {
   protected async selectDepartFromCity(result: CitySearchResult): Promise<void> {
     this.departFromQuery.set(result.name);
     this.departFromSearch.set(IDLE_CITY_SEARCH);
+    if (
+      this.destination() &&
+      normalizeForComparison(result.name) === normalizeForComparison(this.destination())
+    ) {
+      this.patch({ livesIn: LIVES_AT_DESTINATION });
+      this.livesInQuery.set(this.destination());
+      this.clearUnneededModes();
+      return;
+    }
     const originId = await this.store.ensureOrigin({
       name: result.name,
       countryNameEs: result.countryNameEs,
       point: result.point,
     });
-    if (originId) this.patch({ livesIn: originId });
+    if (originId) {
+      this.patch({ livesIn: originId });
+      this.livesInQuery.set(result.name);
+      this.clearUnneededModes();
+    }
   }
 
   protected selectReturnToCity(result: CitySearchResult): void {
