@@ -523,14 +523,22 @@ export class PlannerStore {
   }
 
   /** Sube (−1) o baja (+1) una parada (legacy `moveCityOrder`). */
-  moveStop(stop: Stop, direction: -1 | 1): Promise<void> {
+  async moveStop(stop: Stop, direction: -1 | 1): Promise<void> {
     const index = this.stops().findIndex((s) => s.id === stop.id);
     const toIndex = index + direction;
-    if (index < 0 || toIndex < 0 || toIndex >= this.stops().length) return Promise.resolve();
-    return this.run(
+    if (index < 0 || toIndex < 0 || toIndex >= this.stops().length) return;
+    const plan = this.plan();
+    const firstAgendaStop = this.agendaStops()[0];
+    const editingAgenda = plan ? plan.editingRouteId === plan.agendaRouteId : true;
+    const changesDestination =
+      editingAgenda && firstAgendaStop != null && (index === 0 || toIndex === 0);
+    await this.run(
       (tripId) => this.moveRouteStop.execute({ tripId, stopId: stop.id, toIndex }),
       () => `${stop.place.name} ahora es la parada #${toIndex + 1}`,
     );
+    if (changesDestination && this.tripId && !this.error()) {
+      await this.preserveDestinationAsOrigin(this.tripId, firstAgendaStop.place);
+    }
   }
 
   setNights(stop: Stop, nights: number): Promise<void> {

@@ -623,4 +623,45 @@ describe('PlannerPage · orígenes y chips rápidos (TV1-029)', () => {
     expect(origins.members[0]!.livesIn).toBe(origins.origins[0]!.id);
     expect(store.mapOrigins()).toMatchObject([{ label: 'Tokio' }]);
   });
+
+  it('al bajar la 1.ª parada de la ruta de agenda, conserva esa ciudad como origen real para quienes vivían allí', async () => {
+    const { byLabel, settle, stopNames, origins, store } = await setup(samplePlan(1), (o) =>
+      o.update('' as never, 'destination', null, [o.members[0]!.id]),
+    );
+    byLabel('Bajar Tokio').click();
+    await settle();
+    expect(stopNames()).toEqual(['Kioto', 'Tokio', 'Seúl']);
+    expect(origins.origins.map((o) => o.name)).toEqual(['Tokio']);
+    expect(origins.members[0]!.livesIn).toBe(origins.origins[0]!.id);
+    expect(store.mapOrigins()).toMatchObject([{ label: 'Tokio' }]);
+  });
+
+  it('al subir la 2.ª parada a la posición 1 en la ruta de agenda, conserva el destino anterior como origen real', async () => {
+    const { byLabel, settle, stopNames, origins } = await setup(samplePlan(1), (o) =>
+      o.update('' as never, 'destination', null, [o.members[0]!.id]),
+    );
+    byLabel('Subir Kioto').click();
+    await settle();
+    expect(stopNames()).toEqual(['Kioto', 'Tokio', 'Seúl']);
+    expect(origins.origins.map((o) => o.name)).toEqual(['Tokio']);
+    expect(origins.members[0]!.livesIn).toBe(origins.origins[0]!.id);
+  });
+
+  it('al reordenar paradas en una ruta alternativa (distinta de la agenda), no reasigna a quienes viven en el destino', async () => {
+    const { el, byLabel, settle, stopNames, origins } = await setup(samplePlan(1), (o) =>
+      o.update('' as never, 'destination', null, [o.members[0]!.id]),
+    );
+    el.querySelector<HTMLButtonElement>('[data-testid=add-route-btn]')!.click();
+    await settle();
+    Array.from(document.querySelectorAll<HTMLElement>('[role=menuitem]'))
+      .find((m) => m.textContent?.includes('Duplicar ruta actual'))!
+      .click();
+    await settle();
+
+    byLabel('Bajar Tokio').click();
+    await settle();
+    expect(stopNames()).toEqual(['Kioto', 'Tokio', 'Seúl']);
+    expect(origins.origins).toEqual([]);
+    expect(origins.members[0]!.livesIn).toBe('destination');
+  });
 });
