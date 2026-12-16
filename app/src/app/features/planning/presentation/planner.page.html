@@ -34,7 +34,7 @@
     <tr-origins-card />
 
     <p role="status" class="text-muted-foreground min-h-5 text-sm" data-testid="planner-status">
-      {{ store.announcement() }}
+      {{ store.saving() ? 'Guardando cambios…' : store.announcement() }}
     </p>
     @if (store.error(); as error) {
       <p role="alert" class="text-destructive text-sm">{{ error }}</p>

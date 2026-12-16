@@ -342,6 +342,7 @@
                   zSize="icon"
                   title="Quitar parada"
                   [attr.aria-label]="'Quitar ' + stop.place.name"
+                  [zDisabled]="store.isRemovingStop(stop.id)"
                   (click)="store.removeStop(stop)"
                 >
                   <ng-icon name="lucideTrash2" aria-hidden="true" />
