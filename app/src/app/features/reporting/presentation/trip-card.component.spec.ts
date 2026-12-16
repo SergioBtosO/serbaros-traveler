@@ -1,6 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
+import { provideZard } from '@/shared/core/provider/providezard';
 import { Clock } from '@/shared/kernel/application/clock';
 import type { Instant, LocalDate } from '@/shared/kernel/domain/time';
 import { FixedClock } from '@/shared/kernel/testing/fixed-clock';
@@ -56,16 +57,19 @@ async function render(covers = new FakeCovers()) {
   TestBed.configureTestingModule({
     imports: [HostComponent],
     providers: [
-      provideRouter([]),
+      provideZard(),
+      provideRouter([{ path: 'respaldo', component: HostComponent }]),
       { provide: TripCoverSource, useValue: covers },
       { provide: Clock, useValue: new FixedClock('2026-11-25T10:00:00.000Z') },
     ],
   });
   const fixture = TestBed.createComponent(HostComponent);
   const settle = async () => {
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    for (let i = 0; i < 4; i++) {
+      fixture.detectChanges();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await fixture.whenStable();
+    }
   };
   await settle();
   const header = () =>
@@ -79,6 +83,7 @@ describe('TripCardComponent: portada (RN-07)', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     TestBed.resetTestingModule();
+    document.querySelectorAll('.cdk-overlay-container').forEach((n) => n.remove());
   });
 
   it('sin portada, la cabecera queda como estaba', async () => {
@@ -108,5 +113,18 @@ describe('TripCardComponent: portada (RN-07)', () => {
     vi.spyOn(covers, 'cover').mockRejectedValue(new Error('cerrada'));
     const { header } = await render(covers);
     expect(header()).toBeNull();
+  });
+
+  it('el menú de la tarjeta enlaza «Exportar viaje» a /respaldo?viaje=<id>', async () => {
+    const { fixture, settle } = await render();
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('[aria-label="Acciones del viaje Islandia"]')!
+      .click();
+    await settle();
+    const item = document.querySelector<HTMLElement>('[aria-label="Exportar viaje Islandia"]')!;
+    expect(item.textContent).toContain('Exportar viaje');
+    item.click();
+    await settle();
+    expect(TestBed.inject(Router).url).toBe('/respaldo?viaje=t1');
   });
 });

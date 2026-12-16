@@ -45,6 +45,8 @@ export type ExportedAttachments = 'reference' | 'embedded';
 export interface ExportAllOptions {
   readonly activity?: ExportedActivity;
   readonly attachments?: ExportedAttachments;
+  /** Si se indica, exporta solo los viajes con esos ids (evita leer blobs del resto). */
+  readonly tripIds?: readonly string[];
 }
 
 /**

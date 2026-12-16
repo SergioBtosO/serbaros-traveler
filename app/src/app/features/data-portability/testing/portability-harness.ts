@@ -11,7 +11,10 @@ import {
 } from '../application/legacy-data.use-cases';
 import type { LegacyFormatReader } from '../application/legacy-format-reader';
 import type { LegacyKey } from '../application/legacy-storage-reader';
-import { ListLocalBackupsQuery } from '../application/portability.queries';
+import {
+  ListExportableTripsQuery,
+  ListLocalBackupsQuery,
+} from '../application/portability.queries';
 import { PreviewImport } from '../application/preview-import.use-case';
 import { RestoreBackup } from '../application/restore-backup.use-case';
 import type { PortableProfile } from '../domain/portable-trip';
@@ -75,6 +78,7 @@ export function portabilityHarness(
     exportBackup: new ExportBackup(gateway, profiles, hasher, exporter, clock),
     restore: new RestoreBackup(backups, reader, gateway, profiles, log, hasher, ids, clock),
     listBackups: new ListLocalBackupsQuery(backups),
+    listTrips: new ListExportableTripsQuery(gateway),
     notice,
     legacyEraser,
     eraser,

@@ -30,6 +30,8 @@ export const PORTABILITY_ERRORS = {
   backupNotFound: (id: string) => domainError('BACKUP_NOT_FOUND', `No existe el respaldo ${id}`),
   backupCorrupt: (id: string) =>
     domainError('BACKUP_CORRUPT', `El respaldo ${id} no supera la comprobación de integridad`),
+  exportNoTripsSelected: () =>
+    domainError('EXPORT_NO_TRIPS_SELECTED', 'No hay viajes seleccionados para exportar'),
   exportFailed: (cause: unknown) =>
     domainError('EXPORT_FAILED', `No se pudo exportar: ${describe(cause)}`),
 };

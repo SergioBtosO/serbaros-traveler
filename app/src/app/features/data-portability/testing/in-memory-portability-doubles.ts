@@ -17,6 +17,7 @@ import { ProfileGateway } from '../application/profile-gateway';
 import {
   TripDataGateway,
   type ConformedTrips,
+  type ExportAllOptions,
   type ExportedActivity,
   type TripChanges,
 } from '../application/trip-data-gateway';
@@ -47,11 +48,12 @@ export class InMemoryTripDataGateway extends TripDataGateway {
   /** Historial pedido en cada `exportAll` (`complete` si no se indica). */
   readonly exportedActivity: ExportedActivity[] = [];
 
-  async exportAll(
-    options: { readonly activity?: ExportedActivity } = {},
-  ): Promise<readonly PortableTrip[]> {
+  async exportAll(options: ExportAllOptions = {}): Promise<readonly PortableTrip[]> {
     this.exportedActivity.push(options.activity ?? 'complete');
-    return clone([...this.trips.values()]);
+    const all = [...this.trips.values()];
+    if (!options.tripIds) return clone(all);
+    const idFilter = new Set(options.tripIds);
+    return clone(all.filter((t) => idFilter.has(t.id)));
   }
 
   /** Por defecto, identidad. `conformWith` simula los ajustes del adaptador real. */
