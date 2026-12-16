@@ -12,7 +12,7 @@ import { LegacyFormatReader } from './application/legacy-format-reader';
 import { LegacyStorageReader } from './application/legacy-storage-reader';
 import { MigrationLog } from './application/migration-log';
 import { PendingTripPayloadStore } from './application/pending-trip-payload-store';
-import { ListLocalBackupsQuery } from './application/portability.queries';
+import { ListExportableTripsQuery, ListLocalBackupsQuery } from './application/portability.queries';
 import { PreviewImport } from './application/preview-import.use-case';
 import { ProfileGateway } from './application/profile-gateway';
 import { RestoreBackup } from './application/restore-backup.use-case';
@@ -101,6 +101,11 @@ export function provideDataPortabilityFeature(): EnvironmentProviders {
       provide: ListLocalBackupsQuery,
       useFactory: (b: BackupStore) => new ListLocalBackupsQuery(b),
       deps: [BackupStore],
+    },
+    {
+      provide: ListExportableTripsQuery,
+      useFactory: (g: TripDataGateway) => new ListExportableTripsQuery(g),
+      deps: [TripDataGateway],
     },
     {
       provide: EraseAllData,

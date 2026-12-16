@@ -87,9 +87,13 @@
           <ng-icon name="lucideCopy" aria-hidden="true" />
           Duplicar viaje
         </z-dropdown-menu-item>
-        <z-dropdown-menu-item routerLink="/respaldo">
+        <z-dropdown-menu-item
+          routerLink="/respaldo"
+          [queryParams]="{ viaje: t.id }"
+          [attr.aria-label]="'Exportar viaje ' + t.title"
+        >
           <ng-icon name="lucideDownload" aria-hidden="true" />
-          Exportar respaldo
+          Exportar viaje
         </z-dropdown-menu-item>
         <z-dropdown-menu-separator />
         <z-dropdown-menu-item

@@ -105,7 +105,9 @@ export class DexieTripDataGateway extends TripDataGateway {
 
   async exportAll(options: ExportAllOptions = {}): Promise<readonly PortableTrip[]> {
     const activity = options.activity ?? 'complete';
-    const trips = await this.listTrips.execute();
+    const allTrips = await this.listTrips.execute();
+    const idFilter = options.tripIds ? new Set(options.tripIds) : null;
+    const trips = idFilter ? allTrips.filter((t) => idFilter.has(t.id)) : allTrips;
     const out: PortableTrip[] = [];
     for (const trip of trips) {
       const plan = await this.getPlan.execute(trip.id);

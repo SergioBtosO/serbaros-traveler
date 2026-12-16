@@ -1,5 +1,6 @@
 import { ok } from '@/shared/kernel/domain/result';
 import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { ApplyImport } from '../application/apply-import.use-case';
 import { ExportBackup } from '../application/export-backup.use-case';
 import {
@@ -9,7 +10,10 @@ import {
   GetLegacyDataStatusQuery,
 } from '../application/legacy-data.use-cases';
 import { LEGACY_KEYS, type LegacyKey } from '../application/legacy-storage-reader';
-import { ListLocalBackupsQuery } from '../application/portability.queries';
+import {
+  ListExportableTripsQuery,
+  ListLocalBackupsQuery,
+} from '../application/portability.queries';
 import { PreviewImport } from '../application/preview-import.use-case';
 import { RestoreBackup } from '../application/restore-backup.use-case';
 import { MAX_IMPORT_BYTES } from '../domain/import-limits';
@@ -24,8 +28,13 @@ import { PortabilityStore } from './portability.store';
 function setup(
   legacy: Partial<Record<LegacyKey, string>> = {},
   reader = new StubLegacyFormatReader(),
+  options: {
+    readonly queryViaje?: string;
+    readonly seed?: (h: ReturnType<typeof portabilityHarness>) => void;
+  } = {},
 ) {
   const h = portabilityHarness(reader, legacy);
+  options.seed?.(h);
   TestBed.configureTestingModule({
     imports: [BackupPage],
     providers: [
@@ -34,10 +43,21 @@ function setup(
       { provide: ExportBackup, useValue: h.exportBackup },
       { provide: RestoreBackup, useValue: h.restore },
       { provide: ListLocalBackupsQuery, useValue: h.listBackups },
+      { provide: ListExportableTripsQuery, useValue: h.listTrips },
       { provide: GetLegacyDataStatusQuery, useValue: h.legacyStatus },
       { provide: ExportLegacyData, useValue: h.exportLegacy },
       { provide: EraseLegacyStorage, useValue: h.eraseLegacy },
       { provide: EraseAllData, useValue: h.eraseAll },
+      {
+        provide: ActivatedRoute,
+        useValue: {
+          snapshot: {
+            queryParamMap: convertToParamMap(
+              options.queryViaje ? { viaje: options.queryViaje } : {},
+            ),
+          },
+        },
+      },
     ],
   });
   const fixture = TestBed.createComponent(BackupPage);
@@ -229,5 +249,91 @@ describe('BackupPage (TV1-024, D-26, D-30)', () => {
     await settle(fixture);
     expect(document.body.textContent).toContain('¿Borrar todos los datos?');
     expect(h.eraser.calls).toBe(0);
+  });
+
+  const seedTwoTrips = (h: ReturnType<typeof portabilityHarness>) => {
+    const base = structuredClone(FIXTURES.multitripV4.trips[0]) as unknown as PortableTrip;
+    h.profiles.profile = {
+      id: '22222222-2222-4222-8222-222222222222',
+      name: 'Viajero',
+      createdAt: '2026-11-20T10:00:00.000Z',
+      seenNotifications: [],
+    };
+    h.gateway.trips.set('trip-1', {
+      ...base,
+      id: 'trip-1',
+      tripMeta: { ...base.tripMeta, title: 'Japón en primavera' },
+    });
+    h.gateway.trips.set('trip-2', {
+      ...structuredClone(base),
+      id: 'trip-2',
+      tripMeta: { ...base.tripMeta, title: 'Ruta Islandia' },
+    });
+  };
+
+  it('permite elegir 1 o varios viajes para exportar con «Elegir viajes» y botones Todos/Ninguno', async () => {
+    const { fixture, el, h } = setup({}, new StubLegacyFormatReader(), { seed: seedTwoTrips });
+    await settle(fixture);
+
+    expect(el.querySelector('[data-testid=export-trip-picker]')).toBeNull();
+    el.querySelector<HTMLInputElement>('input[name="export-scope"][value="selected"]')!.click();
+    await settle(fixture);
+
+    const picker = el.querySelector('[data-testid=export-trip-picker]')!;
+    expect(picker).not.toBeNull();
+    expect(button(el, 'Descargar respaldo JSON').disabled).toBe(true);
+
+    const tripChecks = Array.from(
+      picker.querySelectorAll<HTMLInputElement>('input[type=checkbox]'),
+    );
+    expect(tripChecks).toHaveLength(2);
+    tripChecks[0]!.click();
+    await settle(fixture);
+
+    const singleBtn = button(el, 'Descargar 1 viaje JSON');
+    expect(singleBtn.disabled).toBe(false);
+    singleBtn.click();
+    await settle(fixture);
+
+    expect(h.exporter.files).toHaveLength(1);
+    expect(h.exporter.files[0]!.fileName).toBe('traveler-viaje-japon-en-primavera-2026-11-26.json');
+    const singleJson = JSON.parse(h.exporter.files[0]!.content);
+    expect(singleJson.profile).toBeNull();
+    expect(singleJson.trips.map((t: PortableTrip) => t.id)).toEqual(['trip-1']);
+
+    button(picker as HTMLElement, 'Todos').click();
+    await settle(fixture);
+    const multiBtn = button(el, 'Descargar 2 viajes JSON');
+    expect(multiBtn.disabled).toBe(false);
+    multiBtn.click();
+    await settle(fixture);
+
+    expect(h.exporter.files).toHaveLength(2);
+    expect(h.exporter.files[1]!.fileName).toBe('traveler-respaldo-2026-11-26.json');
+    expect(JSON.parse(h.exporter.files[1]!.content).trips).toHaveLength(2);
+
+    button(picker as HTMLElement, 'Ninguno').click();
+    await settle(fixture);
+    expect(button(el, 'Descargar respaldo JSON').disabled).toBe(true);
+  });
+
+  it('preselecciona «Elegir viajes» y el viaje indicado cuando llega con ?viaje=<id>', async () => {
+    const { fixture, el, h } = setup({}, new StubLegacyFormatReader(), {
+      queryViaje: 'trip-2',
+      seed: seedTwoTrips,
+    });
+    await settle(fixture);
+
+    const picker = el.querySelector('[data-testid=export-trip-picker]')!;
+    expect(picker).not.toBeNull();
+    const checks = Array.from(picker.querySelectorAll<HTMLInputElement>('input[type=checkbox]'));
+    expect(checks.map((c) => c.checked)).toEqual([false, true]);
+    button(el, 'Descargar 1 viaje JSON').click();
+    await settle(fixture);
+
+    expect(h.exporter.files[0]!.fileName).toBe('traveler-viaje-ruta-islandia-2026-11-26.json');
+    expect(JSON.parse(h.exporter.files[0]!.content).trips.map((t: PortableTrip) => t.id)).toEqual([
+      'trip-2',
+    ]);
   });
 });
