@@ -1,5 +1,6 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { ZardButtonComponent } from '@/shared/components/button';
 import { ZardCardImports } from '@/shared/components/card';
 import { ConfirmDialogComponent } from '@/shared/ui/confirm-dialog.component';
@@ -41,6 +42,9 @@ const REASON_TEXT: Readonly<Record<BackupReason, string>> = {
 })
 export class BackupPage {
   protected readonly store = inject(PortabilityStore);
+  private readonly route = inject(ActivatedRoute, { optional: true });
+  protected readonly exportScope = signal<'all' | 'selected'>('all');
+  protected readonly selectedTripIds = signal<ReadonlySet<string>>(new Set());
   protected readonly includePersonalData = signal(false);
   protected readonly includeAttachments = signal(false);
   protected readonly strategy = signal<StrategyKind>('copy');
@@ -53,6 +57,21 @@ export class BackupPage {
   protected readonly warningText = WARNING_TEXT;
   protected readonly reasonText = REASON_TEXT;
   protected readonly keptPerReason = BACKUPS_KEPT_PER_REASON;
+  protected readonly effectiveSelectedIds = computed(() => {
+    const valid = new Set(this.store.trips().map((t) => t.id));
+    return [...this.selectedTripIds()].filter((id) => valid.has(id));
+  });
+  protected readonly selectedCount = computed(() => this.effectiveSelectedIds().length);
+  protected readonly canExport = computed(
+    () => this.exportScope() === 'all' || this.selectedCount() > 0,
+  );
+  protected readonly exportButtonLabel = computed(() => {
+    if (this.exportScope() === 'all') return 'Descargar respaldo JSON';
+    const count = this.selectedCount();
+    if (count === 1) return 'Descargar 1 viaje JSON';
+    if (count > 1) return `Descargar ${count} viajes JSON`;
+    return 'Descargar respaldo JSON';
+  });
   protected readonly warnings = computed<ImportWarningCode[]>(() => [
     ...new Set((this.store.plan()?.warnings ?? []).map((w) => w.code)),
   ]);
@@ -77,13 +96,47 @@ export class BackupPage {
   });
 
   constructor() {
-    void this.store.load();
+    void this.store.load().then(() => this.applyInitialTripSelection());
+  }
+
+  private applyInitialTripSelection(): void {
+    const requested = this.route?.snapshot.queryParamMap.get('viaje');
+    if (!requested) return;
+    if (!this.store.trips().some((t) => t.id === requested)) return;
+    this.exportScope.set('selected');
+    this.selectedTripIds.set(new Set([requested]));
+  }
+
+  protected setExportScope(scope: 'all' | 'selected'): void {
+    this.exportScope.set(scope);
+    if (scope === 'selected' && this.effectiveSelectedIds().length === 0) {
+      const trips = this.store.trips();
+      if (trips.length === 1) this.selectedTripIds.set(new Set([trips[0]!.id]));
+    }
+  }
+
+  protected toggleTrip(id: string, checked: boolean): void {
+    this.selectedTripIds.update((current) => {
+      const next = new Set(current);
+      if (checked) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }
+
+  protected selectAllTrips(): void {
+    this.selectedTripIds.set(new Set(this.store.trips().map((t) => t.id)));
+  }
+
+  protected clearSelectedTrips(): void {
+    this.selectedTripIds.set(new Set());
   }
 
   protected exportBackup(): Promise<void> {
     return this.store.export({
       includePersonalData: this.includePersonalData(),
       includeAttachments: this.includeAttachments(),
+      ...(this.exportScope() === 'selected' ? { tripIds: this.effectiveSelectedIds() } : {}),
     });
   }
 

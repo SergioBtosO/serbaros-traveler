@@ -356,4 +356,93 @@ describe('ExportBackup y RestoreBackup (TV1-024, D-07, D-27)', () => {
     expect(list[0]).not.toHaveProperty('payload');
     expect(list[0]).toMatchObject({ reason: 'pre-import', label: '2 viajes' });
   });
+
+  it('exporta 1 viaje seleccionado sin perfil, con nombre específico y round-trip limpio', async () => {
+    const profile = {
+      id: '22222222-2222-4222-8222-222222222222',
+      name: 'Perfil Local',
+      createdAt: '2026-11-20T10:00:00.000Z',
+      seenNotifications: [],
+    };
+    const h = portabilityHarness({}, profile);
+    const applied = await h.apply.execute(await planFor(h, FIXTURES.exportUnificado), {
+      kind: 'copy',
+    });
+    if (!applied.ok) throw new Error(applied.error.code);
+    const firstId = applied.value.written[0]!;
+
+    const exported = await h.exportBackup.execute({
+      includePersonalData: false,
+      includeAttachments: false,
+      tripIds: [firstId],
+    });
+    if (!exported.ok) throw new Error(exported.error.code);
+    const [firstTrip] = await h.gateway.exportAll({ tripIds: [firstId] });
+    expect(exported.value.trips).toBe(1);
+    expect(exported.value.fileName).toMatch(/^traveler-viaje-[a-z0-9-]+-2026-11-26\.json$/);
+    const payload = JSON.parse(h.exporter.files.at(-1)!.content);
+    expect(payload.profile).toBeNull();
+    expect(payload.options).toEqual({ includePersonalData: false, includeAttachments: false });
+    expect(payload.trips.map((t: PortableTrip) => t.id)).toEqual([firstId]);
+    expect(payload.trips[0].tripMeta.title).toBe(firstTrip!.tripMeta.title);
+
+    const other = portabilityHarness();
+    const importPlan = await planFor(other, h.exporter.files.at(-1)!.content);
+    expect(importPlan.candidates).toHaveLength(1);
+    const imported = await other.apply.execute(importPlan, { kind: 'copy' });
+    expect(imported.ok).toBe(true);
+    expect(await other.gateway.exportAll()).toHaveLength(1);
+  });
+
+  it('exporta varios viajes seleccionados sin perfil y rechaza selección vacía o inexistente', async () => {
+    const profile = {
+      id: '22222222-2222-4222-8222-222222222222',
+      name: 'Perfil Local',
+      createdAt: '2026-11-20T10:00:00.000Z',
+      seenNotifications: [],
+    };
+    const h = portabilityHarness({}, profile);
+    const firstBatch = await h.apply.execute(await planFor(h, FIXTURES.exportUnificado), {
+      kind: 'copy',
+    });
+    const extra = await h.apply.execute(await planFor(h, FIXTURES.exportUnViajeV3), {
+      kind: 'copy',
+    });
+    if (!firstBatch.ok || !extra.ok) throw new Error('seed failed');
+    const selectedIds = [firstBatch.value.written[0]!, extra.value.written[0]!];
+
+    const multi = await h.exportBackup.execute({
+      includePersonalData: false,
+      includeAttachments: false,
+      tripIds: selectedIds,
+    });
+    if (!multi.ok) throw new Error(multi.error.code);
+    expect(multi.value.trips).toBe(2);
+    expect(multi.value.fileName).toBe('traveler-respaldo-2026-11-26.json');
+    const payload = JSON.parse(h.exporter.files.at(-1)!.content);
+    expect(payload.profile).toBeNull();
+    expect(payload.trips.map((t: PortableTrip) => t.id)).toEqual(selectedIds);
+
+    const empty = await h.exportBackup.execute({
+      includePersonalData: false,
+      includeAttachments: false,
+      tripIds: [],
+    });
+    expect(!empty.ok && empty.error.code).toBe('EXPORT_NO_TRIPS_SELECTED');
+
+    const missing = await h.exportBackup.execute({
+      includePersonalData: false,
+      includeAttachments: false,
+      tripIds: ['00000000-0000-4000-8000-000000000999'],
+    });
+    expect(!missing.ok && missing.error.code).toBe('EXPORT_NO_TRIPS_SELECTED');
+
+    const full = await h.exportBackup.execute({
+      includePersonalData: false,
+      includeAttachments: false,
+    });
+    if (!full.ok) throw new Error(full.error.code);
+    expect(full.value.trips).toBe(3);
+    expect(JSON.parse(h.exporter.files.at(-1)!.content).profile).toEqual(profile);
+  });
 });

@@ -12,6 +12,90 @@
       </h3>
     </z-card-header>
     <z-card-content class="flex flex-col gap-3">
+      @if (store.trips().length > 0) {
+        <fieldset class="flex flex-col gap-1 text-sm" data-testid="export-scope">
+          <legend class="mb-1 font-medium">¿Qué viajes quieres exportar?</legend>
+          <label class="flex min-h-11 cursor-pointer items-center gap-2 touch-manipulation">
+            <input
+              type="radio"
+              name="export-scope"
+              value="all"
+              [checked]="exportScope() === 'all'"
+              (change)="setExportScope('all')"
+            />
+            Todos los viajes ({{ store.trips().length }}) — respaldo completo con tu perfil
+          </label>
+          <label class="flex min-h-11 cursor-pointer items-center gap-2 touch-manipulation">
+            <input
+              type="radio"
+              name="export-scope"
+              value="selected"
+              [checked]="exportScope() === 'selected'"
+              (change)="setExportScope('selected')"
+            />
+            Elegir viajes — 1 o varios viajes, sin datos de tu perfil
+          </label>
+        </fieldset>
+
+        @if (exportScope() === 'selected') {
+          <div
+            class="border-border bg-muted/30 flex flex-col gap-2 rounded-xl border p-3"
+            data-testid="export-trip-picker"
+          >
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-medium text-muted-foreground">
+                {{ selectedCount() }} de {{ store.trips().length }} seleccionados
+              </span>
+              <div class="flex items-center gap-2">
+                <button
+                  z-button
+                  type="button"
+                  zType="outline"
+                  zSize="sm"
+                  (click)="selectAllTrips()"
+                >
+                  Todos
+                </button>
+                <button
+                  z-button
+                  type="button"
+                  zType="outline"
+                  zSize="sm"
+                  (click)="clearSelectedTrips()"
+                >
+                  Ninguno
+                </button>
+              </div>
+            </div>
+            <ul class="flex flex-col gap-1" aria-label="Viajes a exportar">
+              @for (trip of store.trips(); track trip.id) {
+                <li>
+                  <label
+                    class="flex min-h-11 cursor-pointer items-center gap-1 text-sm touch-manipulation"
+                  >
+                    <span class="-ml-2.5 flex size-11 shrink-0 items-center justify-center">
+                      <input
+                        type="checkbox"
+                        class="accent-primary size-5 rounded-md"
+                        [checked]="selectedTripIds().has(trip.id)"
+                        (change)="toggleTrip(trip.id, $any($event.target).checked)"
+                      />
+                    </span>
+                    <span class="min-w-0 flex-1 truncate">{{
+                      trip.title || 'Viaje sin título'
+                    }}</span>
+                  </label>
+                </li>
+              }
+            </ul>
+            @if (selectedCount() === 0) {
+              <p class="text-muted-foreground text-xs" data-testid="export-select-hint">
+                Selecciona al menos un viaje para exportar.
+              </p>
+            }
+          </div>
+        }
+      }
       <label class="flex min-h-11 cursor-pointer items-start gap-1 text-sm touch-manipulation">
         <span class="-ml-2.5 flex size-11 shrink-0 items-center justify-center">
           <input
@@ -50,14 +134,15 @@
         z-button
         type="button"
         class="self-start"
-        [disabled]="store.busy()"
+        [disabled]="store.busy() || !canExport()"
         (click)="exportBackup()"
       >
-        Descargar respaldo JSON
+        {{ exportButtonLabel() }}
       </button>
       @if (store.lastExport(); as exported) {
         <p class="text-sm" role="status">
-          Respaldo descargado: {{ exported.fileName }}.
+          Respaldo descargado: {{ exported.fileName }} ({{ exported.trips }}
+          {{ exported.trips === 1 ? 'viaje' : 'viajes' }}).
           @if (exported.excluded.personalDataFields + exported.excluded.attachments > 0) {
             No incluye datos personales ni adjuntos: no restaura el viaje completo.
           }

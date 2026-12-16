@@ -16,6 +16,11 @@ import type { ProfileGateway } from './profile-gateway';
 import type { TripDataGateway } from './trip-data-gateway';
 import { utf8Length } from './trip-preparation';
 
+export interface ExportBackupRequest extends ExportOptions {
+  /** Si se indica, exporta solo los viajes con esos ids y omite el perfil personal. */
+  readonly tripIds?: readonly string[];
+}
+
 export interface ExportSummary {
   readonly fileName: string;
   readonly checksum: string;
@@ -30,8 +35,9 @@ export interface ExportSummary {
 }
 
 /**
- * `ExportBackup` (TV1-024): respaldo nativo v6 de todos los viajes y el perfil. Por defecto **sin**
- * datos personales ni localizadores (D-07) y **sin** adjuntos (D-27); el usuario puede incluirlos.
+ * `ExportBackup` (TV1-024): respaldo nativo v6 de todos los viajes (con perfil) o de una selección
+ * parcial (`tripIds`, sin perfil para facilitar compartir). Por defecto **sin** datos personales ni
+ * localizadores (D-07) y **sin** adjuntos (D-27); el usuario puede incluirlos.
  */
 export class ExportBackup {
   constructor(
@@ -43,25 +49,43 @@ export class ExportBackup {
   ) {}
 
   async execute(
-    options: ExportOptions = DEFAULT_EXPORT_OPTIONS,
+    request: ExportBackupRequest = DEFAULT_EXPORT_OPTIONS,
   ): Promise<Result<ExportSummary, DomainError>> {
     try {
+      const options: ExportOptions = {
+        includePersonalData: request.includePersonalData,
+        includeAttachments: request.includeAttachments,
+      };
+      const selective = request.tripIds !== undefined;
+      const selectedIds = selective ? [...new Set(request.tripIds)] : undefined;
+      if (selective && selectedIds!.length === 0) {
+        return err(PORTABILITY_ERRORS.exportNoTripsSelected());
+      }
+
       // Lo que ve el Resumen: tras «Borrar historial», restaurar no lo devuelve (M3). Con «incluir
       // adjuntos», las fotos de V1 van incrustadas (D-46).
       const trips = await this.gateway.exportAll({
         activity: 'visible',
         attachments: options.includeAttachments ? 'embedded' : 'reference',
+        ...(selectedIds ? { tripIds: selectedIds } : {}),
       });
+      if (selective && trips.length === 0) {
+        return err(PORTABILITY_ERRORS.exportNoTripsSelected());
+      }
+
       const now = this.clock.now();
       const { backup, excluded } = buildNativeBackup({
         exportedAt: now,
         activeTripId: trips[0]?.id ?? null,
         options,
-        profile: await this.profiles.current(),
+        profile: selective ? null : await this.profiles.current(),
         trips,
       });
       const content = JSON.stringify(backup, null, 2);
-      const fileName = backupFileName(now);
+      const fileName =
+        selective && trips.length === 1
+          ? backupFileName(now, trips[0]!.tripMeta.title)
+          : backupFileName(now);
       const sizeBytes = utf8Length(content);
       await this.exporter.save(fileName, 'application/json', content);
       return ok({

@@ -139,18 +139,18 @@ describe('Casos de uso de Reservas', () => {
     expect((await u.gates.get(TRIP))?.approved).toBe(true);
   });
 
-  it('RN-40: sincronizar añade solo lo que falta; D-45 recalcula al confirmarse C', async () => {
+  it('RN-40: sincronizar añade solo lo que falta y retira obsoletas pending; D-45 recalcula al confirmarse C', async () => {
     const u = useCases();
     await u.approve.execute({ tripId: TRIP });
     const [first] = await u.items.listByTrip(TRIP);
     await u.remove.execute({ tripId: TRIP, itemId: first!.id });
     expect(await u.sync.execute({ tripId: TRIP, addMissing: true })).toEqual({
       ok: true,
-      value: { added: 1, recalculated: 0 },
+      value: { added: 1, recalculated: 0, removed: 0 },
     });
     expect(await u.sync.execute({ tripId: TRIP, addMissing: true })).toEqual({
       ok: true,
-      value: { added: 0, recalculated: 0 },
+      value: { added: 0, recalculated: 0, removed: 0 },
     });
     u.trips.trip = sampleTrip([
       member(ANA, 'confirmed'),
@@ -158,10 +158,26 @@ describe('Casos de uso de Reservas', () => {
       member(CAR, 'confirmed'),
     ]);
     const recalculated = await u.sync.execute({ tripId: TRIP, addMissing: false });
-    expect(recalculated).toEqual({ ok: true, value: { added: 0, recalculated: 3 } });
+    expect(recalculated).toEqual({ ok: true, value: { added: 0, recalculated: 3, removed: 0 } });
     const lodging = (await u.items.listByTrip(TRIP)).find((i) => i.category === 'lodging');
     expect(lodging?.cost).toEqual(eurMoney(270));
     expect(lodging?.participants.ids).toEqual([ANA, BEA, CAR]);
+
+    // La 2.ª parada pasa a Reservado; la 1.ª pasa a 0 noches en la ruta → solo se retira la pending.
+    const secondLodging = (await u.items.listByTrip(TRIP)).find(
+      (i) => i.category === 'lodging' && i.routeStopRef === STOP_B,
+    )!;
+    await u.cycle.execute({ tripId: TRIP, itemId: secondLodging.id });
+    u.routes.plan = {
+      ...u.routes.plan!,
+      stops: u.routes.plan!.stops.map((s) => (s.id === STOP_A ? { ...s, nights: 0 } : s)),
+    };
+    const cleaned = await u.sync.execute({ tripId: TRIP, addMissing: false });
+    expect(cleaned).toEqual({ ok: true, value: { added: 0, recalculated: 0, removed: 1 } });
+    const remainingLodgings = (await u.items.listByTrip(TRIP)).filter(
+      (i) => i.category === 'lodging',
+    );
+    expect(remainingLodgings.map((i) => i.routeStopRef)).toEqual([STOP_B]);
   });
 
   it('D-16: un gasto real sin reparto guardado se puede editar aunque haya una baja', async () => {
