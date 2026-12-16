@@ -15,7 +15,7 @@ import { PlanEditor } from '../../application/plan-editor';
 import { TravelRateCatalog } from '../../application/travel-rate-catalog';
 import { GetTripPlanQuery } from '../../application/trip-plan.use-cases';
 import type { LegRates, StopRates } from '../../domain/budget-estimate';
-import { editingRoute } from '../../domain/trip-plan';
+import { editingRoute, removeStop } from '../../domain/trip-plan';
 import { InMemoryTripPlanRepository } from '../../testing/in-memory-trip-plan-repository';
 import { StubPlanTripReader } from '../../testing/stub-plan-trip-reader';
 import { planTripId, samplePlan } from '../../testing/trip-plan-fixtures';
@@ -42,7 +42,8 @@ async function setup() {
   TestBed.configureTestingModule({
     providers: [
       BudgetStore,
-      { provide: GetTripPlanQuery, useValue: new GetTripPlanQuery(plans) },
+      { provide: PlanEditor, useValue: editor },
+      { provide: GetTripPlanQuery, useValue: new GetTripPlanQuery(plans, editor) },
       { provide: GetBudgetContextQuery, useValue: new GetBudgetContextQuery(reader) },
       { provide: TravelRateCatalog, useValue: new FixedRateCatalog() },
       { provide: SetBudgetSettings, useValue: new SetBudgetSettings(editor) },
@@ -54,7 +55,7 @@ async function setup() {
   });
   const store = TestBed.inject(BudgetStore);
   await store.open(tripId);
-  return { store, stored: async () => (await plans.get(tripId))! };
+  return { store, editor, tripId, stored: async () => (await plans.get(tripId))! };
 }
 
 describe('BudgetStore (M2: órdenes seguidas sin esperar)', () => {
@@ -85,5 +86,18 @@ describe('BudgetStore (M2: órdenes seguidas sin esperar)', () => {
     expect(plan.budget.displayCurrency).toBe('USD');
     const saved = editingRoute(plan).stops.find((s) => s.id === kioto.id)!;
     expect(saved.customRates.lodging).toEqual(eur(80));
+  });
+
+  it('recibe en vivo un borrado de parada guardado en PlanEditor para el mismo viaje', async () => {
+    const { store, editor, tripId } = await setup();
+    expect(store.stops().map((s) => s.place.name)).toEqual(['Tokio', 'Kioto', 'Seúl']);
+
+    const kioto = store.stops()[1];
+    await editor.edit(tripId, (plan) => {
+      const next = removeStop(plan, editingRoute(plan).id, kioto.id);
+      return next.ok ? { ok: true, value: { plan: next.value, value: null } } : next;
+    });
+
+    expect(store.stops().map((s) => s.place.name)).toEqual(['Tokio', 'Seúl']);
   });
 });
