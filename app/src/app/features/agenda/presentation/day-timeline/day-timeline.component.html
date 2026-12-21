@@ -19,7 +19,7 @@
         <ng-icon name="lucideChevronLeft" aria-hidden="true" />
       </button>
       <ul
-        class="no-scrollbar flex min-w-0 flex-1 snap-x snap-mandatory gap-2 overflow-x-auto pb-1"
+        class="no-scrollbar relative flex min-w-0 flex-1 snap-x snap-mandatory gap-2 overflow-x-auto pb-1"
         data-testid="agenda-day-strip"
         trScrollFade
       >
@@ -27,7 +27,7 @@
           <li class="shrink-0 snap-start">
             <button
               type="button"
-              class="flex min-h-11 min-w-14 touch-manipulation flex-col items-center rounded-xl border px-2 py-1.5 text-xs transition-all duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400/60"
+              class="relative flex min-h-11 min-w-14 touch-manipulation flex-col items-center rounded-xl border px-2 py-1.5 text-xs transition-all duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400/60"
               [class.bg-primary]="d.date === day.date"
               [class.text-primary-foreground]="d.date === day.date"
               [attr.aria-pressed]="d.date === day.date"
