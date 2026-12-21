@@ -1,4 +1,4 @@
-<div class="flex w-full flex-col gap-4 px-4 pt-2 pb-4 tabular-nums md:px-6 md:pt-4 md:pb-6">
+<div class="flex w-full min-w-0 flex-col gap-4 px-4 pt-2 pb-4 tabular-nums md:px-6 md:pt-4 md:pb-6">
   @switch (store.state()) {
     @case ('loading') {
       <p class="text-muted-foreground text-sm" role="status">Cargando la agenda…</p>
@@ -270,6 +270,7 @@
         <div
           id="agenda-panel"
           role="tabpanel"
+          class="min-w-0"
           [attr.aria-labelledby]="'agenda-tab-' + store.view()"
         >
           @switch (store.view()) {
