@@ -74,8 +74,8 @@ Cubre los commits posteriores a `662e4af` (`main`): Balance, 12 monedas, exporta
 - [x] `npm run check:cases` — 18 casos válidos, 17 bloques `net` suman 0,00.
 - [x] `npm audit --omit=dev` — 0 vulnerabilidades (21-dic-2026).
 - [x] CI de `development` (`3cc4bf1`, PR #101 y #102): guardarraíles y «App web (lint, typecheck, arquitectura, tests, build, E2E)» en verde.
-- [ ] Recorrido en `staging` con datos sintéticos: gasto rápido con comprobante, reparto desigual, ingreso o devolución, cambio de moneda, exportación de uno y de varios viajes, sincronización de Reservas y botones táctiles en móvil.
-- [ ] Aceptación del PO de esa comprobación (decisión `D-79`).
+- [x] Recorrido en `staging` con datos sintéticos: gasto rápido con comprobante, reparto desigual, ingreso o devolución, cambio de moneda, exportación de uno y de varios viajes, sincronización de Reservas y botones táctiles en móvil. (21-dic-2026; sin cubrir «Por importes» ni la repetición en Chrome o móvil).
+- [x] Aceptación del PO de esa comprobación (decisión `D-79`, 21-dic-2026).
 
 ---
 
