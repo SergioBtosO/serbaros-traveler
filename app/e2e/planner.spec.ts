@@ -681,7 +681,7 @@ test('cierre de S04: icono del medio en la insignia, centrar al tocar un pin (P1
       return Number(/scale\(([\d.]+)/.exec(transform)?.[1] ?? 1);
     })
     .toBeGreaterThan(5);
-  expect(await layer.getAttribute('transform')).not.toBe(before);
+  await expect.poll(() => layer.getAttribute('transform')).not.toBe(before);
 
   // M01: confirma y vacía la ruta en edición.
   await openPlannerStops(page);
