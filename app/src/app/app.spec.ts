@@ -215,7 +215,7 @@ describe('App: rutas y shell', () => {
       'Sesión',
       'Acerca de',
     ]);
-    expect(text(root)).toContain('1.0.0');
+    expect(text(root)).toContain('0.1.0');
   });
 
   it('un enlace interno al espacio del viaje abre su fase', async () => {

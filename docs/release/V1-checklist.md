@@ -1,4 +1,6 @@
-# Checklist de Release V1 (`v1.0.0`) y Puerta `V1 → V2`
+# Checklist de Release Beta (`v0.1.0`) y puerta hacia el backend
+
+> Desde `ADR-025` (`D-78`) esta versión es la **Beta** y se etiqueta `v0.1.0`. Las casillas ya marcadas citan `1.0.0` porque así se ejecutaron.
 
 > Referencias: `D-58`, `D-59`, `D-60`, `D-61`, `D-62`, `ADR-004`, `ADR-016`, `ADR-023`.
 
@@ -18,7 +20,7 @@
 
 ---
 
-## 2. Preview HTTPS y entornos de verificación (`D-59`, antes del tag `v1.0.0`)
+## 2. Preview HTTPS y entornos de verificación (`D-59`, antes del tag `v0.1.0`)
 
 - [x] Desplegar los 3 entornos HTTPS en Coolify (`traveler-dev.apps.serbaros.com`, `traveler-staging.apps.serbaros.com`, `traveler.apps.serbaros.com`) sin pisar el dominio productivo (`traveler.serbaros.com`), manteniendo `netlify.toml` sincronizado como configuración declarativa.
 - [x] Verificar mediante cabeceras y navegación sobre las URLs desplegadas:
@@ -30,7 +32,7 @@
 
 ## 3. Prueba física móvil (`D-60`, ejecutada por el PO sobre la preview)
 
-Registrar dispositivo(s) y resultado antes de etiquetar `v1.0.0`:
+Registrar dispositivo(s) y resultado antes de etiquetar `v0.1.0`:
 
 - **Dispositivo / SO / Navegador:** Samsung Galaxy S24 FE · Android · Chrome (10-dic-2026, sobre `staging`)
 - [x] Instalación PWA («Añadir a pantalla de inicio» / instalar app) y apertura en modo `standalone`.
@@ -42,6 +44,7 @@ Registrar dispositivo(s) y resultado antes de etiquetar `v1.0.0`:
 ## 4. Guion UAT (`D-62`, ejecutado por el PO sobre la preview)
 
 Criterio de aceptación: **0 defectos críticos abiertos**. Son **defectos críticos**:
+
 1. Pérdida, corrupción o sobrescritura silenciosa de datos o fallo de restore.
 2. Descuadre financiero (`Σ netos ≠ 0,00`).
 3. Exposición de PII por defecto o fallo XSS/CSP.
@@ -51,6 +54,7 @@ Criterio de aceptación: **0 defectos críticos abiertos**. Son **defectos crít
 Aceptado por el PO el 13-dic-2026 (`D-77`) sobre la ejecución automatizada en `staging` (compilación `1ef506a5`); el pintado de países se retiró (`D-68b`). Las correcciones posteriores (PR #96) no se repitieron en `staging`.
 
 Pasos de validación UAT:
+
 - [x] Onboarding, creación de perfil y cambio de tema (`obsidian` / `daylight`).
 - [x] Creación de viaje con portada, pintado de países, paradas (lista rápida + búsqueda Nominatim con atribución OSM) y hasta 3 rutas (`activeRouteId` vs `agendaRouteId`).
 - [x] Integrantes (con PII sintética), grupos y presupuesto.
@@ -67,5 +71,5 @@ Pasos de validación UAT:
 - [x] PR #66 (`fix/onboarding-anclas`) fusionado con CI en verde antes del tag (`D-72`, `91b6c3f`).
 - [ ] Luz verde explícita del PO para etiquetar, tras `D-60` (✔) y `D-62` (✔, `D-77`).
 - [x] Merge de `chore/S07-release-v1` en `main` (`bc729e4`), `#83` y `#85` (`675e42a`), y candidata `V1.0.0` integrada en `development` y `staging` (`#86`–`#92`, `2802caa`, limpieza `trip-card` y cierre `T9` en `chore/S07-cierre`, pendiente de UAT y PR `staging → main`).
-- [ ] Crear tag anotado `git tag -a v1.0.0 -m "Release Traveler V1.0.0"` y GitHub Release.
-- [ ] Promover a producción cuando el PO lo autorice.
+- [ ] Crear tag anotado `git tag -a v0.1.0 -m "Release Traveler Beta 0.1.0"` y GitHub Release.
+- [x] Promover a producción: PR #99 (`staging → main`) fusionado el 14-dic-2026 (`662e4af`); `traveler.apps.serbaros.com` (dominio provisional) sirve los cambios. El tag (ahora `v0.1.0`, `ADR-025`) sigue pendiente.
