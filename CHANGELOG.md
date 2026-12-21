@@ -2,11 +2,11 @@
 
 Todos los cambios notables de **Traveler by Serbaros** se documentan en este archivo siguiendo [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [Versionado Semántico](https://semver.org/lang/es/).
 
-## [1.0.0] - Sin publicar
+## [0.1.0] - Sin publicar
 
-> Candidata del 13-dic-2026 (`development` / `staging`, UAT `D-62` aceptada en `D-77`; pendiente de aprobación explícita para crear el tag `v1.0.0`). La fecha se fija al etiquetar la release.
+> Candidata del 13-dic-2026 (`development` / `staging`, UAT `D-62` aceptada en `D-77`; pendiente de aprobación explícita para crear el tag `v0.1.0`; numeración según `ADR-025`). La fecha se fija al etiquetar la release.
 
-Primera versión estable **V1 (Local-First Web/PWA)** construida con Angular 22, TypeScript strict, Zard UI, Tailwind CSS v4, Dexie/IndexedDB, D3/TopoJSON y arquitectura Hexagonal + DDD ligero (`TV1-001`..`TV1-040`, `TVA-001`..`TVA-005`).
+Primera versión **Beta (Local-First Web/PWA)** construida con Angular 22, TypeScript strict, Zard UI, Tailwind CSS v4, Dexie/IndexedDB, D3/TopoJSON y arquitectura Hexagonal + DDD ligero (`TV1-001`..`TV1-040`, `TVA-001`..`TVA-005`).
 
 ### Añadido
 
@@ -25,13 +25,13 @@ Primera versión estable **V1 (Local-First Web/PWA)** construida con Angular 22,
 - **Reservas, agenda, experiencias y adjuntos (`S05`, `TV1-031`..`TV1-034`, `D-43`..`D-47`):**
   - Puerta de reservas, partidas vinculadas a la ruta de agenda (`agendaRouteId`), calendario de agenda, calificación de experiencias con foto en `FileStorage` y visor lightbox accesible.
 - **Finanzas, fondo común, informes y exportación (`S06`, `TV1-035`..`TV1-037`, `D-48`..`D-55`):**
-  - Balance y liquidación exacta (`Σ netos = 0,00`), pagos totales/parciales con comprobante por *magic bytes*, tasas propias del viaje, Control de gastos, Fondo común (`P27`/`M06`) y Grupos (`P28`).
+  - Balance y liquidación exacta (`Σ netos = 0,00`), pagos totales/parciales con comprobante por _magic bytes_, tasas propias del viaje, Control de gastos, Fondo común (`P27`/`M06`) y Grupos (`P28`).
   - Exportación a Word (`.doc`), Página web (`.html`), PDF imprimible y Mapa (`PNG`) con saneamiento estricto sin `innerHTML`.
 - **PWA, accesibilidad, restore y release V1 (`S07`, `TV1-038`..`TV1-040`, `D-56`..`D-62`):**
-  - Service Worker Angular (`@angular/service-worker`), `manifest.webmanifest`, aviso no intrusivo de actualización (`AppUpdatePort`, `D-57`), caché IndexedDB de 30 días para Nominatim (`Dexie v7`) y *kill switch* `/config/features.json`.
+  - Service Worker Angular (`@angular/service-worker`), `manifest.webmanifest`, aviso no intrusivo de actualización (`AppUpdatePort`, `D-57`), caché IndexedDB de 30 días para Nominatim (`Dexie v7`) y _kill switch_ `/config/features.json`.
   - Auditoría WCAG 2.1 AA (`@axe-core/playwright`) en `obsidian` y `daylight`, navegación por teclado y responsive (`360`, `768`, `1280` px).
-  - E2E de recorrido completo (online, móvil y offline SW), restore/upgrades (`IndexedDB v6 → v7`, `SW N → N+1`), runbook de restore, configuración Netlify + CSP (`netlify.toml`) y versión `1.0.0` visible en Perfil / *Acerca de*.
-- **Rediseño UX, marca 2027, estado borrador y candidata `V1.0.0` (`S07`, `D-63`..`D-73`, `#81`–`#92`):**
+  - E2E de recorrido completo (online, móvil y offline SW), restore/upgrades (`IndexedDB v6 → v7`, `SW N → N+1`), runbook de restore, configuración Netlify + CSP (`netlify.toml`) y versión `1.0.0` visible en Perfil / _Acerca de_.
+- **Rediseño UX, marca 2027, estado borrador y candidata de la Beta (`S07`, `D-63`..`D-73`, `#81`–`#92`):**
   - Rediseño UX S07-1 (`D-63`): «Mis viajes» como inicio (sin pantalla `Inicio` separada ni variante `recent` en la tarjeta), dock de acciones contextuales, cabecera plegable, combobox de ciudades, Planificador por pestañas (Resumen, Rutas, Mapa, Integrantes, Grupos, Presupuesto) y avatares en las tarjetas de viaje.
   - Mapa del Planificador a pantalla completa con panel de Paradas/Orígenes y selector compartido de rutas, zoom hasta ×300, etiquetas sin solapes y países derivados de las paradas (`RN-30`) visibles en `P05` Estadísticas (`ADR-004`, `#86`–`#90`).
   - Lista de rutas rediseñada (línea de tiempo, km con miles, tiempo estimado por tramo y selector compartido de rutas) y rediseño de Presupuesto (tarjeta resumen jerárquica, hospedaje gratuito «Casa 0 €» por parada y en bloque, edición en línea de meta y desglose maestro-detalle, `#91`/`#92` + `2802caa`).
@@ -58,8 +58,8 @@ Primera versión estable **V1 (Local-First Web/PWA)** construida con Angular 22,
 - **CSP estricta (`ADR-016`):** `script-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`, sin CDNs ni scripts de terceros.
 - **PII protegida:** los datos personales de integrantes viven únicamente en `IndexedDB` local y solo se exportan si el usuario marca explícitamente «Incluir datos personales» en `/respaldo`.
 
-### Limitaciones conocidas y hoja de ruta (`V1.1` / `V2`, `D-56`)
+### Limitaciones conocidas y hoja de ruta (`D-56`, `ADR-025`)
 
-- **Pospuesto a `V1.1`:** desglose por persona en la sección financiera de informes (`D-54`), tarjetas de hospedaje/comida/transporte en `P04`, actividad reciente en `P06` Notificaciones y trayectos propios `ownleg_*` en reservas.
+- **Pospuesto a próximas versiones Beta (`0.x`):** desglose por persona en la sección financiera de informes (`D-54`), tarjetas de hospedaje/comida/transporte en `P04`, actividad reciente en `P06` Notificaciones y trayectos propios `ownleg_*` en reservas.
 - **Sin comprobante en las reservas:** los archivos se adjuntan a los pagos, no a las reservas.
-- **Pospuesto a `V2` / `V2.x` / `V3`:** backend NestJS + PostgreSQL + OIDC, sincronización multi-dispositivo y app móvil nativa Capacitor.
+- **Pospuesto a fases posteriores:** backend NestJS + PostgreSQL + OIDC, sincronización multi-dispositivo y app móvil nativa Capacitor.
