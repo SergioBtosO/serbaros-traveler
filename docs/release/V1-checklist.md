@@ -73,8 +73,8 @@ Cubre los commits posteriores a `662e4af` (`main`): Balance, 12 monedas, exporta
 - [x] `npm run build` — bundle inicial **595,86 kB** raw / **139,63 kB** transferido, dentro de `ADR-023`; `styles` 166,43 kB (umbral de vigilancia: 170 kB).
 - [x] `npm run check:cases` — 18 casos válidos, 17 bloques `net` suman 0,00.
 - [x] `npm audit --omit=dev` — 0 vulnerabilidades (21-dic-2026).
-- [x] CI de `development` (`a154331`, PR #101–#104 + cierre `chore/S07-d79-cierre-beta`): guardarraíles y «App web (lint, typecheck, arquitectura, tests, build, E2E)» en verde.
-- [ ] Recorrido en `staging` con datos sintéticos: gasto rápido con comprobante, reparto desigual, ingreso o devolución, cambio de moneda, exportación de uno y de varios viajes, sincronización de Reservas y botones táctiles en móvil.
+- [x] CI de `development` (`4197d8f`, PR #101–#104 + cierre `chore/S07-d79-cierre-beta`): guardarraíles y «App web (lint, typecheck, arquitectura, tests, build, E2E)» en verde.
+- [x] Recorrido en `staging` con datos sintéticos (21-dic-2026, `1307ae0`, SW `1797894323149`): versión `0.1.0`, selector unificado de fechas sin solape móvil, sincronización de Reservas (noches/borrado seguro e insignia `2`), Balance (gasto rápido con PNG, reparto exacto, devolución y `12` monedas con `Σ netos = 0,00`), exportación de 1 y varios viajes (`profile: null`), y `0 px` de desborde / botones táctiles WCAG en móvil `390×844` (incluidos `/agenda` y `/reservas`), con `0` errores de consola/red.
 - [ ] Aceptación del PO de esa comprobación (decisión `D-79`).
 
 ---
