@@ -1,7 +1,11 @@
 @let day = store.selectedDay();
-<section aria-labelledby="agenda-day-title" class="flex flex-col gap-4" data-testid="agenda-day">
+<section
+  aria-labelledby="agenda-day-title"
+  class="flex min-w-0 flex-col gap-4"
+  data-testid="agenda-day"
+>
   @if (store.days().length) {
-    <nav aria-label="Días del viaje" class="flex items-center gap-2">
+    <nav aria-label="Días del viaje" class="flex min-w-0 items-center gap-2">
       <button
         z-button
         type="button"
@@ -15,7 +19,7 @@
         <ng-icon name="lucideChevronLeft" aria-hidden="true" />
       </button>
       <ul
-        class="no-scrollbar flex flex-1 snap-x snap-mandatory gap-2 overflow-x-auto pb-1"
+        class="no-scrollbar flex min-w-0 flex-1 snap-x snap-mandatory gap-2 overflow-x-auto pb-1"
         data-testid="agenda-day-strip"
         trScrollFade
       >

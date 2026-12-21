@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { submitTripModal } from './trip-modal';
+import { fillTripDates, submitTripModal } from './trip-modal';
 
 const VIEWPORTS = [
   { name: 'mobile-360', width: 360, height: 800 },
@@ -17,8 +17,23 @@ async function startAndCreateTrip(page: Page): Promise<string> {
   await page.goto('/viajes/nuevo');
   const modal = page.getByRole('dialog').filter({ hasText: 'Cuéntanos lo esencial para comenzar' });
   await modal.getByLabel('Título del viaje').fill('Ruta Responsive');
+  await fillTripDates(modal, '2026-12-22', '2026-12-31');
   await submitTripModal(modal, 'Iniciar viaje');
   await expect(page).toHaveURL(/\/viajes\/[0-9a-f-]{36}\/planificador$/);
+  const status = page.getByTestId('planner-status');
+  for (const [query, name] of [
+    ['madr', 'Madrid'],
+    ['valen', 'Valencia'],
+    ['sevil', 'Sevilla'],
+  ]) {
+    await page.getByLabel('Buscar ciudad').fill(query);
+    await page
+      .getByTestId('city-results')
+      .getByRole('button', { name: new RegExp(name) })
+      .first()
+      .click();
+    await expect(status).toContainText(`${name} añadida`);
+  }
   return page.url().replace(/\/planificador$/, '');
 }
 

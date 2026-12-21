@@ -30,7 +30,7 @@ Primera versión **Beta (Local-First Web/PWA)** construida con Angular 22, TypeS
 - **PWA, accesibilidad, restore y release V1 (`S07`, `TV1-038`..`TV1-040`, `D-56`..`D-62`):**
   - Service Worker Angular (`@angular/service-worker`), `manifest.webmanifest`, aviso no intrusivo de actualización (`AppUpdatePort`, `D-57`), caché IndexedDB de 30 días para Nominatim (`Dexie v7`) y _kill switch_ `/config/features.json`.
   - Auditoría WCAG 2.1 AA (`@axe-core/playwright`) en `obsidian` y `daylight`, navegación por teclado y responsive (`360`, `768`, `1280` px).
-  - E2E de recorrido completo (online, móvil y offline SW), restore/upgrades (`IndexedDB v6 → v7`, `SW N → N+1`), runbook de restore, configuración Netlify + CSP (`netlify.toml`) y versión `1.0.0` visible en Perfil / _Acerca de_.
+  - E2E de recorrido completo (online, móvil y offline SW), restore/upgrades (`IndexedDB v6 → v7`, `SW N → N+1`), runbook de restore, configuración Netlify + CSP (`netlify.toml`) y versión `0.1.0` visible en Perfil / _Acerca de_.
 - **Rediseño UX, marca 2027, estado borrador y candidata de la Beta (`S07`, `D-63`..`D-73`, `#81`–`#92`):**
   - Rediseño UX S07-1 (`D-63`): «Mis viajes» como inicio (sin pantalla `Inicio` separada ni variante `recent` en la tarjeta), dock de acciones contextuales, cabecera plegable, combobox de ciudades, Planificador por pestañas (Resumen, Rutas, Mapa, Integrantes, Grupos, Presupuesto) y avatares en las tarjetas de viaje.
   - Mapa del Planificador a pantalla completa con panel de Paradas/Orígenes y selector compartido de rutas, zoom hasta ×300, etiquetas sin solapes y países derivados de las paradas (`RN-30`) visibles en `P05` Estadísticas (`ADR-004`, `#86`–`#90`).
