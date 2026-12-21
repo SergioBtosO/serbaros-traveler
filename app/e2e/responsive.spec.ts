@@ -21,10 +21,10 @@ async function startAndCreateTrip(page: Page): Promise<string> {
   await submitTripModal(modal, 'Iniciar viaje');
   await expect(page).toHaveURL(/\/viajes\/[0-9a-f-]{36}\/planificador$/);
   const status = page.getByTestId('planner-status');
-  for (const [query, name] of [
-    ['madr', 'Madrid'],
-    ['valen', 'Valencia'],
-    ['sevil', 'Sevilla'],
+  for (const [query, name, nights] of [
+    ['madr', 'Madrid', '5'],
+    ['valen', 'Valencia', '0'],
+    ['sevil', 'Sevilla', '4'],
   ]) {
     await page.getByLabel('Buscar ciudad').fill(query);
     await page
@@ -33,6 +33,12 @@ async function startAndCreateTrip(page: Page): Promise<string> {
       .first()
       .click();
     await expect(status).toContainText(`${name} añadida`);
+    if (nights !== '0') {
+      const nightsInput = page.getByLabel(`Noches en ${name}`);
+      await nightsInput.fill(nights);
+      await nightsInput.blur();
+      await expect(status).toContainText(`${name}: ${nights} noches`);
+    }
   }
   return page.url().replace(/\/planificador$/, '');
 }
@@ -79,6 +85,11 @@ test('TV1-039b: sin desborde horizontal en 360px, 768px y 1280px en rutas princi
     for (const [url, label] of routes) {
       await page.goto(url);
       await expect(page.locator('main')).toBeVisible();
+      if (label === 'agenda') {
+        const dayItems = page.locator('[data-testid="agenda-day-strip"] li');
+        await dayItems.first().waitFor({ state: 'visible' });
+        expect(await dayItems.count()).toBeGreaterThanOrEqual(9);
+      }
       await expectNoHorizontalOverflow(page, `${label} @ ${vp.name}`);
     }
   }
