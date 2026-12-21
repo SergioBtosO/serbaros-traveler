@@ -65,6 +65,20 @@ Pasos de validación UAT:
 
 ---
 
+## 4b. Comprobación de la Beta tras la candidata (14 al 21-dic-2026)
+
+Cubre los commits posteriores a `662e4af` (`main`): Balance, 12 monedas, exportación selectiva, sincronización de Reservas y botones táctiles.
+
+- [x] `npm run test:ci` — 178 archivos / 1339 tests en verde (21-dic-2026).
+- [x] `npm run build` — bundle inicial **595,86 kB** raw / **139,58 kB** transferido, dentro de `ADR-023`; `styles` 166,43 kB (umbral de vigilancia: 170 kB).
+- [x] `npm run check:cases` — 18 casos válidos, 17 bloques `net` suman 0,00.
+- [x] `npm audit --omit=dev` — 0 vulnerabilidades (21-dic-2026).
+- [x] CI de `development` (`3cc4bf1`, PR #101 y #102): guardarraíles y «App web (lint, typecheck, arquitectura, tests, build, E2E)» en verde.
+- [ ] Recorrido en `staging` con datos sintéticos: gasto rápido con comprobante, reparto desigual, ingreso o devolución, cambio de moneda, exportación de uno y de varios viajes, sincronización de Reservas y botones táctiles en móvil.
+- [ ] Aceptación del PO de esa comprobación (decisión `D-79`).
+
+---
+
 ## 5. Publicación y Puerta `V1 → V2` (solo tras aprobación explícita del PO)
 
 - [x] Ronda 11 del PO (`D-63`..`D-73`) aprobada el 10-dic-2026 y sus condiciones aplicadas en `chore/S07-release-v1`: E2E de `TV1-027` reactivado (`D-68`), E2E de `P05` (`D-67`), tests de `RN-27` (`D-65`), fixtures `D-66` y puerta única `D-70`.

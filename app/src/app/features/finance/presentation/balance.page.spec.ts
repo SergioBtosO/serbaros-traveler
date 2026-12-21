@@ -10,6 +10,7 @@ import { IdGenerator } from '@/shared/kernel/application/id-generator';
 import { TransactionRunner } from '@/shared/kernel/application/transaction-runner';
 import { LEGACY_2026_11 } from '@/shared/kernel/domain/exchange-rates';
 import type { BookingItemId, GroupId, MemberId, TripId } from '@/shared/kernel/domain/ids';
+import type { PaymentId } from '../domain/payment';
 import type { Money } from '@/shared/kernel/domain/money';
 import { ok } from '@/shared/kernel/domain/result';
 import { FixedClock } from '@/shared/kernel/testing/fixed-clock';
@@ -68,6 +69,7 @@ import {
   InMemoryTripExchangeRatesRepository,
 } from '../testing/in-memory-saldos';
 import { BalancePage } from './balance.page';
+import { BalanceStore, DRAFT_LOCKED_MESSAGE } from './balance.store';
 
 const TRIP_1 = '00000000-0000-4000-8000-000000000101' as TripId;
 const ANA = '00000000-0000-4000-8000-000000000201' as MemberId;
@@ -448,6 +450,15 @@ describe('BalancePage (P25, P26, M05, D-48, D-50)', () => {
     );
     expect(el.querySelector('[data-testid="balance-approval-toast"]')?.textContent).toContain(
       'Ruta aprobada · Datos sincronizados en Agenda y Balance',
+    );
+  });
+
+  it('en borrador no se elimina ningún pago (D-70)', async () => {
+    const { fixture } = await renderBalance(false);
+    const store = fixture.debugElement.injector.get(BalanceStore);
+    expect(store.routeApproved()).toBe(false);
+    expect(await store.deletePayment('payment-inexistente' as PaymentId)).toBe(
+      DRAFT_LOCKED_MESSAGE,
     );
   });
 });

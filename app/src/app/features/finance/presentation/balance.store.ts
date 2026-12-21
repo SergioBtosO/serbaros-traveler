@@ -231,6 +231,7 @@ export class BalanceStore {
   }
 
   deletePayment(id: PaymentId): Promise<string | null> {
+    if (!this.routeApproved()) return Promise.resolve(DRAFT_LOCKED_MESSAGE);
     return this.run(
       (tripId) => this.deletePay.execute(tripId, id),
       () => 'Pago eliminado del historial',

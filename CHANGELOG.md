@@ -4,7 +4,7 @@ Todos los cambios notables de **Traveler by Serbaros** se documentan en este arc
 
 ## [0.1.0] - Sin publicar
 
-> Candidata del 13-dic-2026 (`development` / `staging`, UAT `D-62` aceptada en `D-77`; pendiente de aprobación explícita para crear el tag `v0.1.0`; numeración según `ADR-025`). La fecha se fija al etiquetar la release.
+> Candidata del 21-dic-2026 (`development` / `staging`; UAT `D-62` aceptada en `D-77` sobre la candidata del 13-dic, con el trabajo posterior listado abajo; pendiente de aprobación explícita para crear el tag `v0.1.0`; numeración según `ADR-025`). La fecha se fija al etiquetar la release.
 
 Primera versión **Beta (Local-First Web/PWA)** construida con Angular 22, TypeScript strict, Zard UI, Tailwind CSS v4, Dexie/IndexedDB, D3/TopoJSON y arquitectura Hexagonal + DDD ligero (`TV1-001`..`TV1-040`, `TVA-001`..`TVA-005`).
 
@@ -41,6 +41,18 @@ Primera versión **Beta (Local-First Web/PWA)** construida con Angular 22, TypeS
   - Importes con separador de miles siempre: `1.202,00 €` (`D-66`).
   - Despliegue Coolify en 3 entornos (`development`, `staging`, `production`), `lazy-chunks` en `prefetch` (`#84`/`#85`) para evitar pantallas en blanco al desplegar y recuperación ante `TRAVELER_ALREADY_STARTED` en portada (`#81`/`#83`).
 
+### Añadido tras la candidata del 13-dic (14 al 21-dic-2026)
+
+- **Balance:**
+  - Gasto rápido con comprobante desde Balance: se guarda como partida de Reservas y entra en el respaldo `v6` (`cd90ab2`).
+  - Reparto desigual por partes o por importes en Balance y Reservas (`fe57dc6`).
+  - Ingresos y devoluciones en Balance y Reservas (`f868790`).
+  - Catálogo de 12 monedas y tasas editables por viaje (`ADR-024`, `d036848`).
+- **Exportación selectiva:** se pueden exportar uno o varios viajes elegidos, desde `/respaldo` y desde la tarjeta del viaje (`c4e4151`).
+- **Reservas:** al abrir y al sincronizar la ruta se actualizan título, notas, noches y transporte; se retiran las partidas `pending` obsoletas sin edición manual y se muestra el contador de pendientes (`99268fd`).
+- **Planificador:** Presupuesto lee siempre lo último que se escribió en el plan (`c1e4e1d`); al reordenar paradas o elegir «Sale desde» se conservan los residentes del destino (`fb05f4b`).
+- **Interfaz y accesibilidad:** botones y áreas táctiles unificados según WCAG 2.2 AAA (`f444299`, `13b061d`), noches y días con iconos de luna y sol (`3209f2c`), selector único de rango de fechas sin solapes en Safari (`327cd55`) y aviso de itinerario completado de Agenda plegado a una línea (`cdf2ca6`, `#100`).
+
 ### Corregido (UAT del ciclo de viaje, 13-dic-2026)
 
 - Restaurar o importar un respaldo conserva los países de las paradas (`#94`).
@@ -51,6 +63,7 @@ Primera versión **Beta (Local-First Web/PWA)** construida con Angular 22, TypeS
 - Los orígenes se pueden editar y quitar en Rutas; se retira la conversión de parada en origen (`D-74`, `#94`).
 - Balance → Grupos muestra los tipos en español (`#96`).
 - La nota de una calificación muestra sus etiquetas, de «Malo» a «Imperdible» (`RN-49`, `D-76`, `#96`).
+- En borrador provisional tampoco se puede eliminar un pago, igual que registrarlo (`D-70`).
 
 ### Privacidad y seguridad
 
@@ -61,5 +74,4 @@ Primera versión **Beta (Local-First Web/PWA)** construida con Angular 22, TypeS
 ### Limitaciones conocidas y hoja de ruta (`D-56`, `ADR-025`)
 
 - **Pospuesto a próximas versiones Beta (`0.x`):** desglose por persona en la sección financiera de informes (`D-54`), tarjetas de hospedaje/comida/transporte en `P04`, actividad reciente en `P06` Notificaciones y trayectos propios `ownleg_*` en reservas.
-- **Sin comprobante en las reservas:** los archivos se adjuntan a los pagos, no a las reservas.
 - **Pospuesto a fases posteriores:** backend NestJS + PostgreSQL + OIDC, sincronización multi-dispositivo y app móvil nativa Capacitor.
