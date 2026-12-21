@@ -70,11 +70,11 @@ Pasos de validación UAT:
 Cubre los commits posteriores a `662e4af` (`main`): Balance, 12 monedas, exportación selectiva, sincronización de Reservas y botones táctiles.
 
 - [x] `npm run test:ci` — 178 archivos / 1339 tests en verde (21-dic-2026).
-- [x] `npm run build` — bundle inicial **595,86 kB** raw / **139,58 kB** transferido, dentro de `ADR-023`; `styles` 166,43 kB (umbral de vigilancia: 170 kB).
+- [x] `npm run build` — bundle inicial **595,86 kB** raw / **139,63 kB** transferido, dentro de `ADR-023`; `styles` 166,43 kB (umbral de vigilancia: 170 kB).
 - [x] `npm run check:cases` — 18 casos válidos, 17 bloques `net` suman 0,00.
 - [x] `npm audit --omit=dev` — 0 vulnerabilidades (21-dic-2026).
-- [x] CI de `development` (`3cc4bf1`, PR #101 y #102): guardarraíles y «App web (lint, typecheck, arquitectura, tests, build, E2E)» en verde.
-- [x] Recorrido en `staging` con datos sintéticos: gasto rápido con comprobante, reparto desigual, ingreso o devolución, cambio de moneda, exportación de uno y de varios viajes, sincronización de Reservas y botones táctiles en móvil. (21-dic-2026; sin cubrir «Por importes» ni la repetición en Chrome o móvil).
+- [x] CI de `development` (`4197d8f`, PR #101–#104 + cierre `chore/S07-d79-cierre-beta`): guardarraíles y «App web (lint, typecheck, arquitectura, tests, build, E2E)» en verde.
+- [x] Recorrido en `staging` con datos sintéticos (21-dic-2026): validación manual del PO sobre `a46a766` (versión `0.1.0`, exportación selectiva, gasto rápido USD con reparto por partes y comprobante, devolución, saldos `0,00` y sync de Reservas) complementada con recorrido automatizado 7/7 en Chromium escritorio/móvil `390×844` sobre `1307ae0` (SW `1797894323149`: reparto «Por importes», `12` monedas, selector unificado de fechas, `0 px` de desborde y botones táctiles WCAG en `/agenda` y `/reservas`, con `0` errores de consola/red).
 - [x] Aceptación del PO de esa comprobación (decisión `D-79`, 21-dic-2026).
 
 ---

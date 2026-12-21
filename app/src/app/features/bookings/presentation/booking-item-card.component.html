@@ -17,9 +17,11 @@
       }
     </div>
     <button
+      z-button
       type="button"
-      class="shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-bold"
-      [class]="statusClasses[it.status]"
+      zType="outline"
+      zSize="xs"
+      [class]="'shrink-0 text-[11px] font-bold ' + statusClasses[it.status]"
       title="Cambiar estado"
       data-testid="booking-status"
       [attr.aria-label]="it.title + ': ' + statuses[it.status] + '. Cambiar a ' + nextStatus()"
