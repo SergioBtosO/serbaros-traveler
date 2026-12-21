@@ -70,10 +70,10 @@ Pasos de validación UAT:
 Cubre los commits posteriores a `662e4af` (`main`): Balance, 12 monedas, exportación selectiva, sincronización de Reservas y botones táctiles.
 
 - [x] `npm run test:ci` — 178 archivos / 1339 tests en verde (21-dic-2026).
-- [x] `npm run build` — bundle inicial **595,86 kB** raw / **139,58 kB** transferido, dentro de `ADR-023`; `styles` 166,43 kB (umbral de vigilancia: 170 kB).
+- [x] `npm run build` — bundle inicial **595,86 kB** raw / **139,63 kB** transferido, dentro de `ADR-023`; `styles` 166,43 kB (umbral de vigilancia: 170 kB).
 - [x] `npm run check:cases` — 18 casos válidos, 17 bloques `net` suman 0,00.
 - [x] `npm audit --omit=dev` — 0 vulnerabilidades (21-dic-2026).
-- [x] CI de `development` (`3cc4bf1`, PR #101 y #102): guardarraíles y «App web (lint, typecheck, arquitectura, tests, build, E2E)» en verde.
+- [x] CI de `development` (`a154331`, PR #101–#104 + cierre `chore/S07-d79-cierre-beta`): guardarraíles y «App web (lint, typecheck, arquitectura, tests, build, E2E)» en verde.
 - [ ] Recorrido en `staging` con datos sintéticos: gasto rápido con comprobante, reparto desigual, ingreso o devolución, cambio de moneda, exportación de uno y de varios viajes, sincronización de Reservas y botones táctiles en móvil.
 - [ ] Aceptación del PO de esa comprobación (decisión `D-79`).
 
