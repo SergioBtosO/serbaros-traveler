@@ -37,7 +37,7 @@ export class ProfilePage implements OnInit {
   protected readonly theme = inject(ThemeStore);
   private readonly renameTraveler = inject(RenameTraveler);
   private readonly versionPort = inject(AppVersionPort, { optional: true });
-  protected readonly appVersion = '1.0.0';
+  protected readonly appVersion = '0.1.0';
   protected readonly versionInfo = signal<AppVersionSnapshot | null>(null);
   protected readonly checkingUpdate = signal(false);
   protected readonly updateStatus = signal('');
