@@ -9,16 +9,16 @@ En la Beta los datos no salen del dispositivo. Con cuentas, Serbaros guarda dato
 
 ## 2. Clasificación
 
-| Nivel             | Datos                                                                                | Quién los ve                                     | Protección                                                                        |
-| ----------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------ | --------------------------------------------------------------------------------- |
-| **N3 · Sensible** | `member_personal_data`: documento, nacimiento, teléfono, correo, ciudad y país       | `owner`, y cada persona su propia ficha          | Tabla y recurso aparte; nunca en listados, réplica offline, logs ni caché         |
-| **N3 · Sensible** | Recibos y fotos (pueden mostrar tarjetas, direcciones o caras)                       | Miembros del viaje                               | Bucket privado; URL firmada corta                                                 |
-| **N3 · Sensible** | Tokens de invitación y de sesión, claves de servicio                                 | Nadie                                            | Solo el hash, o en los secretos de Coolify                                        |
-| **N2 · Personal** | Localizadores (`code`)                                                               | Miembros del viaje                               | Nunca en logs. Un localizador y un apellido pueden bastar para gestionar un vuelo |
-| **N2 · Personal** | Nombres de integrantes, gastos, pagos, saldos, itinerario, notas, reseñas y bitácora | Miembros del viaje                               | Solo por membresía                                                                |
-| **N2 · Personal** | `issuer` + `subject`, nombre visible, membresías, auditoría                          | La propia persona; el nombre, los demás miembros | Mínimo necesario                                                                  |
-| **N1 · Interno**  | Métricas y configuración sin secretos                                                | Operación                                        | —                                                                                 |
-| **N0 · Público**  | Catálogos, tasas de referencia y resultados de Nominatim                             | Cualquiera                                       | Atribución de OpenStreetMap                                                       |
+| Nivel             | Datos                                                                                      | Quién los ve                                                                                              | Protección                                                                        |
+| ----------------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| **N3 · Sensible** | `member_personal_data`: documento, nacimiento, teléfono, correo, ciudad y país             | `owner`, y cada persona su propia ficha                                                                   | Tabla y recurso aparte; nunca en listados, réplica offline, logs ni caché         |
+| **N3 · Sensible** | Recibos y fotos (pueden mostrar tarjetas, direcciones o caras)                             | Miembros del viaje                                                                                        | Bucket privado; URL firmada corta                                                 |
+| **N3 · Sensible** | Tokens de invitación y de sesión, claves de servicio                                       | Nadie                                                                                                     | Solo el hash, o en los secretos de Coolify                                        |
+| **N2 · Personal** | Localizadores (`code`)                                                                     | Miembros del viaje                                                                                        | Nunca en logs. Un localizador y un apellido pueden bastar para gestionar un vuelo |
+| **N2 · Personal** | Nombres de integrantes, gastos, pagos, saldos, itinerario, notas, reseñas y bitácora       | Miembros del viaje                                                                                        | Solo por membresía                                                                |
+| **N2 · Personal** | `issuer` + `subject`, correo de la cuenta (ADR-026), nombre visible, membresías, auditoría | La propia persona; el nombre, los demás miembros; el correo, un `owner` mientras hay un vínculo pendiente | Mínimo necesario                                                                  |
+| **N1 · Interno**  | Métricas y configuración sin secretos                                                      | Operación                                                                                                 | —                                                                                 |
+| **N0 · Público**  | Catálogos, tasas de referencia y resultados de Nominatim                                   | Cualquiera                                                                                                | Atribución de OpenStreetMap                                                       |
 
 **Dos matices que conviene conocer:**
 
@@ -46,19 +46,22 @@ En la Beta los datos no salen del dispositivo. Con cuentas, Serbaros guarda dato
 
 Plazos propuestos, pendientes del PO (`P-7`).
 
-| Dato                                    | Se conserva                                            | Al terminar                                                                                                                                |
-| --------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Viaje y todo su contenido               | Mientras exista                                        | Un `owner` lo borra: cascada física inmediata                                                                                              |
-| PII de un integrante                    | Mientras exista el viaje o hasta que se borre la ficha | Físico                                                                                                                                     |
-| Archivos de un viaje o entidad borrados | 7 días en `file_deletion`                              | Un proceso borra el objeto y reintenta si falla                                                                                            |
-| Archivos `pending` sin verificar        | 24 h; 7 días si son de una subida única                | Se borran. Antes, en la misma transacción, se quitan la referencia y `receipt_name` ([02, §8](02-modelo-relacional.md#8-agenda-y-soporte)) |
-| Invitación                              | Válida 7 días; la fila se conserva 30 días más         | Se borra                                                                                                                                   |
-| Bitácora del viaje                      | Las 50 últimas (RN-10)                                 | Se recorta al escribir                                                                                                                     |
-| Auditoría de seguridad                  | 12 meses                                               | Se borra                                                                                                                                   |
-| Logs técnicos                           | 14 días                                                | Rotación                                                                                                                                   |
-| Claves de idempotencia                  | 24 h                                                   | Purga periódica                                                                                                                            |
-| Caché de Nominatim                      | 30 días, como en la app                                | Purga periódica                                                                                                                            |
-| Backups                                 | 28 días                                                | Rotación. **Un dato borrado sobrevive hasta 28 días en ellos**                                                                             |
+| Dato                                      | Se conserva                                                  | Al terminar                                                                                                                                |
+| ----------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Viaje y todo su contenido                 | Mientras exista                                              | Un `owner` lo borra: cascada física inmediata                                                                                              |
+| PII de un integrante                      | Mientras exista el viaje o hasta que se borre la ficha       | Físico                                                                                                                                     |
+| Archivos de un viaje o entidad borrados   | 7 días en `file_deletion`                                    | Un proceso borra el objeto y reintenta si falla                                                                                            |
+| Archivos `pending` sin verificar          | 24 h; 7 días si son de una subida única                      | Se borran. Antes, en la misma transacción, se quitan la referencia y `receipt_name` ([02, §8](02-modelo-relacional.md#8-agenda-y-soporte)) |
+| Invitación                                | Válida 7 días; la fila se conserva 30 días más               | Se borra                                                                                                                                   |
+| Bitácora del viaje                        | Las 50 últimas (RN-10)                                       | Se recorta al escribir                                                                                                                     |
+| Auditoría de seguridad                    | 12 meses                                                     | Se borra                                                                                                                                   |
+| Logs técnicos                             | 14 días                                                      | Rotación                                                                                                                                   |
+| Claves de idempotencia                    | 24 h                                                         | Purga periódica                                                                                                                            |
+| Sesiones, también las revocadas (ADR-026) | Hasta su caducidad: 30 días sin uso, 90 como máximo (`D-98`) | Purga periódica                                                                                                                            |
+| Intentos de acceso (ADR-026)              | 10 minutos                                                   | Purga periódica                                                                                                                            |
+| Identidad pendiente de borrar (ADR-026)   | Hasta que el proveedor confirma                              | Se borra la fila                                                                                                                           |
+| Caché de Nominatim                        | 30 días, como en la app                                      | Purga periódica                                                                                                                            |
+| Backups                                   | 28 días                                                      | Rotación. **Un dato borrado sobrevive hasta 28 días en ellos**                                                                             |
 
 No hay papelera: tras borrar un viaje solo queda el backup. La app exige escribir el título para confirmar y ofrece antes un respaldo.
 
@@ -68,9 +71,9 @@ No hay papelera: tras borrar un viaje solo queda el backup. La app exige escribi
 2. En los viajes de otros, su integrante sigue ahí con sus gastos: son datos del grupo. Su ficha de PII se borra.
 3. Si era el único `owner` de un viaje, debe nombrar antes a otro si quedan más miembros. Si está solo, el viaje se borra con la cuenta, con aviso (`D-93`).
 4. La auditoría conserva el `uuid` de la cuenta, ya sin relación con una persona, hasta que caduca.
-5. Se pide al proveedor OIDC que borre la identidad (`TV2-003`).
+5. Se pide al proveedor OIDC que borre la identidad, con reintentos ([07, §6](07-identidad-y-sesiones.md#6-borrar-la-cuenta)) (ADR-026).
 
-**Un restore puede resucitar datos borrados.** Las cuentas, viajes y fichas borradas se registran por id en una lista que se envía **fuera del VPS con cada borrado**, y se vuelven a borrar después de cada restauración ([06, §5](06-despliegue-backup-y-auditoria.md#5-restauración)).
+**Un restore puede resucitar datos borrados.** Las cuentas, viajes y fichas borradas se registran por id en una lista que se envía **fuera del VPS con cada borrado**, y se vuelven a borrar después de cada restauración ([06, §5](06-despliegue-backup-y-auditoria.md#5-restauración)). La lista incluye también los **accesos reducidos** (ADR-026): expulsiones, bajadas de rol y desvinculaciones. Si no, alguien expulsado, o un antiguo `owner`, volvería a ver la PII.
 
 ### Derechos de las personas
 
@@ -98,12 +101,13 @@ No hay papelera: tras borrar un viaje solo queda el backup. La app exige escribi
 
 ## 6. Terceros
 
-| Tercero                    | Recibe                                | Condición                                                                            |
-| -------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------ |
-| Proveedor del VPS          | Todo, como alojamiento                | Servidor en España. Falta confirmar el contrato de tratamiento de datos              |
-| Proveedor OIDC             | Correo y credenciales                 | Región y contrato, en la comparativa de `TV2-003`                                    |
-| Destino externo del backup | Backup ya cifrado                     | No tiene la clave                                                                    |
-| Nominatim (OSMF)           | El texto buscado y la IP del servidor | Sin identificar a la persona. Mejora respecto a la Beta, que envía la IP del usuario |
+| Tercero                                      | Recibe                                                                               | Condición                                                                                                                                                                |
+| -------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Proveedor del VPS                            | Todo, como alojamiento                                                               | Servidor en España. Falta confirmar el contrato de tratamiento de datos                                                                                                  |
+| Proveedor OIDC: Logto (ADR-026)              | Correo, IP y registros de acceso. El hash de la contraseña, cuando se active esa vía | Datos en Países Bajos; DPA aceptado con el uso. Subencargados que nombra el DPA: Microsoft Azure y Cloudflare. La lista completa de su Trust Center no se pudo consultar |
+| Google, solo si la persona lo elige (`D-96`) | Que esa persona entra en Traveler, y cuándo                                          | Citarlo en la política de privacidad. Traveler no recibe nada más que la identidad y el correo                                                                           |
+| Destino externo del backup                   | Backup ya cifrado                                                                    | No tiene la clave                                                                                                                                                        |
+| Nominatim (OSMF)                             | El texto buscado y la IP del servidor                                                | Sin identificar a la persona. Mejora respecto a la Beta, que envía la IP del usuario                                                                                     |
 
 ## 7. Antes de abrir la V1 a usuarios
 

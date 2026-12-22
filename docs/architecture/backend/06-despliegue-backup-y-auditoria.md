@@ -23,7 +23,7 @@
 | Cliente OIDC           | Propio           | Propio                            | Propio                       |
 
 - **Nada se comparte entre entornos:** ni base de datos, ni bucket, ni claves, ni cliente OIDC.
-- Solo la web, la API y el puerto S3 de Garage tienen dominio público. PostgreSQL y la administración de Garage quedan en la red interna.
+- La API comparte dominio con la web, en `/api` (ADR-026): el proxy de Coolify debe dirigir esa ruta a la API antes que a nginx. El puerto S3 de Garage tiene dominio propio. PostgreSQL y la administración de Garage quedan en la red interna.
 - **Cada bucket de Garage lleva su regla de CORS**, porque el almacén y la app usan dominios distintos: solo el origen de la app de ese entorno, métodos `PUT` y `GET`, y cabecera `Content-Type` ([05, §5](05-threat-model.md#cors-del-bucket)). En local, el origen es el del servidor de desarrollo.
   - Se aplica al crear el bucket, con un script versionado (`PutBucketCors`) y una clave de administración distinta de la que usa la API.
   - La documentación de Garage marca `PutBucketCors` como implementado, pero en las páginas consultadas no detalla el permiso necesario ni la respuesta al preflight `OPTIONS`. S09 lo comprueba con un navegador real.
@@ -87,7 +87,7 @@ Objetivos propuestos: perder como mucho **24 h** de datos (RPO) y volver a funci
 
 1. Crear una base de datos y un bucket **nuevos**, con su regla de CORS (§2). Nunca se restaura encima de los actuales.
 2. Restaurar el dump y después los objetos de la misma noche.
-3. Volver a aplicar la lista de borrados.
+3. Volver a aplicar la lista de borrados, incluidos los accesos reducidos (expulsiones, bajadas de rol y desvinculaciones). Borrar todas las sesiones e intentos de acceso y revocar las invitaciones pendientes (ADR-026).
 4. Comprobar: número de filas por tabla, que cada archivo `ready` existe y coincide con su SHA-256, y los saldos de una muestra de viajes.
 5. Apuntar la API a los nuevos recursos y verificar el estado y un inicio de sesión.
 6. Guardar los antiguos hasta que el PO dé el visto bueno.
@@ -119,14 +119,14 @@ El ensayo de `production` contiene datos reales: se hace en un entorno aislado y
 
 Es distinta de la bitácora del viaje. La **bitácora** es para el grupo, se recorta a 50 entradas y se puede borrar. La **auditoría** es para investigar un incidente: solo admite altas y no se ve en la app.
 
-| Se audita  | Acciones                                                                                     |
-| ---------- | -------------------------------------------------------------------------------------------- |
-| Acceso     | Primera entrada de una cuenta, borrado de cuenta y accesos denegados con `403`               |
-| Membresías | Invitar, aceptar, revocar, cambiar rol, vincular integrante, expulsar y salir                |
-| PII        | Leer, cambiar o borrar la ficha de otra persona                                              |
-| Finanzas   | Cambiar tasas, cerrar o reabrir el fondo; crear y borrar pagos y aportes                     |
-| Viaje      | Aprobar o reabrir la puerta, cambiar la ruta de agenda, dar de baja, subir y borrar el viaje |
-| Operación  | Restauraciones y reaplicación de borrados                                                    |
+| Se audita  | Acciones                                                                                                                                                |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Acceso     | Primera entrada de una cuenta, borrado de cuenta y accesos denegados con `403`; cerrar todas las sesiones y cierres avisados por el proveedor (ADR-026) |
+| Membresías | Invitar, aceptar, revocar, cambiar rol, proponer, confirmar o rechazar un vínculo, desvincular, expulsar y salir                                        |
+| PII        | Leer, cambiar o borrar la ficha de otra persona                                                                                                         |
+| Finanzas   | Cambiar tasas, cerrar o reabrir el fondo; crear y borrar pagos y aportes                                                                                |
+| Viaje      | Aprobar o reabrir la puerta, cambiar la ruta de agenda, dar de baja, subir y borrar el viaje                                                            |
+| Operación  | Restauraciones y reaplicación de borrados                                                                                                               |
 
 - Cada registro guarda quién, qué, cuándo, sobre qué id, resultado y `correlationId`. **Nunca** valores, importes ni nombres.
 - Se escribe en la misma transacción que la acción. Si no se puede auditar, la acción no se guarda. Los accesos denegados se escriben aparte, porque no hay transacción que confirmar.

@@ -54,39 +54,54 @@ user_account ──< trip_membership >── trip ──1:1── trip_plan ─�
 
 ### `user_account` (R)
 
-| Columna             | Tipo y reglas                               |
-| ------------------- | ------------------------------------------- |
-| `id`                | `uuid` PK                                   |
-| `issuer`, `subject` | `text NOT NULL`, `UNIQUE (issuer, subject)` |
-| `display_name`      | `text`, 1–60 (RN-65)                        |
-| `status`            | `active`, `deleting`                        |
+| Columna             | Tipo y reglas                                                                                                                                                                                                |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`                | `uuid` PK                                                                                                                                                                                                    |
+| `issuer`, `subject` | `text NOT NULL`, `UNIQUE (issuer, subject)`                                                                                                                                                                  |
+| `display_name`      | `text`, 1–60 (RN-65)                                                                                                                                                                                         |
+| `email`             | `text`, **anulable** (ADR-026). Solo se guarda si `email_verified === true`; si no, `NULL`. Se actualiza en cada acceso. Solo sirve para que un `owner` confirme un vínculo. **Sin `UNIQUE`**: no identifica |
+| `status`            | `active`, `deleting`                                                                                                                                                                                         |
 
-No guarda contraseñas ni tokens. El correo se queda en el proveedor OIDC; si `TV2-003` lo necesita aquí, debe justificarlo. Nunca sirve para identificar ni autorizar.
+No guarda contraseñas ni tokens. El correo se guarda solo por el motivo de [07, §5](07-identidad-y-sesiones.md#5-invitaciones) (ADR-026), y nunca sirve para identificar ni autorizar.
 
 `user_seen_notification (user_id, notification_key)`: notificaciones vistas (RN-67).
 
+### Sesiones (ADR-026)
+
+El diseño está en [07](07-identidad-y-sesiones.md). Ninguna de estas tablas guarda tokens del proveedor.
+
+| Tabla               | Clave               | Contenido y reglas                                                                                                                                                                                                                                                                                                   |
+| ------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `auth_session`      | `id`                | `token_hash bytea UNIQUE` (SHA-256), `user_id` (FK, `CASCADE`), `provider_session_id` anulable, `created_at`, `last_seen_at`, `idle_expires_at`, `expires_at`, `revoked_at` anulable, `reauthenticated_at` anulable (solo lo pone un acceso con `purpose = 'reauth'`). Índices por `user_id` y `provider_session_id` |
+| `login_attempt`     | `state_hash`        | `purpose` (`login`, `reauth`), `reauth_session_id` anulable (FK a `auth_session`, `CASCADE`) con `CHECK ((purpose = 'reauth') = (reauth_session_id IS NOT NULL))`, `created_at`, `nonce`, `code_verifier`, `return_to`, `browser_hash` (une el intento con la cookie temporal), `expires_at` (10 min). Un solo uso   |
+| `identity_deletion` | `(issuer, subject)` | `requested_at`, `attempts`. **Sin FK**: sobrevive a la cuenta hasta borrar la identidad en el proveedor                                                                                                                                                                                                              |
+
 ### `trip_membership` (R)
 
-| Columna              | Tipo y reglas                                                                                             |
-| -------------------- | --------------------------------------------------------------------------------------------------------- |
-| `trip_id`, `user_id` | PK. FK a `trip` (`CASCADE`) y a `user_account` (`NO ACTION`)                                              |
-| `role`               | `owner`, `editor`, `viewer`                                                                               |
-| `member_id`          | Anulable. FK `(trip_id, member_id)` → `trip_member`. `UNIQUE (trip_id, member_id)`: una ficha, una cuenta |
+| Columna              | Tipo y reglas                                                                                                                                                                                               |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `trip_id`, `user_id` | PK. FK a `trip` (`CASCADE`) y a `user_account` (`NO ACTION`)                                                                                                                                                |
+| `role`               | `owner`, `editor`, `viewer`                                                                                                                                                                                 |
+| `member_id`          | Anulable. FK `(trip_id, member_id)` → `trip_member`. `UNIQUE (trip_id, member_id)`: una ficha, una cuenta                                                                                                   |
+| `proposed_member_id` | Anulable (ADR-026). Vínculo **pendiente** de que un `owner` lo confirme. FK `(trip_id, proposed_member_id)` → `trip_member`, `ON DELETE SET NULL (proposed_member_id)`. No concede ningún acceso a la ficha |
 
+- `CHECK (member_id IS NULL OR proposed_member_id IS NULL)`: vinculado o pendiente, nunca las dos cosas.
+- **Confirmar** pasa la propuesta a `member_id` y la vacía. **Rechazar** solo la vacía. Ambas exigen que la propuesta siga siendo la que vio el `owner` (`UPDATE … WHERE proposed_member_id = :memberId`); si no, `409`.
+- Varias cuentas pueden tener propuesta la misma ficha. Al confirmar una, las demás propuestas sobre ella se vacían en la misma transacción.
 - Índice `(user_id, trip_id)` para «mis viajes».
 - **Siempre queda al menos un `owner`.** No cabe en un `CHECK`: lo comprueba el caso de uso con `TripLock`.
 - Borrar un integrante exige desvincular antes su cuenta. La baja (`D-16`) conserva el vínculo.
 
 ### `trip_invitation` (R)
 
-| Columna                                    | Tipo y reglas                                                                        |
-| ------------------------------------------ | ------------------------------------------------------------------------------------ |
-| `trip_id`, `id`                            | PK                                                                                   |
-| `token_hash`                               | `bytea UNIQUE`. SHA-256 de un token aleatorio de 256 bits. **El token no se guarda** |
-| `role`                                     | `editor` o `viewer`. **No admite `owner`**                                           |
-| `member_id`                                | Integrante al que se vinculará, opcional                                             |
-| `status`                                   | `pending`, `accepted`, `revoked`. Caducada = `pending` con `expires_at` pasado       |
-| `expires_at`, `accepted_by`, `accepted_at` | Un solo uso                                                                          |
+| Columna                                    | Tipo y reglas                                                                                                                                                          |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `trip_id`, `id`                            | PK                                                                                                                                                                     |
+| `token_hash`                               | `bytea UNIQUE`. SHA-256 de un token aleatorio de 256 bits. **El token no se guarda**                                                                                   |
+| `role`                                     | `editor` o `viewer`. **No admite `owner`**                                                                                                                             |
+| `member_id`                                | Integrante **propuesto**, opcional. Al aceptar se copia en `trip_membership.proposed_member_id`, si la ficha sigue libre. No vincula: lo confirma un `owner` (ADR-026) |
+| `status`                                   | `pending`, `accepted`, `revoked`. Caducada = `pending` con `expires_at` pasado                                                                                         |
+| `expires_at`, `accepted_by`, `accepted_at` | Un solo uso                                                                                                                                                            |
 
 Se acepta con un `UPDATE … WHERE status = 'pending' AND expires_at > now()`: si dos personas usan el enlace a la vez, solo entra una.
 
@@ -210,7 +225,7 @@ PK `(trip_id, id)`. `from_member_id` y `to_member_id` con FK (`NO ACTION`) y `CH
 ### `common_fund` (R) y `fund_contribution`
 
 - `common_fund`: PK `trip_id`; `closed`.
-- `fund_contribution`: PK `(trip_id, id)`; `position`; `member_id` (`NO ACTION`); `amount_minor > 0` y moneda; `amount_eur_minor`; tasa aplicada; `date`; `method` 1–40; `notes` ≤ 200; `status` (`paid`, `pending`); `origin` (`manual`, `deficit-share`, `deficit-advance`).
+- `fund_contribution`: PK `(trip_id, id)`; `position`; `member_id` (`NO ACTION`); `amount_minor > 0` y moneda; `amount_eur_minor`; tasa aplicada; `date`; `method` 1–40; `notes` ≤ 200; `status` (`paid`, `pending`); `origin` (`manual`, `deficit-share`, `deficit-advance`); `created_by` anulable (ADR-026): `D-90` deja a un `editor` borrar solo los aportes que registró, y el aporte no es una raíz.
 
 `amount_eur_minor` se guarda aunque se podría calcular: es el valor convertido una sola vez al registrar el aporte (`D-13`). Puede ser 0 si el importe es muy pequeño.
 
