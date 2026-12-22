@@ -6,7 +6,7 @@
         Pulsa un destino o un tramo de transporte para ver el detalle de sus reservas.
       </p>
     </div>
-    <div class="flex gap-1">
+    <div class="flex gap-2">
       <button z-button type="button" zType="outline" zSize="sm" (click)="expandAll()">
         Expandir todo
       </button>
@@ -57,12 +57,13 @@
                   [item]="item"
                   (edit)="edit.emit($event)"
                   (remove)="remove.emit($event)"
+                  (openReceipt)="openReceipt.emit($event)"
                 />
               } @empty {
                 <p class="text-muted-foreground text-xs">Sin reservas registradas aquí todavía.</p>
               }
               <div>
-                <button z-button type="button" zType="ghost" zSize="sm" (click)="addLeg(group)">
+                <button z-button type="button" zType="outline" zSize="sm" (click)="addLeg(group)">
                   <ng-icon name="lucidePlus" aria-hidden="true" /> Añadir transporte
                 </button>
               </div>
@@ -110,15 +111,16 @@
                 [item]="item"
                 (edit)="edit.emit($event)"
                 (remove)="remove.emit($event)"
+                (openReceipt)="openReceipt.emit($event)"
               />
             } @empty {
               <p class="text-muted-foreground text-xs">Sin reservas registradas aquí todavía.</p>
             }
-            <div class="flex flex-wrap gap-1">
+            <div class="flex flex-wrap gap-2">
               <button
                 z-button
                 type="button"
-                zType="ghost"
+                zType="outline"
                 zSize="sm"
                 (click)="addLodging(group.stop)"
               >
@@ -127,7 +129,7 @@
               <button
                 z-button
                 type="button"
-                zType="ghost"
+                zType="outline"
                 zSize="sm"
                 (click)="addActivity(group.stop)"
               >
@@ -159,6 +161,7 @@
             [item]="item"
             (edit)="edit.emit($event)"
             (remove)="remove.emit($event)"
+            (openReceipt)="openReceipt.emit($event)"
           />
         }
       </div>

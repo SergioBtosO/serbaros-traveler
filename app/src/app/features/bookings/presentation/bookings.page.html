@@ -11,7 +11,7 @@
         <button
           type="button"
           role="tab"
-          class="focus-visible:ring-ring/50 border-border inline-flex min-h-10 shrink-0 items-center rounded-full border px-3.5 text-xs font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-3 lg:min-h-11 lg:rounded-none lg:border-0 lg:border-b-2 lg:px-3 lg:text-sm lg:font-normal"
+          class="focus-visible:ring-ring/50 border-border inline-flex min-h-11 shrink-0 items-center rounded-full border px-3.5 text-xs font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-3 lg:rounded-none lg:border-0 lg:border-b-2 lg:px-3 lg:text-sm lg:font-normal"
           [class]="
             tab() === t.id
               ? 'bg-primary/10 text-teal-800 dark:text-primary border-primary/50 font-semibold lg:bg-transparent lg:text-foreground lg:border-primary'
@@ -61,13 +61,31 @@
               z-button
               type="button"
               zType="outline"
-              zSize="sm"
+              zSize="default"
               [zDisabled]="store.busy()"
+              data-testid="sync-route-btn"
               (click)="store.sync()"
             >
-              <ng-icon name="lucideRefreshCw" aria-hidden="true" /> Sincronizar ruta
+              <ng-icon name="lucideRefreshCw" aria-hidden="true" />
+              Sincronizar ruta
+              @if (store.missingSyncCount(); as missing) {
+                <span
+                  class="bg-primary text-primary-foreground inline-flex min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold"
+                  data-testid="sync-missing-badge"
+                  [attr.aria-label]="
+                    missing + (missing === 1 ? ' pendiente de añadir' : ' pendientes de añadir')
+                  "
+                  >{{ missing }}</span
+                >
+              }
             </button>
-            <button z-button type="button" zSize="sm" class="hidden lg:inline-flex" (click)="add()">
+            <button
+              z-button
+              type="button"
+              zSize="default"
+              class="hidden lg:inline-flex"
+              (click)="add()"
+            >
               <ng-icon name="lucidePlus" aria-hidden="true" /> Nueva reserva
             </button>
           </div>
@@ -110,6 +128,7 @@
                 (openArea)="selectTab($event)"
                 (edit)="edit($event)"
                 (remove)="askDelete($event)"
+                (openReceipt)="openReceipt($event)"
               />
             }
             @case ('itinerary') {
@@ -117,6 +136,7 @@
                 (add)="add($event)"
                 (edit)="edit($event)"
                 (remove)="askDelete($event)"
+                (openReceipt)="openReceipt($event)"
               />
             }
             @default {
@@ -126,13 +146,14 @@
                 (add)="add({ category: area })"
                 (edit)="edit($event)"
                 (remove)="askDelete($event)"
+                (openReceipt)="openReceipt($event)"
               />
             }
           }
         </div>
 
         <div class="flex justify-end">
-          <button z-button type="button" zType="ghost" zSize="sm" (click)="store.reopen()">
+          <button z-button type="button" zType="outline" zSize="sm" (click)="store.reopen()">
             <ng-icon name="lucideClipboardCheck" aria-hidden="true" /> Ver estado de aprobación
           </button>
         </div>
@@ -154,3 +175,4 @@
   confirmLabel="Eliminar reserva"
   (confirmed)="confirmDelete()"
 />
+<tr-receipt-preview-dialog [preview]="receiptPreview()" (closed)="closeReceipt()" />

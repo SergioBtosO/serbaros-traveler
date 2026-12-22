@@ -24,7 +24,7 @@
             class="h-full min-w-1 transition-[flex-grow] duration-300"
             [style.flex-grow]="seg.nights"
             [style.background-color]="seg.color"
-            [attr.title]="seg.name + ' · ' + seg.nights + 'n'"
+            [attr.title]="seg.name + ' · ' + seg.nights + (seg.nights === 1 ? ' noche' : ' noches')"
           ></span>
         }
       }
@@ -34,7 +34,10 @@
         <li class="flex items-center gap-1.5">
           <span class="size-2.5 shrink-0 rounded-full" [style.background-color]="seg.color"></span>
           <span class="max-w-32 truncate">{{ seg.name }}</span>
-          <span class="text-muted-foreground">{{ seg.nights }}n</span>
+          <span class="text-muted-foreground inline-flex items-center gap-1"
+            >{{ seg.nights }}
+            <ng-icon name="lucideMoon" size="13" class="shrink-0 opacity-80" aria-hidden="true"
+          /></span>
         </li>
       }
     </ul>

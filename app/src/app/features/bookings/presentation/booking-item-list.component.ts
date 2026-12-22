@@ -22,6 +22,7 @@ export class BookingItemListComponent {
   readonly add = output<void>();
   readonly edit = output<BookingItem>();
   readonly remove = output<BookingItem>();
+  readonly openReceipt = output<BookingItem>();
   protected readonly areaCopy = AREA_COPY;
   protected readonly items = computed(() =>
     this.store.items().filter((i) => i.category === this.area()),

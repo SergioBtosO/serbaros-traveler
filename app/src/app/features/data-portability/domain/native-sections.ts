@@ -18,6 +18,10 @@ export interface NativeBookingItem extends NativeRecordDates {
   readonly legacyId: string | null;
   /** Localizador (ADR-007): se vacía sin «incluir datos personales». */
   readonly code: string;
+  /** Referencia al blob del comprobante en `FileStorage` (nunca el blob, D-27). */
+  readonly receipt?: NativeFileRef | null;
+  /** D-46: con «incluir adjuntos», el comprobante incrustado como data URL. */
+  readonly receiptData?: string;
   readonly data: Readonly<Record<string, unknown>>;
 }
 
@@ -108,16 +112,18 @@ export interface NativeSections {
 
 /** Recuentos de la sección nativa (se suman a los del viaje en `countTrip`). */
 export function countNative(v1: NativeSections | undefined) {
+  const bookingItems = v1?.bookings?.items ?? [];
   const experiences = v1?.agenda?.experiences ?? [];
   const payments = v1?.finance?.payments ?? [];
   const contributions = v1?.finance?.commonFund?.data?.['contributions'];
   return {
-    bookingItems: v1?.bookings?.items.length ?? 0,
+    bookingItems: bookingItems.length,
     payments: payments.length,
     contributions: Array.isArray(contributions) ? contributions.length : 0,
     agendaEntries: v1?.agenda?.entries.length ?? 0,
     experiences: experiences.length,
     attachments:
+      bookingItems.filter((i) => !!i.receipt || !!i.receiptData).length +
       experiences.filter((e) => e.photo !== null || !!e.photoData).length +
       payments.filter((p) => p.receipt !== null || !!p.receiptData).length +
       (v1?.cover || v1?.coverData ? 1 : 0),
@@ -135,12 +141,22 @@ export function stripNative(
   const agenda = v1.agenda;
   const finance = v1.finance;
   const strippedBookings =
-    bookings && !options.includePersonalData
+    bookings && (!options.includePersonalData || !options.includeAttachments)
       ? {
           ...bookings,
           items: bookings.items.map((i) => {
-            if (i.code !== '') codes++;
-            return { ...i, code: '' };
+            let next: NativeBookingItem = i;
+            if (!options.includePersonalData && i.code !== '') {
+              codes++;
+              next = { ...next, code: '' };
+            }
+            if (!options.includeAttachments) {
+              if (i.receipt || i.receiptData) attachments++;
+              const { receiptData: _drop, ...rest } = next;
+              void _drop;
+              next = { ...rest, ...(i.receipt !== undefined ? { receipt: null } : {}) };
+            }
+            return next;
           }),
         }
       : bookings;
@@ -218,6 +234,7 @@ export function nativeIds(
 ): Set<string> {
   const ids = [
     ...(v1?.bookings?.items.map((i) => i.id) ?? []),
+    ...(v1?.bookings?.items.flatMap((i) => (i.receipt ? [i.receipt.fileId] : [])) ?? []),
     ...(v1?.agenda?.entries.map((e) => e.id) ?? []),
     ...(v1?.agenda?.experiences.flatMap((e) => (e.photo ? [e.photo.fileId] : [])) ?? []),
     ...(v1?.finance?.payments.map((p) => p.id) ?? []),

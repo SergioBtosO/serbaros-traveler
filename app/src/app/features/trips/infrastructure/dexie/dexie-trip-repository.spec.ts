@@ -86,7 +86,7 @@ describe('DexieTripRepository', () => {
       {
         ...good,
         id: tripId(5),
-        data: { ...data, definition: { ...data.definition, baseCurrency: 'GBP' } },
+        data: { ...data, definition: { ...data.definition, baseCurrency: 'XYZ' } },
       },
     ];
     await db.trips.bulkPut(invalid);

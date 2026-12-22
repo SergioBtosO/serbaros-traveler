@@ -35,6 +35,7 @@ export class BookingSummaryComponent {
   readonly openArea = output<BookingArea>();
   readonly edit = output<BookingItem>();
   readonly remove = output<BookingItem>();
+  readonly openReceipt = output<BookingItem>();
   protected readonly copy = AREA_COPY;
   protected readonly money = formatAmount;
   protected readonly otherItems = computed(() =>

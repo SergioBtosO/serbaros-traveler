@@ -126,69 +126,17 @@
               Fechas por definir. Deberás indicarlas antes de aprobar el viaje para reservas.
             </p>
           } @else {
-            <div class="grid grid-cols-2 gap-3">
-              <div class="flex flex-col gap-1">
-                <label for="trip-start-date" class="text-muted-foreground text-xs"
-                  >Fecha de inicio</label
-                >
-                <input
-                  #startDateInput
-                  z-input
-                  id="trip-start-date"
-                  name="startDate"
-                  type="date"
-                  required
-                  class="min-h-11 px-2.5 text-xs transition-colors duration-150 min-[600px]:px-3 min-[600px]:text-sm"
-                  [class]="fieldBorderClass('startDate')"
-                  [value]="form().startDate"
-                  [attr.aria-invalid]="visibleError('startDate') ? 'true' : 'false'"
-                  [attr.aria-describedby]="visibleError('startDate') ? 'trip-start-error' : null"
-                  (input)="patch({ startDate: $any($event.target).value })"
-                  (blur)="touch('startDate')"
-                />
-                @if (visibleError('startDate'); as msg) {
-                  <p id="trip-start-error" class="flex items-center gap-1 text-xs text-red-400">
-                    <ng-icon
-                      name="lucideAlertCircle"
-                      class="size-3.5 shrink-0"
-                      aria-hidden="true"
-                    />
-                    <span>{{ msg }}</span>
-                  </p>
-                }
-              </div>
-
-              <div class="flex flex-col gap-1">
-                <label for="trip-end-date" class="text-muted-foreground text-xs"
-                  >Fecha de regreso</label
-                >
-                <input
-                  #endDateInput
-                  z-input
-                  id="trip-end-date"
-                  name="endDate"
-                  type="date"
-                  required
-                  class="min-h-11 px-2.5 text-xs transition-colors duration-150 min-[600px]:px-3 min-[600px]:text-sm"
-                  [class]="fieldBorderClass('endDate')"
-                  [value]="form().endDate"
-                  [attr.aria-invalid]="visibleError('endDate') ? 'true' : 'false'"
-                  [attr.aria-describedby]="visibleError('endDate') ? 'trip-end-error' : null"
-                  (input)="patch({ endDate: $any($event.target).value })"
-                  (blur)="touch('endDate')"
-                />
-                @if (visibleError('endDate'); as msg) {
-                  <p id="trip-end-error" class="flex items-center gap-1 text-xs text-red-400">
-                    <ng-icon
-                      name="lucideAlertCircle"
-                      class="size-3.5 shrink-0"
-                      aria-hidden="true"
-                    />
-                    <span>{{ msg }}</span>
-                  </p>
-                }
-              </div>
-            </div>
+            <tr-date-range-picker
+              [startDate]="form().startDate"
+              [endDate]="form().endDate"
+              [borderClass]="dateRangeBorderClass()"
+              [startError]="visibleError('startDate')"
+              [endError]="visibleError('endDate')"
+              [defaultOpen]="datesOnly"
+              (startDateChange)="patch({ startDate: $event })"
+              (endDateChange)="patch({ endDate: $event })"
+              (blurred)="touch($event === 'start' ? 'startDate' : 'endDate')"
+            />
           }
         </fieldset>
 
@@ -207,7 +155,7 @@
                   >
                     <button
                       type="button"
-                      class="hover:bg-muted text-muted-foreground hover:text-foreground flex min-h-11 min-w-11 shrink-0 items-center justify-center text-base transition-colors"
+                      class="hover:bg-muted text-muted-foreground hover:text-foreground flex min-h-11 min-w-11 shrink-0 touch-manipulation items-center justify-center text-base transition-all duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400/60"
                       [attr.aria-label]="'Restar 1 al ' + field.label.toLowerCase()"
                       (click)="step(field.target, -1)"
                     >
@@ -230,7 +178,7 @@
                     />
                     <button
                       type="button"
-                      class="hover:bg-muted text-muted-foreground hover:text-foreground flex min-h-11 min-w-11 shrink-0 items-center justify-center text-base transition-colors"
+                      class="hover:bg-muted text-muted-foreground hover:text-foreground flex min-h-11 min-w-11 shrink-0 touch-manipulation items-center justify-center text-base transition-all duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400/60"
                       [attr.aria-label]="'Sumar 1 al ' + field.label.toLowerCase()"
                       (click)="step(field.target, 1)"
                     >
@@ -311,8 +259,8 @@
                   id="trip-budget-amount"
                   name="budgetAmount"
                   type="number"
-                  min="0.01"
-                  step="0.01"
+                  [attr.min]="currencyInputStep(form().budgetCurrency)"
+                  [attr.step]="currencyInputStep(form().budgetCurrency)"
                   inputmode="decimal"
                   placeholder="Sin meta (opcional)"
                   class="min-h-11 w-full min-w-0 bg-transparent px-3 text-sm outline-none"
@@ -497,23 +445,26 @@
     @if (currencyNotice()) {
       <button
         z-button
+        zSize="lg"
         type="button"
-        class="min-h-11 bg-[#10D9B5] font-semibold text-[#080D1A] hover:bg-[#0EC4A3]"
+        class="w-full bg-[#10D9B5] text-[#080D1A] hover:bg-[#0EC4A3] md:w-auto"
         (click)="close()"
       >
         Entendido
       </button>
     } @else if (datesOnly) {
       <div class="flex w-full items-center justify-end gap-2.5">
-        <button z-button zType="outline" type="button" class="min-h-11" (click)="close()">
+        <button z-button zType="outline" zSize="lg" type="button" (click)="close()">
           Cancelar
         </button>
         @if (!loadError()) {
           <button
+            z-button
+            zSize="lg"
             type="submit"
             form="trip-form"
             data-testid="trip-dates-submit"
-            class="flex min-h-11 items-center justify-center rounded-xl bg-[#10D9B5] px-5 text-sm font-semibold text-[#080D1A] transition-colors hover:bg-[#0EC4A3] disabled:opacity-50"
+            class="bg-[#10D9B5] text-[#080D1A] hover:bg-[#0EC4A3]"
             [disabled]="busy() || coverBusy()"
           >
             {{ submitLabel() }}
@@ -526,8 +477,10 @@
         @if (mobileStep() === 1) {
           @if (!loadError()) {
             <button
+              z-button
+              zSize="lg"
               type="button"
-              class="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#10D9B5] px-4 text-sm font-semibold text-[#080D1A] transition-colors hover:bg-[#0EC4A3]"
+              class="w-full bg-[#10D9B5] text-[#080D1A] hover:bg-[#0EC4A3]"
               (click)="nextStep()"
             >
               <span>Siguiente</span>
@@ -535,21 +488,17 @@
             </button>
           }
         } @else {
-          <button
-            z-button
-            zType="outline"
-            type="button"
-            class="flex min-h-11 items-center justify-center gap-1.5"
-            (click)="prevStep()"
-          >
+          <button z-button zType="outline" zSize="lg" type="button" (click)="prevStep()">
             <ng-icon name="lucideArrowLeft" class="size-4" aria-hidden="true" />
             <span>Volver</span>
           </button>
           @if (!loadError()) {
             <button
+              z-button
+              zSize="lg"
               type="submit"
               form="trip-form"
-              class="flex min-h-11 flex-1 items-center justify-center rounded-xl bg-[#10D9B5] px-4 text-sm font-semibold text-[#080D1A] transition-colors hover:bg-[#0EC4A3] disabled:opacity-50"
+              class="flex-1 bg-[#10D9B5] text-[#080D1A] hover:bg-[#0EC4A3]"
               [disabled]="busy() || coverBusy()"
             >
               {{ submitLabel() }}
@@ -560,14 +509,16 @@
 
       <!-- Footer tablet y escritorio (>= 600px) -->
       <div class="hidden w-full items-center justify-end gap-2.5 min-[600px]:flex">
-        <button z-button zType="outline" type="button" class="min-h-11" (click)="close()">
+        <button z-button zType="outline" zSize="lg" type="button" (click)="close()">
           Cancelar
         </button>
         @if (!loadError()) {
           <button
+            z-button
+            zSize="lg"
             type="submit"
             form="trip-form"
-            class="flex min-h-11 items-center justify-center rounded-xl bg-[#10D9B5] px-5 text-sm font-semibold text-[#080D1A] transition-colors hover:bg-[#0EC4A3] disabled:opacity-50"
+            class="bg-[#10D9B5] text-[#080D1A] hover:bg-[#0EC4A3]"
             [disabled]="busy() || coverBusy()"
           >
             {{ submitLabel() }}

@@ -23,6 +23,7 @@ const ERRORS: Readonly<Record<string, string>> = {
   BACKUP_NOT_FOUND: 'Ese respaldo ya no existe.',
   BACKUP_CORRUPT: 'Ese respaldo está dañado y no se puede restaurar.',
   RESTORE_NOT_CONFIRMED: 'Para restaurar tienes que confirmarlo.',
+  EXPORT_NO_TRIPS_SELECTED: 'Selecciona al menos un viaje para exportar.',
   EXPORT_FAILED: 'No se pudo exportar el respaldo.',
   LEGACY_EXPORT_NOT_CONFIRMED: 'Para descargar los datos tienes que aceptar el aviso.',
   LEGACY_DATA_NOT_FOUND: 'No hay datos de la versión anterior en este navegador.',

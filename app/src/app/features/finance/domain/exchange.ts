@@ -1,5 +1,13 @@
-import { CURRENCIES, type Currency } from '@/shared/kernel/domain/currency';
-import type { AppliedExchangeRate, ExchangeRateTable } from '@/shared/kernel/domain/exchange-rates';
+import {
+  NON_BASE_CURRENCIES,
+  type Currency,
+  type NonBaseCurrency,
+} from '@/shared/kernel/domain/currency';
+import {
+  LEGACY_2026_11,
+  type AppliedExchangeRate,
+  type ExchangeRateTable,
+} from '@/shared/kernel/domain/exchange-rates';
 import type { Money } from '@/shared/kernel/domain/money';
 
 /**
@@ -90,8 +98,13 @@ export function toCalculationCurrency(
   return applyRate(value, rate);
 }
 
-/** Tasas propias de un viaje (D-48): unidades de cada moneda por 1 EUR, como fracción en texto. */
-export type TripRates = Readonly<Record<Exclude<Currency, 'EUR'>, string>>;
+/**
+ * Tasas propias de un viaje (D-48, ADR-024): unidades por 1 EUR, como fracción en texto.
+ * Es un mapa parcial: cualquier moneda omitida hereda su referencia de `LEGACY_2026_11`.
+ */
+export type TripRates = Readonly<Partial<Record<NonBaseCurrency, string>>>;
+
+const NON_BASE_SET: ReadonlySet<string> = new Set(NON_BASE_CURRENCIES);
 
 const DECIMAL_RATE = /^(\d{1,12})(?:[.,](\d{1,6}))?$/;
 
@@ -122,20 +135,27 @@ export function formatRateDecimal(fractionText: string): string {
   return rem ? `${whole}.${rem}` : whole.toString();
 }
 
-/** Tabla de un viaje a partir de sus tasas (EUR siempre vale 1). `null` si alguna no es válida. */
+/**
+ * Tabla de un viaje a partir de sus tasas (EUR siempre vale 1; monedas omitidas heredan
+ * `LEGACY_2026_11`). `null` si está vacía o si alguna tasa/clave no es válida.
+ */
 export function tripRateTable(version: string, rates: TripRates): ExchangeRateTable | null {
-  const entries: [Currency, Fraction][] = [];
-  for (const currency of CURRENCIES) {
-    if (currency === 'EUR') continue;
-    const fraction = parseRateFraction(rates[currency]);
+  const entries = Object.entries(rates);
+  if (entries.length === 0) return null;
+  const parsed = new Map<NonBaseCurrency, Fraction>();
+  for (const [currency, raw] of entries) {
+    if (!NON_BASE_SET.has(currency) || typeof raw !== 'string') return null;
+    const fraction = parseRateFraction(raw);
     if (!fraction) return null;
-    entries.push([currency, fraction]);
+    parsed.set(currency as NonBaseCurrency, fraction);
   }
-  return {
-    version,
-    rates: {
-      EUR: { numerator: 1n, denominator: 1n },
-      ...Object.fromEntries(entries),
-    } as ExchangeRateTable['rates'],
+  const tableRates: Record<Currency, Fraction> = {
+    ...LEGACY_2026_11.rates,
+    EUR: { numerator: 1n, denominator: 1n },
   };
+  for (const currency of NON_BASE_CURRENCIES) {
+    const custom = parsed.get(currency);
+    if (custom) tableRates[currency] = custom;
+  }
+  return { version, rates: tableRates };
 }

@@ -36,7 +36,7 @@ import { ZardBadgeComponent } from '@/shared/components/badge';
 import { ZardButtonComponent } from '@/shared/components/button';
 import { ZardCardComponent } from '@/shared/components/card';
 import { ZardInputComponent } from '@/shared/components/input';
-import { CURRENCIES, type Currency } from '@/shared/kernel/domain/currency';
+import { CURRENCIES, CURRENCY_META, type Currency } from '@/shared/kernel/domain/currency';
 import { convertMoney } from '@/shared/kernel/domain/exchange-rates';
 import type { StopId, TripId } from '@/shared/kernel/domain/ids';
 import { toDecimal, type Money } from '@/shared/kernel/domain/money';
@@ -54,11 +54,9 @@ const TIER_LABELS: Readonly<Record<BudgetTier, string>> = {
   mid: 'Estándar',
   comfort: 'Confort',
 };
-const CURRENCY_LABELS: Readonly<Record<Currency, string>> = {
-  EUR: 'EUR (€)',
-  USD: 'USD ($)',
-  COP: 'COP ($)',
-};
+const CURRENCY_LABELS: Readonly<Record<Currency, string>> = Object.fromEntries(
+  CURRENCIES.map((c) => [c, `${c} (${CURRENCY_META[c].symbol})`]),
+) as Readonly<Record<Currency, string>>;
 
 /** Color de la barra de la meta: menta dentro de la meta, ámbar cerca y tono destructivo si la excede. */
 const GOAL_BAR: Readonly<Record<GoalLevel, string>> = {
@@ -105,9 +103,11 @@ export function goalTexts(goal: GoalProgress) {
   };
 }
 
-/** «4 noches», o «2N pago · 2N casa» si hay hospedaje gratuito. */
+/** «4 noches», o «2 noches pago · 2 noches casa» para title accesible y resumen sin N. */
 export function nightsText(total: number, free: number): string {
-  return free > 0 ? `${total - free}N pago · ${free}N casa` : plural(total, 'noche', 'noches');
+  return free > 0
+    ? `${plural(total - free, 'noche', 'noches')} pago · ${plural(free, 'noche', 'noches')} casa`
+    : plural(total, 'noche', 'noches');
 }
 
 /** `:tripId` de la ruta o de sus antecesoras (`viajes/:tripId/planificador/presupuesto`). */

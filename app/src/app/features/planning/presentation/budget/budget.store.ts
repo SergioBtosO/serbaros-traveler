@@ -1,4 +1,4 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import type { Currency } from '@/shared/kernel/domain/currency';
 import { domainError, type DomainError } from '@/shared/kernel/domain/domain-error';
 import type { RouteId, StopId, TripId } from '@/shared/kernel/domain/ids';
@@ -13,7 +13,7 @@ import {
   SetCustomRate,
   SetFreeStays,
 } from '../../application/budget.use-cases';
-import type { PlanChange } from '../../application/plan-editor';
+import { PlanEditor, type PlanChange } from '../../application/plan-editor';
 import type { TripBudgetContext } from '../../application/plan-trip-reader';
 import { SelectEditingRoute } from '../../application/route.use-cases';
 import { TravelRateCatalog } from '../../application/travel-rate-catalog';
@@ -42,13 +42,28 @@ export class BudgetStore {
 
   private tripId: TripId | null = null;
   private queue: Promise<unknown> = Promise.resolve();
+  private readonly pendingWrites = signal(0);
 
   readonly plan = signal<TripPlan | null>(null);
   /** Personas efectivas y meta del viaje; `null` si no se pudieron leer. */
   readonly context = signal<TripBudgetContext | null>(null);
   readonly loading = signal(true);
+  readonly saving = computed(() => this.pendingWrites() > 0);
   readonly announcement = signal('');
   readonly error = signal<string | null>(null);
+
+  constructor() {
+    const editor = inject(PlanEditor, { optional: true });
+    const destroyRef = inject(DestroyRef, { optional: true });
+    if (editor) {
+      const off = editor.subscribe((plan) => {
+        if (this.tripId === plan.tripId && plan.meta.version >= (this.plan()?.meta.version ?? 0)) {
+          this.plan.set(plan);
+        }
+      });
+      destroyRef?.onDestroy(off);
+    }
+  }
 
   readonly budget = computed(() => {
     const plan = this.plan();
@@ -233,19 +248,24 @@ export class BudgetStore {
     command: (tripId: TripId) => Promise<Result<PlanChange<null>, DomainError>>,
     message: string,
   ): Promise<void> {
-    const next = this.queue.then(async () => {
-      const tripId = this.tripId;
-      if (!tripId) return;
-      const result = await command(tripId);
-      if (this.tripId !== tripId) return;
-      if (!result.ok) {
-        this.error.set(planErrorMessage(result.error));
-        return;
-      }
-      this.error.set(null);
-      this.plan.set(result.value.plan);
-      this.announcement.set(message);
-    });
+    this.pendingWrites.update((n) => n + 1);
+    const next = this.queue
+      .then(async () => {
+        const tripId = this.tripId;
+        if (!tripId) return;
+        const result = await command(tripId);
+        if (this.tripId !== tripId) return;
+        if (!result.ok) {
+          this.error.set(planErrorMessage(result.error));
+          return;
+        }
+        this.error.set(null);
+        if (result.value.plan.meta.version >= (this.plan()?.meta.version ?? 0)) {
+          this.plan.set(result.value.plan);
+        }
+        this.announcement.set(message);
+      })
+      .finally(() => this.pendingWrites.update((n) => Math.max(0, n - 1)));
     this.queue = next.catch(() => undefined);
     return next;
   }

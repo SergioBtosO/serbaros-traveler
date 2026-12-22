@@ -316,7 +316,10 @@ describe('Casos de uso de finance-saldos (TV1-035)', () => {
     expect(first.ok).toBe(true);
     if (!first.ok) return;
 
-    const updated = await s.setRates.execute({ tripId: TRIP_1, usd: '2', cop: '5000' });
+    const updated = await s.setRates.execute({
+      tripId: TRIP_1,
+      rates: { USD: '2', COP: '5000', JPY: '170' },
+    });
     expect(updated.ok).toBe(true);
 
     const second = await s.registerPayment.execute({

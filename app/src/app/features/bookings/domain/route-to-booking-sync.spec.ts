@@ -6,6 +6,7 @@ import type { Instant } from '@/shared/kernel/domain/time';
 import { cycleBookingStatus } from './booking-item';
 import type { BookingMember, TripPeople } from './booking-people';
 import {
+  countMissingRouteBookings,
   syncRouteToBookings,
   type BookingRoutePlan,
   type BookingRouteStop,
@@ -201,14 +202,26 @@ describe('RouteToBookingSync (RN-39/40/42, D-18, D-45)', () => {
     expect(added[0]!.participants.ids).toEqual([mid('A'), mid('B')]);
   });
 
-  it('RN-40: es idempotente por sourceKey y no borra nada', () => {
+  it('RN-40: es idempotente por sourceKey, retira obsoletas pending sin editar y protege reales', () => {
     const p = plan([stop({ id: S0, lodgingPerPerson: eur(90) })]);
     const first = run({ plan: p, people: res02People }).added;
     const again = run({ plan: p, people: res02People, existing: first });
-    expect(again).toEqual({ added: [], recalculated: [] });
+    expect(again).toEqual({ added: [], recalculated: [], removed: [] });
+
+    // Parada borrada con partida aún pending sin editar: se retira de forma segura.
     expect(run({ plan: plan([]), people: res02People, existing: first })).toEqual({
       added: [],
       recalculated: [],
+      removed: [first[0]!.id],
+    });
+
+    // Parada borrada con partida reservada o editada a mano: nunca se borra.
+    const reserved = cycleBookingStatus(first[0]!);
+    const edited = { ...first[0]!, manuallyEdited: true };
+    expect(run({ plan: plan([]), people: res02People, existing: [reserved, edited] })).toEqual({
+      added: [],
+      recalculated: [],
+      removed: [],
     });
   });
 
@@ -219,17 +232,23 @@ describe('RouteToBookingSync (RN-39/40/42, D-18, D-45)', () => {
       [[S0, ['A', 'B', 'C']]],
     );
 
-    it('recalcula la generada pendiente sin editar, aunque solo se recalcule (sin añadir)', () => {
+    it('recalcula coste, participantes y notas de la generada pendiente sin editar', () => {
       const [item] = run({ plan: p, people: res02People }).added;
-      const { added, recalculated } = run({
+      const { added, recalculated, removed } = run({
         plan: p,
         people: confirmed,
         existing: [item!],
         addMissing: false,
       });
       expect(added).toEqual([]);
+      expect(removed).toEqual([]);
       expect(recalculated).toEqual([
-        { ...item, cost: eur(270), participants: { mode: 'auto', ids: ['A', 'B', 'C'].map(mid) } },
+        {
+          ...item,
+          cost: eur(270),
+          participants: { mode: 'auto', ids: ['A', 'B', 'C'].map(mid) },
+          notes: 'Generado desde la ruta (2 noches · 3 personas)',
+        },
       ]);
     });
 
@@ -242,5 +261,175 @@ describe('RouteToBookingSync (RN-39/40/42, D-18, D-45)', () => {
           .recalculated,
       ).toEqual([]);
     });
+  });
+
+  it('cambio de noches y medio de transporte actualiza título, notas y coste salvo título propio', () => {
+    const bothPresent = peopleOf(travelers, [
+      [S0, ['A', 'B', 'C']],
+      [S1, ['A', 'B', 'C']],
+    ]);
+    const initialPlan = plan([
+      stop({ id: S0, name: 'Medellín', nights: 0 }),
+      stop({
+        id: S1,
+        name: 'Alaska',
+        nights: 2,
+        lodgingPerPerson: eur(100),
+        transportFromPrev: 'train',
+        legPerPerson: eur(50),
+      }),
+    ]);
+    const initial = run({ plan: initialPlan, people: bothPresent }).added;
+    expect(initial).toHaveLength(2);
+    const renamed = { ...initial[1]!, title: 'Hotel Denali' };
+
+    const updatedPlan = plan([
+      stop({ id: S0, name: 'Medellín', nights: 0 }),
+      stop({
+        id: S1,
+        name: 'Alaska',
+        nights: 7,
+        lodgingPerPerson: eur(350),
+        transportFromPrev: 'plane',
+        legPerPerson: eur(200),
+      }),
+    ]);
+    const autoTitleRes = run({
+      plan: updatedPlan,
+      people: bothPresent,
+      existing: initial,
+      addMissing: false,
+    });
+    expect(autoTitleRes.recalculated[0]).toMatchObject({
+      title: 'Avión: Medellín → Alaska',
+      cost: eur(400),
+    });
+    expect(autoTitleRes.recalculated[1]).toMatchObject({
+      title: 'Alojamiento en Alaska (7 noches)',
+      notes: 'Generado desde la ruta (7 noches · 2 personas)',
+      cost: eur(700),
+    });
+
+    const customTitleRes = run({
+      plan: updatedPlan,
+      people: bothPresent,
+      existing: [initial[0]!, renamed],
+      addMissing: false,
+    });
+    expect(customTitleRes.recalculated[1]).toMatchObject({
+      title: 'Hotel Denali',
+      notes: 'Generado desde la ruta (7 noches · 2 personas)',
+      cost: eur(700),
+    });
+  });
+
+  it('escenario Alaska: retira paradas borradas y de 0 noches, recalcula 7 noches y cuenta pendientes', () => {
+    const oldMed = uuid(301) as StopId;
+    const oldAk = uuid(302) as StopId;
+    const oldBack = uuid(303) as StopId;
+    const curMed1 = S0;
+    const curAk = S1;
+    const curMed2 = S2;
+    const allPresent = peopleOf(
+      travelers,
+      [oldMed, oldAk, oldBack, curMed1, curAk, curMed2].map((id) => [id, ['A', 'B', 'C']]),
+    );
+
+    const oldBatch1 = run({
+      plan: plan([
+        stop({ id: oldMed, name: 'Medellín', nights: 0 }),
+        stop({
+          id: oldAk,
+          name: 'Alaska',
+          nights: 7,
+          lodgingPerPerson: eur(200),
+          transportFromPrev: 'plane',
+          legPerPerson: eur(300),
+        }),
+        stop({
+          id: oldBack,
+          name: 'Medellín',
+          nights: 0,
+          transportFromPrev: 'plane',
+          legPerPerson: eur(300),
+        }),
+      ]),
+      people: allPresent,
+    }).added;
+    const oldBatch2 = run({
+      plan: plan([
+        stop({ id: curMed1, name: 'Medellín', nights: 2, lodgingPerPerson: eur(40) }),
+        stop({
+          id: curAk,
+          name: 'Alaska',
+          nights: 2,
+          lodgingPerPerson: eur(200),
+          transportFromPrev: 'plane',
+          legPerPerson: eur(300),
+        }),
+        stop({
+          id: curMed2,
+          name: 'Medellín',
+          nights: 2,
+          lodgingPerPerson: eur(40),
+          transportFromPrev: 'plane',
+          legPerPerson: eur(300),
+        }),
+      ]),
+      people: allPresent,
+    }).added;
+    const seeded = [...oldBatch1, ...oldBatch2];
+    expect(seeded).toHaveLength(8);
+
+    const finalPlan = plan([
+      stop({ id: curMed1, name: 'Medellín', nights: 0 }),
+      stop({
+        id: curAk,
+        name: 'Alaska',
+        nights: 7,
+        lodgingPerPerson: eur(500),
+        transportFromPrev: 'plane',
+        legPerPerson: eur(300),
+      }),
+      stop({
+        id: curMed2,
+        name: 'Medellín',
+        nights: 0,
+        transportFromPrev: 'plane',
+        legPerPerson: eur(300),
+      }),
+    ]);
+    const res = run({ plan: finalPlan, people: allPresent, existing: seeded, addMissing: false });
+    expect(res.removed).toHaveLength(5);
+    expect(res.recalculated).toHaveLength(1);
+    expect(res.recalculated[0]).toMatchObject({
+      title: 'Alojamiento en Alaska (7 noches)',
+      cost: eur(1000),
+    });
+
+    const missing = countMissingRouteBookings(
+      plan([
+        stop({ id: curMed1, name: 'Medellín', nights: 0 }),
+        stop({
+          id: curAk,
+          name: 'Alaska',
+          nights: 7,
+          lodgingPerPerson: eur(500),
+          transportFromPrev: 'plane',
+          legPerPerson: eur(300),
+        }),
+        stop({
+          id: curMed2,
+          name: 'Medellín',
+          nights: 2,
+          lodgingPerPerson: eur(40),
+          transportFromPrev: 'plane',
+          legPerPerson: eur(300),
+        }),
+      ]),
+      allPresent,
+      seeded.filter((i) => i.routeStopRef === curAk),
+    );
+    expect(missing).toBe(2);
   });
 });

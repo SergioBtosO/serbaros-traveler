@@ -1,0 +1,240 @@
+<z-dialog
+  [zVisible]="visible()"
+  (zVisibleChange)="visible.set($event)"
+  zWidth="min(48rem, calc(100vw - 2rem))"
+>
+  <z-dialog-header>
+    <z-dialog-title
+      [zTitle]="
+        form().direction === 'income' ? 'Añadir ingreso o devolución' : 'Añadir gasto rápido'
+      "
+    />
+    <z-dialog-description
+      [zDescription]="
+        form().direction === 'income'
+          ? 'Registra un reembolso o dinero devuelto sin salir de Balance.'
+          : 'Registra un gasto real del viaje sin salir de Balance.'
+      "
+    />
+  </z-dialog-header>
+
+  @if (visible()) {
+    <form
+      id="quick-expense-form"
+      class="grid max-h-[65vh] gap-3 overflow-y-auto px-1 sm:grid-cols-2"
+      novalidate
+      (submit)="submit($event)"
+    >
+      @let f = form();
+
+      <div role="group" aria-label="Tipo de movimiento" class="flex flex-wrap gap-2 sm:col-span-2">
+        <button
+          z-button
+          type="button"
+          zSize="sm"
+          [zType]="f.direction === 'expense' ? 'default' : 'outline'"
+          [attr.aria-pressed]="f.direction === 'expense'"
+          data-testid="quick-expense-dir-expense"
+          (click)="patch({ direction: 'expense' })"
+        >
+          Gasto
+        </button>
+        <button
+          z-button
+          type="button"
+          zSize="sm"
+          [zType]="f.direction === 'income' ? 'default' : 'outline'"
+          [attr.aria-pressed]="f.direction === 'income'"
+          data-testid="quick-expense-dir-income"
+          (click)="patch({ direction: 'income' })"
+        >
+          Ingreso / devolución
+        </button>
+      </div>
+
+      @if (!routeApproved()) {
+        <p
+          role="status"
+          data-testid="quick-expense-draft-notice"
+          class="rounded-xl border border-amber-500/40 bg-amber-500/[0.06] px-3 py-2 text-xs text-amber-800 sm:col-span-2 dark:border-amber-400/30 dark:bg-amber-400/[0.06] dark:text-amber-300"
+        >
+          {{
+            f.direction === 'income'
+              ? 'El viaje aún está en borrador en Reservas: este ingreso se guardará como real y descontará en Balance.'
+              : 'El viaje aún está en borrador en Reservas: este gasto se guardará como real y contará en Balance.'
+          }}
+        </p>
+      }
+
+      <div class="flex flex-col gap-1 sm:col-span-2">
+        <label for="quick-expense-title" class="text-sm">Concepto (obligatorio)</label>
+        <input
+          z-input
+          id="quick-expense-title"
+          type="text"
+          required
+          maxlength="120"
+          autocomplete="off"
+          [placeholder]="
+            f.direction === 'income' ? 'Ej. Devolución de fianza' : 'Ej. Cena en el centro'
+          "
+          [value]="f.title"
+          (input)="patch({ title: $any($event.target).value })"
+        />
+      </div>
+
+      <div class="flex flex-col gap-1">
+        <label for="quick-expense-amount" class="text-sm">Importe</label>
+        <input
+          z-input
+          id="quick-expense-amount"
+          type="number"
+          [attr.step]="currencyInputStep(f.currency)"
+          [attr.min]="currencyInputStep(f.currency)"
+          inputmode="decimal"
+          required
+          [value]="f.amount"
+          (input)="patch({ amount: $any($event.target).value })"
+        />
+      </div>
+
+      <label class="flex flex-col gap-1 text-sm">
+        <span>Moneda</span>
+        <select
+          id="quick-expense-currency"
+          class="border-input bg-background h-11 rounded-md border px-2 lg:h-9"
+          (change)="patch({ currency: $any($event.target).value })"
+        >
+          @for (c of currencies; track c) {
+            <option [value]="c" [selected]="f.currency === c">{{ c }}</option>
+          }
+        </select>
+      </label>
+
+      <label class="flex flex-col gap-1 text-sm">
+        <span>{{ f.direction === 'income' ? 'Quién recibió el dinero' : 'Quién pagó' }}</span>
+        <select
+          id="quick-expense-payer"
+          class="border-input bg-background h-11 rounded-md border px-2 lg:h-9"
+          (change)="patch({ payer: $any($event.target).value })"
+        >
+          @for (m of activeMembers(); track m.id) {
+            <option [value]="m.id" [selected]="f.payer === m.id">{{ m.name }}</option>
+          }
+          <option [value]="fund" [selected]="f.payer === fund">Fondo común</option>
+        </select>
+      </label>
+
+      <label class="flex flex-col gap-1 text-sm">
+        <span>Categoría</span>
+        <select
+          id="quick-expense-category"
+          class="border-input bg-background h-11 rounded-md border px-2 lg:h-9"
+          (change)="patch({ category: $any($event.target).value })"
+        >
+          @for (cat of categories; track cat) {
+            <option [value]="cat" [selected]="f.category === cat">
+              {{ categoryCopy[cat].label }}
+            </option>
+          }
+        </select>
+      </label>
+
+      <tr-expense-split-editor
+        class="sm:col-span-2"
+        [value]="f.split"
+        (valueChange)="patch({ split: $event })"
+        [members]="activeMembers()"
+        [totalMinor]="parsedTotalMinor()"
+        [currency]="f.currency"
+        [legend]="
+          f.direction === 'income'
+            ? 'A quiénes corresponde la devolución'
+            : 'Entre quiénes se reparte'
+        "
+        idPrefix="quick-expense"
+        emptyMessage="Añade al menos un integrante activo para repartir este movimiento."
+      />
+
+      <div class="flex flex-col gap-1 sm:col-span-2">
+        <label for="quick-expense-receipt" class="text-sm">
+          Comprobante (imagen o PDF, máx. 5 MB)
+        </label>
+        <div class="flex flex-wrap items-center gap-2">
+          <input
+            #receiptInput
+            id="quick-expense-receipt"
+            type="file"
+            class="text-muted-foreground file:bg-secondary file:text-secondary-foreground text-xs file:mr-2 file:rounded-md file:border-0 file:px-3 file:py-1.5 file:text-xs file:font-medium"
+            [accept]="receiptAccept"
+            (change)="onReceiptSelected($event)"
+          />
+          @if (f.receiptName) {
+            <button
+              z-button
+              type="button"
+              zType="destructive"
+              zSize="sm"
+              (click)="clearReceipt(receiptInput)"
+            >
+              Quitar ({{ f.receiptName }})
+            </button>
+          }
+        </div>
+      </div>
+
+      <details
+        class="rounded-lg border px-3 py-2 sm:col-span-2"
+        [open]="detailsOpen()"
+        (toggle)="detailsOpen.set($any($event.target).open)"
+      >
+        <summary
+          class="flex min-h-11 cursor-pointer items-center text-sm font-medium touch-manipulation lg:min-h-8"
+        >
+          Fecha y notas (opcional)
+        </summary>
+        <div class="grid gap-3 pt-2 sm:grid-cols-2">
+          <div class="flex min-w-0 flex-col gap-1">
+            <label for="quick-expense-date" class="text-sm">Fecha</label>
+            <input
+              z-input
+              id="quick-expense-date"
+              type="date"
+              [value]="f.date"
+              (input)="patch({ date: $any($event.target).value })"
+            />
+          </div>
+          <div class="flex flex-col gap-1 sm:col-span-2">
+            <label for="quick-expense-notes" class="text-sm">Notas</label>
+            <textarea
+              id="quick-expense-notes"
+              rows="2"
+              maxlength="2000"
+              class="border-input bg-background rounded-md border px-2 py-1 text-sm"
+              placeholder="Detalle adicional del gasto"
+              [value]="f.notes"
+              (input)="patch({ notes: $any($event.target).value })"
+            ></textarea>
+          </div>
+        </div>
+      </details>
+
+      @if (formError(); as err) {
+        <p role="alert" class="text-destructive text-sm sm:col-span-2">{{ err }}</p>
+      }
+    </form>
+  }
+
+  <z-dialog-footer>
+    <button z-button type="button" zType="outline" (click)="visible.set(false)">Cancelar</button>
+    <button
+      z-button
+      type="submit"
+      form="quick-expense-form"
+      data-testid="quick-expense-submit"
+      [zDisabled]="store.busy()"
+    >
+      {{ form().direction === 'income' ? 'Guardar devolución' : 'Guardar gasto' }}
+    </button>
+  </z-dialog-footer>
+</z-dialog>

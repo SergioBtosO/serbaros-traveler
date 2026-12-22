@@ -5,6 +5,7 @@ import type { TransportMode } from '@/shared/kernel/domain/transport-mode';
 import { estimateBudget } from '../domain/budget-estimate';
 import { agendaRoute } from '../domain/trip-plan';
 import { rateLookup } from './budget.use-cases';
+import type { PlanReadBarrier } from './plan-editor';
 import type { TravelRateCatalog } from './travel-rate-catalog';
 import type { TripPlanRepository } from './trip-plan-repository';
 
@@ -46,9 +47,11 @@ export class GetAgendaRoutePlanQuery {
   constructor(
     private readonly plans: TripPlanRepository,
     private readonly catalog: TravelRateCatalog,
+    private readonly barrier?: PlanReadBarrier,
   ) {}
 
   async execute(tripId: TripId): Promise<AgendaRoutePlan | null> {
+    await this.barrier?.whenIdle(tripId);
     const plan = await this.plans.get(tripId);
     if (!plan) return null;
     const route = agendaRoute(plan);

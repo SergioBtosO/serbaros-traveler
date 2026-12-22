@@ -2,7 +2,7 @@ import type { Currency } from '@/shared/kernel/domain/currency';
 import type { DomainError } from '@/shared/kernel/domain/domain-error';
 import { convertMoney, type ExchangeRateTable } from '@/shared/kernel/domain/exchange-rates';
 import { toDecimal, type Money } from '@/shared/kernel/domain/money';
-import { formatAmount } from '@/shared/kernel/domain/money-format';
+import { DISPLAY_DECIMALS, formatAmount } from '@/shared/kernel/domain/money-format';
 import { CALCULATION_CURRENCY } from '../domain/exchange';
 import type { ExpenseCategory } from '../domain/finance-vocabulary';
 
@@ -21,6 +21,7 @@ export const EXPENSE_CATEGORY_COPY: Readonly<Record<ExpenseCategory, CategoryCop
 
 const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   FINANCE_TRIP_NOT_FOUND: 'Este viaje ya no existe en el dispositivo.',
+  TRIP_NOT_FOUND: 'Este viaje ya no existe en el dispositivo.',
   PAYMENT_NEEDS_TWO_MEMBERS: 'Necesitas al menos 2 integrantes para registrar pagos.',
   PAYMENT_UNKNOWN_MEMBER: 'Quien paga o quien recibe debe pertenecer al viaje.',
   PAYMENT_SAME_MEMBER: 'Quien paga y quien recibe deben ser personas distintas.',
@@ -28,9 +29,30 @@ const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   PAYMENT_METHOD_INVALID: 'El medio de pago no es válido.',
   PAYMENT_NOTES_TOO_LONG: 'Las notas superan el máximo permitido.',
   PAYMENT_NOT_FOUND: 'Ese pago ya no existe: se ha recargado el balance.',
+  BOOKING_TITLE_REQUIRED: 'El concepto es obligatorio.',
+  BOOKING_TITLE_TOO_LONG: 'El concepto supera los 120 caracteres.',
+  BOOKING_AMOUNT_NOT_POSITIVE: 'El importe debe ser mayor que 0.',
+  BOOKING_PARTICIPANTS_REQUIRED: 'Selecciona al menos un integrante para repartir el gasto.',
+  BOOKING_SPLIT_INVALID: 'El reparto desigual debe coincidir con los participantes seleccionados.',
+  BOOKING_SPLIT_SHARES_INVALID: 'Cada parte debe ser mayor que 0 (máximo 1000).',
+  BOOKING_SPLIT_EXACT_INVALID: 'Cada importe del reparto debe ser mayor que 0.',
+  BOOKING_SPLIT_SUM_MISMATCH:
+    'La suma de los importes del reparto debe coincidir con el total del gasto.',
+  BOOKING_PAYER_INACTIVE: 'Un integrante dado de baja no puede ser el pagador.',
+  BOOKING_PARTICIPANT_INACTIVE: 'Un integrante dado de baja no puede entrar en un reparto nuevo.',
+  BOOKING_RECEIPT_NOT_STORED: 'No se pudo guardar el comprobante en este navegador.',
+  FILE_TOO_LARGE: 'El recibo pesa más de 5 MB. Elige uno más ligero.',
+  FILE_MIME_NOT_ALLOWED: 'El recibo tiene que ser una imagen JPEG, PNG o WebP, o un PDF.',
+  FILE_MIME_MISMATCH: 'El archivo no es del tipo que dice ser. Prueba con otro.',
+  FILE_QUOTA_EXCEEDED:
+    'No queda espacio en este navegador para el recibo. No se ha borrado nada: exporta un respaldo o quita adjuntos grandes y vuelve a intentarlo.',
+  FILE_STORAGE_UNAVAILABLE:
+    'No se pudo guardar el recibo en este navegador. No se ha borrado nada.',
   RATES_INVALID: 'Cada tasa debe ser un número mayor que 0 con hasta 6 decimales.',
   FINANCE_CONFLICT: 'Otra pestaña cambió estos datos. Se han recargado.',
+  BOOKINGS_CHANGED_ELSEWHERE: 'Otra pestaña cambió estos datos. Se han recargado.',
   FINANCE_NOT_SAVED: 'No se pudieron guardar los cambios en el dispositivo.',
+  BOOKINGS_NOT_PERSISTED: 'No se pudieron guardar los cambios en el dispositivo.',
   RECEIPT_NOT_STORED: 'No se pudo guardar el comprobante en este navegador.',
 };
 
@@ -59,7 +81,7 @@ export function displayDecimalFromEur(
     displayCurrency === CALCULATION_CURRENCY
       ? eurMoney
       : convertMoney(eurMoney, displayCurrency, table);
-  const decimals = displayCurrency === 'COP' ? 0 : 2;
+  const decimals = DISPLAY_DECIMALS[displayCurrency];
   return toDecimal(converted).toFixed(decimals);
 }
 

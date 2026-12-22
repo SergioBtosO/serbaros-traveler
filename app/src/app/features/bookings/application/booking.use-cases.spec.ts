@@ -1,6 +1,18 @@
 import type { BookingItemId, MemberId, StopId, TripId } from '@/shared/kernel/domain/ids';
 import { isUuid } from '@/shared/kernel/domain/id';
+import { InMemoryFileStorage } from '@/shared/kernel/testing/in-memory-file-storage';
+import type { Instant, LocalDate } from '@/shared/kernel/domain/time';
+import { BookingsWorkspace } from './bookings-workspace';
+import { CreateBookingExpense } from './create-booking-expense.use-case';
+import { bookingStats } from '../domain/booking-progress';
 import type { BookingItemInput } from '../domain/booking-item';
+
+const syntheticPng = () =>
+  new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00])], {
+    type: 'image/png',
+  });
+
+const syntheticPdf = () => new Blob(['%PDF-1.7\n%%EOF\n'], { type: 'application/pdf' });
 import {
   ANA,
   BEA,
@@ -34,7 +46,6 @@ import {
   RepositoryRemoveTripBookings,
 } from './bookings.queries';
 import { legacyBookingItemId } from './legacy-booking-import';
-import type { Instant } from '@/shared/kernel/domain/time';
 
 const manual = (patch: Partial<BookingItemInput> = {}): BookingItemInput => ({
   category: 'activities',
@@ -128,18 +139,18 @@ describe('Casos de uso de Reservas', () => {
     expect((await u.gates.get(TRIP))?.approved).toBe(true);
   });
 
-  it('RN-40: sincronizar añade solo lo que falta; D-45 recalcula al confirmarse C', async () => {
+  it('RN-40: sincronizar añade solo lo que falta y retira obsoletas pending; D-45 recalcula al confirmarse C', async () => {
     const u = useCases();
     await u.approve.execute({ tripId: TRIP });
     const [first] = await u.items.listByTrip(TRIP);
     await u.remove.execute({ tripId: TRIP, itemId: first!.id });
     expect(await u.sync.execute({ tripId: TRIP, addMissing: true })).toEqual({
       ok: true,
-      value: { added: 1, recalculated: 0 },
+      value: { added: 1, recalculated: 0, removed: 0 },
     });
     expect(await u.sync.execute({ tripId: TRIP, addMissing: true })).toEqual({
       ok: true,
-      value: { added: 0, recalculated: 0 },
+      value: { added: 0, recalculated: 0, removed: 0 },
     });
     u.trips.trip = sampleTrip([
       member(ANA, 'confirmed'),
@@ -147,10 +158,26 @@ describe('Casos de uso de Reservas', () => {
       member(CAR, 'confirmed'),
     ]);
     const recalculated = await u.sync.execute({ tripId: TRIP, addMissing: false });
-    expect(recalculated).toEqual({ ok: true, value: { added: 0, recalculated: 3 } });
+    expect(recalculated).toEqual({ ok: true, value: { added: 0, recalculated: 3, removed: 0 } });
     const lodging = (await u.items.listByTrip(TRIP)).find((i) => i.category === 'lodging');
     expect(lodging?.cost).toEqual(eurMoney(270));
     expect(lodging?.participants.ids).toEqual([ANA, BEA, CAR]);
+
+    // La 2.ª parada pasa a Reservado; la 1.ª pasa a 0 noches en la ruta → solo se retira la pending.
+    const secondLodging = (await u.items.listByTrip(TRIP)).find(
+      (i) => i.category === 'lodging' && i.routeStopRef === STOP_B,
+    )!;
+    await u.cycle.execute({ tripId: TRIP, itemId: secondLodging.id });
+    u.routes.plan = {
+      ...u.routes.plan!,
+      stops: u.routes.plan!.stops.map((s) => (s.id === STOP_A ? { ...s, nights: 0 } : s)),
+    };
+    const cleaned = await u.sync.execute({ tripId: TRIP, addMissing: false });
+    expect(cleaned).toEqual({ ok: true, value: { added: 0, recalculated: 0, removed: 1 } });
+    const remainingLodgings = (await u.items.listByTrip(TRIP)).filter(
+      (i) => i.category === 'lodging',
+    );
+    expect(remainingLodgings.map((i) => i.routeStopRef)).toEqual([STOP_B]);
   });
 
   it('D-16: un gasto real sin reparto guardado se puede editar aunque haya una baja', async () => {
@@ -408,5 +435,327 @@ describe('Cascadas por viaje', () => {
     expect(await u.items.listByTrip(to)).toEqual([]);
     expect(await u.gates.get(to)).toBeNull();
     expect(await u.items.listByTrip(TRIP)).toHaveLength(4);
+  });
+});
+
+describe('Gasto rápido desde Balance y comprobantes en partidas (ADR-017, C3)', () => {
+  function setupWithFiles() {
+    const h = bookingsHarness();
+    const files = new InMemoryFileStorage();
+    const workspace = new BookingsWorkspace(
+      h.gates,
+      h.items,
+      h.legacy,
+      h.tx,
+      h.clock,
+      h.activity,
+      files,
+    );
+    const save = new SaveBookingItem(workspace, h.trips, h.ids, h.clock);
+    const remove = new DeleteBookingItem(workspace);
+    const createExpense = new CreateBookingExpense(save);
+    const copy = new WorkspaceCopyTripBookings(workspace, h.gates, h.items, h.ids, files);
+    return { ...h, files, workspace, save, remove, createExpense, copy };
+  }
+
+  it('crea gasto real en borrador con comprobante y reparto manual fijo; rechaza inválidos', async () => {
+    const u = setupWithFiles();
+    const png = syntheticPng();
+
+    const zero = await u.createExpense.execute({
+      tripId: TRIP,
+      category: 'food',
+      title: 'Café',
+      amount: eurMoney(0),
+      payer: { kind: 'member', memberId: ANA },
+      participantIds: [ANA],
+      date: null,
+      notes: '',
+      receipt: null,
+    });
+    expect(zero.ok).toBe(false);
+    if (!zero.ok) expect(zero.error.code).toBe('BOOKING_AMOUNT_NOT_POSITIVE');
+
+    const noPeople = await u.createExpense.execute({
+      tripId: TRIP,
+      category: 'food',
+      title: 'Café',
+      amount: eurMoney(5),
+      payer: { kind: 'member', memberId: ANA },
+      participantIds: [],
+      date: null,
+      notes: '',
+      receipt: null,
+    });
+    expect(noPeople.ok).toBe(false);
+    if (!noPeople.ok) expect(noPeople.error.code).toBe('BOOKING_PARTICIPANTS_REQUIRED');
+
+    const fake = await u.createExpense.execute({
+      tripId: TRIP,
+      category: 'food',
+      title: 'Cena',
+      amount: eurMoney(60),
+      payer: { kind: 'fund' },
+      participantIds: [ANA, BEA],
+      date: null,
+      notes: '',
+      receipt: { file: new Blob(['no soy png'], { type: 'image/png' }), name: 'falso.png' },
+    });
+    expect(fake.ok).toBe(false);
+    if (!fake.ok) expect(fake.error.code).toBe('FILE_MIME_NOT_ALLOWED');
+    expect(u.files.files.size).toBe(0);
+
+    const tooBig = await u.createExpense.execute({
+      tripId: TRIP,
+      category: 'food',
+      title: 'Cena',
+      amount: eurMoney(60),
+      payer: { kind: 'member', memberId: ANA },
+      participantIds: [ANA],
+      date: null,
+      notes: '',
+      receipt: {
+        file: new Blob([new Uint8Array(5 * 1024 * 1024 + 1)], { type: 'application/pdf' }),
+        name: 'grande.pdf',
+      },
+    });
+    expect(tooBig.ok).toBe(false);
+    if (!tooBig.ok) expect(tooBig.error.code).toBe('FILE_TOO_LARGE');
+
+    // Aún en borrador (gate.approved = false) permite registrar gasto real con comprobante.
+    expect((await u.gates.get(TRIP))?.approved ?? false).toBe(false);
+    const created = await u.createExpense.execute({
+      tripId: TRIP,
+      category: 'food',
+      title: 'Cena tapas',
+      amount: eurMoney(60),
+      payer: { kind: 'member', memberId: ANA },
+      participantIds: [ANA, BEA],
+      date: '2026-12-02' as LocalDate,
+      notes: 'Centro',
+      receipt: { file: png, name: 'ticket.png' },
+    });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    expect(created.value.status).toBe('reserved');
+    expect(created.value.participants).toEqual({ mode: 'manual', ids: [ANA, BEA] });
+    expect(created.value.receipt?.mimeType).toBe('image/png');
+    expect(created.value.receiptName).toBe('ticket.png');
+    expect(u.files.files.size).toBe(1);
+    expect(await u.files.get(created.value.receipt!.fileId)).not.toBeNull();
+  });
+
+  it('limpia comprobantes al reemplazar/quitar/borrar y los clona al duplicar viaje', async () => {
+    const u = setupWithFiles();
+    const first = await u.createExpense.execute({
+      tripId: TRIP,
+      category: 'other',
+      title: 'Farmacia',
+      amount: eurMoney(15),
+      payer: { kind: 'member', memberId: ANA },
+      participantIds: [ANA],
+      date: null,
+      notes: '',
+      receipt: { file: syntheticPng(), name: 'uno.png' },
+    });
+    if (!first.ok) throw new Error(first.error.code);
+    const firstFileId = first.value.receipt!.fileId;
+
+    // Reemplazar comprobante por PDF borra el PNG anterior.
+    const replaced = await u.save.execute({
+      tripId: TRIP,
+      itemId: first.value.id,
+      item: manual({ title: 'Farmacia', category: 'other', cost: eurMoney(15) }),
+      receipt: { file: syntheticPdf(), name: 'dos.pdf' },
+    });
+    if (!replaced.ok) throw new Error(replaced.error.code);
+    const secondFileId = replaced.value.receipt!.fileId;
+    expect(secondFileId).not.toBe(firstFileId);
+    expect(await u.files.get(firstFileId)).toBeNull();
+    expect(await u.files.get(secondFileId)).not.toBeNull();
+
+    // Duplicar viaje copia el comprobante con un FileId distinto.
+    const copyTrip = '00000000-0000-4000-8000-000000000888' as TripId;
+    await u.copy.execute(
+      TRIP,
+      copyTrip,
+      new Map(),
+      new Map([[ANA, ANA]]),
+      '2026-11-29T10:00:00.000Z' as Instant,
+    );
+    const copiedItem = (await u.items.listByTrip(copyTrip))[0]!;
+    expect(copiedItem.receipt?.fileId).toBeTruthy();
+    expect(copiedItem.receipt!.fileId).not.toBe(secondFileId);
+    expect(u.files.files.get(copiedItem.receipt!.fileId)?.tripId).toBe(copyTrip);
+
+    // Quitar comprobante desde SaveBookingItem borra el blob actual sin tocar la copia.
+    const cleared = await u.save.execute({
+      tripId: TRIP,
+      itemId: first.value.id,
+      item: manual({ title: 'Farmacia', category: 'other', cost: eurMoney(15) }),
+      removeReceipt: true,
+    });
+    if (!cleared.ok) throw new Error(cleared.error.code);
+    expect(cleared.value.receipt).toBeNull();
+    expect(await u.files.get(secondFileId)).toBeNull();
+    expect(await u.files.get(copiedItem.receipt!.fileId)).not.toBeNull();
+
+    // Eliminar partida con comprobante borra también su archivo en FileStorage.
+    const removed = await u.remove.execute({ tripId: copyTrip, itemId: copiedItem.id });
+    expect(removed.ok).toBe(true);
+    expect(await u.files.get(copiedItem.receipt!.fileId)).toBeNull();
+  });
+
+  it('guarda, valida, edita y remapea repartos desiguales (por partes y por importes)', async () => {
+    const u = setupWithFiles();
+
+    const mismatch = await u.createExpense.execute({
+      tripId: TRIP,
+      category: 'food',
+      title: 'Cena',
+      amount: eurMoney(100),
+      payer: { kind: 'member', memberId: ANA },
+      participantIds: [ANA, BEA],
+      split: {
+        kind: 'exact',
+        entries: [
+          { memberId: ANA, amountMinor: 6000 },
+          { memberId: BEA, amountMinor: 3000 },
+        ],
+      },
+      date: null,
+      notes: '',
+      receipt: null,
+    });
+    expect(mismatch.ok).toBe(false);
+    if (!mismatch.ok) expect(mismatch.error.code).toBe('BOOKING_SPLIT_SUM_MISMATCH');
+
+    const created = await u.createExpense.execute({
+      tripId: TRIP,
+      category: 'food',
+      title: 'Cena desigual',
+      amount: eurMoney(100),
+      payer: { kind: 'member', memberId: ANA },
+      participantIds: [ANA, BEA],
+      split: {
+        kind: 'exact',
+        entries: [
+          { memberId: ANA, amountMinor: 7000 },
+          { memberId: BEA, amountMinor: 3000 },
+        ],
+      },
+      date: null,
+      notes: '',
+      receipt: null,
+    });
+    if (!created.ok) throw new Error(created.error.code);
+    expect(created.value.split).toEqual({
+      kind: 'exact',
+      entries: [
+        { memberId: ANA, amountMinor: 7000 },
+        { memberId: BEA, amountMinor: 3000 },
+      ],
+    });
+
+    const newAna = '00000000-0000-4000-8000-000000000501' as MemberId;
+    const newBea = '00000000-0000-4000-8000-000000000502' as MemberId;
+    const copyTrip = '00000000-0000-4000-8000-000000000999' as TripId;
+    await u.copy.execute(
+      TRIP,
+      copyTrip,
+      new Map(),
+      new Map([
+        [ANA, newAna],
+        [BEA, newBea],
+      ]),
+      '2026-11-29T10:00:00.000Z' as Instant,
+    );
+    const copied = (await u.items.listByTrip(copyTrip))[0]!;
+    expect(copied.split).toEqual({
+      kind: 'exact',
+      entries: [
+        { memberId: newAna, amountMinor: 7000 },
+        { memberId: newBea, amountMinor: 3000 },
+      ],
+    });
+
+    // Cambiar de nuevo a igual elimina `split`.
+    const backToEqual = await u.save.execute({
+      tripId: TRIP,
+      itemId: created.value.id,
+      item: manual({
+        title: 'Cena igual',
+        category: 'food',
+        cost: eurMoney(100),
+        participants: { mode: 'manual', ids: [ANA, BEA] },
+      }),
+    });
+    if (!backToEqual.ok) throw new Error(backToEqual.error.code);
+    expect(backToEqual.value.split).toBeUndefined();
+  });
+
+  it('crea ingresos/devoluciones, resta en bookingStats, los conserva al copiar y vuelve a gasto al editar', async () => {
+    const u = setupWithFiles();
+
+    const expense = await u.createExpense.execute({
+      tripId: TRIP,
+      category: 'lodging',
+      title: 'Hotel',
+      amount: eurMoney(200),
+      payer: { kind: 'member', memberId: ANA },
+      participantIds: [ANA, BEA],
+      date: null,
+      notes: '',
+      receipt: null,
+    });
+    if (!expense.ok) throw new Error(expense.error.code);
+
+    const refund = await u.createExpense.execute({
+      tripId: TRIP,
+      category: 'lodging',
+      direction: 'income',
+      title: 'Devolución fianza',
+      amount: eurMoney(50),
+      payer: { kind: 'member', memberId: ANA },
+      participantIds: [ANA, BEA],
+      date: null,
+      notes: '',
+      receipt: null,
+    });
+    if (!refund.ok) throw new Error(refund.error.code);
+    expect(refund.value.direction).toBe('income');
+
+    const stats = bookingStats(await u.items.listByTrip(TRIP), 'EUR', 2);
+    expect(stats.real.amountMinor).toBe(15_000);
+    expect(stats.realPerPerson.amountMinor).toBe(7_500);
+
+    const copyTrip = '00000000-0000-4000-8000-000000000998' as TripId;
+    await u.copy.execute(
+      TRIP,
+      copyTrip,
+      new Map(),
+      new Map([
+        [ANA, ANA],
+        [BEA, BEA],
+      ]),
+      '2026-11-29T10:00:00.000Z' as Instant,
+    );
+    const copiedRefund = (await u.items.listByTrip(copyTrip)).find(
+      (i) => i.title === 'Devolución fianza',
+    )!;
+    expect(copiedRefund.direction).toBe('income');
+
+    const reverted = await u.save.execute({
+      tripId: TRIP,
+      itemId: refund.value.id,
+      item: manual({
+        title: 'Cargo extra',
+        category: 'lodging',
+        cost: eurMoney(50),
+        participants: { mode: 'manual', ids: [ANA, BEA] },
+      }),
+    });
+    if (!reverted.ok) throw new Error(reverted.error.code);
+    expect(reverted.value.direction).toBeUndefined();
   });
 });

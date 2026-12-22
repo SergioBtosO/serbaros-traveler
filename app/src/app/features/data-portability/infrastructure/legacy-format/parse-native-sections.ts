@@ -52,12 +52,17 @@ function itemOf(v: unknown): NativeBookingItem | null {
   const data = safeData(v['data']);
   const sourceKey = strOrNull(v['sourceKey']);
   const legacyId = strOrNull(v['legacyId']);
-  if (!d || !data || sourceKey === undefined || legacyId === undefined) return null;
+  const receipt = photoOf(v['receipt']);
+  if (!d || !data || sourceKey === undefined || legacyId === undefined || receipt === undefined) {
+    return null;
+  }
   return {
     id: v['id'],
     sourceKey,
     legacyId,
     code: str(v['code']) ? v['code'] : '',
+    ...(receipt ? { receipt } : {}),
+    ...(str(v['receiptData']) ? { receiptData: v['receiptData'] } : {}),
     ...d,
     data,
   };

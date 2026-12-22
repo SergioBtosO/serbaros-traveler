@@ -126,9 +126,14 @@ export function providePlanningFeature(): EnvironmentProviders {
     },
     {
       provide: GetTripReadinessQuery,
-      useFactory: (r: TripPlanRepository, t: PlanTripReader, c: TravelRateCatalog, clock: Clock) =>
-        new GetTripReadinessQuery(r, t, c, clock),
-      deps: [TripPlanRepository, PlanTripReader, TravelRateCatalog, Clock],
+      useFactory: (
+        r: TripPlanRepository,
+        t: PlanTripReader,
+        c: TravelRateCatalog,
+        clock: Clock,
+        e: PlanEditor,
+      ) => new GetTripReadinessQuery(r, t, c, clock, e),
+      deps: [TripPlanRepository, PlanTripReader, TravelRateCatalog, Clock, PlanEditor],
     },
     {
       provide: GetBudgetContextQuery,
@@ -242,24 +247,25 @@ export function providePlanningFeature(): EnvironmentProviders {
     },
     {
       provide: GetTripPlanQuery,
-      useFactory: (r: TripPlanRepository) => new GetTripPlanQuery(r),
-      deps: [TripPlanRepository],
+      useFactory: (r: TripPlanRepository, e: PlanEditor) => new GetTripPlanQuery(r, e),
+      deps: [TripPlanRepository, PlanEditor],
     },
     {
       provide: GetAgendaStopsQuery,
-      useFactory: (r: TripPlanRepository) => new GetAgendaStopsQuery(r),
-      deps: [TripPlanRepository],
+      useFactory: (r: TripPlanRepository, e: PlanEditor) => new GetAgendaStopsQuery(r, e),
+      deps: [TripPlanRepository, PlanEditor],
     },
     {
       provide: GetAgendaRoutePlanQuery,
-      useFactory: (r: TripPlanRepository, c: TravelRateCatalog) =>
-        new GetAgendaRoutePlanQuery(r, c),
-      deps: [TripPlanRepository, TravelRateCatalog],
+      useFactory: (r: TripPlanRepository, c: TravelRateCatalog, e: PlanEditor) =>
+        new GetAgendaRoutePlanQuery(r, c, e),
+      deps: [TripPlanRepository, TravelRateCatalog, PlanEditor],
     },
     {
       provide: GetPlanSummariesQuery,
-      useFactory: (r: TripPlanRepository, c: TravelRateCatalog) => new GetPlanSummariesQuery(r, c),
-      deps: [TripPlanRepository, TravelRateCatalog],
+      useFactory: (r: TripPlanRepository, c: TravelRateCatalog, e: PlanEditor) =>
+        new GetPlanSummariesQuery(r, c, e),
+      deps: [TripPlanRepository, TravelRateCatalog, PlanEditor],
     },
   ]);
 }

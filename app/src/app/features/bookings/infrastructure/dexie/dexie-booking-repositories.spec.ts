@@ -67,7 +67,7 @@ describe('DexieBookingItemRepository', () => {
       { ...toBookingItemRecord(sampleItem(3)), data: { ...good.data, url: 'javascript:alert(1)' } },
       {
         ...toBookingItemRecord(sampleItem(4)),
-        data: { ...good.data, cost: { amountMinor: 1, currency: 'GBP' } },
+        data: { ...good.data, cost: { amountMinor: 1, currency: 'XYZ' } },
       },
     ];
     await db.bookingItems.bulkPut(bad);

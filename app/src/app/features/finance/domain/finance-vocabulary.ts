@@ -7,6 +7,10 @@
 export const EXPENSE_CATEGORIES = ['lodging', 'transport', 'activities', 'food', 'other'] as const;
 export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
 
+/** Naturaleza del movimiento: gasto (por defecto) o ingreso / devolución. */
+export const EXPENSE_DIRECTIONS = ['expense', 'income'] as const;
+export type ExpenseDirection = (typeof EXPENSE_DIRECTIONS)[number];
+
 /** Tipo de pago (RN-60): total o parcial. El importe pre-rellenado del total es el pendiente (D-13 R7). */
 export const PAYMENT_TYPES = ['full', 'partial'] as const;
 export type PaymentType = (typeof PAYMENT_TYPES)[number];

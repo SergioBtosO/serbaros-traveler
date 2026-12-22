@@ -54,7 +54,7 @@ describe('DexieCommonFundRepository', () => {
         ...toCommonFundRecord(sampleFund(5)),
         data: {
           ...good.data,
-          contributions: [{ ...contribution, amountEur: { amountMinor: 1, currency: 'GBP' } }],
+          contributions: [{ ...contribution, amountEur: { amountMinor: 1, currency: 'XYZ' } }],
         },
       },
     ];

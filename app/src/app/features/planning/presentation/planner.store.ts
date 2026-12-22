@@ -1,7 +1,7 @@
 import { HasAgendaRouteWorkQuery } from '../application/agenda-route-work';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { domainError, type DomainError } from '@/shared/kernel/domain/domain-error';
-import type { MemberId, OriginId, RouteId, TripId } from '@/shared/kernel/domain/ids';
+import type { MemberId, OriginId, RouteId, StopId, TripId } from '@/shared/kernel/domain/ids';
 import type { TransportMode } from '@/shared/kernel/domain/transport-mode';
 import type { Result } from '@/shared/kernel/domain/result';
 import { normalizeForComparison } from '@/shared/kernel/domain/text';
@@ -125,6 +125,14 @@ export class PlannerStore {
   private tripId: TripId | null = null;
   private queue: Promise<unknown> = Promise.resolve();
   private searchRun = 0;
+  private readonly pendingWrites = signal(0);
+  private readonly removingStops = signal<ReadonlySet<StopId>>(new Set());
+  /** `true` mientras hay una escritura del plan en curso en IndexedDB. */
+  readonly saving = computed(() => this.pendingWrites() > 0);
+
+  isRemovingStop(stopId: StopId): boolean {
+    return this.removingStops().has(stopId);
+  }
   private shapes: readonly CountryShape[] = [];
   /**
    * Carga del atlas en curso o hecha. Es una bandera interna y no la señal `countries`: si `open()`
@@ -493,26 +501,44 @@ export class PlannerStore {
   }
 
   async removeStop(stop: Stop): Promise<void> {
+    if (this.removingStops().has(stop.id)) return;
     const firstAgendaStop = this.agendaStops()[0];
     const isRemovingDestination = firstAgendaStop?.id === stop.id;
-    await this.run(
-      (tripId) => this.removeRouteStop.execute({ tripId, stopId: stop.id }),
-      () => `${stop.place.name} eliminada`,
-    );
-    if (isRemovingDestination && this.tripId && !this.error()) {
-      await this.preserveDestinationAsOrigin(this.tripId, stop.place);
+    this.removingStops.update((current) => new Set([...current, stop.id]));
+    try {
+      await this.run(
+        (tripId) => this.removeRouteStop.execute({ tripId, stopId: stop.id }),
+        () => `${stop.place.name} eliminada`,
+      );
+      if (isRemovingDestination && this.tripId && !this.error()) {
+        await this.preserveDestinationAsOrigin(this.tripId, stop.place);
+      }
+    } finally {
+      this.removingStops.update((current) => {
+        const next = new Set(current);
+        next.delete(stop.id);
+        return next;
+      });
     }
   }
 
   /** Sube (−1) o baja (+1) una parada (legacy `moveCityOrder`). */
-  moveStop(stop: Stop, direction: -1 | 1): Promise<void> {
+  async moveStop(stop: Stop, direction: -1 | 1): Promise<void> {
     const index = this.stops().findIndex((s) => s.id === stop.id);
     const toIndex = index + direction;
-    if (index < 0 || toIndex < 0 || toIndex >= this.stops().length) return Promise.resolve();
-    return this.run(
+    if (index < 0 || toIndex < 0 || toIndex >= this.stops().length) return;
+    const plan = this.plan();
+    const firstAgendaStop = this.agendaStops()[0];
+    const editingAgenda = plan ? plan.editingRouteId === plan.agendaRouteId : true;
+    const changesDestination =
+      editingAgenda && firstAgendaStop != null && (index === 0 || toIndex === 0);
+    await this.run(
       (tripId) => this.moveRouteStop.execute({ tripId, stopId: stop.id, toIndex }),
       () => `${stop.place.name} ahora es la parada #${toIndex + 1}`,
     );
+    if (changesDestination && this.tripId && !this.error()) {
+      await this.preserveDestinationAsOrigin(this.tripId, firstAgendaStop.place);
+    }
   }
 
   setNights(stop: Stop, nights: number): Promise<void> {
@@ -749,14 +775,19 @@ export class PlannerStore {
 
   // ------------------------------------------------------------ común
 
-  /** Encadena el comando, aplica el plan que devuelve y anuncia el cambio, o muestra el error. */
-  private run<T>(
+  /**
+   * Lanza el comando de inmediato para que quede registrado al instante en la cola por viaje de
+   * `PlanEditor` antes de cualquier navegación de pestaña, aplica el plan resultante en orden de
+   * versión y anuncia el cambio (o muestra el error).
+   */
+  private async run<T>(
     command: (tripId: TripId) => Promise<Result<PlanChange<T>, DomainError>>,
     announce: (value: T) => string,
   ): Promise<void> {
-    const next = this.queue.then(async () => {
-      const tripId = this.tripId;
-      if (!tripId) return;
+    const tripId = this.tripId;
+    if (!tripId) return;
+    this.pendingWrites.update((n) => n + 1);
+    try {
       const result = await command(tripId);
       if (this.tripId !== tripId) return;
       if (!result.ok) {
@@ -764,12 +795,14 @@ export class PlannerStore {
         return;
       }
       this.error.set(null);
-      this.plan.set(result.value.plan);
+      if (result.value.plan.meta.version >= (this.plan()?.meta.version ?? 0)) {
+        this.plan.set(result.value.plan);
+      }
       const message = announce(result.value.value);
       if (message) this.announcement.set(message);
-    });
-    this.queue = next.catch(() => undefined);
-    return next;
+    } finally {
+      this.pendingWrites.update((n) => Math.max(0, n - 1));
+    }
   }
 
   private loadCountries(): Promise<void> {

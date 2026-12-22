@@ -1,4 +1,4 @@
-import { CURRENCIES, type Currency } from '@/shared/kernel/domain/currency';
+import { CURRENCIES, CURRENCY_META, type Currency } from '@/shared/kernel/domain/currency';
 import type { DomainError } from '@/shared/kernel/domain/domain-error';
 import { moneyFromDecimal, toDecimal } from '@/shared/kernel/domain/money';
 import { err, ok, type Result } from '@/shared/kernel/domain/result';
@@ -71,12 +71,10 @@ export const DEFAULT_COVERS: readonly DefaultCoverOption[] = [
   { id: 'rural', label: 'Rural', url: '/assets/covers/rural.webp' },
 ];
 
-/** Etiquetas de moneda de M02 (legacy l. 4150-4154 y 4225-4229). */
-export const CURRENCY_LABELS: Readonly<Record<Currency, string>> = {
-  EUR: 'EUR · Euro',
-  USD: 'USD · Dólar estadounidense',
-  COP: 'COP · Peso colombiano',
-};
+/** Etiquetas de moneda de M02 (legacy l. 4150-4154 y 4225-4229; ampliadas ADR-024). */
+export const CURRENCY_LABELS: Readonly<Record<Currency, string>> = Object.fromEntries(
+  CURRENCIES.map((c) => [c, `${c} · ${CURRENCY_META[c].name}`]),
+) as Readonly<Record<Currency, string>>;
 export const CURRENCY_OPTIONS = CURRENCIES;
 
 const addDays = (date: LocalDate, days: number): string => {

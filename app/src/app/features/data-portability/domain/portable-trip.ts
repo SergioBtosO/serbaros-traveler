@@ -1,4 +1,8 @@
+import { CURRENCIES, type Currency } from '@/shared/kernel/domain/currency';
 import { countNative, type NativeSections } from './native-sections';
+
+export { CURRENCIES };
+export type CurrencyCode = Currency;
 
 /**
  * Modelo portable de un viaje: la forma **normalizada** del viaje v4 del legacy (`normalizeTripObject`,
@@ -12,9 +16,6 @@ import { countNative, type NativeSections } from './native-sections';
  * Los nombres de campo son los del legacy a propósito: así el round-trip v4 → modelo → v4 es directo
  * y verificable con los fixtures (`docs/testing/fixtures/legacy/`).
  */
-
-export const CURRENCIES = ['EUR', 'USD', 'COP'] as const;
-export type CurrencyCode = (typeof CURRENCIES)[number];
 
 /** País pintado en el mapa (`selectedCountries[id]`, legacy l. 6697–6714). */
 export interface PortableCountry {

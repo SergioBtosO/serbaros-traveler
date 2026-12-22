@@ -1,4 +1,4 @@
-<div class="flex w-full flex-col gap-4 px-4 pt-2 pb-4 tabular-nums md:px-6 md:pt-4 md:pb-6">
+<div class="flex w-full min-w-0 flex-col gap-4 px-4 pt-2 pb-4 tabular-nums md:px-6 md:pt-4 md:pb-6">
   @switch (store.state()) {
     @case ('loading') {
       <p class="text-muted-foreground text-sm" role="status">Cargando la agenda…</p>
@@ -23,7 +23,7 @@
             <button
               type="button"
               role="tab"
-              class="focus-visible:ring-ring/50 border-border inline-flex min-h-10 shrink-0 items-center rounded-full border px-3.5 text-xs font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-3 lg:min-h-11 lg:rounded-none lg:border-0 lg:border-b-2 lg:px-3 lg:text-sm lg:font-normal"
+              class="focus-visible:ring-ring/50 border-border inline-flex min-h-11 shrink-0 items-center rounded-full border px-3.5 text-xs font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-3 lg:rounded-none lg:border-0 lg:border-b-2 lg:px-3 lg:text-sm lg:font-normal"
               [class]="
                 store.view() === v.value
                   ? 'bg-primary/10 text-teal-800 dark:text-primary border-primary/50 font-semibold lg:bg-transparent lg:text-foreground lg:border-primary'
@@ -44,8 +44,8 @@
           }
         </div>
 
-        <header class="flex scroll-mt-28 flex-wrap items-end justify-between gap-3 lg:scroll-mt-44">
-          <div>
+        <header class="flex scroll-mt-28 flex-col gap-1 lg:scroll-mt-44">
+          <div class="flex items-start justify-between gap-3">
             <div class="flex flex-wrap items-center gap-2">
               <h2
                 id="agenda-title"
@@ -68,51 +68,53 @@
                 </z-badge>
               }
             </div>
-            <p class="text-muted-foreground text-sm" data-testid="agenda-subtitle">
-              {{ dates() }} · {{ a.stops }} {{ a.stops === 1 ? 'parada' : 'paradas' }} ·
-              {{ a.schedule.days.length }} días programados
-              @if (a.routeName) {
-                @if (!store.routeApproved()) {
-                  · Borrador sobre {{ a.routeName }}
-                } @else {
-                  · Ruta de agenda: {{ a.routeName }}
-                }
+            <div class="flex shrink-0 flex-wrap items-center gap-2">
+              @if (a.schedule.days.length > 1) {
+                <button
+                  z-button
+                  type="button"
+                  zType="outline"
+                  zSize="default"
+                  class="h-9 rounded-xl px-3.5"
+                  data-testid="agenda-today"
+                  (click)="store.goToday()"
+                >
+                  {{ store.hasToday() ? 'Ir a hoy' : 'Ir al día 1' }}
+                </button>
               }
-            </p>
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
-            @if (a.schedule.days.length > 1) {
               <button
                 z-button
                 type="button"
-                zType="outline"
-                data-testid="agenda-today"
-                (click)="store.goToday()"
+                class="hidden lg:inline-flex"
+                data-testid="agenda-add-entry"
+                (click)="onPrimaryAction()"
               >
-                {{ store.hasToday() ? 'Ir a hoy' : 'Ir al día 1' }}
+                <ng-icon name="lucidePlus" aria-hidden="true" />
+                {{ store.view() === 'reviews' ? 'Añadir reseña' : 'Añadir actividad' }}
               </button>
-            }
-            <button
-              z-button
-              type="button"
-              class="hidden lg:inline-flex"
-              data-testid="agenda-add-entry"
-              (click)="onPrimaryAction()"
-            >
-              <ng-icon name="lucidePlus" aria-hidden="true" />
-              {{ store.view() === 'reviews' ? 'Añadir reseña' : 'Añadir actividad' }}
-            </button>
+            </div>
           </div>
+          <p class="text-muted-foreground text-sm" data-testid="agenda-subtitle">
+            {{ dates() }} · {{ a.stops }} {{ a.stops === 1 ? 'parada' : 'paradas' }} ·
+            {{ a.schedule.days.length }} días programados
+            @if (a.routeName) {
+              @if (!store.routeApproved()) {
+                · Borrador sobre {{ a.routeName }}
+              } @else {
+                · Ruta de agenda: {{ a.routeName }}
+              }
+            }
+          </p>
         </header>
 
         @if (showChecklist()) {
           <z-card
             role="status"
             data-testid="agenda-provisional-notice"
-            class="border-amber-500/40 bg-amber-500/[0.06] p-3.5 dark:border-amber-400/30 dark:bg-amber-400/[0.06]"
+            class="border-amber-500/40 bg-amber-500/[0.06] gap-0 px-3 py-2 dark:border-amber-400/30 dark:bg-amber-400/[0.06]"
           >
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex flex-wrap items-center gap-2">
+              <div class="flex min-w-0 flex-1 basis-60 flex-wrap items-center gap-x-2 gap-y-1">
                 <span class="text-sm font-semibold">
                   {{
                     checklistPending()
@@ -125,15 +127,26 @@
                     {{ dates() }} · {{ a.routeName || 'Ruta aprobada' }}
                   </span>
                 }
+                @if (checklistCollapsed() && extraWarnings().length) {
+                  <span
+                    data-testid="agenda-warnings"
+                    class="text-xs text-amber-800 dark:text-amber-200"
+                  >
+                    ⚠ {{ warningMessage(extraWarnings()[0]) }}
+                    @if (extraWarnings().length > 1) {
+                      (+{{ extraWarnings().length - 1 }})
+                    }
+                  </span>
+                }
               </div>
-              <div class="flex items-center gap-1">
+              <div class="flex items-center gap-2.5">
                 <button
                   z-button
                   type="button"
-                  zType="ghost"
+                  zType="outline"
                   zSize="sm"
                   data-testid="agenda-checklist-toggle"
-                  (click)="checklistCollapsed.set(!checklistCollapsed())"
+                  (click)="checklistToggled.set(!checklistCollapsed())"
                 >
                   {{ checklistCollapsed() ? 'Ver ajustes' : 'Ocultar detalle' }}
                 </button>
@@ -141,7 +154,7 @@
                   <button
                     z-button
                     type="button"
-                    zType="ghost"
+                    zType="destructive"
                     zSize="sm"
                     data-testid="agenda-checklist-dismiss"
                     aria-label="Quitar aviso de itinerario listo"
@@ -176,7 +189,7 @@
                   @if (tripId(); as id) {
                     <a
                       z-button
-                      [zType]="hasDates() ? 'ghost' : 'outline'"
+                      zType="outline"
                       zSize="sm"
                       [routerLink]="['/', { outlets: { modal: ['definir-fechas', id] } }]"
                     >
@@ -204,7 +217,7 @@
                     </span>
                   </div>
                   @if (store.routeApproved()) {
-                    <a z-button zType="ghost" zSize="sm" [routerLink]="['..', 'reservas']">
+                    <a z-button zType="outline" zSize="sm" [routerLink]="['..', 'reservas']">
                       Ver estado
                     </a>
                   } @else {
@@ -257,6 +270,7 @@
         <div
           id="agenda-panel"
           role="tabpanel"
+          class="min-w-0"
           [attr.aria-labelledby]="'agenda-tab-' + store.view()"
         >
           @switch (store.view()) {
@@ -386,10 +400,11 @@
     <button
       z-button
       type="button"
-      zType="ghost"
-      zSize="sm"
+      zType="outline"
+      zSize="icon"
       class="shrink-0"
       aria-label="Cerrar aviso"
+      title="Cerrar aviso"
       (click)="store.clearApprovalNotice()"
     >
       ×

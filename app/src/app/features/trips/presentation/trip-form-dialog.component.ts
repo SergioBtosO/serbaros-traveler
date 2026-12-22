@@ -25,10 +25,11 @@ import { ZardDialogImports } from '@/shared/components/dialog/dialog.imports';
 import { ZardInputComponent } from '@/shared/components/input';
 import { ZardSelectImports } from '@/shared/components/select/select.imports';
 import { Clock } from '@/shared/kernel/application/clock';
-import { isCurrency } from '@/shared/kernel/domain/currency';
+import { currencyInputStep, isCurrency } from '@/shared/kernel/domain/currency';
 import type { DomainError } from '@/shared/kernel/domain/domain-error';
 import type { TripId } from '@/shared/kernel/domain/ids';
 import { formatAmount } from '@/shared/kernel/domain/money-format';
+import { DateRangePickerComponent } from '@/shared/ui/date-range-picker/date-range-picker.component';
 import { LightboxComponent, type LightboxImage } from '@/shared/ui/lightbox/lightbox.component';
 import { ObjectUrls } from '@/shared/ui/lightbox/object-urls';
 import { CreateTrip } from '../application/create-trip.use-case';
@@ -111,6 +112,7 @@ function currencyNotice(definition: TripDefinition, conversion: GoalConversion |
     ZardButtonComponent,
     ZardInputComponent,
     LightboxComponent,
+    DateRangePickerComponent,
     NgIcon,
   ],
   providers: [ObjectUrls],
@@ -142,6 +144,7 @@ export class TripFormDialogComponent implements OnInit {
 
   private readonly clock = inject(Clock);
   protected readonly currencies = CURRENCY_OPTIONS;
+  protected readonly currencyInputStep = currencyInputStep;
   protected readonly defaultCovers = DEFAULT_COVERS;
   protected readonly scopes: readonly { value: BudgetGoalScope; label: string }[] = [
     { value: 'person', label: 'Por persona' },
@@ -195,8 +198,7 @@ export class TripFormDialogComponent implements OnInit {
   protected readonly fieldErrors = computed(() => validateTripForm(this.form(), this.hasCover()));
 
   private readonly titleInput = viewChild<ElementRef<HTMLInputElement>>('titleInput');
-  private readonly startDateInput = viewChild<ElementRef<HTMLInputElement>>('startDateInput');
-  private readonly endDateInput = viewChild<ElementRef<HTMLInputElement>>('endDateInput');
+  private readonly dateRangePicker = viewChild(DateRangePickerComponent);
   private readonly budgetInput = viewChild<ElementRef<HTMLInputElement>>('budgetInput');
   private readonly coverFile = viewChild<ElementRef<HTMLInputElement>>('coverFile');
   private readonly coverDropzone = viewChild<ElementRef<HTMLElement>>('coverDropzone');
@@ -296,6 +298,16 @@ export class TripFormDialogComponent implements OnInit {
       return 'border-red-400/75 focus-visible:border-red-400 focus-visible:ring-red-400/25';
     }
     if (this.isFieldValid(field)) {
+      return 'border-[#10D9B5]/55 focus-visible:border-[#10D9B5] focus-visible:ring-[#10D9B5]/25';
+    }
+    return 'border-border';
+  }
+
+  protected dateRangeBorderClass(): string {
+    if (this.visibleError('startDate') || this.visibleError('endDate')) {
+      return 'border-red-400/75 focus-visible:border-red-400 focus-visible:ring-red-400/25';
+    }
+    if (this.isFieldValid('startDate') && this.isFieldValid('endDate')) {
       return 'border-[#10D9B5]/55 focus-visible:border-[#10D9B5] focus-visible:ring-[#10D9B5]/25';
     }
     return 'border-border';
@@ -545,18 +557,18 @@ export class TripFormDialogComponent implements OnInit {
   }
 
   private focusField(field: TripFormField): void {
+    if (field === 'startDate' || field === 'endDate') {
+      this.dateRangePicker()?.focus(field === 'startDate' ? 'start' : 'end');
+      return;
+    }
     const el =
       field === 'title'
         ? this.titleInput()?.nativeElement
-        : field === 'startDate'
-          ? this.startDateInput()?.nativeElement
-          : field === 'endDate'
-            ? this.endDateInput()?.nativeElement
-            : field === 'budgetAmount'
-              ? this.budgetInput()?.nativeElement
-              : field === 'cover'
-                ? this.coverDropzone()?.nativeElement
-                : null;
+        : field === 'budgetAmount'
+          ? this.budgetInput()?.nativeElement
+          : field === 'cover'
+            ? this.coverDropzone()?.nativeElement
+            : null;
     setTimeout(() => el?.focus());
   }
 

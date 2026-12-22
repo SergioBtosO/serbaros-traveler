@@ -1,18 +1,21 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import type { DomainError } from '@/shared/kernel/domain/domain-error';
-import type { BookingItemId, StopId, TripId } from '@/shared/kernel/domain/ids';
+import type { ReceiptAttachment } from '@/shared/kernel/application/receipt-validation';
+import type { BookingItemId, FileId, StopId, TripId } from '@/shared/kernel/domain/ids';
 import type { Money } from '@/shared/kernel/domain/money';
 import type { Result } from '@/shared/kernel/domain/result';
 import {
   ApproveBookingGate,
   CycleBookingStatus,
   DeleteBookingItem,
+  GetBookingReceipt,
   ReopenBookingGate,
   SaveBookingItem,
   SetGateCheck,
   SyncRouteBookings,
   UpdateChecklist,
   type ChecklistCommand,
+  type SyncSummary,
 } from '../application/booking.use-cases';
 import { GetBookingsOverviewQuery, type BookingsOverview } from '../application/bookings.queries';
 import { missingChecks, type GateCheck } from '../domain/booking-gate';
@@ -20,6 +23,7 @@ import type { BookingItem, BookingItemInput } from '../domain/booking-item';
 import { resolveParticipants } from '../domain/booking-people';
 import { bookingStats } from '../domain/booking-progress';
 import { groupByDestination, ungroupedItems } from '../domain/by-destination';
+import { countMissingRouteBookings } from '../domain/route-to-booking-sync';
 import { bookingErrorMessage, STATUS_LABELS } from './booking-labels';
 
 type LoadState = 'loading' | 'ready' | 'missing' | 'error';
@@ -40,6 +44,7 @@ export class BookingsStore {
   private readonly saveItem = inject(SaveBookingItem);
   private readonly cycleStatus = inject(CycleBookingStatus);
   private readonly deleteItem = inject(DeleteBookingItem);
+  private readonly getReceipt = inject(GetBookingReceipt, { optional: true });
 
   private tripId: TripId | null = null;
   private queue: Promise<unknown> = Promise.resolve();
@@ -90,6 +95,11 @@ export class BookingsStore {
     () => this.stops().filter((s, i) => i > 0 && s.connectedFromPrev).length,
   );
   readonly nights = computed(() => this.stops().reduce((acc, s) => acc + s.nights, 0));
+  readonly missingSyncCount = computed(() => {
+    const view = this.view();
+    if (!view?.plan || !view.trip) return 0;
+    return countMissingRouteBookings(view.plan, view.trip, view.state.items);
+  });
 
   async open(tripId: TripId): Promise<void> {
     this.tripId = tripId;
@@ -103,13 +113,12 @@ export class BookingsStore {
         return;
       }
       if (view.state.gate.approved && view.plan) {
-        // D-45: si alguien se confirmó después, recalcula las generadas pendientes sin editar.
+        // D-45: recalcula pendientes sin editar (personas, noches, título, transporte) y retira
+        // las generadas pendientes cuya parada ya no está o pasó a 0 noches.
         const synced = await this.syncRoute.execute({ tripId, addMissing: false });
-        if (synced.ok && synced.value.recalculated) {
+        if (synced.ok && (synced.value.recalculated || synced.value.removed)) {
           view = await this.overviewQuery.execute(tripId);
-          this.announcement.set(
-            `${synced.value.recalculated} reservas pendientes recalculadas con los confirmados actuales`,
-          );
+          this.announcement.set(formatAutoSyncAnnouncement(synced.value));
         }
       }
       if (this.tripId !== tripId) return;
@@ -174,25 +183,30 @@ export class BookingsStore {
   }
 
   sync(): Promise<string | null> {
-    let added = 0;
+    let summary: SyncSummary = { added: 0, recalculated: 0, removed: 0 };
     return this.run(
       (tripId) =>
         this.syncRoute.execute({ tripId, addMissing: true }).then((r) => {
-          if (r.ok) added = r.value.added;
+          if (r.ok) summary = r.value;
           return r;
         }),
-      () =>
-        added
-          ? `${added} reservas sincronizadas desde la ruta`
-          : 'Todas las paradas y tramos ya están en Reservas',
+      () => formatManualSyncAnnouncement(summary),
     );
   }
 
-  save(itemId: BookingItemId | null, item: BookingItemInput): Promise<string | null> {
+  save(
+    itemId: BookingItemId | null,
+    item: BookingItemInput,
+    options?: { readonly receipt?: ReceiptAttachment | null; readonly removeReceipt?: boolean },
+  ): Promise<string | null> {
     return this.run(
-      (tripId) => this.saveItem.execute({ tripId, itemId, item }),
+      (tripId) => this.saveItem.execute({ tripId, itemId, item, ...options }),
       () => (itemId ? 'Reserva actualizada' : 'Reserva añadida'),
     );
+  }
+
+  loadReceiptBlob(fileId: FileId): Promise<Blob | null> {
+    return this.getReceipt ? this.getReceipt.execute(fileId) : Promise.resolve(null);
   }
 
   cycle(item: BookingItem): Promise<string | null> {
@@ -261,4 +275,31 @@ export class BookingsStore {
     const view = await this.overviewQuery.execute(tripId);
     if (this.tripId === tripId) this.view.set(view);
   }
+}
+
+function formatAutoSyncAnnouncement(summary: SyncSummary): string {
+  const parts: string[] = [];
+  if (summary.recalculated) {
+    parts.push(
+      `${summary.recalculated} reservas pendientes recalculadas con la ruta y confirmados actuales`,
+    );
+  }
+  if (summary.removed) {
+    parts.push(`${summary.removed} pendientes obsoletas retiradas`);
+  }
+  return parts.join(' · ');
+}
+
+function formatManualSyncAnnouncement(summary: SyncSummary): string {
+  if (!summary.added && !summary.recalculated && !summary.removed) {
+    return 'Todas las paradas y tramos ya están en Reservas';
+  }
+  if (summary.added && !summary.recalculated && !summary.removed) {
+    return `${summary.added} reservas sincronizadas desde la ruta`;
+  }
+  const parts: string[] = [];
+  if (summary.added) parts.push(`${summary.added} añadidas`);
+  if (summary.recalculated) parts.push(`${summary.recalculated} actualizadas`);
+  if (summary.removed) parts.push(`${summary.removed} retiradas`);
+  return `Ruta sincronizada: ${parts.join(', ')}`;
 }

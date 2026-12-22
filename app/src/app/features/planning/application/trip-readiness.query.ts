@@ -7,6 +7,7 @@ import { routeDistanceKm, routeNights } from '../domain/route-metrics';
 import { tripReadiness, type TripReadiness } from '../domain/trip-readiness';
 import { agendaRoute } from '../domain/trip-plan';
 import { rateLookup } from './budget.use-cases';
+import type { PlanReadBarrier } from './plan-editor';
 import type { PlanTripReader, TripOverview } from './plan-trip-reader';
 import type { TravelRateCatalog } from './travel-rate-catalog';
 import type { TripPlanRepository } from './trip-plan-repository';
@@ -39,9 +40,11 @@ export class GetTripReadinessQuery {
     private readonly trips: PlanTripReader,
     private readonly catalog: TravelRateCatalog,
     private readonly clock: Clock,
+    private readonly barrier?: PlanReadBarrier,
   ) {}
 
   async execute(tripId: TripId): Promise<TripSummaryView | null> {
+    await this.barrier?.whenIdle(tripId);
     const [trip, plan] = await Promise.all([this.trips.overview(tripId), this.plans.get(tripId)]);
     if (!trip) return null;
     const route = plan ? agendaRoute(plan) : null;

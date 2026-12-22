@@ -120,7 +120,7 @@ test('TV1-030: presupuesto por persona, estilo, moneda y tarifa personalizada', 
   // «🏠 Casa 0 €» en Valencia: el hospedaje queda en 0 y se conserva al cambiar de estilo.
   await page.getByRole('button', { name: 'Casa 0 € en Valencia' }).click();
   await expect(page.getByTestId('budget-lodging')).toHaveText('170,00\u00a0€');
-  await expect(page.getByTestId('budget-lodging-nights')).toHaveText('2N pago · 2N casa');
+  await expect(page.getByTestId('budget-lodging-nights')).toHaveText(/2\s+pago\s*·\s*2\s+casa/);
   await expect(page.getByTestId('budget-free-toggle')).toContainText('Casa 0 € (1)');
   await page.getByRole('button', { name: 'Confort' }).click();
   await expect(page.getByLabel('Hospedaje por noche en Valencia')).toHaveValue('0');
@@ -204,6 +204,38 @@ test('TV1-030: total del grupo, meta de grupo, conversión de la meta (D-33) y d
   await page.goto('/');
   await expect(page.getByText('Por persona').locator('..')).toContainText(/313,20\s+US\$/);
   await expect(page.getByText('Grupo (×1)').locator('..')).toContainText(/313,20\s+US\$/);
+
+  expect(errors).toEqual([]);
+});
+
+test('Quitar una parada en Rutas y abrir Presupuesto al instante no muestra la parada eliminada', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await startAs(page, 'Viajera Sincro');
+  await newTrip(page, 'Viaje sin fantasmas');
+
+  const status = page.getByTestId('planner-status');
+  for (const [query, city] of [
+    ['madr', /Madrid/],
+    ['barc', /Barcelona/],
+  ] as const) {
+    await page.getByLabel('Buscar ciudad').fill(query);
+    await page.getByTestId('city-results').getByRole('button', { name: city }).first().click();
+    await expect(status).toContainText('añadida');
+  }
+
+  // Quitar Madrid y pasar de inmediato a Presupuesto sin esperar al aviso de guardado.
+  await page.getByRole('button', { name: 'Quitar Madrid' }).click();
+  await page
+    .getByRole('navigation', { name: 'Secciones del Planificador' })
+    .getByRole('link', { name: 'Presupuesto' })
+    .click();
+
+  await expect(page.getByTestId('budget-subtitle')).toContainText('1 parada');
+  await expect(page.getByTestId('budget-stop-0')).toContainText('Barcelona');
+  await expect(page.locator('[data-testid^="budget-stop-"]', { hasText: 'Madrid' })).toHaveCount(0);
 
   expect(errors).toEqual([]);
 });

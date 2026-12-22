@@ -1,4 +1,3 @@
-import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -10,18 +9,23 @@ import {
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideDownload, lucidePlus, lucideSlidersHorizontal } from '@ng-icons/lucide';
+import { lucidePlus, lucideSlidersHorizontal } from '@ng-icons/lucide';
 import { filter, map } from 'rxjs';
 import { ContextualActionService } from '@/shared/ui/contextual-action.service';
 import { ZardBadgeComponent } from '@/shared/components/badge';
 import { ZardButtonComponent } from '@/shared/components/button';
-import { ZardDialogImports } from '@/shared/components/dialog/dialog.imports';
+import type { FileRef } from '@/shared/kernel/domain/file-ref';
 import type { TripId } from '@/shared/kernel/domain/ids';
 import type { Money } from '@/shared/kernel/domain/money';
 import { formatAmount } from '@/shared/kernel/domain/money-format';
 import { ApprovalGateDialogComponent } from '@/shared/ui/approval-gate-dialog.component';
 import { ConfirmDialogComponent } from '@/shared/ui/confirm-dialog.component';
 import { ObjectUrls } from '@/shared/ui/lightbox/object-urls';
+import {
+  ReceiptPreviewDialogComponent,
+  type ReceiptPreview,
+} from '@/shared/ui/receipt-preview-dialog.component';
+import type { Expense } from '../domain/expense';
 import type { Payment } from '../domain/payment';
 import { formatEurInDisplay } from './balance-labels';
 import { BalanceStore, type BalanceTab } from './balance.store';
@@ -30,14 +34,9 @@ import { ExpenseControlPanelComponent } from './expense-control-panel.component'
 import { FundPanelComponent } from './fund/fund-panel.component';
 import { GroupsPanelComponent } from './groups/groups-panel.component';
 import { PaymentDialogComponent, type PaymentDraft } from './payment-dialog.component';
+import { QuickExpenseDialogComponent } from './quick-expense-dialog.component';
 import { SettlePanelComponent } from './settle-panel.component';
 import { ScrollFadeDirective } from '@/shared/ui/scroll-fade.directive';
-
-interface ReceiptPreview {
-  readonly name: string;
-  readonly url: string;
-  readonly isImage: boolean;
-}
 
 /**
  * Fase «Balance» del viaje (`viajes/:tripId/balance`, P25, P26, P27, P28, M05, M06, D-48, D-50, D-51, D-53).
@@ -47,7 +46,6 @@ interface ReceiptPreview {
   selector: 'tr-balance-page',
   imports: [
     ScrollFadeDirective,
-    ...ZardDialogImports,
     ApprovalGateDialogComponent,
     ConfirmDialogComponent,
     ExchangeRatesDialogComponent,
@@ -56,11 +54,13 @@ interface ReceiptPreview {
     GroupsPanelComponent,
     NgIcon,
     PaymentDialogComponent,
+    QuickExpenseDialogComponent,
+    ReceiptPreviewDialogComponent,
     SettlePanelComponent,
     ZardBadgeComponent,
     ZardButtonComponent,
   ],
-  viewProviders: [provideIcons({ lucideDownload, lucidePlus, lucideSlidersHorizontal })],
+  viewProviders: [provideIcons({ lucidePlus, lucideSlidersHorizontal })],
   providers: [BalanceStore, ObjectUrls],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './balance.page.html',
@@ -68,7 +68,6 @@ interface ReceiptPreview {
 export class BalancePage {
   protected readonly store = inject(BalanceStore);
   private readonly urls = inject(ObjectUrls);
-  private readonly document = inject(DOCUMENT);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly contextualAction = inject(ContextualActionService);
@@ -81,6 +80,7 @@ export class BalancePage {
     { id: 'subgroups', label: 'Grupos' },
   ];
 
+  protected readonly quickExpenseOpen = signal(false);
   protected readonly paymentOpen = signal(false);
   protected readonly paymentDraft = signal<PaymentDraft>({});
   protected readonly ratesOpen = signal(false);
@@ -104,6 +104,16 @@ export class BalancePage {
     const p = this.toDeletePayment();
     if (!p) return '';
     return `Se eliminará el pago de ${this.store.memberName(p.from)} a ${this.store.memberName(p.to)} (${formatAmount(p.amount)}) del historial.`;
+  });
+
+  protected readonly usedCurrencies = computed(() => {
+    const bal = this.store.balance();
+    if (!bal) return [];
+    return [
+      bal.displayCurrency,
+      ...bal.expenses.map((e) => e.amount.currency),
+      ...bal.payments.map((p) => p.amount.currency),
+    ];
   });
 
   constructor() {
@@ -143,13 +153,13 @@ export class BalancePage {
         },
         control: {
           label: 'Gasto',
-          disabled: false,
-          action: () => void this.router.navigate(['..', 'reservas'], { relativeTo: this.route }),
+          disabled: !this.store.canAddExpense(),
+          action: () => this.openQuickExpense(),
         },
         subgroups: {
           label: 'Gasto grupo',
-          disabled: false,
-          action: () => void this.router.navigate(['..', 'reservas'], { relativeTo: this.route }),
+          disabled: !this.store.canAddExpense(),
+          action: () => this.openQuickExpense(),
         },
       };
       const current = config[tab];
@@ -188,6 +198,11 @@ export class BalancePage {
     next.click();
   }
 
+  protected openQuickExpense(): void {
+    if (!this.store.canAddExpense()) return;
+    this.quickExpenseOpen.set(true);
+  }
+
   protected openPayment(draft: PaymentDraft = {}): void {
     if (!this.store.canRegisterPayment()) return; // D-70: en borrador no se registran pagos.
     this.paymentDraft.set(draft);
@@ -206,9 +221,29 @@ export class BalancePage {
     await this.store.deletePayment(payment.id);
   }
 
-  protected async openReceipt(payment: Payment): Promise<void> {
-    if (!payment.receipt) return;
-    const blob = await this.store.loadReceiptBlob(payment.receipt.fileId);
+  protected openReceipt(payment: Payment): Promise<void> {
+    return this.previewReceipt(
+      payment.receipt,
+      payment.receiptName || 'comprobante',
+      'Comprobante adjunto al pago.',
+    );
+  }
+
+  protected openExpenseReceipt(expense: Expense): Promise<void> {
+    return this.previewReceipt(
+      expense.receipt ?? null,
+      expense.receiptName || 'comprobante-gasto',
+      'Comprobante adjunto al gasto.',
+    );
+  }
+
+  private async previewReceipt(
+    ref: FileRef | null,
+    name: string,
+    description: string,
+  ): Promise<void> {
+    if (!ref) return;
+    const blob = await this.store.loadReceiptBlob(ref.fileId);
     if (!blob) {
       this.store.error.set('No se encontró el archivo del comprobante en este navegador.');
       return;
@@ -216,9 +251,10 @@ export class BalancePage {
     this.closeReceipt();
     const url = this.urls.create(blob);
     this.receiptPreview.set({
-      name: payment.receiptName || 'comprobante',
+      name,
       url,
-      isImage: payment.receipt.mimeType.startsWith('image/'),
+      isImage: ref.mimeType.startsWith('image/'),
+      description,
     });
   }
 
@@ -226,16 +262,6 @@ export class BalancePage {
     const current = this.receiptPreview();
     if (current) this.urls.revoke(current.url);
     this.receiptPreview.set(null);
-  }
-
-  protected downloadReceipt(): void {
-    const current = this.receiptPreview();
-    if (!current) return;
-    const a = this.document.createElement('a');
-    a.href = current.url;
-    a.download = current.name;
-    a.rel = 'noopener';
-    a.click();
   }
 
   protected openApprovalModal(): void {

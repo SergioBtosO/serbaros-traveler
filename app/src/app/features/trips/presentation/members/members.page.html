@@ -66,7 +66,7 @@
                 } @else {
                   <button
                     type="button"
-                    class="rounded-full border px-2 py-0.5 text-[11px] font-bold"
+                    class="relative inline-flex min-h-8 items-center rounded-full border px-3 py-1 text-[11px] font-bold after:absolute after:-inset-y-1.5 after:content-[''] lg:min-h-7 lg:after:hidden"
                     [class]="statusClass(member.status)"
                     [attr.aria-label]="
                       member.name +
@@ -144,11 +144,11 @@
                 </span>
               </p>
 
-              <div class="flex flex-wrap justify-end gap-1">
+              <div class="flex flex-wrap justify-end gap-3">
                 <button
                   z-button
                   type="button"
-                  zType="ghost"
+                  zType="outline"
                   zSize="sm"
                   [attr.aria-label]="'Editar a ' + member.name"
                   (click)="edit(member)"
@@ -159,7 +159,7 @@
                   <button
                     z-button
                     type="button"
-                    zType="ghost"
+                    zType="outline"
                     zSize="sm"
                     [attr.aria-label]="'Reactivar a ' + member.name"
                     (click)="store.reactivate(member)"
@@ -170,7 +170,7 @@
                   <button
                     z-button
                     type="button"
-                    zType="ghost"
+                    zType="outline"
                     zSize="sm"
                     [attr.aria-label]="'Dar de baja a ' + member.name"
                     title="Conserva su historial, sus grupos y su saldo"
@@ -182,9 +182,9 @@
                 <button
                   z-button
                   type="button"
-                  zType="ghost"
+                  zType="destructive"
                   zSize="sm"
-                  class="text-destructive"
+                  class="ms-0.5"
                   [attr.aria-label]="'Eliminar a ' + member.name"
                   (click)="askDelete(member)"
                 >

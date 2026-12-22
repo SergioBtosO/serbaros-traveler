@@ -22,6 +22,7 @@ import {
   sampleTrip,
 } from '../testing/booking-fixtures';
 import { BookingsPage } from './bookings.page';
+import { BookingsStore } from './bookings.store';
 
 async function setup() {
   const h = bookingsHarness();
@@ -74,7 +75,7 @@ async function setup() {
     b.click();
     await settle();
   };
-  return { h, el, settle, button, click };
+  return { h, el, store: fixture.debugElement.injector.get(BookingsStore), settle, button, click };
 }
 
 describe('BookingsPage (P15–P20)', () => {
@@ -164,11 +165,15 @@ describe('BookingsPage (P15–P20)', () => {
     const { h, el, button, click, settle } = await setup();
     await click(button('Aprobar y empezar a reservar'));
     await click(document.querySelector<HTMLButtonElement>('[data-testid="confirm-dialog-ok"]')!);
-    // La ruta de agenda pierde la parada B: el reparto cae en los guardados.
+    await click(el.querySelector<HTMLButtonElement>('[data-tab="lodging"]')!);
+    const cards = Array.from(el.querySelectorAll('[data-testid="booking-item"]'));
+    const cardB = cards.find((c) => c.textContent?.includes('Ciudad B'))!;
+    await click(cardB.querySelector<HTMLButtonElement>('[data-testid="booking-status"]')!);
+
+    // La ruta de agenda pierde la parada B: la reservada se conserva y su reparto cae en los guardados.
     h.routes.plan = samplePlan([{}]);
     h.trips.trip = sampleTrip(undefined, [[STOP_A, [ANA, BEA]]]);
     await click(button('Sincronizar ruta'));
-    await click(el.querySelector<HTMLButtonElement>('[data-tab="lodging"]')!);
     await click(
       el.querySelector<HTMLButtonElement>(
         '[aria-label="Editar Alojamiento en Ciudad B (2 noches)"]',
@@ -184,6 +189,52 @@ describe('BookingsPage (P15–P20)', () => {
       manuallyEdited: false,
       participants: { mode: 'auto', ids: [ANA, BEA] },
     });
+  });
+
+  it('muestra badge en «Sincronizar ruta» si hay paradas nuevas y al abrir retira obsoletas y actualiza noches', async () => {
+    const { h, el, store, button, click, settle } = await setup();
+    await click(button('Aprobar y empezar a reservar'));
+    await click(document.querySelector<HTMLButtonElement>('[data-testid="confirm-dialog-ok"]')!);
+    expect(el.querySelector('[data-testid="sync-missing-badge"]')).toBeNull();
+
+    // Se edita la ruta: STOP_A sube a 7 noches y aparece una parada nueva STOP_C.
+    const baseStops = samplePlan().stops;
+    const stopC = '00000000-0000-4000-8000-000000000203' as typeof STOP_A;
+    h.routes.plan = samplePlan([
+      { ...baseStops[0]!, nights: 7, lodgingPerPerson: { amountMinor: 31500, currency: 'EUR' } },
+      baseStops[1]!,
+      { id: stopC, name: 'Ciudad C', nights: 3 },
+    ]);
+    h.trips.trip = sampleTrip(undefined, [
+      [STOP_A, [ANA, BEA]],
+      [baseStops[1]!.id, [ANA, BEA]],
+      [stopC, [ANA, BEA]],
+    ]);
+
+    // Al volver a abrir Reservas: recalcula STOP_A (título y coste) y marca «2» pendientes de añadir.
+    await store.open(TRIP);
+    await settle();
+    expect((await h.items.listByTrip(TRIP)).map((i) => i.title)).toContain(
+      'Alojamiento en Ciudad A (7 noches)',
+    );
+    expect(el.querySelector('[data-testid="sync-missing-badge"]')?.textContent?.trim()).toBe('2');
+
+    // Al pulsar «Sincronizar ruta»: añade STOP_C y desaparece el badge.
+    await click(el.querySelector<HTMLButtonElement>('[data-testid="sync-route-btn"]')!);
+    expect(el.querySelector('[data-testid="sync-missing-badge"]')).toBeNull();
+    expect((await h.items.listByTrip(TRIP)).map((i) => i.title)).toContain(
+      'Alojamiento en Ciudad C (3 noches)',
+    );
+
+    // Al eliminar Ciudad C de la ruta y abrir Reservas: retira las partidas pending de STOP_C.
+    h.routes.plan = samplePlan([
+      { ...baseStops[0]!, nights: 7, lodgingPerPerson: { amountMinor: 31500, currency: 'EUR' } },
+      baseStops[1]!,
+    ]);
+    await store.open(TRIP);
+    await settle();
+    expect((await h.items.listByTrip(TRIP)).some((i) => i.routeStopRef === stopC)).toBe(false);
+    expect(el.querySelector('[data-testid="sync-missing-badge"]')).toBeNull();
   });
 
   it('Comida y Otros sin ciudad del viaje se ven, editan y eliminan en Resumen y Por destino', async () => {

@@ -10,188 +10,226 @@
     />
   </z-dialog-header>
 
-  <form
-    id="booking-form"
-    class="grid max-h-[65vh] gap-3 overflow-y-auto px-1 sm:grid-cols-2"
-    novalidate
-    (submit)="submit($event)"
-  >
-    @let f = form();
-    <label class="flex flex-col gap-1 text-sm">
-      <span>Categoría</span>
-      <select
-        id="booking-category"
-        class="border-input bg-background h-9 rounded-md border px-2"
-        (change)="patch({ category: $any($event.target).value })"
-      >
-        @for (c of categories; track c.value) {
-          <option [value]="c.value" [selected]="f.category === c.value">{{ c.label }}</option>
-        }
-      </select>
-    </label>
-    <label class="flex flex-col gap-1 text-sm">
-      <span>Estado de reserva</span>
-      <select
-        id="booking-status-select"
-        class="border-input bg-background h-9 rounded-md border px-2"
-        (change)="patch({ status: $any($event.target).value })"
-      >
-        @for (s of statuses; track s.value) {
-          <option [value]="s.value" [selected]="f.status === s.value">{{ s.label }}</option>
-        }
-      </select>
-    </label>
+  @if (visible()) {
+    <form
+      id="booking-form"
+      class="grid max-h-[65vh] gap-3 overflow-y-auto px-1 sm:grid-cols-2"
+      novalidate
+      (submit)="submit($event)"
+    >
+      @let f = form();
+      <div role="group" aria-label="Tipo de movimiento" class="flex flex-wrap gap-2 sm:col-span-2">
+        <button
+          z-button
+          type="button"
+          zSize="sm"
+          [zType]="f.direction === 'expense' ? 'default' : 'outline'"
+          [attr.aria-pressed]="f.direction === 'expense'"
+          data-testid="booking-dir-expense"
+          (click)="patch({ direction: 'expense' })"
+        >
+          Gasto
+        </button>
+        <button
+          z-button
+          type="button"
+          zSize="sm"
+          [zType]="f.direction === 'income' ? 'default' : 'outline'"
+          [attr.aria-pressed]="f.direction === 'income'"
+          data-testid="booking-dir-income"
+          (click)="patch({ direction: 'income' })"
+        >
+          Ingreso / devolución
+        </button>
+      </div>
+      <label class="flex flex-col gap-1 text-sm">
+        <span>Categoría</span>
+        <select
+          id="booking-category"
+          class="border-input bg-background h-9 rounded-md border px-2"
+          (change)="patch({ category: $any($event.target).value })"
+        >
+          @for (c of categories; track c.value) {
+            <option [value]="c.value" [selected]="f.category === c.value">{{ c.label }}</option>
+          }
+        </select>
+      </label>
+      <label class="flex flex-col gap-1 text-sm">
+        <span>Estado de reserva</span>
+        <select
+          id="booking-status-select"
+          class="border-input bg-background h-9 rounded-md border px-2"
+          (change)="patch({ status: $any($event.target).value })"
+        >
+          @for (s of statuses; track s.value) {
+            <option [value]="s.value" [selected]="f.status === s.value">{{ s.label }}</option>
+          }
+        </select>
+      </label>
 
-    <div class="flex flex-col gap-1 sm:col-span-2">
-      <label for="booking-title" class="text-sm">Nombre / Proveedor (obligatorio)</label>
-      <input
-        z-input
-        id="booking-title"
-        type="text"
-        required
-        maxlength="120"
-        autocomplete="off"
-        [value]="f.title"
-        (input)="patch({ title: $any($event.target).value })"
-      />
-    </div>
-    <div class="flex flex-col gap-1">
-      <label for="booking-location" class="text-sm">Ciudad o tramo</label>
-      <input
-        z-input
-        id="booking-location"
-        type="text"
-        autocomplete="off"
-        [value]="f.location"
-        (input)="patch({ location: $any($event.target).value })"
-      />
-    </div>
-    <div class="flex flex-col gap-1">
-      <label for="booking-code" class="text-sm">Localizador / Código de reserva</label>
-      <input
-        z-input
-        id="booking-code"
-        type="text"
-        autocomplete="off"
-        [value]="f.code"
-        (input)="patch({ code: $any($event.target).value })"
-      />
-    </div>
-    <div class="flex flex-col gap-1">
-      <label for="booking-start" class="text-sm">Fecha inicio / Check-in</label>
-      <input
-        z-input
-        id="booking-start"
-        type="date"
-        [value]="f.startDate"
-        (input)="patch({ startDate: $any($event.target).value })"
-      />
-    </div>
-    <div class="flex flex-col gap-1">
-      <label for="booking-end" class="text-sm">Fecha fin / Check-out</label>
-      <input
-        z-input
-        id="booking-end"
-        type="date"
-        [value]="f.endDate"
-        (input)="patch({ endDate: $any($event.target).value })"
-      />
-    </div>
-    <div class="flex flex-col gap-1">
-      <label for="booking-cost" class="text-sm">Costo real total</label>
-      <input
-        z-input
-        id="booking-cost"
-        type="number"
-        min="0"
-        step="0.01"
-        inputmode="decimal"
-        [value]="f.cost"
-        (input)="patch({ cost: $any($event.target).value })"
-      />
-    </div>
-    <label class="flex flex-col gap-1 text-sm">
-      <span>Moneda</span>
-      <select
-        id="booking-currency"
-        class="border-input bg-background h-9 rounded-md border px-2"
-        (change)="patch({ currency: $any($event.target).value })"
-      >
-        @for (c of currencies; track c) {
-          <option [value]="c" [selected]="f.currency === c">{{ c }}</option>
-        }
-      </select>
-    </label>
-    <label class="flex flex-col gap-1 text-sm sm:col-span-2">
-      <span>Pagado por</span>
-      <select
-        id="booking-payer"
-        class="border-input bg-background h-9 rounded-md border px-2"
-        (change)="patch({ payer: $any($event.target).value })"
-      >
-        <option value="" [selected]="f.payer === ''">Sin asignar</option>
-        <option [value]="fund" [selected]="f.payer === fund">Fondo común</option>
-        @for (m of payers(); track m.id) {
-          <option [value]="m.id" [selected]="f.payer === m.id">{{ m.name }}</option>
-        }
-      </select>
-    </label>
+      <div class="flex flex-col gap-1 sm:col-span-2">
+        <label for="booking-title" class="text-sm">Nombre / Proveedor (obligatorio)</label>
+        <input
+          z-input
+          id="booking-title"
+          type="text"
+          required
+          maxlength="120"
+          autocomplete="off"
+          [value]="f.title"
+          (input)="patch({ title: $any($event.target).value })"
+        />
+      </div>
+      <div class="flex flex-col gap-1">
+        <label for="booking-location" class="text-sm">Ciudad o tramo</label>
+        <input
+          z-input
+          id="booking-location"
+          type="text"
+          autocomplete="off"
+          [value]="f.location"
+          (input)="patch({ location: $any($event.target).value })"
+        />
+      </div>
+      <div class="flex flex-col gap-1">
+        <label for="booking-code" class="text-sm">Localizador / Código de reserva</label>
+        <input
+          z-input
+          id="booking-code"
+          type="text"
+          autocomplete="off"
+          [value]="f.code"
+          (input)="patch({ code: $any($event.target).value })"
+        />
+      </div>
+      <div class="flex min-w-0 flex-col gap-1">
+        <label for="booking-start" class="text-sm">Fecha inicio / Check-in</label>
+        <input
+          z-input
+          id="booking-start"
+          type="date"
+          [value]="f.startDate"
+          (input)="patch({ startDate: $any($event.target).value })"
+        />
+      </div>
+      <div class="flex min-w-0 flex-col gap-1">
+        <label for="booking-end" class="text-sm">Fecha fin / Check-out</label>
+        <input
+          z-input
+          id="booking-end"
+          type="date"
+          [value]="f.endDate"
+          (input)="patch({ endDate: $any($event.target).value })"
+        />
+      </div>
+      <div class="flex flex-col gap-1">
+        <label for="booking-cost" class="text-sm">{{
+          f.direction === 'income' ? 'Importe devuelto' : 'Costo real total'
+        }}</label>
+        <input
+          z-input
+          id="booking-cost"
+          type="number"
+          min="0"
+          [attr.step]="currencyInputStep(f.currency)"
+          inputmode="decimal"
+          [value]="f.cost"
+          (input)="patch({ cost: $any($event.target).value })"
+        />
+      </div>
+      <label class="flex flex-col gap-1 text-sm">
+        <span>Moneda</span>
+        <select
+          id="booking-currency"
+          class="border-input bg-background h-9 rounded-md border px-2"
+          (change)="patch({ currency: $any($event.target).value })"
+        >
+          @for (c of currencies; track c) {
+            <option [value]="c" [selected]="f.currency === c">{{ c }}</option>
+          }
+        </select>
+      </label>
+      <label class="flex flex-col gap-1 text-sm sm:col-span-2">
+        <span>{{ f.direction === 'income' ? 'Recibido por' : 'Pagado por' }}</span>
+        <select
+          id="booking-payer"
+          class="border-input bg-background h-9 rounded-md border px-2"
+          (change)="patch({ payer: $any($event.target).value })"
+        >
+          <option value="" [selected]="f.payer === ''">Sin asignar</option>
+          <option [value]="fund" [selected]="f.payer === fund">Fondo común</option>
+          @for (m of payers(); track m.id) {
+            <option [value]="m.id" [selected]="f.payer === m.id">{{ m.name }}</option>
+          }
+        </select>
+      </label>
 
-    <fieldset class="flex flex-col gap-2 rounded-lg border p-3 sm:col-span-2">
-      <legend class="px-1 text-sm">Participantes incluidos (reparto equitativo)</legend>
-      @if (people().length) {
-        <div class="flex flex-wrap gap-3">
-          @for (m of people(); track m.id) {
-            <label class="flex items-center gap-1.5 text-sm">
-              <input
-                type="checkbox"
-                class="size-4"
-                [checked]="f.participants.includes(m.id)"
-                (change)="toggleParticipant(m.id, $any($event.target).checked)"
-              />
-              {{ m.name }}
-            </label>
+      <tr-expense-split-editor
+        class="sm:col-span-2"
+        [value]="f.split"
+        (valueChange)="patch({ split: $event })"
+        [members]="people()"
+        [totalMinor]="parsedTotalMinor()"
+        [currency]="f.currency"
+        legend="Participantes incluidos y reparto"
+        idPrefix="booking-split"
+        emptyMessage="Añade integrantes al viaje para repartir este gasto."
+      />
+
+      <div class="flex flex-col gap-1 sm:col-span-2">
+        <label for="booking-url" class="text-sm">Enlace de reserva (opcional, http o https)</label>
+        <input
+          z-input
+          id="booking-url"
+          type="url"
+          autocomplete="off"
+          placeholder="https://"
+          [value]="f.url"
+          (input)="patch({ url: $any($event.target).value })"
+        />
+      </div>
+      <div class="flex flex-col gap-1 sm:col-span-2">
+        <label for="booking-notes" class="text-sm">Notas / Dirección / Terminal</label>
+        <textarea
+          id="booking-notes"
+          rows="2"
+          class="border-input bg-background rounded-md border px-2 py-1 text-sm"
+          [value]="f.notes"
+          (input)="patch({ notes: $any($event.target).value })"
+        ></textarea>
+      </div>
+
+      <div class="flex flex-col gap-1 sm:col-span-2">
+        <label for="booking-receipt" class="text-sm">Comprobante (imagen o PDF, máx. 5 MB)</label>
+        <div class="flex flex-wrap items-center gap-2">
+          <input
+            #receiptInput
+            id="booking-receipt"
+            type="file"
+            class="text-muted-foreground file:bg-secondary file:text-secondary-foreground text-xs file:mr-2 file:rounded-md file:border-0 file:px-3 file:py-1.5 file:text-xs file:font-medium"
+            [accept]="receiptAccept"
+            (change)="onReceiptSelected($event)"
+          />
+          @let shownReceipt = f.receiptName || f.existingReceiptName;
+          @if (shownReceipt) {
+            <button
+              z-button
+              type="button"
+              zType="destructive"
+              zSize="sm"
+              (click)="clearReceipt(receiptInput)"
+            >
+              Quitar ({{ shownReceipt }})
+            </button>
           }
         </div>
-        <div>
-          <button z-button type="button" zType="ghost" zSize="sm" (click)="selectAll()">
-            Todos
-          </button>
-        </div>
-      } @else {
-        <p class="text-muted-foreground text-xs">
-          Añade integrantes al viaje para repartir este gasto.
-        </p>
+      </div>
+
+      @if (error(); as error) {
+        <p role="alert" class="text-destructive text-sm sm:col-span-2">{{ error }}</p>
       }
-    </fieldset>
-
-    <div class="flex flex-col gap-1 sm:col-span-2">
-      <label for="booking-url" class="text-sm">Enlace de reserva (opcional, http o https)</label>
-      <input
-        z-input
-        id="booking-url"
-        type="url"
-        autocomplete="off"
-        placeholder="https://"
-        [value]="f.url"
-        (input)="patch({ url: $any($event.target).value })"
-      />
-    </div>
-    <div class="flex flex-col gap-1 sm:col-span-2">
-      <label for="booking-notes" class="text-sm">Notas / Dirección / Terminal</label>
-      <textarea
-        id="booking-notes"
-        rows="2"
-        class="border-input bg-background rounded-md border px-2 py-1 text-sm"
-        [value]="f.notes"
-        (input)="patch({ notes: $any($event.target).value })"
-      ></textarea>
-    </div>
-
-    @if (error(); as error) {
-      <p role="alert" class="text-destructive text-sm sm:col-span-2">{{ error }}</p>
-    }
-  </form>
+    </form>
+  }
 
   <z-dialog-footer>
     <button z-button type="button" zType="outline" (click)="visible.set(false)">Cancelar</button>

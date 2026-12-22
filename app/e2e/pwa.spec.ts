@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { waitForSwPrecache } from './sw-precache';
-import { submitTripModal } from './trip-modal';
+import { fillTripDates, submitTripModal } from './trip-modal';
 
 test.use({ serviceWorkers: 'allow' });
 
@@ -71,8 +71,7 @@ test('TV1-038a: Service Worker controla la página y funciona offline tras prime
   await page.goto('/viajes/nuevo');
   const modal = page.getByRole('dialog');
   await modal.getByLabel('Título del viaje').fill('Escapada Offline');
-  await modal.getByLabel('Fecha de inicio').fill('2027-05-10');
-  await modal.getByLabel('Fecha de regreso').fill('2027-05-14');
+  await fillTripDates(modal, '2027-05-10', '2027-05-14');
   await submitTripModal(modal, 'Iniciar viaje');
   await expect(page).toHaveURL(/\/viajes\/[0-9a-f-]{36}\/planificador$/);
   await expect(page.getByTestId('workspace-trip-title')).toHaveText('Escapada Offline');

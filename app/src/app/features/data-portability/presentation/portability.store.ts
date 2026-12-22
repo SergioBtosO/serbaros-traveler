@@ -5,7 +5,11 @@ import {
   type ImportSummary,
 } from '../application/apply-import.use-case';
 import type { BackupSummary } from '../application/backup-store';
-import { ExportBackup, type ExportSummary } from '../application/export-backup.use-case';
+import {
+  ExportBackup,
+  type ExportBackupRequest,
+  type ExportSummary,
+} from '../application/export-backup.use-case';
 import {
   EraseAllData,
   EraseLegacyStorage,
@@ -13,12 +17,14 @@ import {
   GetLegacyDataStatusQuery,
   type LegacyExportSummary,
 } from '../application/legacy-data.use-cases';
-import { ListLocalBackupsQuery } from '../application/portability.queries';
+import {
+  ListExportableTripsQuery,
+  ListLocalBackupsQuery,
+} from '../application/portability.queries';
 import { PreviewImport } from '../application/preview-import.use-case';
 import { RestoreBackup, type RestoreSummary } from '../application/restore-backup.use-case';
-import type { ExportOptions } from '../domain/backup-format';
 import { MAX_IMPORT_BYTES } from '../domain/import-limits';
-import type { ImportPlan, ImportStrategy } from '../domain/import-plan';
+import type { ExistingTripSummary, ImportPlan, ImportStrategy } from '../domain/import-plan';
 import { portabilityErrorMessage, QUOTA_WITHOUT_ATTACHMENTS } from './portability-messages';
 
 /** Estado de UI de la página de respaldo. Solo invoca casos de uso (hexagonal §1, presentation). */
@@ -29,6 +35,7 @@ export class PortabilityStore {
   private readonly exportBackup = inject(ExportBackup);
   private readonly restoreBackup = inject(RestoreBackup);
   private readonly listBackups = inject(ListLocalBackupsQuery);
+  private readonly listTrips = inject(ListExportableTripsQuery);
   private readonly legacyStatus = inject(GetLegacyDataStatusQuery);
   private readonly exportLegacy = inject(ExportLegacyData);
   private readonly eraseLegacy = inject(EraseLegacyStorage);
@@ -52,10 +59,12 @@ export class PortabilityStore {
   readonly legacyErased = signal(false);
   readonly erased = signal(false);
   readonly backups = signal<readonly BackupSummary[]>([]);
+  readonly trips = signal<readonly ExistingTripSummary[]>([]);
 
   async load(): Promise<void> {
     await this.run(async () => {
       this.backups.set(await this.listBackups.execute());
+      this.trips.set(await this.listTrips.execute());
       const legacy = await this.legacyStatus.execute();
       this.hasLegacyData.set(legacy.hasLegacyData);
       this.hasErasableLegacyData.set(legacy.hasErasableData);
@@ -63,9 +72,9 @@ export class PortabilityStore {
     });
   }
 
-  async export(options: ExportOptions): Promise<void> {
+  async export(request: ExportBackupRequest): Promise<void> {
     await this.run(async () => {
-      const result = await this.exportBackup.execute(options);
+      const result = await this.exportBackup.execute(request);
       if (result.ok) this.lastExport.set(result.value);
       else this.error.set(portabilityErrorMessage(result.error));
     });
@@ -129,6 +138,7 @@ export class PortabilityStore {
       this.lastImport.set(result.value);
       this.plan.set(null);
       this.backups.set(await this.listBackups.execute());
+      this.trips.set(await this.listTrips.execute());
     });
   }
 
@@ -149,6 +159,7 @@ export class PortabilityStore {
       if (result.ok) this.lastRestore.set(result.value);
       else this.error.set(portabilityErrorMessage(result.error));
       this.backups.set(await this.listBackups.execute());
+      this.trips.set(await this.listTrips.execute());
     });
   }
 

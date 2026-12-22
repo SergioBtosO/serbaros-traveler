@@ -2,7 +2,11 @@ import type {
   PaymentRecord,
   TripExchangeRatesRecord,
 } from '@/shared/infrastructure/db/finance-tables';
-import { isCurrency } from '@/shared/kernel/domain/currency';
+import {
+  isCurrency,
+  NON_BASE_CURRENCIES,
+  type NonBaseCurrency,
+} from '@/shared/kernel/domain/currency';
 import { FILE_MIME_TYPES, type FileRef } from '@/shared/kernel/domain/file-ref';
 import { isUuid } from '@/shared/kernel/domain/id';
 import type { FileId, LegacyId, MemberId, TripId } from '@/shared/kernel/domain/ids';
@@ -124,25 +128,34 @@ export function toTripExchangeRatesRecord(rates: TripExchangeRates): TripExchang
   };
 }
 
+const NON_BASE_CURRENCY_SET: ReadonlySet<string> = new Set(NON_BASE_CURRENCIES);
+const UNSAFE_KEYS: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype']);
+
 export function toTripExchangeRates(record: TripExchangeRatesRecord): TripExchangeRates | null {
   const meta = metaOf(record);
   const d = record.data as unknown as Pick<TripExchangeRates, 'rates'> | undefined;
   if (record.schemaVersion !== FINANCE_RECORD_SCHEMA || !meta || !d || !isUuid(record.tripId)) {
     return null;
   }
-  const usd = d.rates?.USD;
-  const cop = d.rates?.COP;
-  if (
-    typeof usd !== 'string' ||
-    typeof cop !== 'string' ||
-    !parseRateFraction(usd) ||
-    !parseRateFraction(cop)
-  ) {
-    return null;
+  const rawRates = d.rates;
+  if (!rawRates || typeof rawRates !== 'object' || Array.isArray(rawRates)) return null;
+  const entries = Object.entries(rawRates);
+  if (entries.length === 0) return null;
+  const normalized: Partial<Record<NonBaseCurrency, string>> = {};
+  for (const [currency, value] of entries) {
+    if (
+      UNSAFE_KEYS.has(currency) ||
+      !NON_BASE_CURRENCY_SET.has(currency) ||
+      typeof value !== 'string' ||
+      !parseRateFraction(value)
+    ) {
+      return null;
+    }
+    normalized[currency as NonBaseCurrency] = value;
   }
   return {
     tripId: record.tripId as TripId,
-    rates: { USD: usd, COP: cop },
+    rates: normalized,
     meta,
   };
 }

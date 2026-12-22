@@ -12,13 +12,26 @@ import {
 import { ZardButtonComponent } from '@/shared/components/button';
 import { ZardDialogImports } from '@/shared/components/dialog/dialog.imports';
 import { ZardInputComponent } from '@/shared/components/input';
-import type { ExchangeRateTable } from '@/shared/kernel/domain/exchange-rates';
+import {
+  CURRENCY_META,
+  NON_BASE_CURRENCIES,
+  type Currency,
+  type NonBaseCurrency,
+} from '@/shared/kernel/domain/currency';
+import { LEGACY_2026_11, type ExchangeRateTable } from '@/shared/kernel/domain/exchange-rates';
 import { formatRateDecimal, rateBetween } from '../domain/exchange';
 import { BalanceStore } from './balance.store';
 
+function isCustomRate(table: ExchangeRateTable, currency: NonBaseCurrency): boolean {
+  const current = table.rates[currency];
+  const ref = LEGACY_2026_11.rates[currency];
+  return current.numerator * ref.denominator !== ref.numerator * current.denominator;
+}
+
 /**
- * Modal de tasas propias del viaje (D-48). Permite fijar cuántas unidades de USD y COP equivalen
- * a 1 EUR o restablecer la tabla de referencia `legacy-2026-11` sin mover lo ya registrado.
+ * Modal de tasas propias del viaje (D-48, ADR-024). Muestra USD, COP, las monedas usadas en el
+ * viaje y las ya personalizadas; el resto de monedas admitidas queda accesible bajo demanda sin
+ * recargar lo ya registrado.
  */
 @Component({
   selector: 'tr-exchange-rates-dialog',
@@ -31,27 +44,64 @@ export class ExchangeRatesDialogComponent {
 
   readonly visible = model(false);
   readonly table = input.required<ExchangeRateTable>();
+  readonly usedCurrencies = input<readonly Currency[]>([]);
 
-  protected readonly usd = signal('');
-  protected readonly cop = signal('');
+  protected readonly currencyMeta = CURRENCY_META;
+  protected readonly values = signal<Partial<Record<NonBaseCurrency, string>>>({});
+  private readonly initialValues = signal<Partial<Record<NonBaseCurrency, string>>>({});
+  protected readonly showMore = signal(false);
   protected readonly formError = signal<string | null>(null);
   protected readonly isCustom = computed(() => this.table().version !== 'legacy-2026-11');
+
+  protected readonly primaryCurrencies = computed<readonly NonBaseCurrency[]>(() => {
+    const used = new Set<Currency>(this.usedCurrencies());
+    const t = this.table();
+    return NON_BASE_CURRENCIES.filter(
+      (c) => c === 'USD' || c === 'COP' || used.has(c) || isCustomRate(t, c),
+    );
+  });
+
+  protected readonly otherCurrencies = computed<readonly NonBaseCurrency[]>(() => {
+    const primary = new Set<NonBaseCurrency>(this.primaryCurrencies());
+    return NON_BASE_CURRENCIES.filter((c) => !primary.has(c));
+  });
 
   constructor() {
     effect(() => {
       if (!this.visible()) return;
       untracked(() => {
         const t = this.table();
-        this.usd.set(formatRateDecimal(rateBetween(t, 'EUR', 'USD').rate));
-        this.cop.set(formatRateDecimal(rateBetween(t, 'EUR', 'COP').rate));
+        const next: Partial<Record<NonBaseCurrency, string>> = {};
+        for (const c of NON_BASE_CURRENCIES) {
+          next[c] = formatRateDecimal(rateBetween(t, 'EUR', c).rate);
+        }
+        this.values.set(next);
+        this.initialValues.set(next);
+        this.showMore.set(false);
         this.formError.set(null);
       });
     });
   }
 
+  protected setRate(currency: NonBaseCurrency, value: string): void {
+    this.values.update((prev) => ({ ...prev, [currency]: value }));
+  }
+
   protected async submit(event: Event): Promise<void> {
     event.preventDefault();
-    const err = await this.store.setExchangeRates(this.usd(), this.cop());
+    const current = this.values();
+    const initial = this.initialValues();
+    const payload: Partial<Record<NonBaseCurrency, string>> = {};
+    for (const c of this.primaryCurrencies()) {
+      payload[c] = current[c] ?? '';
+    }
+    for (const c of this.otherCurrencies()) {
+      const nextVal = current[c] ?? '';
+      if (nextVal.trim() !== (initial[c] ?? '').trim()) {
+        payload[c] = nextVal;
+      }
+    }
+    const err = await this.store.setExchangeRates(payload);
     if (err) {
       this.formError.set(err);
       return;

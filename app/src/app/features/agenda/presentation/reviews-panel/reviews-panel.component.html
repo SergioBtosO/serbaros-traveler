@@ -1,10 +1,10 @@
 <section
   aria-labelledby="agenda-reviews-title"
-  class="flex flex-col gap-3"
+  class="flex min-w-0 flex-col gap-3"
   data-testid="agenda-reviews"
 >
   <h3 id="agenda-reviews-title" class="font-display text-base font-bold">Calificaciones</h3>
-  <div role="group" aria-label="Filtrar calificaciones" class="flex flex-wrap gap-1.5">
+  <div role="group" aria-label="Filtrar calificaciones" class="flex flex-wrap gap-2">
     @for (f of filters; track f.value) {
       <button
         z-button
@@ -45,12 +45,13 @@
           @if (rated.experience.review) {
             <p class="text-sm italic">«{{ rated.experience.review }}»</p>
           }
-          <div class="flex gap-1">
+          <div class="flex items-center gap-2">
             <button
               z-button
               type="button"
               zType="outline"
               zSize="sm"
+              class="h-9 rounded-xl px-3 md:h-9 lg:h-8"
               (click)="rate.emit(rated.item)"
             >
               Editar calificación
@@ -59,8 +60,9 @@
               <button
                 z-button
                 type="button"
-                zType="ghost"
+                zType="outline"
                 zSize="sm"
+                class="h-9 rounded-xl px-3 md:h-9 lg:h-8"
                 [attr.aria-label]="'Ver foto de ' + title(rated)"
                 (click)="viewPhoto.emit(rated.item)"
               >

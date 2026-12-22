@@ -166,9 +166,27 @@ export function buildNativeBackup(input: {
   };
 }
 
-/** Nombre del archivo de respaldo: `traveler-respaldo-<AAAA-MM-DD>.json`. */
-export function backupFileName(exportedAt: string): string {
-  return `traveler-respaldo-${exportedAt.slice(0, 10)}.json`;
+/** Slug URL-safe para el nombre de archivo al exportar un único viaje. */
+export function tripFileSlug(title: string): string {
+  return title
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48)
+    .replace(/-+$/g, '');
+}
+
+/**
+ * Nombre del archivo de respaldo: `traveler-respaldo-<AAAA-MM-DD>.json`, o
+ * `traveler-viaje-<titulo>-<AAAA-MM-DD>.json` cuando se exporta un único viaje seleccionado.
+ */
+export function backupFileName(exportedAt: string, singleTripTitle?: string): string {
+  const date = exportedAt.slice(0, 10);
+  if (singleTripTitle === undefined) return `traveler-respaldo-${date}.json`;
+  const slug = tripFileSlug(singleTripTitle);
+  return slug ? `traveler-viaje-${slug}-${date}.json` : `traveler-viaje-${date}.json`;
 }
 
 const UUID_IN_TEXT = /[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/gi;

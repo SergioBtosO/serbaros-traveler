@@ -17,12 +17,20 @@ export interface PortableBookingGateRecord {
   readonly data: Readonly<Record<string, unknown>>;
 }
 
+export interface PortableBookingReceiptRef {
+  readonly fileId: string;
+  readonly mimeType: string;
+  readonly sizeBytes: number;
+}
+
 export interface PortableBookingItemRecord {
   readonly id: string;
   readonly sourceKey: string | null;
   readonly legacyId: string | null;
   /** Localizador (dato sensible). */
   readonly code: string;
+  /** Comprobante opcional adjunto (referencia al almacén de adjuntos, ADR-017). */
+  readonly receipt?: PortableBookingReceiptRef | null;
   readonly createdAt: string;
   readonly updatedAt: string;
   readonly data: Readonly<Record<string, unknown>>;

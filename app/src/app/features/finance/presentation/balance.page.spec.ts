@@ -10,6 +10,7 @@ import { IdGenerator } from '@/shared/kernel/application/id-generator';
 import { TransactionRunner } from '@/shared/kernel/application/transaction-runner';
 import { LEGACY_2026_11 } from '@/shared/kernel/domain/exchange-rates';
 import type { BookingItemId, GroupId, MemberId, TripId } from '@/shared/kernel/domain/ids';
+import type { PaymentId } from '../domain/payment';
 import type { Money } from '@/shared/kernel/domain/money';
 import { ok } from '@/shared/kernel/domain/result';
 import { FixedClock } from '@/shared/kernel/testing/fixed-clock';
@@ -22,6 +23,7 @@ import {
   RouteApprovalReader,
 } from '@/shared/kernel/application/approval-gate';
 import { BalanceRouteSummaryReader } from '../application/balance-route-summary-reader';
+import { ExpenseRecorder } from '../application/expense-recorder';
 import {
   ResetTripExchangeRates,
   SetTripExchangeRates,
@@ -67,6 +69,7 @@ import {
   InMemoryTripExchangeRatesRepository,
 } from '../testing/in-memory-saldos';
 import { BalancePage } from './balance.page';
+import { BalanceStore, DRAFT_LOCKED_MESSAGE } from './balance.store';
 
 const TRIP_1 = '00000000-0000-4000-8000-000000000101' as TripId;
 const ANA = '00000000-0000-4000-8000-000000000201' as MemberId;
@@ -168,6 +171,12 @@ async function renderBalance(approved = true) {
       { provide: FileStorage, useValue: files },
       { provide: FinanceTripReader, useValue: trips },
       { provide: ExpenseSource, useValue: expenses },
+      {
+        provide: ExpenseRecorder,
+        useValue: {
+          record: async () => ok('00000000-0000-4000-8000-000000000999' as BookingItemId),
+        } satisfies ExpenseRecorder,
+      },
       { provide: ExchangeRateProvider, useValue: rates },
       { provide: FundBalanceSource, useValue: fund },
       { provide: FundBalanceQuery, useValue: fundBalanceQuery },
@@ -334,7 +343,7 @@ describe('BalancePage (P25, P26, M05, D-48, D-50)', () => {
     expect(el.querySelectorAll('[data-testid="expense-row"]')).toHaveLength(1);
   });
 
-  it('permite fijar tasas propias del viaje (D-48)', async () => {
+  it('permite fijar tasas propias del viaje (D-48) y otras monedas (ADR-024)', async () => {
     const { fixture, settle } = await renderBalance();
     const el = fixture.nativeElement as HTMLElement;
 
@@ -346,10 +355,23 @@ describe('BalancePage (P25, P26, M05, D-48, D-50)', () => {
     usdInput.dispatchEvent(new Event('input'));
     await settle();
 
+    (document.querySelector('[data-testid="rates-toggle-more"]') as HTMLButtonElement).click();
+    await settle();
+
+    const jpyInput = document.querySelector('#rate-jpy') as HTMLInputElement;
+    jpyInput.value = '170';
+    jpyInput.dispatchEvent(new Event('input'));
+    await settle();
+
     (document.querySelector('[data-testid="rates-submit"]') as HTMLButtonElement).click();
     await settle();
 
     expect(el.querySelector('[data-testid="balance-subtitle"]')?.textContent).toContain('trip-1');
+
+    // Al reabrir, JPY sigue visible como moneda principal al tener tasa personalizada.
+    (el.querySelector('[data-testid="balance-rates-btn"]') as HTMLButtonElement).click();
+    await settle();
+    expect((document.querySelector('#rate-jpy') as HTMLInputElement)?.value).toBe('170');
   });
 
   it('integra Fondo común (P27/M06) y Grupos (P28) en Balance actualizando el KPI', async () => {
@@ -428,6 +450,15 @@ describe('BalancePage (P25, P26, M05, D-48, D-50)', () => {
     );
     expect(el.querySelector('[data-testid="balance-approval-toast"]')?.textContent).toContain(
       'Ruta aprobada · Datos sincronizados en Agenda y Balance',
+    );
+  });
+
+  it('en borrador no se elimina ningún pago (D-70)', async () => {
+    const { fixture } = await renderBalance(false);
+    const store = fixture.debugElement.injector.get(BalanceStore);
+    expect(store.routeApproved()).toBe(false);
+    expect(await store.deletePayment('payment-inexistente' as PaymentId)).toBe(
+      DRAFT_LOCKED_MESSAGE,
     );
   });
 });

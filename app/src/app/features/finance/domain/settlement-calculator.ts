@@ -1,4 +1,5 @@
 import type { BookingItemId, MemberId } from '@/shared/kernel/domain/ids';
+import { allocateSplitMinor } from '@/shared/kernel/domain/expense-split';
 import type { Money } from '@/shared/kernel/domain/money';
 import { CALCULATION_CURRENCY } from './exchange';
 import type { Expense, ExpensePayer } from './expense';
@@ -20,8 +21,10 @@ import type { Expense, ExpensePayer } from './expense';
 /** Tolerancia de liquidación (RN-58, D-13 R6): 0,50 €, en céntimos. */
 export const SETTLEMENT_TOLERANCE_MINOR = 50;
 
-/** Gasto ya convertido a EUR (D-48). Solo lo necesario para repartir. */
-export type SettlementExpense = Pick<Expense, 'payer' | 'participants' | 'kind'> & {
+export type SettlementExpense = Pick<
+  Expense,
+  'payer' | 'participants' | 'split' | 'direction' | 'kind'
+> & {
   readonly itemId: BookingItemId;
   readonly amount: Money;
 };
@@ -152,14 +155,15 @@ export function calculateSettlement(input: SettlementInput): Settlement {
       .filter((id) => totals.has(id))
       .sort((a, b) => order.get(a)! - order.get(b)!);
     if (participants.length === 0) continue;
-    if (payer === 'fund') fundSpent += amount;
-    else totals.get(payer)!.paid += amount;
-    for (const [id, share] of splitEvenly(amount, participants)) {
-      totals.get(id)!.share += share;
+    const sign = expense.direction === 'income' ? -1 : 1;
+    if (payer === 'fund') fundSpent += sign * amount;
+    else totals.get(payer)!.paid += sign * amount;
+    for (const [id, share] of allocateSplitMinor(amount, participants, expense.split)) {
+      totals.get(id)!.share += sign * share;
       if (payer === 'fund') {
-        totals.get(id)!.fundShare += share;
+        totals.get(id)!.fundShare += sign * share;
       } else if (id !== payer) {
-        const key = pairKey(id, payer);
+        const key = sign > 0 ? pairKey(id, payer) : pairKey(payer, id);
         debts.set(key, (debts.get(key) ?? 0) + share);
       }
     }

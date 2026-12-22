@@ -9,6 +9,11 @@
         <p class="text-muted-foreground mt-0.5 text-xs">
           Partidas reservadas o pagadas con pagador asignado.
         </p>
+        @if (bal.refundsEur.amountMinor > 0) {
+          <p class="mt-0.5 text-xs text-emerald-700 dark:text-emerald-300">
+            Devoluciones descontadas: −{{ formatEur(bal.refundsEur) }}
+          </p>
+        }
       </div>
       <div class="bg-card rounded-xl border p-4">
         <p class="text-muted-foreground text-xs uppercase">Previsto (fuera de saldos)</p>
@@ -89,6 +94,17 @@
             }
           </select>
 
+          <button
+            z-button
+            type="button"
+            zSize="sm"
+            data-testid="control-add-expense-btn"
+            [zDisabled]="!store.canAddExpense()"
+            (click)="addExpense.emit()"
+          >
+            <ng-icon name="lucidePlus" aria-hidden="true" /> Añadir gasto
+          </button>
+
           <a
             [routerLink]="['..', 'reservas']"
             class="text-primary text-xs font-medium underline-offset-2 hover:underline"
@@ -113,6 +129,14 @@
               <div class="min-w-0 flex-1">
                 <div class="flex flex-wrap items-center gap-2">
                   <span class="truncate font-semibold">{{ e.title }}</span>
+                  @if (e.direction === 'income') {
+                    <span
+                      class="rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300"
+                      data-testid="expense-income-badge"
+                    >
+                      Ingreso / dev.
+                    </span>
+                  }
                   <span
                     class="rounded-full border px-2 py-0.5 text-[10px] font-semibold"
                     [class.border-emerald-500/40]="e.kind === 'actual'"
@@ -126,13 +150,39 @@
                 <p class="text-muted-foreground mt-0.5">
                   {{ categoryCopy[e.category].label }} • {{ payerLabel(e) }} • Reparto:
                   {{ e.participants.length }} pers.
+                  @if (splitSummary(e); as splitText) {
+                    · {{ splitText }}
+                  }
                 </p>
               </div>
-              <div class="shrink-0 text-right">
-                <p class="font-bold">{{ formatOriginal(e.amount) }}</p>
-                @if (e.amount.currency !== bal.displayCurrency) {
-                  <p class="text-muted-foreground text-[10px]">≈ {{ formatEur(e.amountEur) }}</p>
+              <div class="flex shrink-0 items-center gap-2 text-right">
+                @if (e.receipt) {
+                  <button
+                    z-button
+                    type="button"
+                    zType="outline"
+                    zSize="sm"
+                    data-testid="expense-receipt-btn"
+                    [attr.aria-label]="'Ver comprobante de ' + e.title"
+                    (click)="openReceipt.emit(e)"
+                  >
+                    <ng-icon name="lucidePaperclip" aria-hidden="true" /> Comprobante
+                  </button>
                 }
+                <div>
+                  <p
+                    class="font-bold"
+                    [class.text-emerald-700]="e.direction === 'income'"
+                    [class.dark:text-emerald-300]="e.direction === 'income'"
+                  >
+                    {{ e.direction === 'income' ? '−' : '' }}{{ formatOriginal(e.amount) }}
+                  </p>
+                  @if (e.amount.currency !== bal.displayCurrency) {
+                    <p class="text-muted-foreground text-[10px]">
+                      ≈ {{ e.direction === 'income' ? '−' : '' }}{{ formatEur(e.amountEur) }}
+                    </p>
+                  }
+                </div>
               </div>
             </div>
           }

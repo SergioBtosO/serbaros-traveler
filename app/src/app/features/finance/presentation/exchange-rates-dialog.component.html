@@ -10,32 +10,69 @@
     />
   </z-dialog-header>
 
-  <form id="rates-form" class="flex flex-col gap-3 px-1" novalidate (submit)="submit($event)">
-    <div class="flex flex-col gap-1">
-      <label for="rate-usd" class="text-sm">1 EUR en USD (dólares)</label>
-      <input
-        z-input
-        id="rate-usd"
-        type="text"
-        inputmode="decimal"
-        required
-        [value]="usd()"
-        (input)="usd.set($any($event.target).value)"
-      />
-    </div>
+  <form
+    id="rates-form"
+    class="flex max-h-[65vh] flex-col gap-3 overflow-y-auto px-1"
+    novalidate
+    (submit)="submit($event)"
+  >
+    @for (c of primaryCurrencies(); track c) {
+      <div class="flex flex-col gap-1">
+        <label [for]="'rate-' + c.toLowerCase()" class="text-sm">
+          1 EUR en {{ c }} ({{ currencyMeta[c].name }})
+        </label>
+        <input
+          z-input
+          [id]="'rate-' + c.toLowerCase()"
+          type="text"
+          inputmode="decimal"
+          required
+          [value]="values()[c] ?? ''"
+          (input)="setRate(c, $any($event.target).value)"
+        />
+      </div>
+    }
 
-    <div class="flex flex-col gap-1">
-      <label for="rate-cop" class="text-sm">1 EUR en COP (pesos colombianos)</label>
-      <input
-        z-input
-        id="rate-cop"
-        type="text"
-        inputmode="decimal"
-        required
-        [value]="cop()"
-        (input)="cop.set($any($event.target).value)"
-      />
-    </div>
+    @if (otherCurrencies().length > 0) {
+      <div class="flex flex-col gap-2 pt-1">
+        <button
+          z-button
+          type="button"
+          zType="outline"
+          zSize="sm"
+          class="self-start"
+          data-testid="rates-toggle-more"
+          [attr.aria-expanded]="showMore()"
+          (click)="showMore.set(!showMore())"
+        >
+          {{
+            showMore()
+              ? 'Ocultar otras monedas'
+              : 'Otras monedas (' + otherCurrencies().length + ')'
+          }}
+        </button>
+
+        @if (showMore()) {
+          <div class="grid gap-3 pt-1 sm:grid-cols-2">
+            @for (c of otherCurrencies(); track c) {
+              <div class="flex flex-col gap-1">
+                <label [for]="'rate-' + c.toLowerCase()" class="text-sm">
+                  1 EUR en {{ c }} ({{ currencyMeta[c].name }})
+                </label>
+                <input
+                  z-input
+                  [id]="'rate-' + c.toLowerCase()"
+                  type="text"
+                  inputmode="decimal"
+                  [value]="values()[c] ?? ''"
+                  (input)="setRate(c, $any($event.target).value)"
+                />
+              </div>
+            }
+          </div>
+        }
+      </div>
+    }
 
     @if (formError(); as err) {
       <p role="alert" class="text-destructive text-sm">{{ err }}</p>
@@ -44,7 +81,7 @@
 
   <z-dialog-footer>
     @if (isCustom()) {
-      <button z-button type="button" zType="ghost" [zDisabled]="store.busy()" (click)="reset()">
+      <button z-button type="button" zType="outline" [zDisabled]="store.busy()" (click)="reset()">
         Restablecer tasas por defecto
       </button>
     }

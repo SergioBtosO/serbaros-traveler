@@ -8,6 +8,7 @@ import { GetTripPresenceQuery, GetTripQuery } from '@/features/trips/public-api'
 import { ActivityLog } from '@/shared/kernel/application/activity-log';
 import { Clock } from '@/shared/kernel/application/clock';
 import { ExchangeRateProvider } from '@/shared/kernel/application/exchange-rate-provider';
+import { FileStorage } from '@/shared/kernel/application/file-storage';
 import { IdGenerator } from '@/shared/kernel/application/id-generator';
 import {
   RouteApprovalCommands,
@@ -18,12 +19,14 @@ import {
   ApproveBookingGate,
   CycleBookingStatus,
   DeleteBookingItem,
+  GetBookingReceipt,
   ReopenBookingGate,
   SaveBookingItem,
   SetGateCheck,
   SyncRouteBookings,
   UpdateChecklist,
 } from './application/booking.use-cases';
+import { CreateBookingExpense } from './application/create-booking-expense.use-case';
 import {
   BookingGateRepository,
   BookingItemRepository,
@@ -97,7 +100,8 @@ export function provideBookingsFeature(): EnvironmentProviders {
         tx: TransactionRunner,
         clock: Clock,
         log: ActivityLog | null,
-      ) => new BookingsWorkspace(g, i, l, tx, clock, log ?? undefined),
+        files: FileStorage | null,
+      ) => new BookingsWorkspace(g, i, l, tx, clock, log ?? undefined, files),
       deps: [
         BookingGateRepository,
         BookingItemRepository,
@@ -106,6 +110,7 @@ export function provideBookingsFeature(): EnvironmentProviders {
         Clock,
         // Opcional: las lecturas no la necesitan; sin bitácora, el workspace usa NoActivityLog.
         [new Optional(), ActivityLog],
+        [new Optional(), FileStorage],
       ],
     },
     {
@@ -175,6 +180,16 @@ export function provideBookingsFeature(): EnvironmentProviders {
       deps: [BookingsWorkspace],
     },
     {
+      provide: CreateBookingExpense,
+      useFactory: (s: SaveBookingItem) => new CreateBookingExpense(s),
+      deps: [SaveBookingItem],
+    },
+    {
+      provide: GetBookingReceipt,
+      useFactory: (f: FileStorage) => new GetBookingReceipt(f),
+      deps: [FileStorage],
+    },
+    {
       provide: GetBookingSummariesQuery,
       useFactory: (w: W) => new WorkspaceBookingSummariesQuery(w),
       deps: [BookingsWorkspace],
@@ -197,9 +212,20 @@ export function provideBookingsFeature(): EnvironmentProviders {
     },
     {
       provide: CopyTripBookings,
-      useFactory: (w: W, g: BookingGateRepository, i: BookingItemRepository, ids: IdGenerator) =>
-        new WorkspaceCopyTripBookings(w, g, i, ids),
-      deps: [BookingsWorkspace, BookingGateRepository, BookingItemRepository, IdGenerator],
+      useFactory: (
+        w: W,
+        g: BookingGateRepository,
+        i: BookingItemRepository,
+        ids: IdGenerator,
+        f: FileStorage | null,
+      ) => new WorkspaceCopyTripBookings(w, g, i, ids, f),
+      deps: [
+        BookingsWorkspace,
+        BookingGateRepository,
+        BookingItemRepository,
+        IdGenerator,
+        [new Optional(), FileStorage],
+      ],
     },
     {
       provide: RemoveTripBookings,

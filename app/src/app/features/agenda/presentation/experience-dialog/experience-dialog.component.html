@@ -11,14 +11,18 @@
   </z-dialog-header>
 
   <form id="agenda-experience-form" class="flex flex-col gap-4" (submit)="submit($event)">
-    <label class="flex items-center gap-2 text-sm font-medium">
-      <input
-        type="checkbox"
-        class="accent-primary size-5"
-        data-testid="experience-done"
-        [checked]="done()"
-        (change)="done.set($any($event.target).checked)"
-      />
+    <label
+      class="flex min-h-11 cursor-pointer items-center gap-1 text-sm font-medium touch-manipulation"
+    >
+      <span class="-ml-2.5 flex size-11 shrink-0 items-center justify-center">
+        <input
+          type="checkbox"
+          class="accent-primary size-5 rounded-md"
+          data-testid="experience-done"
+          [checked]="done()"
+          (change)="done.set($any($event.target).checked)"
+        />
+      </span>
       Hecho
     </label>
 
@@ -82,7 +86,7 @@
         JPEG, PNG o WebP de hasta 15 MB. Se reduce a 960 px para ocupar poco.
       </p>
       @if (experience()?.photo && item(); as current) {
-        <div class="flex gap-1">
+        <div class="flex gap-2.5">
           <button
             z-button
             type="button"
@@ -92,7 +96,7 @@
           >
             Ver foto
           </button>
-          <button z-button type="button" zType="ghost" zSize="sm" (click)="removePhoto()">
+          <button z-button type="button" zType="destructive" zSize="sm" (click)="removePhoto()">
             Quitar foto
           </button>
         </div>
