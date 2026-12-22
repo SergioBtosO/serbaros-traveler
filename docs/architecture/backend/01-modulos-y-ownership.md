@@ -1,6 +1,6 @@
 # Backend V1: módulos, dependencias y dueños de los datos
 
-> **Aceptado** por el PO el 22-dic-2026 con ADR-010 (`TV2-001`, `D-95`). Siguen abiertas `P-6`, `P-7` y `P-9` a `P-12` ([índice](README.md#pueden-esperar-a-s09s12)). Desarrolla [ADR-010](../decisions/ADR-010-arquitectura-backend-v1.md) sobre el [modelo de dominio](../domain-model.md) de la Beta.
+> **Aceptado** por el PO el 22-dic-2026 con ADR-010 (`TV2-001`, `D-95`). Revisado en el cierre de S08 (`D-111` a `D-116`). Siguen abiertas `P-6`, `P-10` y `P-18` ([índice](README.md#pueden-esperar-a-s09s12)). Desarrolla [ADR-010](../decisions/ADR-010-arquitectura-backend-v1.md) sobre el [modelo de dominio](../domain-model.md) de la Beta.
 
 ## 1. Módulos
 
@@ -54,7 +54,7 @@ La flecha apunta al módulo del que se depende. Todos los contextos de negocio c
 Dos casos podrían crear un ciclo y se resuelven así:
 
 - **`CreateTrip` y `DeleteTrip`** escriben datos de otros contextos. `trips` declara el puerto (`TripDependents`, como en la Beta) y cada contexto lo implementa; se conectan en la raíz de composición.
-- **`access` guarda un `member_id`** de `trips`. No lee el módulo: la clave foránea comprueba que el integrante existe en ese viaje.
+- **`access` guarda un `member_id`** de `trips`. No lee el módulo: la clave foránea comprueba que el integrante existe en ese viaje. `trips` ya depende de `access`, así que `RemoveMember` puede llamar a su puerto sin crear un ciclo.
 
 | Regla  | Descripción                                                                                                                                        |
 | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -72,21 +72,21 @@ Son el equivalente de `DR-01…DR-14` para `api/`. Se verifican en la CI con la 
 
 Solo el módulo dueño escribe sus tablas. Los nombres son los del [modelo relacional](02-modelo-relacional.md).
 
-| Módulo        | Tablas                                                                                                   |
-| ------------- | -------------------------------------------------------------------------------------------------------- |
-| `identity`    | `user_account`, `user_seen_notification`; `auth_session`, `login_attempt`, `identity_deletion` (ADR-026) |
-| `access`      | `trip_membership`, `trip_invitation`                                                                     |
-| `trips`       | `trip`, `trip_member`, `member_personal_data`, `trip_origin`, `trip_group`, `trip_group_member`          |
-| `planning`    | `trip_plan`, `route`, `route_stop`, `painted_country`, `trip_user_state`                                 |
-| `bookings`    | `booking_gate`, `booking_checklist_task`, `booking_item`, `booking_item_participant`                     |
-| `agenda`      | `agenda_entry`, `experience`                                                                             |
-| `finance`     | `payment`, `common_fund`, `fund_contribution`, `trip_exchange_rates`, `trip_exchange_rate`               |
-| `files`       | `file_object`, `file_deletion`                                                                           |
-| `geocoding`   | `geocode_cache`                                                                                          |
-| `trip-import` | `trip_import`                                                                                            |
-| `activity`    | `activity_log`                                                                                           |
-| `audit`       | `security_audit_event`                                                                                   |
-| `platform`    | `idempotency_key`                                                                                        |
+| Módulo        | Tablas                                                                                                                      |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `identity`    | `user_account`, `user_seen_notification`; `auth_session`, `revoked_session`, `login_attempt`, `identity_deletion` (ADR-026) |
+| `access`      | `trip_membership`, `trip_invitation`                                                                                        |
+| `trips`       | `trip`, `trip_member`, `member_personal_data`, `trip_origin`, `trip_group`, `trip_group_member`                             |
+| `planning`    | `trip_plan`, `route`, `route_stop`, `painted_country`, `trip_user_state`                                                    |
+| `bookings`    | `booking_gate`, `booking_checklist_task`, `booking_item`, `booking_item_participant`                                        |
+| `agenda`      | `agenda_entry`, `experience`                                                                                                |
+| `finance`     | `payment`, `common_fund`, `fund_contribution`, `trip_exchange_rates`, `trip_exchange_rate`                                  |
+| `files`       | `file_object`, `file_deletion`                                                                                              |
+| `geocoding`   | `geocode_cache`                                                                                                             |
+| `trip-import` | `trip_import`                                                                                                               |
+| `activity`    | `activity_log`                                                                                                              |
+| `audit`       | `security_audit_event`                                                                                                      |
+| `platform`    | `idempotency_key`, `removal_log`                                                                                            |
 
 Las claves foráneas sí cruzan módulos: por ejemplo, el pagador de una partida apunta a `trip_member`. Es una garantía de integridad de la base de datos, no un permiso para leer o escribir la tabla ajena desde el código.
 
@@ -96,22 +96,31 @@ Las claves foráneas sí cruzan módulos: por ejemplo, el pagador de una partida
 - **Eventos in-process** dentro de la misma transacción (ADR-020). El único sigue siendo `AgendaRouteChanged`.
 - **Bloqueo por viaje.** El puerto `TripLock` serializa, durante la transacción, las pocas operaciones cuya regla depende de varias filas. Las demás solo usan `version`.
 
-| Caso de uso                                 | Escribe en                                | Protección                                                                                                                                                                                                       |
-| ------------------------------------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `CreateTrip`                                | `trips`, `planning`, `bookings`, `access` | Una transacción; quien crea queda como `owner`                                                                                                                                                                   |
-| `SetAgendaRoute`, `DeleteRoute` (de agenda) | `planning`, `bookings` (por evento)       | Versión de `TripPlan`. Devuelve las dos versiones nuevas                                                                                                                                                         |
-| `SyncBookingsFromRoute`                     | `bookings`                                | `TripLock`: `sourceKey` no es único y dos ejecuciones a la vez duplicarían partidas                                                                                                                              |
-| `RegisterPayment`, `SettleDeficit`          | `finance`                                 | `TripLock` + revisión del balance (véase abajo)                                                                                                                                                                  |
-| `RemoveMember`                              | `trips`                                   | Claves foráneas: si hay referencias, no se borra (`D-16`)                                                                                                                                                        |
-| `DuplicateTrip`                             | Todos los contextos del viaje             | Una transacción. Cualquier miembro, **también `viewer`**, puede duplicar y queda como `owner` de la copia (`D-89`). **La PII solo se copia si es `owner` del original**; si no, como mucho la de su propia ficha |
-| `ChangeMembershipRole`, `RemoveMembership`  | `access`                                  | `TripLock`: siempre queda al menos un `owner`                                                                                                                                                                    |
-| `ImportTrip`                                | Todos los contextos del viaje             | Una transacción                                                                                                                                                                                                  |
-| `DeleteTrip`                                | Todos, en cascada                         | Una transacción; los archivos pasan antes a `file_deletion`                                                                                                                                                      |
-| Purga de archivos `pending`                 | `files` y el dueño de la referencia       | Una transacción por archivo, con el puerto `FileReferences` ([02, §8](02-modelo-relacional.md#8-agenda-y-soporte))                                                                                               |
+| Caso de uso                                             | Escribe en                                | Protección                                                                                                                                                                                                                                                                                                                        |
+| ------------------------------------------------------- | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CreateTrip`                                            | `trips`, `planning`, `bookings`, `access` | Una transacción; quien crea queda como `owner`                                                                                                                                                                                                                                                                                    |
+| `SetAgendaRoute`, `DeleteRoute` (de agenda)             | `planning`, `bookings` (por evento)       | Versión de `TripPlan`. Devuelve las dos versiones nuevas                                                                                                                                                                                                                                                                          |
+| `SyncBookingsFromRoute`, `ApproveBookingGate`           | `bookings`                                | `TripLock`: `sourceKey` no es único y dos ejecuciones a la vez duplicarían partidas. Aprobar la puerta también las genera si no hay ninguna                                                                                                                                                                                       |
+| `RegisterPayment`, `SettleDeficit`                      | `finance`                                 | `TripLock` + revisión del balance (véase abajo)                                                                                                                                                                                                                                                                                   |
+| `RemoveMember`                                          | `trips` y `access`                        | Claves foráneas: si tiene partidas, pagos o aportes, no se borra (`D-16`). Su cuenta no lo impide (`D-115`): antes de borrar la ficha, y en la misma transacción, `trips` llama al puerto de `access`, que vacía el vínculo, las propuestas y las invitaciones que lo citan y sube sus versiones. La cuenta conserva acceso y rol |
+| `DuplicateTrip`                                         | Todos los contextos del viaje             | Una transacción, **después de copiar los archivos** (véase abajo). Cualquier miembro, **también `viewer`**, puede duplicar y queda como `owner` de la copia (`D-89`). **La PII solo se copia si es `owner` del original**; si no, como mucho la de su propia ficha                                                                |
+| `ChangeMembershipRole`, `RemoveMembership`, `LeaveTrip` | `access`                                  | `TripLock`: siempre queda al menos un `owner`. Si la persona deja de ser `owner`, se revocan sus invitaciones pendientes (`D-115`)                                                                                                                                                                                                |
+| Borrar la cuenta (`deleteMe`)                           | `identity`, `access` y los viajes propios | Una transacción con `TripLock` en cada viaje ([04, §4](04-datos-privacidad-y-retencion.md#borrar-la-cuenta))                                                                                                                                                                                                                      |
+| `ImportTrip`                                            | Todos los contextos del viaje             | Una transacción                                                                                                                                                                                                                                                                                                                   |
+| `DeleteTrip`                                            | Todos, en cascada                         | Una transacción; los archivos pasan antes a `file_deletion`                                                                                                                                                                                                                                                                       |
+| Purga de archivos `pending`                             | `files` y el dueño de la referencia       | Una transacción por archivo, con el puerto `FileReferences` ([02, §8](02-modelo-relacional.md#8-agenda-y-soporte))                                                                                                                                                                                                                |
 
 **Revisión del balance.** Si dos personas liquidan la misma deuda a la vez, se crean dos pagos distintos y ningún control de `version` lo detecta. Por eso la consulta del balance devuelve `balanceRevision`, un valor opaco calculado con los ids y versiones de partidas, pagos y fondo, y con la versión de `Trip`: un gasto sin participantes guardados se reparte entre todos los integrantes, así que añadir uno mueve el saldo. Registrar un pago o liquidar un déficit exige enviarlo. Si ha cambiado, el servidor responde `409` y la persona ve el balance nuevo antes de decidir.
 
-**Puerta única (`D-70`).** Con `routeApproved = false`, el servidor rechaza registrar o eliminar pagos y aportes, liquidar el déficit y cerrar el fondo, igual que la app. La subida de un viaje existente no pasa por esta comprobación.
+**Duplicar copia primero los archivos (`D-115`).** S3 no participa en la transacción de PostgreSQL, y la copia no puede apuntar a los objetos del original: al borrar uno, el otro los perdería. El orden es este:
+
+1. Autorizar y comprobar la idempotencia y el espacio de la cuenta ([09, §6](09-convenciones-api-y-transicion.md#6-límites)).
+2. Apuntar las claves nuevas en `file_deletion`, con `delete_after` a 24 h, y copiar los objetos. Si el proceso se cae aquí, la limpieza normal los borra.
+3. Abrir la transacción y comprobar otra vez la membresía y que los archivos citados siguen siendo los copiados. Guardar el viaje y retirar esas claves de `file_deletion`.
+
+Si falla una copia, o los archivos cambian dos veces seguidas mientras se copian, responde `503 STORAGE_UNAVAILABLE` y no crea nada. Los adjuntos que en el original siguen `pending` no se copian: la referencia y `receipt_name` quedan vacíos. **S09 mide cuánto tarda en Garage** un viaje con muchos adjuntos.
+
+**Puerta única (`D-70`).** Con `routeApproved = false`, el servidor rechaza registrar o eliminar pagos y aportes, confirmar un aporte pendiente (`D-110`), liquidar el déficit y cerrar el fondo, igual que la app. Reabrirlo sí se permite. La subida de un viaje existente no pasa por esta comprobación.
 
 ## 5. Autorización
 

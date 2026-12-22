@@ -52,7 +52,7 @@ Falta fijar la forma del backend. Tres hechos la condicionan:
 - (−) Las reglas de dominio existen dos veces y pueden divergir.
 - (−) Hay más operaciones en la API que con un `PUT` por agregado.
 - (−) Prisma no expresa los `CHECK`, las claves foráneas diferibles, el `SET NULL` por columna ni los índices parciales: van en SQL dentro de las migraciones.
-- (−) Un solo VPS y un nodo único de Garage no dan redundancia. **La propia guía de Garage desaconseja ese despliegue en producción**, y Garage no tiene versionado ni políticas de bucket. El PO debe aceptar este riesgo (`P-9`); la recuperación depende de los backups externos (`P-10`).
+- (−) Un solo VPS y un nodo único de Garage no dan redundancia. **La propia guía de Garage desaconseja ese despliegue en producción**, y Garage no tiene versionado ni políticas de bucket. El PO aceptó este riesgo el 22-dic-2026 (`D-112`); la recuperación depende de los backups externos (`P-10`).
 
 ## Fuera de este ADR
 
@@ -64,6 +64,8 @@ Falta fijar la forma del backend. Tres hechos la condicionan:
 ## Aprobación del PO
 
 El PO aceptó esta arquitectura el 22-dic-2026 (`D-95`) y resolvió `P-1` a `P-5` (`D-89` a `D-94`). La aceptación **no cierra `P-6` a `P-12`**, que se deciden entre S09 y S12 ([`backend/README.md`](../backend/README.md#pueden-esperar-a-s09s12)). En particular, Garage en un solo nodo (`P-9`) y el destino del backup externo (`P-10`) siguen siendo propuestas.
+
+**Actualización del 22-dic-2026, cierre de S08.** El PO cerró `P-7`, `P-9`, `P-11` y `P-12` (`D-111` a `D-114`). `P-8` se había cerrado con `D-103`. Siguen abiertas `P-6`, `P-10` y la nueva `P-18`.
 
 ## Fuentes externas (consultadas el 22-dic-2026)
 

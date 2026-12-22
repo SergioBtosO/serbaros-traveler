@@ -1,6 +1,6 @@
 # Backend V1: modelo relacional preliminar
 
-> **Aceptado** por el PO el 22-dic-2026 con ADR-010 (`TV2-001`, `D-95`). Siguen abiertas `P-6`, `P-7` y `P-9` a `P-12` ([índice](README.md#pueden-esperar-a-s09s12)). Es un diseño lógico: el esquema Prisma y las migraciones son de `TV2-005`. No se ha ejecutado contra PostgreSQL.
+> **Aceptado** por el PO el 22-dic-2026 con ADR-010 (`TV2-001`, `D-95`). Revisado en el cierre de S08 (`D-111` a `D-116`). Siguen abiertas `P-6`, `P-10` y `P-18` ([índice](README.md#pueden-esperar-a-s09s12)). Es un diseño lógico: el esquema Prisma y las migraciones son de `TV2-005`. No se ha ejecutado contra PostgreSQL.
 > Fuente: agregados de la Beta `0.1.0` en `app/src/app/features/*/domain`. La correspondencia campo a campo está en [03-mapping-y-subida-unica.md](03-mapping-y-subida-unica.md).
 
 ## 1. Convenciones
@@ -20,6 +20,8 @@
 
 **`NO ACTION` y no `RESTRICT`.** Las claves hacia `trip_member` impiden borrar un integrante con historial (`D-16`). Con `RESTRICT`, borrar el viaje entero en cascada también podría fallar, porque PostgreSQL lo comprueba en el acto. `NO ACTION` lo comprueba al final de la sentencia, cuando la cascada ya ha borrado las partidas. `TV2-005` lo prueba con un viaje completo.
 
+**Excepción: las claves de `access`.** Una cuenta o una invitación no son historial, así que no impiden quitar al integrante (`D-115`). Las tres llevan `ON DELETE SET NULL` limitado a su columna: `trip_membership.member_id`, `trip_membership.proposed_member_id` y `trip_invitation.member_id`. Es solo la red de seguridad, porque no sube `version`: `RemoveMember` las vacía antes por el puerto de `access` ([01, §4](01-modulos-y-ownership.md#4-transacciones-y-concurrencia)).
+
 **Claves hacia `file_object`.** Son cuatro y todas llevan `ON DELETE SET NULL` **limitado a la columna del archivo**:
 
 | Clave foránea                                                           | Al borrar el archivo                   |
@@ -33,6 +35,7 @@
 - **El ciclo `trip` ↔ `file_object` no bloquea `DeleteTrip`.** `file_object.trip_id` es `ON DELETE CASCADE`. Al borrar el viaje, la cascada borra sus archivos y el `SET NULL` sobre `trip` ya no encuentra la fila.
 - **No hace falta `DEFERRABLE`.** Tampoco ayudaría al borrar: PostgreSQL ejecuta `SET NULL` y `CASCADE` con la propia sentencia, aunque la clave sea diferible. Al crear, basta el orden: el viaje sin portada, la ficha del archivo y, por último, `cover_file_id`, todo en una transacción y con una sola versión.
 - **`SET NULL` es la red de seguridad, no el procedimiento.** No vacía `receipt_name` ni sube `version`. De eso se encarga la purga (§8).
+- **Un archivo, un solo enlace (`D-115`).** Cada una de las cuatro columnas lleva un índice único parcial, `(trip_id, <columna>) WHERE <columna> IS NOT NULL` (en `trip`, sobre `cover_file_id`). El caso de uso exige además que `purpose` corresponda a esa columna. Las dos reglas juntas impiden compartir un archivo entre entidades; si no, desenlazarlo de una lo borraría de la otra. Volver a enlazar el mismo archivo donde ya está no es un error.
 
 ## 2. Vista general
 
@@ -58,13 +61,13 @@ user_account ──< trip_membership >── trip ──1:1── trip_plan ─�
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `id`                | `uuid` PK                                                                                                                                                                                                    |
 | `issuer`, `subject` | `text NOT NULL`, `UNIQUE (issuer, subject)`                                                                                                                                                                  |
-| `display_name`      | `text`, 1–60 (RN-65)                                                                                                                                                                                         |
+| `display_name`      | `text`, 1–60 (RN-65). **Anulable** hasta que la persona lo escribe                                                                                                                                           |
 | `email`             | `text`, **anulable** (ADR-026). Solo se guarda si `email_verified === true`; si no, `NULL`. Se actualiza en cada acceso. Solo sirve para que un `owner` confirme un vínculo. **Sin `UNIQUE`**: no identifica |
 | `status`            | `active`, `deleting`                                                                                                                                                                                         |
 
 No guarda contraseñas ni tokens. El correo se guarda solo por el motivo de [07, §5](07-identidad-y-sesiones.md#5-invitaciones) (ADR-026), y nunca sirve para identificar ni autorizar.
 
-`user_seen_notification (user_id, notification_key)`: notificaciones vistas (RN-67).
+`user_seen_notification`: PK `(user_id, notification_key)`; `seen_at`. Notificaciones vistas (RN-67). Con más de 2.000 se olvidan las más antiguas por `seen_at`.
 
 ### Sesiones (ADR-026)
 
@@ -75,6 +78,7 @@ El diseño está en [07](07-identidad-y-sesiones.md). Ninguna de estas tablas gu
 | `auth_session`      | `id`                | `token_hash bytea UNIQUE` (SHA-256), `user_id` (FK, `CASCADE`), `provider_session_id` anulable, `created_at`, `last_seen_at`, `idle_expires_at`, `expires_at`, `revoked_at` anulable, `reauthenticated_at` anulable (solo lo pone un acceso con `purpose = 'reauth'`). Índices por `user_id` y `provider_session_id` |
 | `login_attempt`     | `state_hash`        | `purpose` (`login`, `reauth`), `reauth_session_id` anulable (FK a `auth_session`, `CASCADE`) con `CHECK ((purpose = 'reauth') = (reauth_session_id IS NOT NULL))`, `created_at`, `nonce`, `code_verifier`, `return_to`, `browser_hash` (une el intento con la cookie temporal), `expires_at` (10 min). Un solo uso   |
 | `identity_deletion` | `(issuer, subject)` | `requested_at`, `attempts`. **Sin FK**: sobrevive a la cuenta hasta borrar la identidad en el proveedor                                                                                                                                                                                                              |
+| `revoked_session`   | `token_hash`        | `expires_at` (índice). **Sin FK ni datos de la persona** (`D-115`). Se crea al borrar la cuenta, por cada sesión sin caducar, y se purga en esa fecha                                                                                                                                                                |
 
 ### `trip_membership` (R)
 
@@ -82,7 +86,7 @@ El diseño está en [07](07-identidad-y-sesiones.md). Ninguna de estas tablas gu
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `trip_id`, `user_id` | PK. FK a `trip` (`CASCADE`) y a `user_account` (`NO ACTION`)                                                                                                                                                |
 | `role`               | `owner`, `editor`, `viewer`                                                                                                                                                                                 |
-| `member_id`          | Anulable. FK `(trip_id, member_id)` → `trip_member`. `UNIQUE (trip_id, member_id)`: una ficha, una cuenta                                                                                                   |
+| `member_id`          | Anulable. FK `(trip_id, member_id)` → `trip_member`, `ON DELETE SET NULL (member_id)`. `UNIQUE (trip_id, member_id)`: una ficha, una cuenta                                                                 |
 | `proposed_member_id` | Anulable (ADR-026). Vínculo **pendiente** de que un `owner` lo confirme. FK `(trip_id, proposed_member_id)` → `trip_member`, `ON DELETE SET NULL (proposed_member_id)`. No concede ningún acceso a la ficha |
 
 - `CHECK (member_id IS NULL OR proposed_member_id IS NULL)`: vinculado o pendiente, nunca las dos cosas.
@@ -90,20 +94,22 @@ El diseño está en [07](07-identidad-y-sesiones.md). Ninguna de estas tablas gu
 - Varias cuentas pueden tener propuesta la misma ficha. Al confirmar una, las demás propuestas sobre ella se vacían en la misma transacción.
 - Índice `(user_id, trip_id)` para «mis viajes».
 - **Siempre queda al menos un `owner`.** No cabe en un `CHECK`: lo comprueba el caso de uso con `TripLock`.
-- Borrar un integrante exige desvincular antes su cuenta. La baja (`D-16`) conserva el vínculo.
+- **Quitar un integrante no quita el acceso** (`D-115`). `RemoveMember` vacía `member_id` y `proposed_member_id` y sube la `version` de cada membresía afectada. La cuenta conserva su rol y queda sin ficha. La baja (`D-16`) conserva el vínculo.
 
 ### `trip_invitation` (R)
 
-| Columna                                    | Tipo y reglas                                                                                                                                                          |
-| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `trip_id`, `id`                            | PK                                                                                                                                                                     |
-| `token_hash`                               | `bytea UNIQUE`. SHA-256 de un token aleatorio de 256 bits. **El token no se guarda**                                                                                   |
-| `role`                                     | `editor` o `viewer`. **No admite `owner`**                                                                                                                             |
-| `member_id`                                | Integrante **propuesto**, opcional. Al aceptar se copia en `trip_membership.proposed_member_id`, si la ficha sigue libre. No vincula: lo confirma un `owner` (ADR-026) |
-| `status`                                   | `pending`, `accepted`, `revoked`. Caducada = `pending` con `expires_at` pasado                                                                                         |
-| `expires_at`, `accepted_by`, `accepted_at` | Un solo uso                                                                                                                                                            |
+| Columna                                    | Tipo y reglas                                                                                                                                                                                                                                       |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `trip_id`, `id`                            | PK                                                                                                                                                                                                                                                  |
+| `token_hash`                               | `bytea UNIQUE`. SHA-256 de un token aleatorio de 256 bits. **El token no se guarda**                                                                                                                                                                |
+| `role`                                     | `editor` o `viewer`. **No admite `owner`**                                                                                                                                                                                                          |
+| `member_id`                                | Integrante **propuesto**, opcional. FK `(trip_id, member_id)` → `trip_member`, `ON DELETE SET NULL (member_id)`. Al aceptar se copia en `trip_membership.proposed_member_id`, si la ficha sigue libre. No vincula: lo confirma un `owner` (ADR-026) |
+| `status`                                   | `pending`, `accepted`, `revoked`. Caducada = `pending` con `expires_at` pasado                                                                                                                                                                      |
+| `expires_at`, `accepted_by`, `accepted_at` | Un solo uso                                                                                                                                                                                                                                         |
 
 Se acepta con un `UPDATE … WHERE status = 'pending' AND expires_at > now()`: si dos personas usan el enlace a la vez, solo entra una.
+
+**Quien pierde el rol `owner` pierde sus invitaciones (`D-115`).** Expulsar, bajar de rol, salir o borrar la cuenta revoca, en la misma transacción, las invitaciones `pending` que creó esa cuenta. Se buscan por `created_by`, así que al borrar la cuenta se revocan antes de ponerlo a nulo. Si no, un `owner` expulsado podría volver a entrar con un enlace guardado. Crear una invitación usa el mismo `TripLock` y comprueba el rol dentro de la transacción, para que no se cuele una mientras se le expulsa. Índice `(trip_id, created_by) WHERE status = 'pending'`.
 
 ## 4. Trips
 
@@ -138,7 +144,7 @@ Borrar un origen no puede dejar a nadie en `origin` sin `origin_id`: un `SET NUL
 
 ### `member_personal_data` (R) — PII
 
-PK `(trip_id, member_id)`, con FK a `trip_member` (`CASCADE`). Columnas anulables: `birth_date`, `document`, `city`, `country`, `phone`, `email`. Sin fila = sin datos.
+PK `(trip_id, member_id)`, con FK a `trip_member` (`CASCADE`). Columnas anulables: `birth_date`, `document`, `city`, `country`, `phone`, `email`. Sin fila, o con todas las columnas vacías = sin datos. Borrar la ficha vacía las columnas y conserva la fila, para que la versión no retroceda (`D-110`).
 
 Tiene versión propia por dos motivos. Un `editor` no la recibe, así que no puede devolverla ni borrarla por error. Y quien edita su ficha no entra en conflicto con quien edita el viaje. La regla RN-11 se comprueba al escribir esta ficha, donde sí están los datos.
 
@@ -240,17 +246,30 @@ Dos personas que aportan a la vez chocan en la versión del fondo. La segunda re
 
 ## 8. Agenda y soporte
 
-| Tabla                  | Clave                 | Contenido y reglas                                                                                                                                                                                                                       |
-| ---------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `agenda_entry` (R)     | `(trip_id, id)`       | `date`, `time` anulable, `type` (`activity`, `food`, `lodging`, `transport`, `note`), `title`, `location`, `notes`. Índice `(trip_id, date)`                                                                                             |
-| `experience` (R)       | `(trip_id, item_key)` | `done`, `rating` 1–5 anulable, `review`, `photo_file_id` (FK a `file_object`, `ON DELETE SET NULL (photo_file_id)`, §1). `item_key` es una referencia blanda. Hay **una por elemento y viaje**, compartida por el grupo, como en la Beta |
-| `activity_log`         | `(trip_id, id)`       | `at`, `category`, `text`, `actor_user_id` anulable. Índice `(trip_id, at DESC)`. Se recorta a 50 (RN-10). Cita a los integrantes por id (`{{m:…}}`), nunca por nombre                                                                    |
-| `file_object`          | `(trip_id, id)`       | `kind` (`cover`, `photo`, `receipt`), `mime_type`, `size_bytes`, `sha256`, `object_key UNIQUE`, `status` (`pending`, `ready`, `rejected`), `uploaded_by`, `created_at`                                                                   |
-| `file_deletion`        | `object_key`          | `requested_at`, `delete_after`, `attempts`. **Sin FK**: sobrevive al viaje para poder borrar sus objetos                                                                                                                                 |
-| `trip_import`          | `(user_id, trip_id)`  | `idempotency_key`, `payload_sha256`, `bundle_version`, `status` (`awaiting_files`, `completed`), `counts jsonb`, `notices jsonb` (sin PII). FK a `trip` (`CASCADE`)                                                                      |
-| `geocode_cache`        | `query_key`           | SHA-256 de la consulta normalizada, `results jsonb`, `fetched_at`, `expires_at` (índice). No guarda el texto ni quién buscó                                                                                                              |
-| `idempotency_key`      | `(user_id, key)`      | `operation`, `request_sha256`, `resource_id`, `resource_version`, `expires_at` (24 h). No guarda la respuesta, que podría llevar PII                                                                                                     |
-| `security_audit_event` | `id`                  | `at`, `actor_user_id`, `trip_id`, `action`, `outcome`, `target_id`, `correlation_id`. **Sin FK**, solo inserción, sin PII. Índices `(trip_id, at)` y `(actor_user_id, at)`                                                               |
+| Tabla                  | Clave                 | Contenido y reglas                                                                                                                                                                                                                                                                                            |
+| ---------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `agenda_entry` (R)     | `(trip_id, id)`       | `date`, `time` anulable, `type` (`activity`, `food`, `lodging`, `transport`, `note`), `title`, `location`, `notes`. Índice `(trip_id, date)`                                                                                                                                                                  |
+| `experience` (R)       | `(trip_id, item_key)` | `done`, `rating` 1–5 anulable, `review`, `photo_file_id` (FK a `file_object`, `ON DELETE SET NULL (photo_file_id)`, §1). `item_key` es una referencia blanda. Hay **una por elemento y viaje**, compartida por el grupo, como en la Beta                                                                      |
+| `activity_log`         | `(trip_id, id)`       | `at`, `category`, `text`, `actor_user_id` anulable. Índice `(trip_id, at DESC)`. Se recorta a 50 (RN-10). Cita a los integrantes por id (`{{m:…}}`), nunca por nombre                                                                                                                                         |
+| `file_object`          | `(trip_id, id)`       | `purpose` (`cover`, `experience-photo`, `booking-receipt`, `payment-receipt`, como en el contrato), `mime_type`, `size_bytes`, `sha256`, `object_key UNIQUE`, `status` (`pending`, `ready`, `rejected`), `uploaded_by` anulable (índice: suma el espacio de la cuenta), `created_at`, `verified_at` anulable  |
+| `file_deletion`        | `object_key`          | `requested_at`, `delete_after`, `attempts`. **Sin FK**: sobrevive al viaje para poder borrar sus objetos                                                                                                                                                                                                      |
+| `trip_import`          | `(user_id, trip_id)`  | `idempotency_key`, `payload_sha256`, `bundle_version`, `status` (`awaiting_files`, `completed`), `counts jsonb`, `notices jsonb` (sin PII), `created_at`. FK a `trip` y a `user_account` (`CASCADE`)                                                                                                          |
+| `geocode_cache`        | `query_key`           | SHA-256 de la consulta normalizada, `results jsonb`, `fetched_at`, `expires_at` (índice). No guarda el texto ni quién buscó                                                                                                                                                                                   |
+| `idempotency_key`      | `(user_id, key)`      | `operation`, `request_sha256`, `resource_id`, `resource_version`, `expires_at` (24 h). No guarda la respuesta, que podría llevar PII                                                                                                                                                                          |
+| `security_audit_event` | `id`                  | `at`, `actor_user_id`, `trip_id`, `action`, `outcome`, `target_id`, `correlation_id`. **Sin FK**, solo inserción, sin PII. Índices `(trip_id, at)` y `(actor_user_id, at)`                                                                                                                                    |
+| `removal_log`          | `id`                  | `kind` (`account_deleted`, `trip_deleted`, `personal_data_deleted`, `membership_removed`, `role_lowered`, `member_unlinked`), `trip_id`, `user_id` y `member_id` anulables, `resulting_role` (solo en `role_lowered`), `occurred_at`, `sent_at` anulable, `attempts`. **Sin FK** ni PII. Índice `occurred_at` |
+
+**`removal_log` (`D-115`)** es la lista que permite volver a borrar tras una restauración ([06, §5](06-despliegue-backup-y-auditoria.md#5-restauración)). Se escribe **en la misma transacción** que el cambio y un proceso la envía fuera del VPS. Guarda `resulting_role` porque saber que alguien bajó de rol no basta: hay que saber a cuál. Se usa una tabla distinta de la auditoría porque esta es de solo inserción y aquí cambia el estado de envío.
+
+| Operación                            | Qué registra                                                                                                                              |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `RemoveMember`                       | `personal_data_deleted` y, si tenía cuenta vinculada, `member_unlinked`                                                                   |
+| Desvincular                          | `member_unlinked`                                                                                                                         |
+| Borrar una ficha de datos personales | `personal_data_deleted`                                                                                                                   |
+| Expulsar o salir                     | `membership_removed`                                                                                                                      |
+| Bajar de rol                         | `role_lowered`                                                                                                                            |
+| Borrar un viaje                      | `trip_deleted`                                                                                                                            |
+| Borrar la cuenta                     | `account_deleted`, un `trip_deleted` por cada viaje que se borra con ella y un `personal_data_deleted` por cada ficha propia en los demás |
 
 La cola `file_deletion` no es un outbox de sincronización. Solo evita dejar archivos huérfanos, porque PostgreSQL y S3 no comparten transacción.
 
@@ -259,7 +278,9 @@ La cola `file_deletion` no es un outbox de sincronización. Solo evita dejar arc
 1. Bloquea la fila de `file_object` y comprueba que sigue en `pending` y ha caducado. Si la subida acaba de terminar, no la toca.
 2. Quita la referencia en la entidad que lo enlaza. En `booking_item` y `payment` vacía **a la vez** `receipt_file_id` y `receipt_name`; si no, quedaría el nombre de un recibo que no existe. Sube la `version` de esa raíz, para que nadie guarde encima con datos antiguos.
 3. Apunta el objeto en `file_deletion` y borra la fila de `file_object`.
-4. Si era el último pendiente de la subida, `trip_import` pasa a `completed` con un aviso de los adjuntos que no llegaron.
+4. Si era el último pendiente de la subida, `trip_import` pasa a `completed` con un aviso de los adjuntos que no llegaron. Si la fila ya no existe, porque quien subió el viaje borró su cuenta, este paso se omite.
+
+**Archivos `ready` sin enlazar.** Si nadie enlaza un archivo en las 24 h siguientes a `verified_at`, se borra (`D-115`). La limpieza bloquea la fila y vuelve a comprobar que ninguna entidad lo cita.
 
 Un archivo `rejected` que ya estaba enlazado sigue los pasos 2 a 4. `files` no escribe tablas ajenas (`BR-3`): declara un puerto `FileReferences` que implementa cada módulo dueño, como `TripDependents`.
 
@@ -269,7 +290,9 @@ No llevan clave foránea a propósito. Una partida reservada o una experiencia d
 
 `trip_member.join_stop_id` y `leave_stop_id`, sus equivalentes en `trip_origin`, `booking_item.source_*` y `route_stop_ref`, y `experience.item_key`.
 
-El servidor exige que existan al escribirlas en una operación normal. La subida única las acepta rotas si ya lo estaban en el dispositivo, y lo indica en sus avisos.
+**Solo se validan las que cambian (`D-115`).** El servidor compara lo recibido con lo guardado: si una referencia es nueva o distinta, debe existir; si es la misma, se conserva aunque esté rota. Sin esta regla, borrar una parada impediría editar el nombre de un integrante que la citaba.
+
+La subida única las acepta rotas, y lo indica en sus avisos. Las demás referencias (pagador, participantes, rutas, archivos) sí deben ser coherentes: si no, `IMPORT_BUNDLE_INCONSISTENT`.
 
 ## 10. Lo que garantiza cada capa
 

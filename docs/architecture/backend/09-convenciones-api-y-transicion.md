@@ -1,6 +1,6 @@
 # Backend V1: convenciones de la API y transición
 
-> **Aceptado** por el PO el 22-dic-2026 (`TV2-002`, `D-110`). Acompaña a [`traveler-v1.yaml`](../../../api/openapi/traveler-v1.yaml), que es el contrato. Si discrepan, manda el YAML. Decisiones: `D-102` a `D-110` en [S08-decisiones-po.md](../../agent-work/S08-decisiones-po.md).
+> **Aceptado** por el PO el 22-dic-2026 (`TV2-002`, `D-110`). Acompaña a [`traveler-v1.yaml`](../../../api/openapi/traveler-v1.yaml), que es el contrato. Si discrepan, manda el YAML. Revisado en el cierre de S08 (`D-115`, `D-116`). Decisiones: `D-102` a `D-116` en [S08-decisiones-po.md](../../agent-work/S08-decisiones-po.md).
 
 ## 1. Convenciones
 
@@ -14,6 +14,7 @@
 - La web y la API comparten origen. **No hay CORS.**
 - Son comandos, no `PUT` del agregado completo (ADR-010). Un `PUT` de una parte, como `/plan/agenda-route`, sustituye solo esa parte.
 - Los ids son UUID que genera el cliente (ADR-019). Los genera el servidor cuando el cliente no puede saber cuántos hacen falta: paradas de una ruta copiada, contenido de un viaje duplicado, partidas de la ruta y aportes del déficit.
+- Las comprobaciones de estado del servidor (proceso vivo y listo) son internas: el proxy no las publica y **no están en el contrato** ([06, §7](06-despliegue-backup-y-auditoria.md#7-observabilidad-mínima)).
 - El orden de las listas de integrantes, paradas, aportes y participantes tiene significado: decide quién recibe el céntimo sobrante.
 
 ### Cabeceras
@@ -75,7 +76,7 @@ No se guarda la respuesta original, porque podría contener PII. Por eso el toke
 5. Versión y `balanceRevision` (`409`).
 6. Reglas del dominio (`409` o `422`).
 
-**La idempotencia va antes que la versión.** Al revés, reintentar un aporte que sí se guardó daría un conflicto con uno mismo. Los pasos 3 a 6 ocurren en la misma transacción.
+**La idempotencia va antes que la versión.** Al revés, reintentar un aporte que sí se guardó daría un conflicto con uno mismo. Los pasos 3 a 6 ocurren en la misma transacción, salvo en `duplicateTrip`: los archivos se copian entre el paso 4 y la transacción, que repite las comprobaciones ([01, §4](01-modulos-y-ownership.md#4-transacciones-y-concurrencia)).
 
 ### Balance y dinero
 
@@ -92,6 +93,8 @@ No se guarda la respuesta original, porque podría contener PII. Por eso el toke
 - **Instantes** en UTC con `Z`; **fechas** `2027-04-10` y **horas** `10:00`, sin zona: son las del lugar del viaje.
 - Los campos obligatorios que no aplican van a `null`; no se omiten. Una petición con campos desconocidos se rechaza (`400`). Una respuesta puede ganar campos nuevos.
 - Los textos se recortan por los extremos. **Nunca se acortan en silencio.**
+- **Referencias a paradas:** al editar solo se validan las que cambian ([02, §9](02-modelo-relacional.md#9-referencias-blandas)). Una parada ya borrada no impide editar lo demás.
+- **Varias partidas por parada:** `sourceKey` no es único. Solo sirve para que la sincronización no genere otra (RN-40).
 - **Paginación por cursor:** `?limit=50&cursor=…`, con 200 como máximo. `nextCursor: null` marca el final. El cursor es opaco y no lleva PII. El orden es estable, pero un cambio a mitad puede no verse hasta la siguiente lectura.
 
 ### Datos sensibles
@@ -105,7 +108,9 @@ No se guarda la respuesta original, porque podría contener PII. Por eso el toke
 1. `requestUpload` comprueba permiso, tipo y tamaño, y devuelve una URL `PUT` de 5 minutos.
 2. El navegador envía el archivo a S3, sin cookies y con el `Content-Type` indicado.
 3. `verifyUpload` comprueba el contenido y lo deja en `ready`.
-4. El archivo se enlaza con su operación: portada, foto o recibo.
+4. El archivo se enlaza con su operación: portada, foto o recibo. Si no se enlaza en 24 horas, se borra.
+
+**Un archivo, un solo enlace.** Citarlo en otra entidad, o en un uso distinto de su `purpose`, da `422 FILE_NOT_ALLOWED`. Repetir el mismo enlace no es un error.
 
 Desenlazar es borrar: el objeto se elimina después ([04, §4](04-datos-privacidad-y-retencion.md#4-retención-y-borrado)). No hay una operación para borrar un archivo suelto.
 
@@ -130,66 +135,65 @@ Todos son `application/problem+json` (RFC 9457):
 - Las navegaciones de `/api/auth` no muestran JSON: vuelven a la app con `?authError=`, que vale `LOGIN_FAILED`, `LOGIN_EXPIRED`, `REAUTH_FAILED`, `PROVIDER_UNAVAILABLE` o `SESSION_EXPIRED`.
 - Cada operación enumera sus códigos en `x-traveler-problem-codes`.
 
-| `code`                         | `status` | Cuándo                                                                                                                        | Qué hace el cliente                                                         |
-| ------------------------------ | -------- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `REQUEST_INVALID`              | 400      | El cuerpo, un parámetro o una cabecera no cumplen el esquema. `errors` señala los campos                                      | Marca los campos. No reintenta                                              |
-| `PRECONDITION_REQUIRED`        | 400      | No llega `If-Match` (ni `If-None-Match` donde se admite), o llegan las dos                                                    | Es un fallo de la app: lo registra                                          |
-| `IDEMPOTENCY_KEY_REQUIRED`     | 400      | Un alta sin `Idempotency-Key`                                                                                                 | Es un fallo de la app: lo registra                                          |
-| `CONTENT_DIGEST_MISMATCH`      | 400      | El SHA-256 de `Content-Digest` no es el del cuerpo                                                                            | Reintenta una vez                                                           |
-| `LOGOUT_TOKEN_INVALID`         | 400      | El `logout_token` no supera la validación                                                                                     | Solo lo recibe Logto                                                        |
-| `SESSION_EXPIRED`              | 401      | La sesión caducó, no existe o no llega la cookie                                                                              | **Bloquea** la copia offline y pide entrar                                  |
-| `SESSION_REVOKED`              | 401      | La sesión se revocó                                                                                                           | **Borra** la copia offline y pide entrar                                    |
-| `CSRF_REJECTED`                | 403      | Falla `Origin`, `Sec-Fetch-Site` o `X-Traveler-Client`                                                                        | No reintenta. Pide recargar la app                                          |
-| `PERMISSION_DENIED`            | 403      | Es miembro, pero su rol no llega. También un registro de otra persona (`D-90`) o la PII de otra ficha; no revela si hay datos | Recarga el viaje, porque su rol pudo cambiar                                |
-| `REAUTH_REQUIRED`              | 403      | No se ha identificado en los últimos 10 minutos para borrar la cuenta                                                         | Navega a `/api/auth/login?purpose=reauth`                                   |
-| `TRIP_NOT_FOUND`               | 404      | El viaje no existe o no es miembro. No se distinguen                                                                          | **Borra ese viaje** de la copia offline                                     |
-| `RESOURCE_NOT_FOUND`           | 404      | El viaje existe, pero el elemento no                                                                                          | Recarga el viaje. **No borra la copia**                                     |
-| `INVITATION_NOT_VALID`         | 404      | No existe, caducó, se usó o se revocó. No se distinguen                                                                       | Pide otra invitación                                                        |
-| `VERSION_CONFLICT`             | 409      | `If-Match` no es la versión actual, o con `If-None-Match: *` ya existe                                                        | Recarga el agregado y pide repetir el cambio. Nunca lo repite solo          |
-| `BALANCE_CHANGED`              | 409      | `balanceRevision` ya no es la actual                                                                                          | Recarga el balance y pide confirmar otra vez                                |
-| `ID_ALREADY_EXISTS`            | 409      | Un alta usa un id ocupado, con otra clave de idempotencia                                                                     | Recarga. Si es suyo, ya está guardado                                       |
-| `IDEMPOTENT_RESULT_GONE`       | 409      | Se repite un alta ya hecha, pero alguien borró el elemento                                                                    | Recarga. No lo crea otra vez sin preguntar                                  |
-| `ACCOUNT_SOLE_OWNER`           | 409      | Borraría la cuenta de la única `owner` de un viaje con más miembros. `blockingTrips` los lista                                | Lleva a esos viajes para nombrar a otro `owner`                             |
-| `ACCOUNT_IMPACT_CHANGED`       | 409      | `impactRevision` ya no es la actual                                                                                           | Vuelve a mostrar la consulta previa                                         |
-| `LAST_OWNER_REQUIRED`          | 409      | Salir, expulsar o bajar de rol dejaría el viaje sin `owner`                                                                   | Pide nombrar antes a otro                                                   |
-| `MEMBER_LINK_CHANGED`          | 409      | La propuesta ya no es la que vio, o la ficha o la cuenta ya están vinculadas                                                  | Recarga los accesos                                                         |
-| `MEMBER_HAS_REFERENCES`        | 409      | Tiene partidas, pagos o aportes                                                                                               | Ofrece darlo de baja                                                        |
-| `TRIP_MEMBERS_LIMIT`           | 409      | Pasaría de 99 activos o de 500 en total                                                                                       | Lo explica                                                                  |
-| `COLLECTION_LIMIT_REACHED`     | 409      | Pasaría de un máximo de [§6](#6-límites)                                                                                      | Lo explica                                                                  |
-| `ORIGIN_DUPLICATED`            | 409      | Ya hay un origen igual                                                                                                        | Usa el existente                                                            |
-| `ROUTE_LIMIT_REACHED`          | 409      | El viaje ya tiene 3 rutas                                                                                                     | Lo explica                                                                  |
-| `ROUTE_LAST_CANNOT_BE_DELETED` | 409      | Se intenta borrar la última                                                                                                   | Lo explica                                                                  |
-| `ROUTE_NOT_APPROVED`           | 409      | Se mueve dinero con `routeApproved = false` (`D-70`)                                                                          | Muestra «Borrador provisional» y lleva a la aprobación                      |
-| `BOOKING_NO_ROUTE`             | 409      | No hay ruta de la que sacar partidas                                                                                          | Lleva al Planner                                                            |
-| `BOOKING_DATES_REQUIRED`       | 409      | Se aprueba un viaje sin fechas                                                                                                | Pide las fechas                                                             |
-| `BOOKING_SOURCE_DUPLICATED`    | 409      | `sourceKey` ya existe en el viaje                                                                                             | Abre la partida existente                                                   |
-| `PAYMENT_NEEDS_TWO_MEMBERS`    | 409      | Hay menos de 2 integrantes (RN-60)                                                                                            | Lo explica                                                                  |
-| `CONTRIBUTION_NOT_PENDING`     | 409      | Se confirma un aporte que no está pendiente                                                                                   | Recarga el fondo                                                            |
-| `FUND_NO_DEFICIT`              | 409      | No hay nada que cubrir                                                                                                        | Recarga el fondo                                                            |
-| `FUND_DEFICIT_NO_CONTRIBUTORS` | 409      | Se reparte el déficit y no hay aportantes                                                                                     | Pide quién lo adelantó                                                      |
-| `FILE_NOT_READY`               | 409      | Se enlaza o descarga un archivo sin verificar, o se verifica sin haber llegado                                                | Termina la subida                                                           |
-| `IMPORT_NOT_AVAILABLE`         | 409      | El id existe y no es miembro. Sin título, dueño ni fechas                                                                     | Ofrece pedir invitación o subirlo como copia                                |
-| `PAYLOAD_TOO_LARGE`            | 413      | Más de 256 KB, o de 5 MB en `importTrip`                                                                                      | Pide reducir                                                                |
-| `IDEMPOTENCY_KEY_REUSED`       | 422      | La misma clave con otra operación u otro contenido                                                                            | Es un fallo de la app: genera otra clave                                    |
-| `REFERENCE_INVALID`            | 422      | El cuerpo cita un integrante, parada, ruta, origen o archivo que no es del viaje                                              | Recarga el viaje                                                            |
-| `TRIP_DEFINITION_INVALID`      | 422      | Fechas al revés o mínimo de integrantes mayor que el máximo                                                                   | Marca los campos                                                            |
-| `MEMBER_FIELD_REQUIRED`        | 422      | El viaje exige un dato personal que no llega (RN-11)                                                                          | Marca los campos                                                            |
-| `STOP_HAS_NO_LEG`              | 422      | Se conecta o separa la primera parada                                                                                         | Recarga el plan                                                             |
-| `STOP_INDEX_OUT_OF_RANGE`      | 422      | `index` no existe en la ruta                                                                                                  | Recarga el plan                                                             |
-| `BOOKING_PAYER_INACTIVE`       | 422      | Alguien de baja pasa a ser el pagador                                                                                         | Pide otro pagador                                                           |
-| `BOOKING_PARTICIPANT_INACTIVE` | 422      | Alguien de baja entra en un reparto nuevo                                                                                     | Quita a esa persona                                                         |
-| `BOOKING_SPLIT_INVALID`        | 422      | Los participantes no coinciden o los importes no suman el total                                                               | Marca el reparto                                                            |
-| `BOOKING_DATES_INVALID`        | 422      | `endDate` es anterior a `startDate`                                                                                           | Marca los campos                                                            |
-| `PAYMENT_SAME_MEMBER`          | 422      | `from` es igual a `to`                                                                                                        | Marca los campos                                                            |
-| `FUND_MEMBER_INACTIVE`         | 422      | Aporta alguien de baja                                                                                                        | Pide otra persona                                                           |
-| `FILE_NOT_ALLOWED`             | 422      | Tipo o tamaño no permitidos para ese uso, o el contenido no es lo que dice                                                    | Pide otro archivo                                                           |
-| `IMPORT_BUNDLE_INCONSISTENT`   | 422      | Hay referencias internas rotas                                                                                                | No guarda nada. Muestra qué corregir                                        |
-| `IMPORT_BALANCE_MISMATCH`      | 422      | Un saldo difiere en 1 céntimo o más                                                                                           | No guarda nada. Conserva el original y avisa                                |
-| `RATE_LIMITED`                 | 429      | Se supera un límite de [§6](#6-límites)                                                                                       | Espera lo que diga `Retry-After`                                            |
-| `INTERNAL_ERROR`               | 500      | Fallo inesperado. Puede darse en cualquier operación                                                                          | Muestra `correlationId`. Reintenta solo lecturas o altas con la misma clave |
-| `GEOCODER_UNAVAILABLE`         | 503      | Nominatim no responde en 5 s o la búsqueda está desactivada                                                                   | Usa las ciudades populares. No reintenta solo                               |
-| `STORAGE_UNAVAILABLE`          | 503      | No hay conexión con S3                                                                                                        | Reintenta más tarde. El resto sigue funcionando                             |
-| `SERVICE_UNAVAILABLE`          | 503      | Mantenimiento o base de datos caída. Puede darse en cualquier operación                                                       | Pasa a solo lectura con la copia offline                                    |
+| `code`                         | `status` | Cuándo                                                                                                                                          | Qué hace el cliente                                                         |
+| ------------------------------ | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `REQUEST_INVALID`              | 400      | El cuerpo, un parámetro o una cabecera no cumplen el esquema. `errors` señala los campos                                                        | Marca los campos. No reintenta                                              |
+| `PRECONDITION_REQUIRED`        | 400      | No llega `If-Match` (ni `If-None-Match` donde se admite), o llegan las dos                                                                      | Es un fallo de la app: lo registra                                          |
+| `IDEMPOTENCY_KEY_REQUIRED`     | 400      | Un alta sin `Idempotency-Key`                                                                                                                   | Es un fallo de la app: lo registra                                          |
+| `CONTENT_DIGEST_MISMATCH`      | 400      | El SHA-256 de `Content-Digest` no es el del cuerpo                                                                                              | Reintenta una vez                                                           |
+| `LOGOUT_TOKEN_INVALID`         | 400      | El `logout_token` no supera la validación                                                                                                       | Solo lo recibe Logto                                                        |
+| `SESSION_EXPIRED`              | 401      | La sesión caducó, no existe o no llega la cookie                                                                                                | **Bloquea** la copia offline y pide entrar                                  |
+| `SESSION_REVOKED`              | 401      | La sesión se revocó                                                                                                                             | **Borra** la copia offline y pide entrar                                    |
+| `CSRF_REJECTED`                | 403      | Falla `Origin`, `Sec-Fetch-Site` o `X-Traveler-Client`                                                                                          | No reintenta. Pide recargar la app                                          |
+| `PERMISSION_DENIED`            | 403      | Es miembro, pero su rol no llega. También un registro de otra persona (`D-90`) o la PII de otra ficha; no revela si hay datos                   | Recarga el viaje, porque su rol pudo cambiar                                |
+| `REAUTH_REQUIRED`              | 403      | No se ha identificado en los últimos 10 minutos para borrar la cuenta                                                                           | Navega a `/api/auth/login?purpose=reauth`                                   |
+| `TRIP_NOT_FOUND`               | 404      | El viaje no existe o no es miembro. No se distinguen                                                                                            | **Borra ese viaje** de la copia offline                                     |
+| `RESOURCE_NOT_FOUND`           | 404      | El viaje existe, pero el elemento no                                                                                                            | Recarga el viaje. **No borra la copia**                                     |
+| `INVITATION_NOT_VALID`         | 404      | No existe, caducó, se usó o se revocó. No se distinguen                                                                                         | Pide otra invitación                                                        |
+| `VERSION_CONFLICT`             | 409      | `If-Match` no es la versión actual, o con `If-None-Match: *` ya existe                                                                          | Recarga el agregado y pide repetir el cambio. Nunca lo repite solo          |
+| `BALANCE_CHANGED`              | 409      | `balanceRevision` ya no es la actual                                                                                                            | Recarga el balance y pide confirmar otra vez                                |
+| `ID_ALREADY_EXISTS`            | 409      | Un alta usa un id ocupado, con otra clave de idempotencia                                                                                       | Recarga. Si es suyo, ya está guardado                                       |
+| `IDEMPOTENT_RESULT_GONE`       | 409      | Se repite un alta ya hecha, pero alguien borró el elemento                                                                                      | Recarga. No lo crea otra vez sin preguntar                                  |
+| `ACCOUNT_SOLE_OWNER`           | 409      | Borraría la cuenta de la única `owner` de un viaje con más miembros. `blockingTrips` los lista                                                  | Lleva a esos viajes para nombrar a otro `owner`                             |
+| `ACCOUNT_IMPACT_CHANGED`       | 409      | `impactRevision` ya no es la actual                                                                                                             | Vuelve a mostrar la consulta previa                                         |
+| `LAST_OWNER_REQUIRED`          | 409      | Salir, expulsar o bajar de rol dejaría el viaje sin `owner`                                                                                     | Pide nombrar antes a otro                                                   |
+| `MEMBER_LINK_CHANGED`          | 409      | La propuesta ya no es la que vio, o la ficha o la cuenta ya están vinculadas                                                                    | Recarga los accesos                                                         |
+| `MEMBER_HAS_REFERENCES`        | 409      | Tiene partidas, pagos o aportes                                                                                                                 | Ofrece darlo de baja                                                        |
+| `TRIP_MEMBERS_LIMIT`           | 409      | Pasaría de 99 activos o de 500 en total                                                                                                         | Lo explica                                                                  |
+| `COLLECTION_LIMIT_REACHED`     | 409      | Pasaría de un máximo del viaje o del espacio de la cuenta ([§6](#6-límites))                                                                    | Lo explica                                                                  |
+| `ORIGIN_DUPLICATED`            | 409      | Ya hay un origen igual                                                                                                                          | Usa el existente                                                            |
+| `ROUTE_LIMIT_REACHED`          | 409      | El viaje ya tiene 3 rutas                                                                                                                       | Lo explica                                                                  |
+| `ROUTE_LAST_CANNOT_BE_DELETED` | 409      | Se intenta borrar la última                                                                                                                     | Lo explica                                                                  |
+| `ROUTE_NOT_APPROVED`           | 409      | Se mueve dinero con `routeApproved = false` (`D-70`)                                                                                            | Muestra «Borrador provisional» y lleva a la aprobación                      |
+| `BOOKING_NO_ROUTE`             | 409      | No hay ruta de la que sacar partidas                                                                                                            | Lleva al Planner                                                            |
+| `BOOKING_DATES_REQUIRED`       | 409      | Se aprueba un viaje sin fechas                                                                                                                  | Pide las fechas                                                             |
+| `PAYMENT_NEEDS_TWO_MEMBERS`    | 409      | Hay menos de 2 integrantes (RN-60)                                                                                                              | Lo explica                                                                  |
+| `CONTRIBUTION_NOT_PENDING`     | 409      | Se confirma un aporte que no está pendiente                                                                                                     | Recarga el fondo                                                            |
+| `FUND_NO_DEFICIT`              | 409      | No hay nada que cubrir                                                                                                                          | Recarga el fondo                                                            |
+| `FUND_DEFICIT_NO_CONTRIBUTORS` | 409      | Se reparte el déficit y no hay aportantes                                                                                                       | Pide quién lo adelantó                                                      |
+| `FILE_NOT_READY`               | 409      | Se enlaza o descarga un archivo sin verificar, o se verifica sin haber llegado                                                                  | Termina la subida                                                           |
+| `IMPORT_NOT_AVAILABLE`         | 409      | El id existe y no es miembro. Sin título, dueño ni fechas                                                                                       | Ofrece pedir invitación o subirlo como copia                                |
+| `PAYLOAD_TOO_LARGE`            | 413      | Más de 256 KB, o de 5 MB en `importTrip`                                                                                                        | Pide reducir                                                                |
+| `IDEMPOTENCY_KEY_REUSED`       | 422      | La misma clave con otra operación u otro contenido                                                                                              | Es un fallo de la app: genera otra clave                                    |
+| `REFERENCE_INVALID`            | 422      | El cuerpo cita un integrante, parada, ruta, origen o archivo que no es del viaje. Una parada que ya estaba guardada y no cambia no se comprueba | Recarga el viaje                                                            |
+| `TRIP_DEFINITION_INVALID`      | 422      | Fechas al revés o mínimo de integrantes mayor que el máximo                                                                                     | Marca los campos                                                            |
+| `MEMBER_FIELD_REQUIRED`        | 422      | El viaje exige un dato personal que no llega (RN-11)                                                                                            | Marca los campos                                                            |
+| `STOP_HAS_NO_LEG`              | 422      | Se conecta o separa la primera parada                                                                                                           | Recarga el plan                                                             |
+| `STOP_INDEX_OUT_OF_RANGE`      | 422      | `index` no existe en la ruta                                                                                                                    | Recarga el plan                                                             |
+| `BOOKING_PAYER_INACTIVE`       | 422      | Alguien de baja pasa a ser el pagador                                                                                                           | Pide otro pagador                                                           |
+| `BOOKING_PARTICIPANT_INACTIVE` | 422      | Alguien de baja entra en un reparto nuevo                                                                                                       | Quita a esa persona                                                         |
+| `BOOKING_SPLIT_INVALID`        | 422      | Los participantes no coinciden o los importes no suman el total                                                                                 | Marca el reparto                                                            |
+| `BOOKING_DATES_INVALID`        | 422      | `endDate` es anterior a `startDate`                                                                                                             | Marca los campos                                                            |
+| `PAYMENT_SAME_MEMBER`          | 422      | `from` es igual a `to`                                                                                                                          | Marca los campos                                                            |
+| `FUND_MEMBER_INACTIVE`         | 422      | Aporta alguien de baja                                                                                                                          | Pide otra persona                                                           |
+| `FILE_NOT_ALLOWED`             | 422      | Tipo o tamaño no permitidos para ese uso, el contenido no es lo que dice, el archivo ya está enlazado a otra entidad o se subió para otro uso   | Pide otro archivo                                                           |
+| `IMPORT_BUNDLE_INCONSISTENT`   | 422      | Hay referencias internas rotas o un mismo archivo citado dos veces. No cuentan las paradas ya borradas, que se aceptan con aviso                | No guarda nada. Muestra qué corregir                                        |
+| `IMPORT_BALANCE_MISMATCH`      | 422      | Un saldo difiere en 1 céntimo o más                                                                                                             | No guarda nada. Conserva el original y avisa                                |
+| `RATE_LIMITED`                 | 429      | Se supera un límite de [§6](#6-límites). Puede darse en cualquier operación                                                                     | Espera lo que diga `Retry-After`                                            |
+| `INTERNAL_ERROR`               | 500      | Fallo inesperado. Puede darse en cualquier operación                                                                                            | Muestra `correlationId`. Reintenta solo lecturas o altas con la misma clave |
+| `GEOCODER_UNAVAILABLE`         | 503      | Nominatim no responde en 5 s o la búsqueda está desactivada                                                                                     | Usa las ciudades populares. No reintenta solo                               |
+| `STORAGE_UNAVAILABLE`          | 503      | No hay conexión con S3                                                                                                                          | Reintenta más tarde. El resto sigue funcionando                             |
+| `SERVICE_UNAVAILABLE`          | 503      | Mantenimiento o base de datos caída. Puede darse en cualquier operación                                                                         | Pasa a solo lectura con la copia offline                                    |
 
 **Dos `404` distintos.** `TRIP_NOT_FOUND` borra ese viaje de la copia offline ([07, §4](07-identidad-y-sesiones.md#4-salir-y-revocar)). `RESOURCE_NOT_FOUND` no: el viaje sigue ahí y solo falta un elemento, por ejemplo una subida que esa persona no hizo (`getTripImport`).
 
@@ -419,6 +423,14 @@ El resto de clases de `application` son piezas internas, no casos de uso: `Booki
 2. Si la respuesta es `awaiting_files`, sube cada archivo de `pendingFiles` con `requestUpload` y `verifyUpload`. Para reanudar, `getTripImport`. Pasa a `completed` cuando no queda ninguno, o cuando los abandonados se purgan a los 7 días.
 3. La persona elige qué integrante es (`linkMyself`).
 
+**Avisos (`notices`).** No impiden subir el viaje:
+
+| `code`                   | Significa                                                                |
+| ------------------------ | ------------------------------------------------------------------------ |
+| `LEGACY_FUND_ORPHANS`    | Aportes antiguos que no se importaron (`D-55`): cuántos y cuánto sumaban |
+| `STOP_REFERENCES_BROKEN` | Referencias a paradas que ya no existían en el dispositivo. Se conservan |
+| `FILES_NOT_RECEIVED`     | Adjuntos que no llegaron en 7 días                                       |
+
 Todas las tasas y `amountEur` se copian tal cual. El paquete no admite `v6`: ese respaldo se importa antes en la app.
 
 ### Tipos sin `packages/`
@@ -469,10 +481,12 @@ Al salir, la app sigue las dos marcas de [07, §4](07-identidad-y-sesiones.md#ce
 | Ubicaciones, notas de partida y pago · reseñas y notas de agenda | 2.000 · 10.000         | Beta, `D-104`            |
 | Cuerpo de una petición · subida única                            | 256 KB · 5 MB          | `D-104`                  |
 | Portada y foto · recibo                                          | 15 MB · 5 MB           | `D-27`                   |
+| Archivos por cuenta, en total                                    | 500 MB, configurable   | `D-115`                  |
 | Búsqueda de lugares                                              | 10 por minuto y cuenta | [05](05-threat-model.md) |
 
 - Los límites de texto cuentan caracteres Unicode, no bytes.
-- `RATE_LIMITED` se aplica también a login (por IP), invitaciones, subidas de archivos y `importTrip`. Sus cifras se fijan en S10, con datos reales.
+- **Espacio por cuenta:** suma lo que ha subido esa cuenta, incluidos los archivos aún pendientes. Renovar la URL de un `fileId` no cuenta dos veces. Se comprueba en `requestUpload`, `duplicateTrip` e `importTrip` (con los tamaños declarados), y responde `COLLECTION_LIMIT_REACHED`. Dos subidas simultáneas pueden pasarse por poco: se acepta.
+- **`429` puede darse en cualquier operación**, por el límite general por cuenta e IP. El YAML lo declara solo donde hay además un límite propio: login (por IP), invitaciones, subidas de archivos, `importTrip` y búsqueda de lugares. Sus cifras se fijan en S10, con datos reales.
 - Una subida única puede chocar con un límite que la Beta no tenía. La app lo señala **antes** de enviar.
 
 ## 7. Evolución sin rupturas
@@ -499,7 +513,10 @@ La PWA puede tardar en actualizarse, así que la API debe aceptar al menos **la 
 - **Prueba de contrato:** cada operación con cada rol, según [08, §4](08-matriz-de-permisos.md#4-pruebas), y comparada con el YAML.
 - **Reintento:** repetir un aporte ya guardado con la misma clave responde bien aunque la versión haya cambiado.
 - **Carreras:** dos pagos con la misma `balanceRevision`; dos primeros aportes con `If-None-Match: *`; aceptar dos veces la misma invitación.
-- **Tasa al cambiar de estado (`TV2-010`).** En la Beta, el comentario de `CycleBookingStatus` dice que una partida sin tasa toma la del viaje, pero `stampAppliedRate` le pone `legacy-2026-11` si no cambia el coste. Afecta a partidas generadas en otra moneda en viajes con tasas propias. Hay que decidir cuál vale antes de copiar la regla.
+- **Tasa al cambiar de estado (`P-18`, `TV2-010`).** En la Beta, el comentario de `CycleBookingStatus` dice que una partida sin tasa toma la del viaje, pero `stampAppliedRate` le pone `legacy-2026-11` si no cambia el coste. Afecta a partidas generadas en otra moneda en viajes con tasas propias. Hay que decidir cuál vale antes de copiar la regla.
+- **Un archivo en dos entidades:** el segundo enlace responde `422`, también con dos peticiones a la vez.
+- **Invitación de un `owner` expulsado:** deja de valer en el acto.
+- **Duplicar con Garage caído a mitad:** no queda viaje, y la limpieza borra lo copiado.
 - **Rol cambiado a mitad:** un `editor` que pasa a `viewer` recibe `403`, no `409`.
 - **PII:** ninguna respuesta distinta de `/personal-data` contiene un valor de una ficha.
 - **Logs:** ni tokens, ni URL firmadas, ni textos buscados.
@@ -507,7 +524,7 @@ La PWA puede tardar en actualizarse, así que la API debe aceptar al menos **la 
 
 ## 9. Añadidos aceptados en la revisión
 
-Surgieron al redactar el contrato. El PO los aceptó el 22-dic-2026 (`D-110`).
+Los cambios del cierre de S08 están en su [resolución](../../second-reviews/S08/s08-cierre-resolucion.md) (`D-115`, `D-116`). Los de esta tabla surgieron al redactar el contrato. El PO los aceptó el 22-dic-2026 (`D-110`).
 
 | Añadido                                                                                                                         | Motivo                                                                                  |
 | ------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
