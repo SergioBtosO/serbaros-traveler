@@ -1,6 +1,6 @@
 # Backend V1: clasificación de datos, PII, retención y logs
 
-> **Aceptado** por el PO el 22-dic-2026 con ADR-010 (`TV2-001`, `D-95`). Siguen abiertas `P-6`, `P-7` y `P-9` a `P-12` ([índice](README.md#pueden-esperar-a-s09s12)). Extiende [ADR-007](../decisions/ADR-007-privacidad-minimizacion-pii.md) al servidor.
+> **Aceptado** por el PO el 22-dic-2026 con ADR-010 (`TV2-001`, `D-95`). Revisado en el cierre de S08 (`D-111` a `D-116`). Siguen abiertas `P-6`, `P-10` y `P-18` ([índice](README.md#pueden-esperar-a-s09s12)). Extiende [ADR-007](../decisions/ADR-007-privacidad-minimizacion-pii.md) al servidor.
 > Es un diseño técnico, no un dictamen jurídico. Los plazos y textos legales necesitan validación antes de abrir la V1 a usuarios.
 
 ## 1. Qué cambia respecto a la Beta
@@ -40,40 +40,60 @@ En la Beta los datos no salen del dispositivo. Con cuentas, Serbaros guarda dato
 - **En tránsito:** HTTPS hasta el proxy de Coolify. La API, PostgreSQL y Garage hablan por la red interna de Docker. La base de datos no se publica.
 - **En los backups:** cifrados antes de salir del VPS. La clave se guarda fuera de él.
 - **En reposo en el VPS:** depende del disco del proveedor, por confirmar. No se debe contar con el cifrado de Garage: su documentación dice en un sitio que lo soporta y en otro que no lo implementa.
-- **Cifrado del campo `document`** desde la aplicación: protegería ante el robo de un dump, pero obliga a custodiar y rotar una clave. Queda como `P-12`. La propuesta es no incluirlo en la `1.0.0` si el backup ya va cifrado.
+- **Cifrado del campo `document`** desde la aplicación: protegería ante el robo de un dump, pero obliga a custodiar y rotar una clave. **No se incluye en la `1.0.0`** (`D-114`), con una condición: que los backups vayan cifrados.
 
 ## 4. Retención y borrado
 
-Plazos propuestos, pendientes del PO (`P-7`).
+Plazos aprobados por el PO (`D-111`).
 
-| Dato                                      | Se conserva                                                  | Al terminar                                                                                                                                |
-| ----------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Viaje y todo su contenido                 | Mientras exista                                              | Un `owner` lo borra: cascada física inmediata                                                                                              |
-| PII de un integrante                      | Mientras exista el viaje o hasta que se borre la ficha       | Físico                                                                                                                                     |
-| Archivos de un viaje o entidad borrados   | 7 días en `file_deletion`                                    | Un proceso borra el objeto y reintenta si falla                                                                                            |
-| Archivos `pending` sin verificar          | 24 h; 7 días si son de una subida única                      | Se borran. Antes, en la misma transacción, se quitan la referencia y `receipt_name` ([02, §8](02-modelo-relacional.md#8-agenda-y-soporte)) |
-| Invitación                                | Válida 7 días; la fila se conserva 30 días más               | Se borra                                                                                                                                   |
-| Bitácora del viaje                        | Las 50 últimas (RN-10)                                       | Se recorta al escribir                                                                                                                     |
-| Auditoría de seguridad                    | 12 meses                                                     | Se borra                                                                                                                                   |
-| Logs técnicos                             | 14 días                                                      | Rotación                                                                                                                                   |
-| Claves de idempotencia                    | 24 h                                                         | Purga periódica                                                                                                                            |
-| Sesiones, también las revocadas (ADR-026) | Hasta su caducidad: 30 días sin uso, 90 como máximo (`D-98`) | Purga periódica                                                                                                                            |
-| Intentos de acceso (ADR-026)              | 10 minutos                                                   | Purga periódica                                                                                                                            |
-| Identidad pendiente de borrar (ADR-026)   | Hasta que el proveedor confirma                              | Se borra la fila                                                                                                                           |
-| Caché de Nominatim                        | 30 días, como en la app                                      | Purga periódica                                                                                                                            |
-| Backups                                   | 28 días                                                      | Rotación. **Un dato borrado sobrevive hasta 28 días en ellos**                                                                             |
+| Dato                                      | Se conserva                                                                                                                                        | Al terminar                                                                                                                                |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Viaje y todo su contenido                 | Mientras exista                                                                                                                                    | Un `owner` lo borra: cascada física inmediata                                                                                              |
+| PII de un integrante                      | Mientras exista el viaje o hasta que se borre la ficha                                                                                             | Físico                                                                                                                                     |
+| Archivos de un viaje o entidad borrados   | 7 días en `file_deletion`                                                                                                                          | Un proceso borra el objeto y reintenta si falla                                                                                            |
+| Archivos `pending` sin verificar          | 24 h; 7 días si son de una subida única                                                                                                            | Se borran. Antes, en la misma transacción, se quitan la referencia y `receipt_name` ([02, §8](02-modelo-relacional.md#8-agenda-y-soporte)) |
+| Archivos `ready` sin enlazar              | 24 h desde que se verifican (`D-115`)                                                                                                              | Se borran                                                                                                                                  |
+| Invitación                                | Válida 7 días; la fila se conserva 30 días más                                                                                                     | Se borra                                                                                                                                   |
+| Bitácora del viaje                        | Las 50 últimas (RN-10)                                                                                                                             | Se recorta al escribir                                                                                                                     |
+| Auditoría de seguridad                    | 12 meses                                                                                                                                           | Se borra                                                                                                                                   |
+| Logs técnicos                             | 14 días                                                                                                                                            | Rotación                                                                                                                                   |
+| Claves de idempotencia                    | 24 h                                                                                                                                               | Purga periódica                                                                                                                            |
+| Sesiones, también las revocadas (ADR-026) | Hasta su caducidad: 30 días sin uso, 90 como máximo (`D-98`). Al borrar la cuenta queda solo una marca sin datos de la persona (`revoked_session`) | Purga periódica                                                                                                                            |
+| Intentos de acceso (ADR-026)              | 10 minutos                                                                                                                                         | Purga periódica                                                                                                                            |
+| Identidad pendiente de borrar (ADR-026)   | Hasta que el proveedor confirma                                                                                                                    | Se borra la fila                                                                                                                           |
+| Registro de borrados (`removal_log`)      | 35 días, dentro y fuera del VPS                                                                                                                    | Purga periódica. Supera los 28 días de los backups                                                                                         |
+| Caché de Nominatim                        | 30 días, como en la app                                                                                                                            | Purga periódica                                                                                                                            |
+| Backups                                   | 28 días                                                                                                                                            | Rotación. **Un dato borrado sobrevive hasta 28 días en ellos**                                                                             |
 
 No hay papelera: tras borrar un viaje solo queda el backup. La app exige escribir el título para confirmar y ofrece antes un respaldo.
 
 ### Borrar la cuenta
 
-1. Se eliminan `user_account`, membresías, notificaciones vistas y estado por viaje. `created_by`, `updated_by` y el autor de la bitácora pasan a nulo.
+1. Se eliminan `user_account` y lo que depende de ella. La tabla siguiente detalla cada columna.
 2. En los viajes de otros, su integrante sigue ahí con sus gastos: son datos del grupo. Su ficha de PII se borra.
 3. Si era el único `owner` de un viaje, debe nombrar antes a otro si quedan más miembros. Si está solo, el viaje se borra con la cuenta, con aviso (`D-93`).
 4. La auditoría conserva el `uuid` de la cuenta, ya sin relación con una persona, hasta que caduca.
 5. Se pide al proveedor OIDC que borre la identidad, con reintentos ([07, §6](07-identidad-y-sesiones.md#6-borrar-la-cuenta)) (ADR-026).
 
-**Un restore puede resucitar datos borrados.** Las cuentas, viajes y fichas borradas se registran por id en una lista que se envía **fuera del VPS con cada borrado**, y se vuelven a borrar después de cada restauración ([06, §5](06-despliegue-backup-y-auditoria.md#5-restauración)). La lista incluye también los **accesos reducidos** (ADR-026): expulsiones, bajadas de rol y desvinculaciones. Si no, alguien expulsado, o un antiguo `owner`, volvería a ver la PII.
+**Qué pasa con cada columna de usuario (`D-115`).** En este orden, dentro de la misma transacción:
+
+| Columna                                                                                | Al borrar la cuenta                                                                          |
+| -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `trip_invitation.created_by` (pendientes)                                              | Primero se **revocan** esas invitaciones; después pasa a nulo                                |
+| `auth_session.user_id`                                                                 | Se borra la fila. Antes, cada sesión sin caducar deja su marca en `revoked_session`          |
+| `login_attempt.reauth_session_id`                                                      | Se borra la fila, en cascada desde la sesión                                                 |
+| `trip_membership.user_id`, `trip_user_state.user_id`, `user_seen_notification.user_id` | Se borra la fila                                                                             |
+| `idempotency_key.user_id`                                                              | Se borra la fila                                                                             |
+| `trip_import.user_id`                                                                  | Se borra la fila: es parte de la clave. Los adjuntos pendientes se purgan en su plazo        |
+| `created_by` y `updated_by` de todas las raíces y de `fund_contribution`               | A nulo. Un pago o aporte sin autor solo lo borra un `owner` ([08](08-matriz-de-permisos.md)) |
+| `trip_invitation.accepted_by`, `file_object.uploaded_by`, `activity_log.actor_user_id` | A nulo                                                                                       |
+| `security_audit_event.actor_user_id`                                                   | Se conserva hasta que caduca (punto 4). No tiene clave foránea                               |
+| `removal_log.user_id`                                                                  | Se conserva 35 días: es lo que permite repetir el borrado tras un restore                    |
+| `identity_deletion` (`issuer`, `subject`)                                              | Se conserva hasta que Logto confirma el borrado                                              |
+
+La ficha de PII no se busca por una columna de usuario, sino por `trip_membership.member_id`: se borra antes que la membresía.
+
+**Un restore puede resucitar datos borrados.** Las cuentas, viajes y fichas borradas se registran por id en `removal_log` ([02, §8](02-modelo-relacional.md#8-agenda-y-soporte)), que se envía **fuera del VPS con cada borrado**, y se vuelven a borrar después de cada restauración ([06, §5](06-despliegue-backup-y-auditoria.md#5-restauración)). La lista incluye también los **accesos reducidos** (ADR-026): expulsiones, salidas voluntarias, bajadas de rol y desvinculaciones. Si no, alguien expulsado, o un antiguo `owner`, volvería a ver la PII.
 
 ### Derechos de las personas
 

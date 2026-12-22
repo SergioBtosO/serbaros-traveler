@@ -1,6 +1,6 @@
 # Backend V1: despliegue, backups y auditoría
 
-> **Aceptado** por el PO el 22-dic-2026 con ADR-010 (`TV2-001`, `D-95`). Siguen abiertas `P-6`, `P-7` y `P-9` a `P-12` ([índice](README.md#pueden-esperar-a-s09s12)). Los Dockerfiles, Compose y el pipeline son de S09 (`TV2-006`); los backups reales, de `TV2-018`.
+> **Aceptado** por el PO el 22-dic-2026 con ADR-010 (`TV2-001`, `D-95`). Revisado en el cierre de S08 (`D-111` a `D-116`). Siguen abiertas `P-6`, `P-10` y `P-18` ([índice](README.md#pueden-esperar-a-s09s12)). Los Dockerfiles, Compose y el pipeline son de S09 (`TV2-006`); los backups reales, de `TV2-018`.
 > **Las cifras de memoria son estimaciones sin medir.** Nadie ha consultado el VPS para este documento.
 
 ## 1. Punto de partida
@@ -28,7 +28,7 @@
   - Se aplica al crear el bucket, con un script versionado (`PutBucketCors`) y una clave de administración distinta de la que usa la API.
   - La documentación de Garage marca `PutBucketCors` como implementado, pero en las páginas consultadas no detalla el permiso necesario ni la respuesta al preflight `OPTIONS`. S09 lo comprueba con un navegador real.
   - El proxy de Coolify deja pasar `OPTIONS` y no añade sus propias cabeceras CORS: duplicadas, el navegador las rechaza.
-- `development` se enciende para probar una rama. El trabajo diario del backend se hace en el equipo local.
+- **El backend de `development` está apagado por defecto** (`D-113`) y se enciende para probar una rama. El trabajo diario del backend se hace en el equipo local.
 
 ## 3. Memoria
 
@@ -49,7 +49,7 @@
 **Conclusiones:**
 
 1. `production` y `staging` caben con poco margen: unos 700 MB. Los tres entornos completos a la vez, no.
-2. **Compilar en el VPS es el mayor riesgo.** Un build de Angular o NestJS puede necesitar más de 1 GB y dejaría a PostgreSQL sin memoria. La propuesta es compilar las imágenes en GitHub Actions y que Coolify solo las descargue. Incluye la web actual.
+2. **Compilar en el VPS es el mayor riesgo.** Un build de Angular o NestJS puede necesitar más de 1 GB y dejaría a PostgreSQL sin memoria. **Las imágenes se compilan en GitHub Actions** y Coolify solo las descarga (`D-113`). Incluye la web actual.
 3. El swap amortigua picos, pero no debe sostener PostgreSQL de forma continua.
 4. Cada contenedor lleva límite de memoria, para que un fallo no arrastre a los demás.
 5. Si la medición real supera el 80 % de forma sostenida, hay que ampliar el VPS o llevar `staging` a otro sitio antes de abrir la V1.
@@ -68,16 +68,16 @@ Ajustes iniciales de PostgreSQL para 512 MB: `shared_buffers` 128 MB, `work_mem`
 
 Objetivos propuestos: perder como mucho **24 h** de datos (RPO) y volver a funcionar en **4 h** (RTO).
 
-| Qué               | Cómo                                                                  | Cuándo                               | Se conserva             |
-| ----------------- | --------------------------------------------------------------------- | ------------------------------------ | ----------------------- |
-| PostgreSQL        | Copia programada de Coolify (`pg_dump`)                               | Cada noche y antes de cada migración | 7 diarias y 3 semanales |
-| Objetos de Garage | Copia incremental y cifrada por la API S3, **después** del dump       | Cada noche                           | Lo mismo                |
-| Configuración     | Variables y secretos, en el gestor de contraseñas del PO              | Al cambiar                           | —                       |
-| Lista de borrados | Ids de cuentas, viajes y fichas borradas, sin PII, al destino externo | **Con cada borrado**, con reintentos | 35 días                 |
+| Qué               | Cómo                                                                                     | Cuándo                               | Se conserva             |
+| ----------------- | ---------------------------------------------------------------------------------------- | ------------------------------------ | ----------------------- |
+| PostgreSQL        | Copia programada de Coolify (`pg_dump`)                                                  | Cada noche y antes de cada migración | 7 diarias y 3 semanales |
+| Objetos de Garage | Copia incremental y cifrada por la API S3, **después** del dump                          | Cada noche                           | Lo mismo                |
+| Configuración     | Variables y secretos, en el gestor de contraseñas del PO                                 | Al cambiar                           | —                       |
+| Lista de borrados | `removal_log`: ids de lo borrado y de los accesos reducidos, sin PII, al destino externo | **Con cada borrado**, con reintentos | 35 días                 |
 
 - **La copia de Coolify no cubre los archivos.** Su documentación describe dumps de bases de datos, no de volúmenes. Garage necesita su propio proceso.
 - **Se copian los objetos por la API S3, no el volumen en caliente:** así la copia sirve también para otro proveedor.
-- **Un backup en el mismo VPS no protege de perderlo**, y tampoco guardarlo en el mismo Garage. Hace falta un destino externo (`P-10`).
+- **Un backup en el mismo VPS no protege de perderlo**, y tampoco guardarlo en el mismo Garage. Hace falta un destino externo (`P-10`). **Es la condición para aceptar Garage en un solo nodo, sin redundancia** (`D-112`).
 - **El orden importa.** Primero la base de datos y luego los objetos. Como los archivos borrados esperan 7 días, todos los que cita el dump siguen existiendo al copiarlos.
 - **La lista de borrados no puede esperar a la noche.** Los borrados que hay que repetir tras restaurar son los posteriores al último dump. Si el VPS se pierde antes de enviar alguno, ese dato reaparecería: es un riesgo residual de minutos, no de un día.
 - Los dumps se cifran antes de salir. La clave se guarda fuera del VPS: sin ella no hay restauración.
@@ -87,10 +87,18 @@ Objetivos propuestos: perder como mucho **24 h** de datos (RPO) y volver a funci
 
 1. Crear una base de datos y un bucket **nuevos**, con su regla de CORS (§2). Nunca se restaura encima de los actuales.
 2. Restaurar el dump y después los objetos de la misma noche.
-3. Volver a aplicar la lista de borrados, incluidos los accesos reducidos (expulsiones, bajadas de rol y desvinculaciones). Borrar todas las sesiones e intentos de acceso y revocar las invitaciones pendientes (ADR-026).
-4. Comprobar: número de filas por tabla, que cada archivo `ready` existe y coincide con su SHA-256, y los saldos de una muestra de viajes.
+3. Volver a aplicar la lista de borrados, incluidos los accesos reducidos (expulsiones, salidas, bajadas de rol y desvinculaciones). **Solo lo posterior al dump**, en orden (véase abajo). Borrar todas las sesiones e intentos de acceso y revocar las invitaciones pendientes (ADR-026).
+4. Comprobar: número de filas por tabla, que cada archivo `ready` existe y coincide con su SHA-256, los saldos de una muestra de viajes y que ningún viaje queda sin `owner`.
 5. Apuntar la API a los nuevos recursos y verificar el estado y un inicio de sesión.
 6. Guardar los antiguos hasta que el PO dé el visto bueno.
+
+**Qué se reaplica (`D-115`, `D-116`).** Lo registrado desde **15 minutos antes del inicio del dump**: una transacción pudo empezar antes del dump y confirmarse después. Tres reglas evitan borrar de más:
+
+- **Se omite lo que la copia ya refleja.** Si la fila restaurada es posterior al registro, no se toca. Se compara `occurred_at` con `trip_import.created_at` en un viaje subido, y con `updated_at` en una ficha o una membresía. Importa porque un viaje borrado y vuelto a subir conserva su `TripId`.
+- **`account_deleted` solo borra la cuenta y sus accesos.** No ejecuta la regla de `D-93`: un viaje se borra únicamente si tiene su propio `trip_deleted`. Si no, podría borrarse el viaje de quien pasó a ser `owner` después del dump.
+- **Lo ganado después del dump se pierde**, como el resto de datos. Quien entró o volvió después necesita otra invitación.
+
+**Viajes sin `owner` (`D-116`).** La lista solo contiene pérdidas de acceso, no ascensos. Si Ana nombró `owner` a Bruno después del dump y luego salió, al restaurar Bruno vuelve a ser `editor` y nadie queda como `owner`. El paso 4 busca estos viajes. Se resuelven a mano **antes de abrir**, y cada cambio queda en la auditoría.
 
 **Ensayos:** uno completo antes de la `1.0.0`, que mide el tiempo real, y después uno cada trimestre. Se registran en `docs/runbooks/`. Un backup que nunca se ha restaurado no cuenta como backup.
 
@@ -110,7 +118,7 @@ El ensayo de `production` contiene datos reales: se hace en un entorno aislado y
 
 ## 7. Observabilidad mínima
 
-- Dos comprobaciones: el proceso vive, y puede atender (PostgreSQL responde). Si fallan Garage, Nominatim o el proveedor OIDC, el servicio se considera degradado y no se reinicia.
+- Dos comprobaciones: el proceso vive, y puede atender (PostgreSQL responde). Si fallan Garage, Nominatim o el proveedor OIDC, el servicio se considera degradado y no se reinicia. **Las dos son internas** (`D-115`): el proxy no las publica y no forman parte del contrato. El vigilante externo comprueba la web y que `GET /api/v1/me`, sin sesión, responde `401`.
 - Alertas: servicio caído, disco por encima del 80 %, memoria por encima del 85 %, copia con más de 26 h, muchos `5xx` y muchos `403` o `404` de un mismo usuario (posible búsqueda de viajes ajenos).
 - Un vigilante **externo** al VPS. Si se cae el VPS, algo de fuera tiene que avisar.
 - Los logs siguen las reglas de [04, §5](04-datos-privacidad-y-retencion.md#5-logs).

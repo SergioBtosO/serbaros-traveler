@@ -88,7 +88,7 @@ Ninguna petición `GET` cambia datos, salvo el inicio y la vuelta del login, que
 | Expulsión de un viaje              | Sigue abierta                                 | Se borra ese viaje al recibir `404`              |
 | Se borra la cuenta                 | Se revocan todas                              | Se borra                                         |
 
-- **Caducar no es salir.** La API distingue `SESSION_EXPIRED` de `SESSION_REVOKED`. Por eso una sesión revocada se conserva hasta su fecha de caducidad. Una sesión **desconocida**, ya purgada o borrada tras un restore, se trata como caducada: la copia se bloquea, no se borra.
+- **Caducar no es salir.** La API distingue `SESSION_EXPIRED` de `SESSION_REVOKED`. Por eso una sesión revocada se conserva hasta su fecha de caducidad. Una sesión **desconocida**, ya purgada o borrada tras un restore, se trata como caducada: la copia se bloquea, no se borra. Al borrar la cuenta se borran sus sesiones, pero queda una marca en `revoked_session` (hash del token y caducidad, sin datos de la persona): así los demás dispositivos reciben `SESSION_REVOKED` y borran su copia (`D-115`).
 - **Salir sin conexión.** JavaScript no puede borrar una cookie `HttpOnly`. La app deja una marca y termina el cierre al recuperar la red (abajo).
 - **Hay que cerrar también la sesión de Logto.** Si no, en un equipo compartido la siguiente persona entraría sin identificarse. La sesión de Google es de la persona y no se cierra: la app lo recuerda en equipos compartidos.
 - **Si entra otra cuenta** en el mismo navegador, usa otra base de datos local. La copia bloqueada de la anterior se borra a los 30 días sin conexión.
@@ -117,6 +117,8 @@ Ninguna petición `GET` cambia datos, salvo el inicio y la vuelta del login, que
 4. Al aceptar se crea la membresía con el rol de la invitación y, si nombraba a un integrante libre, con esa ficha en `proposed_member_id`. El token se gasta y se borra del navegador.
 5. **La ficha no se vincula todavía.** Mientras hay propuesta, el `owner` ve el **correo verificado** de quien ha entrado y confirma o rechaza el vínculo (`D-99`). El nombre no basta: un desconocido podría escribir el de la persona invitada.
 
+**Si quien la creó deja de ser `owner`, sale del viaje o borra su cuenta, sus invitaciones pendientes se revocan** en la misma transacción (`D-115`).
+
 Una invitación caducada, usada, revocada o inexistente da la misma respuesta. Los intentos se limitan por cuenta e IP. Quien ya es miembro no gasta la invitación ni cambia de rol.
 
 ### Estado del vínculo
@@ -141,7 +143,7 @@ La comprobación cierra un hueco: con un enlace reenviado, un desconocido vería
 1. **Consulta previa.** La app llama a `GET /api/v1/me/deletion-impact` y muestra los viajes que se borrarían con la cuenta y los que lo impiden (`D-93`, `D-109`). No borra nada ni exige identificarse otra vez.
 2. La app ofrece un respaldo y pide identificarse otra vez (abajo).
 3. Con `DELETE /api/v1/me`, la API comprueba la reautenticación, que nada haya cambiado desde la consulta (`impactRevision`), y busca los viajes en los que la persona es la única `owner`. Si alguno tiene más miembros, se detiene y los enumera (`D-93`).
-4. En una transacción, con `TripLock` en cada viaje: borra los viajes en los que está sola, sus membresías, su ficha de PII, sus sesiones y la cuenta, y apunta la identidad en `identity_deletion`.
+4. En una transacción, con `TripLock` en cada viaje: borra los viajes en los que está sola, revoca las invitaciones pendientes que creó, borra sus membresías, su ficha de PII, sus sesiones (dejando la marca de revocadas) y la cuenta, y apunta la identidad en `identity_deletion`.
 5. Un proceso borra el usuario en Logto y reintenta hasta lograrlo. Si ya no existe, se da por hecho.
 
 Si alguien entra con esa identidad antes del paso 5, no se crea una cuenta nueva: se termina el borrado y se le pide volver a intentarlo.

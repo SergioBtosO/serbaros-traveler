@@ -13,7 +13,7 @@ info:
     - **Concurrencia:** `If-Match` con la versión. Un conflicto responde **`409`, no `412`** (`D-82`).
     - **Errores:** `application/problem+json` (RFC 9457). El cliente decide por `code`.
     - **Dinero:** enteros con escala 2 en las 12 monedas (ADR-024).
-    - `500` y `503` generales pueden darse en cualquier operación y no se repiten en cada una.
+    - `429`, `500` y `503` generales pueden darse en cualquier operación y no se repiten en cada una. `429` solo aparece donde hay además un límite propio.
 
     Extensiones: `x-traveler-capability` (`none` si no necesita sesión), `x-traveler-conditional-capabilities` (se exige **además** cuando se cumple la condición), `x-traveler-own-records-only` (roles que solo actúan sobre lo que registraron), `x-traveler-use-cases` (casos de uso de `app/` que sustituye) y `x-traveler-problem-codes` (códigos que puede devolver).
 
@@ -866,7 +866,10 @@ paths:
       tags:
         - trips
       summary: Duplicar un viaje
-      description: Cualquier miembro, también `viewer` (`D-89`). Quien duplica es `owner` de la copia y no se copian los accesos. Los ids internos los genera el servidor.
+      description: |-
+        Cualquier miembro, también `viewer` (`D-89`). Quien duplica es `owner` de la copia y no se copian los accesos. Los ids internos los genera el servidor.
+
+        Los archivos se copian antes de guardar el viaje: si alguno falla, responde `503` y no crea nada (`D-115`). Los adjuntos que aún no han llegado no se copian. La copia cuenta en el espacio de quien duplica.
       x-traveler-capability: trip.duplicate
       x-traveler-use-cases:
         - DuplicateTrip
@@ -879,8 +882,10 @@ paths:
         - TRIP_NOT_FOUND
         - ID_ALREADY_EXISTS
         - IDEMPOTENT_RESULT_GONE
+        - COLLECTION_LIMIT_REACHED
         - PAYLOAD_TOO_LARGE
         - IDEMPOTENCY_KEY_REUSED
+        - STORAGE_UNAVAILABLE
       parameters:
         - $ref: "#/components/parameters/tripId"
         - $ref: "#/components/parameters/X-Traveler-Client"
@@ -927,6 +932,8 @@ paths:
           $ref: "#/components/responses/PayloadTooLarge"
         "422":
           $ref: "#/components/responses/DomainRule"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /api/v1/trips/{tripId}/members:
     post:
       operationId: addMember
@@ -1007,7 +1014,7 @@ paths:
       tags:
         - trips
       summary: Editar un integrante
-      description: "No cambia el estado ni los datos personales: tienen su operación."
+      description: "No cambia el estado ni los datos personales: tienen su operación. De las paradas de incorporación y salida solo se comprueban las que cambian (`D-115`)."
       x-traveler-capability: trip.people
       x-traveler-use-cases:
         - UpdateMember
@@ -1073,7 +1080,7 @@ paths:
       tags:
         - trips
       summary: Quitar un integrante
-      description: Solo si no tiene partidas, pagos ni aportes. Si los tiene, se da de baja (`D-16`). La cuenta vinculada conserva su acceso.
+      description: "Solo si no tiene partidas, pagos ni aportes. Si los tiene, se da de baja (`D-16`). La cuenta vinculada **conserva su acceso y su rol, y queda sin ficha**: cambia la versión de su membresía (`D-115`)."
       x-traveler-capability: trip.people
       x-traveler-use-cases:
         - RemoveMember
@@ -1600,6 +1607,7 @@ paths:
       tags:
         - trips
       summary: Cambiar las preferencias de un origen
+      description: De las paradas citadas solo se comprueban las que cambian (`D-115`).
       x-traveler-capability: trip.origins
       x-traveler-use-cases:
         - UpdateOrigin
@@ -1897,7 +1905,7 @@ paths:
       tags:
         - access
       summary: Salir del viaje
-      description: El integrante y sus movimientos se conservan. Después, el viaje responde `404`.
+      description: El integrante y sus movimientos se conservan. Después, el viaje responde `404`. Se revocan las invitaciones pendientes que creó (`D-115`).
       x-traveler-capability: membership.leave
       x-traveler-use-cases: []
       x-traveler-problem-codes:
@@ -1934,7 +1942,7 @@ paths:
       tags:
         - access
       summary: Cambiar el rol de un miembro
-      description: Sirve también para nombrar a otro `owner`.
+      description: Sirve también para nombrar a otro `owner`. Si la persona deja de ser `owner`, se revocan las invitaciones pendientes que creó (`D-115`).
       x-traveler-capability: membership.manage
       x-traveler-use-cases: []
       x-traveler-problem-codes:
@@ -1998,7 +2006,7 @@ paths:
       tags:
         - access
       summary: Expulsar a un miembro
-      description: Le quita el acceso. El integrante sigue en el viaje.
+      description: Le quita el acceso. El integrante sigue en el viaje. Se revocan las invitaciones pendientes que creó esa cuenta (`D-115`).
       x-traveler-capability: membership.manage
       x-traveler-use-cases: []
       x-traveler-problem-codes:
@@ -4267,7 +4275,7 @@ paths:
       tags:
         - bookings
       summary: Crear una partida
-      description: El servidor sella `appliedRate` con la tasa vigente del viaje (`D-48`). El recibo se enlaza después.
+      description: Una parada o un trayecto pueden tener varias partidas, como en la Beta (`D-115`). El servidor sella `appliedRate` con la tasa vigente del viaje (`D-48`). El recibo se enlaza después.
       x-traveler-capability: bookings.edit
       x-traveler-use-cases:
         - SaveBookingItem
@@ -4282,7 +4290,6 @@ paths:
         - ID_ALREADY_EXISTS
         - IDEMPOTENT_RESULT_GONE
         - COLLECTION_LIMIT_REACHED
-        - BOOKING_SOURCE_DUPLICATED
         - PAYLOAD_TOO_LARGE
         - IDEMPOTENCY_KEY_REUSED
         - REFERENCE_INVALID
@@ -6029,7 +6036,10 @@ paths:
       tags:
         - files
       summary: Pedir una subida
-      description: Devuelve una URL para enviar el archivo **directamente a S3** con `PUT`, en 5 minutos. Repetirla con el mismo `fileId` y los mismos datos renueva la URL, también en los adjuntos de una subida única.
+      description: |-
+        Devuelve una URL para enviar el archivo **directamente a S3** con `PUT`, en 5 minutos. Repetirla con el mismo `fileId` y los mismos datos renueva la URL, también en los adjuntos de una subida única.
+
+        Un archivo sirve para **un solo enlace**, el de su `purpose`. Si no se enlaza en 24 horas desde que se verifica, se borra (`D-115`).
       x-traveler-capability: trip.read
       x-traveler-conditional-capabilities:
         - when: purpose es cover
@@ -6053,6 +6063,7 @@ paths:
         - PERMISSION_DENIED
         - TRIP_NOT_FOUND
         - ID_ALREADY_EXISTS
+        - COLLECTION_LIMIT_REACHED
         - PAYLOAD_TOO_LARGE
         - FILE_NOT_ALLOWED
         - RATE_LIMITED
@@ -6226,7 +6237,9 @@ paths:
       description: |-
         Guarda el viaje entero o nada. Recalcula los saldos y responde `422` si alguno difiere en 1 céntimo o más.
 
-        Si la persona **ya es miembro** de ese viaje, responde con el existente y `alreadyInAccount: true`, sin cambiar nada. No acepta formatos legacy ni el respaldo `v6`. Máximo 5 MB.
+        Si la persona **ya es miembro** de ese viaje, responde con el existente y `alreadyInAccount: true`, sin cambiar nada. Las referencias a paradas que ya estaban rotas en el dispositivo se aceptan, con aviso en `notices` (`D-115`).
+
+        No acepta formatos legacy ni el respaldo `v6`. Máximo 5 MB.
       x-traveler-capability: trip.create
       x-traveler-use-cases:
         - ImportTrip
@@ -6239,6 +6252,7 @@ paths:
         - CSRF_REJECTED
         - IDEMPOTENT_RESULT_GONE
         - TRIP_MEMBERS_LIMIT
+        - COLLECTION_LIMIT_REACHED
         - IMPORT_NOT_AVAILABLE
         - PAYLOAD_TOO_LARGE
         - IDEMPOTENCY_KEY_REUSED
@@ -8105,6 +8119,12 @@ components:
       properties:
         newTripId:
           $ref: "#/components/schemas/Uuid"
+        title:
+          type: string
+          description: Título de la copia. Si falta, el del original. La app propone añadir « (Copia)».
+          minLength: 1
+          maxLength: 200
+          pattern: \S
         includePersonalData:
           type: boolean
           default: true
@@ -10525,6 +10545,20 @@ components:
             - manual
             - deficit-share
             - deficit-advance
+    LegacyOrphans:
+      type: object
+      description: Aportes de la versión antigua que no se importaron, porque su autor ya no estaba en el viaje (`D-55`).
+      additionalProperties: false
+      required:
+        - count
+        - amountEur
+      properties:
+        count:
+          type: integer
+          minimum: 1
+        amountEur:
+          $ref: "#/components/schemas/NonNegativeMoney"
+          description: Suma, siempre en `EUR`.
     BundleFund:
       type: object
       additionalProperties: false
@@ -10539,6 +10573,9 @@ components:
           maxItems: 2000
           items:
             $ref: "#/components/schemas/BundleContribution"
+        legacyOrphans:
+          $ref: "#/components/schemas/LegacyOrphans"
+          description: Solo si los hay. Pasa a `notices` con el código `LEGACY_FUND_ORPHANS`; no cambia ningún saldo.
     BundleRates:
       type: object
       additionalProperties: false
@@ -10681,7 +10718,7 @@ components:
                 format: int64
     ImportNotice:
       type: object
-      description: "Aviso sin PII: código y número de casos."
+      description: "Aviso sin PII: código y número de casos. Códigos: `LEGACY_FUND_ORPHANS`, `STOP_REFERENCES_BROKEN` y `FILES_NOT_RECEIVED`. La app muestra uno genérico si no lo conoce."
       additionalProperties: false
       required:
         - code
@@ -11605,6 +11642,7 @@ components:
     DuplicateTripRequest:
       value:
         newTripId: 00000000-0000-4000-8000-000000000901
+        title: Andalucía en primavera (Copia)
         includePersonalData: false
     ExchangeRates:
       value:

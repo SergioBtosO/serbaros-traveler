@@ -1,6 +1,6 @@
 # S08 · Arranque técnico — Descubrimiento y contratos del backend
 
-> **Estado a 22-dic-2026: S08 en curso.** Arranque `T0` fusionado (PR #115, `3b8603e`), puerta Beta → V1 cumplida (§1) y las tres historias aceptadas por el PO; falta fusionar `TV2-002` (PR #118) y el cierre (§3). Decisiones `D-82`..`D-110` en [S08-decisiones-po.md](S08-decisiones-po.md).
+> **Estado a 22-dic-2026: las tres historias están fusionadas; S08 se cierra con el PR de `chore/S08-cierre`** ([informe](S08-informe.md)). Decisiones `D-82`..`D-116` en [S08-decisiones-po.md](S08-decisiones-po.md).
 > Fase **V1 `1.0.0`** (backend con cuentas, sin sync; «V2 · F8» en los documentos del 17-nov, ADR-025).
 > Historias: **TV2-001**, **TV2-002** y **TV2-003**, todas P0. Fuentes: backlog, guía S08 y guía consolidada.
 
@@ -36,19 +36,19 @@ Con `domain-model.md` al día y las decisiones `D-82`..`D-88` registradas, el PR
 
 En serie, con una rama por tarea desde `development` actualizada y un PR a `development`. Push, PR y merge requieren aprobación del PO.
 
-| Orden | Tarea                                                                           | Rama                             | Estimación | Depende de           | Estado                              |
-| ----- | ------------------------------------------------------------------------------- | -------------------------------- | ---------- | -------------------- | ----------------------------------- |
-| 0     | `T0`: este arranque, `domain-model.md` al día y ronda de decisiones del PO (§5) | `chore/S08-arranque`             | —          | —                    | Fusionado, PR #115 (`3b8603e`)      |
-| 1     | `TV2-001`: contextos, modelo relacional, threat model y despliegue              | `feature/TV2-001-modelo-backend` | 3 d        | `T0`                 | Fusionado, PR #116 (`124b4aa`)      |
-| 2     | `TV2-003`: proveedor OIDC/OAuth 2.0, sesiones y matriz de permisos              | `feature/TV2-003-identidad`      | 2 d        | `TV2-001`            | Fusionado, PR #117 (`fffb2d4`)      |
-| 3     | `TV2-002`: contratos REST y OpenAPI versionada                                  | `feature/TV2-002-openapi`        | 2 d        | `TV2-001`, `TV2-003` | Aceptado (`D-110`); PR #118 abierto |
-| 4     | Cierre: segunda opinión, resolución e informe                                   | `chore/S08-cierre`               | —          | 1–3                  | Pendiente                           |
+| Orden | Tarea                                                                           | Rama                             | Estimación | Depende de           | Estado                         |
+| ----- | ------------------------------------------------------------------------------- | -------------------------------- | ---------- | -------------------- | ------------------------------ |
+| 0     | `T0`: este arranque, `domain-model.md` al día y ronda de decisiones del PO (§5) | `chore/S08-arranque`             | —          | —                    | Fusionado, PR #115 (`3b8603e`) |
+| 1     | `TV2-001`: contextos, modelo relacional, threat model y despliegue              | `feature/TV2-001-modelo-backend` | 3 d        | `T0`                 | Fusionado, PR #116 (`124b4aa`) |
+| 2     | `TV2-003`: proveedor OIDC/OAuth 2.0, sesiones y matriz de permisos              | `feature/TV2-003-identidad`      | 2 d        | `TV2-001`            | Fusionado, PR #117 (`fffb2d4`) |
+| 3     | `TV2-002`: contratos REST y OpenAPI versionada                                  | `feature/TV2-002-openapi`        | 2 d        | `TV2-001`, `TV2-003` | Fusionado, PR #118 (`a074cba`) |
+| 4     | Cierre: segunda opinión, resolución e informe                                   | `chore/S08-cierre`               | —          | 1–3                  | En el PR de cierre             |
 
 Al ejecutar `TV2-003` antes que `TV2-002`, los contratos OpenAPI incorporan desde el principio la matriz de roles, membresías y permisos sin doble pasada.
 
 ## 4. Entregables y criterios de aceptación
 
-`TV2-001` y `TV2-003` están en `development`; `TV2-002`, en el PR #118.
+Las tres historias están en `development`.
 
 | Historia  | Criterio del backlog                                                                                | Entregables                                                                                                                                                                                                       |
 | --------- | --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -56,7 +56,7 @@ Al ejecutar `TV2-003` antes que `TV2-002`, los contratos OpenAPI incorporan desd
 | `TV2-002` | Contratos para viajes, usuarios, grupos, reservas, agenda y balance; errores y paginación definidos | `api/openapi/traveler-v1.yaml` y guía de convenciones; compatibilidad con el cliente Beta y plan de transición                                                                                                    |
 | `TV2-003` | ADR de proveedor; flujos seguros y matriz de permisos aprobados                                     | `ADR-026` (aceptado, `D-101`): comparación de proveedores, sesiones, refresh y revocación; matriz de roles y permisos                                                                                             |
 
-**DoD:** contratos revisados (`D-110`, pendiente de fusionar), ownership y permisos claros (01 y 08), amenazas priorizadas (05) y ADR aprobados (ADR-010 y ADR-026). Para cerrar el sprint faltan la verificación arquitectónica y la segunda opinión.
+**DoD:** contratos revisados (`D-110`, PR #118), ownership y permisos claros (01 y 08), amenazas priorizadas (05) y ADR aprobados (ADR-010 y ADR-026). La verificación arquitectónica y la segunda opinión están en el [informe](S08-informe.md).
 
 **Fuera de alcance:** login, base de datos productiva, scaffold de NestJS (S09) y Sync Engine (`1.1`).
 

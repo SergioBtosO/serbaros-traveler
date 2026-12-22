@@ -1,6 +1,6 @@
 # Arquitectura del backend de la V1 (`1.0.0`)
 
-> **Estado:** Aceptado por el PO el 22-dic-2026 (`TV2-001`, S08, `D-95`). Siguen abiertas `P-6`, `P-7` y `P-9` a `P-12`. Los documentos 07 y 08, y lo marcado «ADR-026» en los demás, son de `TV2-003` (`D-101`). El 09 y el contrato [`traveler-v1.yaml`](../../../api/openapi/traveler-v1.yaml) son de `TV2-002` (`D-110`).
+> **Estado:** Aceptado por el PO el 22-dic-2026 (`TV2-001`, S08, `D-95`). Revisado en el cierre de S08 (`D-111` a `D-116`). Siguen abiertas `P-6`, `P-10` y `P-18`. Los documentos 07 y 08, y lo marcado «ADR-026» en los demás, son de `TV2-003` (`D-101`). El 09 y el contrato [`traveler-v1.yaml`](../../../api/openapi/traveler-v1.yaml) son de `TV2-002` (`D-110`).
 > Decisión principal: [ADR-010](../decisions/ADR-010-arquitectura-backend-v1.md). Decisiones de partida: `D-82` a `D-88` en [S08-decisiones-po.md](../../agent-work/S08-decisiones-po.md).
 
 | Documento                                                                       | Contenido                                                                           |
@@ -62,16 +62,26 @@ El PO aprobó `D-102` a `D-109` el 22-dic-2026, antes de redactar el contrato.
 
 El PO aceptó el contrato y sus [añadidos](09-convenciones-api-y-transicion.md#9-añadidos-aceptados-en-la-revisión) el mismo día (`D-110`).
 
+### Resueltas en el cierre de S08
+
+El PO las aprobó el 22-dic-2026, con la [resolución de la segunda opinión](../../second-reviews/S08/s08-cierre-resolucion.md).
+
+| Decisión | Antes  | Resumen                                                                             |
+| -------- | ------ | ----------------------------------------------------------------------------------- |
+| `D-111`  | `P-7`  | Auditoría 12 meses, logs 14 días, backups 28 días                                   |
+| `D-112`  | `P-9`  | Garage en un solo nodo, sin redundancia y con backup externo obligatorio            |
+| `D-113`  | `P-11` | Backend de `development` apagado por defecto; imágenes compiladas en GitHub Actions |
+| `D-114`  | `P-12` | El documento de identidad no se cifra aparte en la `1.0.0`; los backups, sí         |
+| `D-115`  | —      | Correcciones de la segunda opinión al modelo y al contrato                          |
+| `D-116`  | —      | Seis añadidos derivados de esas correcciones (A1 a A6)                              |
+
 ### Pueden esperar a S09–S12
 
-| ID     | Pregunta                                                                               | Propuesta                                                                                                                                                                                                                                                                    | Antes de  |
-| ------ | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
-| `P-6`  | ¿Qué casillas vienen marcadas al subir un viaje?                                       | Localizadores y adjuntos, sí. Datos personales, no                                                                                                                                                                                                                           | `TV2-011` |
-| `P-7`  | Plazos de retención                                                                    | Los de [04, §4](04-datos-privacidad-y-retencion.md#4-retención-y-borrado): auditoría 12 meses, logs 14 días, backups 28 días                                                                                                                                                 | `TV2-004` |
-| `P-9`  | ¿Garage como almacén S3?                                                               | Sí, **aceptando un riesgo**: su guía desaconseja en producción el despliegue de un solo nodo, porque no hay redundancia. Tampoco tiene versionado ni políticas de bucket. Solo es aceptable con el backup externo de `P-10`. MinIO, la otra opción de `D-86`, está archivado | `TV2-006` |
-| `P-10` | ¿Dónde se guarda el backup externo, sin tarjeta?                                       | Un equipo del PO por SFTP, o un proveedor con plan gratuito. **Sin él no se abre la V1**                                                                                                                                                                                     | `TV2-018` |
-| `P-11` | ¿Backend de `development` apagado por defecto e imágenes compiladas en GitHub Actions? | Sí a las dos: los tres entornos completos no caben en el VPS                                                                                                                                                                                                                 | `TV2-006` |
-| `P-12` | ¿Se cifra el campo del documento de identidad?                                         | No en la `1.0.0`, con los backups cifrados                                                                                                                                                                                                                                   | `TV2-005` |
+| ID     | Pregunta                                                     | Propuesta                                                                                                                                                                 | Antes de  |
+| ------ | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| `P-6`  | ¿Qué casillas vienen marcadas al subir un viaje?             | Localizadores y adjuntos, sí. Datos personales, no                                                                                                                        | `TV2-011` |
+| `P-10` | ¿Dónde se guarda el backup externo, sin tarjeta?             | Un equipo del PO por SFTP, o un proveedor con plan gratuito. **Sin él no se abre la V1**                                                                                  | `TV2-018` |
+| `P-18` | Al cambiar de estado una partida sin tasa, ¿cuál se le pone? | Sin propuesta todavía. En la Beta, el comentario dice que la del viaje y el código pone `legacy-2026-11` ([09, §8](09-convenciones-api-y-transicion.md#8-para-s09-y-s10)) | `TV2-010` |
 
 ## Datos que faltan
 
