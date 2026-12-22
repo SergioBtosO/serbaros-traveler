@@ -72,7 +72,6 @@ function rehydrate(tripId: TripId, data: PortableTripBookings): Rehydrated {
     if (!gate) skipped += 1;
   }
   const seen = new Set<string>();
-  const keys = new Set<string>();
   const out: BookingItem[] = [];
   for (const raw of items) {
     const legacyId = raw?.legacyId ? parseLegacyId(String(raw.legacyId)) : null;
@@ -97,15 +96,14 @@ function rehydrate(tripId: TripId, data: PortableTripBookings): Rehydrated {
         ...receiptPatch,
       },
     };
-    // Ids y claves de generación únicos dentro del viaje (RN-40: la sincronización no duplica).
-    const duplicated = seen.has(record.id) || (!!record.sourceKey && keys.has(record.sourceKey));
-    const item = duplicated ? null : toBookingItem(record);
+    // Solo el id identifica una partida. `sourceKey` se repite con normalidad (todas las actividades de
+    // una parada comparten `activity_<parada>`); la idempotencia de RN-40 es de RouteToBookingSync.
+    const item = seen.has(record.id) ? null : toBookingItem(record);
     if (!item) {
       skipped += 1;
       continue;
     }
     seen.add(item.id);
-    if (item.sourceKey) keys.add(item.sourceKey);
     out.push(item);
   }
   return { gate, items: out, skipped };

@@ -3,9 +3,14 @@ import { TestBed } from '@angular/core/testing';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { provideAgendaFeature } from '@/features/agenda/agenda.providers';
 import { ConsumeLegacyAgendaPayload } from '@/features/agenda/application/consume-legacy-agenda.use-case';
-import { SetGateCheck } from '@/features/bookings/application/booking.use-cases';
+import {
+  SaveBookingItem,
+  SetGateCheck,
+  SyncRouteBookings,
+} from '@/features/bookings/application/booking.use-cases';
 import { BookingItemRepository } from '@/features/bookings/application/booking-ports';
 import { provideBookingsFeature } from '@/features/bookings/bookings.providers';
+import { activityKey, lodgingKey } from '@/features/bookings/domain/booking-people';
 import { CreateBookingExpense } from '@/features/bookings/public-api';
 import { ApplyImport } from '@/features/data-portability/application/apply-import.use-case';
 import { ExportBackup } from '@/features/data-portability/application/export-backup.use-case';
@@ -52,7 +57,9 @@ import { PaymentsWorkspace } from '@/features/finance/application/payments-works
 import { provideFinanceFeature } from '@/features/finance/finance.providers';
 import { ExportTripFinance } from '@/features/finance/public-api';
 import { providePlanningFeature } from '@/features/planning/planning.providers';
+import { GetTripPlanQuery } from '@/features/planning/public-api';
 import { provideProfileFeature } from '@/features/profile/profile.providers';
+import { DuplicateTrip } from '@/features/trips/application/duplicate-trip.use-case';
 import { provideTripsFeature } from '@/features/trips/trips.providers';
 import { TravelerDb } from '@/shared/infrastructure/db/traveler-db';
 import { useBlobSafeStructuredClone } from '@/shared/infrastructure/files/testing/blob-safe-clone';
@@ -114,6 +121,10 @@ function setup() {
     exporter,
     files: injector.get(FileStorage),
     setGateCheck: injector.get(SetGateCheck),
+    saveBooking: injector.get(SaveBookingItem),
+    syncRoute: injector.get(SyncRouteBookings),
+    getPlan: injector.get(GetTripPlanQuery),
+    duplicate: injector.get(DuplicateTrip),
     bookingItemsRepo: injector.get(BookingItemRepository),
     createExpense: injector.get(CreateBookingExpense),
     consumeAgenda: injector.get(ConsumeLegacyAgendaPayload),
@@ -743,4 +754,139 @@ describe('S06 · B2: respaldo y restauración de finanzas (ADR-005)', () => {
       await env.db.delete();
     }
   });
+});
+
+/**
+ * Varias partidas de una parada comparten `sourceKey` («Por destino» da `activity_<parada>` a todas).
+ * Se compara siempre con el viaje original: `verifyApplied` parte de lo ya conformado y no vería una
+ * partida descartada antes.
+ */
+describe('Partidas que comparten sourceKey: respaldo, restauración y duplicado', () => {
+  useBlobSafeStructuredClone();
+
+  const TITLES = ['Museo', 'Hotel 1', 'Hotel 2', 'Tour'];
+
+  async function agendaStopIds(env: Env, tripId: TripId) {
+    const plan = (await env.getPlan.execute(tripId))!;
+    return plan.routes.find((r) => r.id === plan.agendaRouteId)!.stops.map((s) => s.id);
+  }
+
+  async function sharedKeysTrip(env: Env) {
+    const tripId = await seeded(env);
+    await consumeBookings(env, tripId);
+    const synced = await env.syncRoute.execute({ tripId, addMissing: true });
+    if (!synced.ok) throw new Error(synced.error.code);
+    const [stopId] = await agendaStopIds(env, tripId);
+    const payer = (await env.balanceQuery.execute(tripId))!.members[0]!.id;
+    for (const [i, title] of TITLES.entries()) {
+      const lodging = title.startsWith('Hotel');
+      const saved = await env.saveBooking.execute({
+        tripId,
+        itemId: null,
+        item: {
+          category: lodging ? 'lodging' : 'activities',
+          title,
+          status: 'paid',
+          cost: { amountMinor: 1000 * (i + 1) + 1, currency: 'EUR' },
+          payer: { kind: 'member', memberId: payer },
+          participants: { mode: 'auto', ids: [] },
+          startDate: null,
+          endDate: null,
+          location: '',
+          code: '',
+          url: '',
+          notes: '',
+          sourceKey: lodging ? lodgingKey(stopId!) : activityKey(stopId!),
+          routeStopRef: stopId!,
+        },
+      });
+      if (!saved.ok) throw new Error(saved.error.code);
+    }
+    return tripId;
+  }
+
+  /** Lo que no puede cambiar al copiar o restaurar; `added` es lo que la sincronización añadiría. */
+  async function state(env: Env, tripId: TripId) {
+    const items = await env.bookingItemsRepo.listByTrip(tripId);
+    const balance = (await env.balanceQuery.execute(tripId))!;
+    const synced = await env.syncRoute.execute({ tripId, addMissing: true });
+    if (!synced.ok) throw new Error(synced.error.code);
+    return {
+      titles: items.map((i) => i.title).sort(),
+      totals: balance.totals,
+      nets: await memberNets(env, tripId),
+      added: synced.value.added,
+      afterSync: (await env.bookingItemsRepo.listByTrip(tripId)).length,
+    };
+  }
+
+  async function expectSharedKeys(env: Env, tripId: TripId) {
+    const [stopId] = await agendaStopIds(env, tripId);
+    const items = await env.bookingItemsRepo.listByTrip(tripId);
+    const keyOf = (title: string) => items.find((i) => i.title === title)?.sourceKey;
+    expect(TITLES.map(keyOf)).toEqual([
+      activityKey(stopId!),
+      lodgingKey(stopId!),
+      lodgingKey(stopId!),
+      activityKey(stopId!),
+    ]);
+  }
+
+  async function withEnv(run: (env: Env) => Promise<void>) {
+    const env = setup();
+    try {
+      await run(env);
+    } finally {
+      await env.db.delete();
+    }
+  }
+
+  it('exportar → borrar → importar conserva todas las partidas, el total de gastos y los netos', () =>
+    withEnv(async (env) => {
+      const tripId = await sharedKeysTrip(env);
+      const before = await state(env, tripId);
+      expect(before.titles).toEqual(expect.arrayContaining(TITLES));
+      expect(before.added).toBe(0);
+
+      const text = await exported(env, ALL);
+      await deleteAll(env);
+      const { applied } = await importText(env, text);
+      expect(applied.warnings.map((w) => w.code)).not.toContain('INVALID_RECORD_SKIPPED');
+
+      const copyId = (await env.gateway.list())[0]!.id as TripId;
+      expect(copyId).not.toBe(tripId);
+      expect(await state(env, copyId)).toEqual(before);
+      await expectSharedKeys(env, copyId);
+    }));
+
+  it('restaurar un respaldo local, y deshacerlo con su copia pre-restore, no pierde partidas', () =>
+    withEnv(async (env) => {
+      const tripId = await sharedKeysTrip(env);
+      const before = await state(env, tripId);
+      const backupId = await env.snapshot('manual');
+
+      const restored = await env.restore.execute(backupId, { confirmed: true });
+      if (!restored.ok) throw new Error(restored.error.code);
+      expect(restored.value.warnings.map((w) => w.code)).not.toContain('INVALID_RECORD_SKIPPED');
+      expect(await state(env, tripId)).toEqual(before);
+
+      await deleteAll(env);
+      const undone = await env.restore.execute(restored.value.preRestoreBackupId, {
+        confirmed: true,
+      });
+      if (!undone.ok) throw new Error(undone.error.code);
+      expect(await state(env, tripId)).toEqual(before);
+      await expectSharedKeys(env, tripId);
+    }));
+
+  it('DuplicateTrip copia todas las partidas que comparten sourceKey', () =>
+    withEnv(async (env) => {
+      const tripId = await sharedKeysTrip(env);
+      const before = await state(env, tripId);
+      const copy = await env.duplicate.execute(tripId);
+      if (!copy.ok) throw new Error(copy.error.code);
+      expect((await state(env, copy.value.id)).titles).toEqual(before.titles);
+      expect((await state(env, copy.value.id)).totals).toEqual(before.totals);
+      await expectSharedKeys(env, copy.value.id);
+    }));
 });

@@ -2,6 +2,12 @@
 
 Todos los cambios notables de **Traveler by Serbaros** se documentan en este archivo siguiendo [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [Versionado Semántico](https://semver.org/lang/es/).
 
+## [Sin publicar]
+
+### Corregido
+
+- **Importar o restaurar un respaldo ya no pierde reservas.** Si varias reservas de una misma parada compartían clave de origen (por ejemplo, dos actividades añadidas desde «Por destino»), al importar un respaldo `v6` o restaurar una copia local solo se conservaba la primera, y los gastos bajaban. Ahora se conservan todas. Los respaldos hechos antes de esa pérdida conservan todas las reservas: basta con volver a importarlos o restaurarlos.
+
 ## [0.1.0] - 2026-12-22
 
 > Release del 22-dic-2026 (UAT `D-62` aceptada en `D-77` sobre la candidata del 13-dic, con el trabajo posterior listado abajo; recorrido en staging aceptado en `D-79`; numeración según `ADR-025`). En producción desde el PR #106 (`staging → main`).

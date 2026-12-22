@@ -102,7 +102,7 @@ Pagos, fondo y aportes y subgrupos los consumirá S06 (finance); hasta entonces 
    - Idempotencia:
      - reimportar el mismo archivo con «reemplazar» deja el mismo estado;
      - con «copia» crea otra copia completa (ADR-014), nunca partidas duplicadas dentro de un viaje;
-     - `sourceKey` no se repite dentro del viaje porque las partidas salen de una sola fuente (la tabla, o el payload si no se consumió).
+     - las partidas salen de una sola fuente (la tabla, o el payload si no se consumió), así que cada `id` aparece una vez. `sourceKey` **sí puede repetirse** dentro del viaje: todas las actividades de una parada comparten `activity_<stopId>`. *(Corregido el 22-dic-2026: antes decía que no se repetía, y al importar se descartaban partidas válidas.)*
 6. **Adjuntos (D-27).** Los blobs nunca van en el JSON.
    - `v1.agenda` lleva la **referencia** de la foto (`FileRef`). «Exportar respaldo» sin adjuntos la quita y la cuenta en `excluded.attachments`.
    - Al restaurar un snapshot local, el gateway lee antes de la transacción los blobs referenciados y los vuelve a guardar después del `DeleteTrip` (que borra `files` por `tripId`). Así restaurar no pierde fotos que siguen en el dispositivo.
@@ -155,7 +155,7 @@ Pagos, fondo y aportes y subgrupos los consumirá S06 (finance); hasta entonces 
 - El respaldo con fotos incrustadas se monta entero en memoria (`JSON.stringify`), y el base64 ocupa un 33 % más.
 - Los snapshots locales pueden pesar el doble con fotos legacy: la data URL en `legacyConsumed` más el blob en `files`.
 - Una copia sin «Incluir adjuntos» pierde siempre las fotos de V1 (se avisa con `ATTACHMENT_DROPPED`).
-- La validación de `v1` es la de los mappers de registro de cada feature (tipos, enumerados, UUID, fechas, URL segura), más ids y `sourceKey` únicos. No comprueba que `routeStopRef`, `payer` o `participants` apunten a paradas o integrantes del propio viaje: un archivo manipulado puede dejar referencias colgantes, que las vistas ya toleran como huérfanas.
+- La validación de `v1` es la de los mappers de registro de cada feature (tipos, enumerados, UUID, fechas, URL segura), más ids únicos (no `sourceKey`, corregido el 22-dic-2026). No comprueba que `routeStopRef`, `payer` o `participants` apunten a paradas o integrantes del propio viaje: un archivo manipulado puede dejar referencias colgantes, que las vistas ya toleran como huérfanas.
 - Si `v1.bookings` trae partidas pero no puerta, no hay marca: la parte de reservas que quede en el payload se consumiría también. Un export de la app no lo produce, porque la puerta se escribe al consumir o editar.
 - La portada de V1 (`Trip.cover`) sigue sin salir en el respaldo. Restaurar o reemplazar la pierde, porque `DeleteTrip` borra `files` del viaje. Es previo a esta adenda. **Resuelto en S06 (M2)**, ver «Adenda S06».
 
