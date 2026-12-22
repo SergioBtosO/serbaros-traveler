@@ -8,7 +8,7 @@
 | ------ | -------------------------------------------------------------------------------------------------------------------- |
 | Logto  | Comprueba la identidad por cualquiera de las vías, une las cuentas y dice quién es la persona (`issuer` + `subject`) |
 | `api/` | Cliente OIDC. Crea, comprueba y revoca **su propia** sesión, y decide los permisos                                   |
-| `app/` | No ve ningún token. Sabe si hay sesión porque pregunta a `/api/me`                                                   |
+| `app/` | No ve ningún token. Sabe si hay sesión porque pregunta a `/api/v1/me`                                                |
 
 Se piden los scopes `openid` y `email`. El correo se guarda en `user_account` solo si Logto lo da por verificado (§2), y con un único fin: que el `owner` reconozca a la persona al confirmar un vínculo (§5). **No identifica ni autoriza.** El nombre visible lo escribe la persona la primera vez (RN-65), así que no demuestra quién es.
 
@@ -138,12 +138,13 @@ La comprobación cierra un hueco: con un enlace reenviado, un desconocido vería
 
 ## 6. Borrar la cuenta
 
-1. La app ofrece un respaldo y pide identificarse otra vez (abajo).
-2. Con `DELETE /api/me`, la API comprueba la reautenticación y busca los viajes en los que la persona es la única `owner`. Si alguno tiene más miembros, se detiene y los enumera (`D-93`).
-3. En una transacción, con `TripLock` en cada viaje: borra los viajes en los que está sola, sus membresías, su ficha de PII, sus sesiones y la cuenta, y apunta la identidad en `identity_deletion`.
-4. Un proceso borra el usuario en Logto y reintenta hasta lograrlo. Si ya no existe, se da por hecho.
+1. **Consulta previa.** La app llama a `GET /api/v1/me/deletion-impact` y muestra los viajes que se borrarían con la cuenta y los que lo impiden (`D-93`, `D-109`). No borra nada ni exige identificarse otra vez.
+2. La app ofrece un respaldo y pide identificarse otra vez (abajo).
+3. Con `DELETE /api/v1/me`, la API comprueba la reautenticación, que nada haya cambiado desde la consulta (`impactRevision`), y busca los viajes en los que la persona es la única `owner`. Si alguno tiene más miembros, se detiene y los enumera (`D-93`).
+4. En una transacción, con `TripLock` en cada viaje: borra los viajes en los que está sola, sus membresías, su ficha de PII, sus sesiones y la cuenta, y apunta la identidad en `identity_deletion`.
+5. Un proceso borra el usuario en Logto y reintenta hasta lograrlo. Si ya no existe, se da por hecho.
 
-Si alguien entra con esa identidad antes del paso 4, no se crea una cuenta nueva: se termina el borrado y se le pide volver a intentarlo.
+Si alguien entra con esa identidad antes del paso 5, no se crea una cuenta nueva: se termina el borrado y se le pide volver a intentarlo.
 
 ### Identificarse otra vez
 
@@ -154,7 +155,7 @@ Si alguien entra con esa identidad antes del paso 4, no se crea una cuenta nueva
    - `auth_time` no es anterior al `created_at` del intento, con un minuto de margen entre relojes.
 4. Si todo se cumple, revoca la sesión anterior y crea otra con `reauthenticated_at = now()`. Si algo falla, no se crea ni se cambia ninguna sesión.
 
-**Regla de `DELETE /api/me`:** exige `reauthenticated_at >= now() - 10 minutos` en la sesión actual, con la hora del servidor. Si es `NULL` o más antigua, responde `403` con `REAUTH_REQUIRED`: no es un `401`, porque la sesión sigue siendo válida. Un acceso normal, aunque sea reciente, **no** cuenta.
+**Regla de `DELETE /api/v1/me`:** exige `reauthenticated_at >= now() - 10 minutos` en la sesión actual, con la hora del servidor. Si es `NULL` o más antigua, responde `403` con `REAUTH_REQUIRED`: no es un `401`, porque la sesión sigue siendo válida. Un acceso normal, aunque sea reciente, **no** cuenta.
 
 ## 7. Configuración
 

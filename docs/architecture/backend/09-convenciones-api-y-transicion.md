@@ -1,0 +1,520 @@
+# Backend V1: convenciones de la API y transición
+
+> **Aceptado** por el PO el 22-dic-2026 (`TV2-002`, `D-110`). Acompaña a [`traveler-v1.yaml`](../../../api/openapi/traveler-v1.yaml), que es el contrato. Si discrepan, manda el YAML. Decisiones: `D-102` a `D-110` en [S08-decisiones-po.md](../../agent-work/S08-decisiones-po.md).
+
+## 1. Convenciones
+
+### Rutas y versión
+
+| Prefijo       | Qué contiene                               | Versión                                                                  |
+| ------------- | ------------------------------------------ | ------------------------------------------------------------------------ |
+| `/api/v1/*`   | Toda la API de datos, también `/api/v1/me` | En la ruta. Una ruptura crea `/api/v2` ([§7](#7-evolución-sin-rupturas)) |
+| `/api/auth/*` | Entrar, salir y el aviso de Logto          | Sin versión: la URL de vuelta está registrada en Logto                   |
+
+- La web y la API comparten origen. **No hay CORS.**
+- Son comandos, no `PUT` del agregado completo (ADR-010). Un `PUT` de una parte, como `/plan/agenda-route`, sustituye solo esa parte.
+- Los ids son UUID que genera el cliente (ADR-019). Los genera el servidor cuando el cliente no puede saber cuántos hacen falta: paradas de una ruta copiada, contenido de un viaje duplicado, partidas de la ruta y aportes del déficit.
+- El orden de las listas de integrantes, paradas, aportes y participantes tiene significado: decide quién recibe el céntimo sobrante.
+
+### Cabeceras
+
+| Cabecera                   | Cuándo                                                   | Si falta                                            |
+| -------------------------- | -------------------------------------------------------- | --------------------------------------------------- |
+| `X-Traveler-Client`        | Toda petición que cambia algo, salvo el aviso de Logto   | `403 CSRF_REJECTED`                                 |
+| `Origin`, `Sec-Fetch-Site` | Las pone el navegador; la app no puede escribirlas       | Reglas de [07, §3](07-identidad-y-sesiones.md#csrf) |
+| `If-Match`                 | Cambios sobre un agregado con versión                    | `400 PRECONDITION_REQUIRED`                         |
+| `If-None-Match: *`         | Primera escritura de un recurso cuya `version` es `null` | `400 PRECONDITION_REQUIRED`                         |
+| `Idempotency-Key`          | Altas                                                    | `400 IDEMPOTENCY_KEY_REQUIRED`                      |
+| `Content-Digest`           | Solo la subida única                                     | `400 REQUEST_INVALID`                               |
+
+**`Cache-Control: no-store` va en todas las respuestas**, no solo en las que llevan PII o archivos. La copia offline es IndexedDB, con sus propias reglas; la caché HTTP no guarda nada.
+
+### Versiones y conflictos
+
+1. El cliente lee un agregado y guarda su `version`.
+2. Al cambiarlo envía `If-Match: "7"`. **Forma el valor con el campo `version` del cuerpo**, no copiando el `ETag`: un proxy que comprime puede alterarlo.
+3. El servidor guarda y devuelve `8`. Si la versión ya no era `7`, responde **`409 VERSION_CONFLICT`** con el tipo de agregado y su versión actual, y no guarda nada.
+
+> En HTTP, un `If-Match` que falla suele responder `412`. Aquí es **siempre `409`** (`D-82`). Ningún cliente ni proxy debe esperar un `412`.
+
+| Versión          | Qué comparte                                                                                                    |
+| ---------------- | --------------------------------------------------------------------------------------------------------------- |
+| `Trip`           | Definición, meta, portada, datos solicitados, integrantes, orígenes y subgrupos                                 |
+| `TripPlan`       | Rutas, paradas, países, presupuesto y estilo                                                                    |
+| `BookingGate`    | Comprobaciones, aprobación y lista de tareas                                                                    |
+| `CommonFund`     | Cierre y todos los aportes                                                                                      |
+| Una por elemento | Partida, entrada de agenda, experiencia, pago, membresía, invitación, ficha de datos personales, tasas y cuenta |
+| **Sin versión**  | Mi ruta en edición, historial, notificaciones vistas y archivos                                                 |
+
+- **El `ETag` no sirve para la caché.** La API no responde `304`: hay datos que cambian sin que suba la versión, como lo gastado del fondo o el rol de quien consulta.
+- **`version: null`** significa que nadie lo ha guardado todavía. Ocurre en el fondo, las tasas, las experiencias y las fichas de datos personales. La primera escritura lleva `If-None-Match: *`.
+- **La versión nunca retrocede.** Restablecer las tasas, vaciar una experiencia o borrar una ficha deja la fila vacía con la versión siguiente. Si se borrara, una petición antigua con `If-Match: "1"` podría acertar por casualidad.
+- `syncRouteBookings`, `leaveTrip` y `clearActivity` no llevan versión: bloquean el viaje y repetirlas no cambia nada.
+
+### Altas repetidas
+
+`Idempotency-Key` es un UUID nuevo por intención y **el mismo en cada reintento**. Vale 24 horas y es de cada cuenta.
+
+| Caso                                   | Respuesta                                                                            |
+| -------------------------------------- | ------------------------------------------------------------------------------------ |
+| Misma clave y misma petición           | El mismo código, con `Idempotency-Replayed: true` y el **estado actual** del recurso |
+| Misma clave y otra petición            | `422 IDEMPOTENCY_KEY_REUSED`                                                         |
+| Se hizo, pero alguien lo borró después | `409 IDEMPOTENT_RESULT_GONE`                                                         |
+| Otra clave con un id ya usado          | `409 ID_ALREADY_EXISTS`                                                              |
+
+No se guarda la respuesta original, porque podría contener PII. Por eso el token de una invitación solo se entrega la primera vez. «Misma petición» es la misma operación, ruta, cuerpo y precondición.
+
+**Solo gasta la clave una petición guardada.** Tras un `4xx` o un `5xx` no queda registrada: después de un `409`, la persona revisa el cambio y se puede enviar con la versión nueva y la misma clave.
+
+### Orden de las comprobaciones
+
+1. Formato y origen (`400`, `403 CSRF_REJECTED`, `413`).
+2. Sesión (`401`).
+3. Membresía (`404`) y capacidad (`403`).
+4. Idempotencia.
+5. Versión y `balanceRevision` (`409`).
+6. Reglas del dominio (`409` o `422`).
+
+**La idempotencia va antes que la versión.** Al revés, reintentar un aporte que sí se guardó daría un conflicto con uno mismo. Los pasos 3 a 6 ocurren en la misma transacción.
+
+### Balance y dinero
+
+- `getTripBalance` devuelve **`balanceRevision`**, un valor opaco que resume partidas, pagos, fondo y viaje ([01, §4](01-modulos-y-ownership.md)). Las tasas del viaje no entran: solo mueven lo previsto, no los saldos. `registerPayment` y `settleFundDeficit` lo exigen. Si alguien movió dinero entretanto, responden `409 BALANCE_CHANGED`.
+- Hacen falta las dos protecciones: la clave evita duplicar un pago al reintentar, y `balanceRevision` evita que dos personas paguen la misma deuda.
+- **Importes:** `{ "amountMinor": 13000, "currency": "EUR" }`. Enteros con **escala 2 en las 12 monedas**: 5.000 COP son `500000`. Nunca decimales.
+- **Tasas:** texto `"num/den"`, sin simplificar. En `exchange-rates` son unidades por 1 EUR; en `appliedRate`, el factor que convierte el importe a EUR, es decir, la inversa.
+- **`appliedRate` lo pone el servidor** al crear o al cambiar el coste. El cliente no puede enviarlo, salvo en la subida única. En una partida, `null` es «sin tasa sellada»: un gasto real se calcula con `legacy-2026-11` y uno previsto, con las tasas actuales del viaje, como en la Beta.
+- **`null` no es 0.** Una tarifa `null` usa la estimación; a 0 es alojamiento gratuito.
+- **`D-70`:** con `routeApproved = false` no se registran ni borran pagos o aportes, no se confirma un aporte pendiente, no se cubre el déficit y no se cierra el fondo (`409 ROUTE_NOT_APPROVED`). Sí se puede añadir gastos y reabrir el fondo.
+
+### Fechas, textos y listas
+
+- **Instantes** en UTC con `Z`; **fechas** `2027-04-10` y **horas** `10:00`, sin zona: son las del lugar del viaje.
+- Los campos obligatorios que no aplican van a `null`; no se omiten. Una petición con campos desconocidos se rechaza (`400`). Una respuesta puede ganar campos nuevos.
+- Los textos se recortan por los extremos. **Nunca se acortan en silencio.**
+- **Paginación por cursor:** `?limit=50&cursor=…`, con 200 como máximo. `nextCursor: null` marca el final. El cursor es opaco y no lleva PII. El orden es estable, pero un cambio a mitad puede no verse hasta la siguiente lectura.
+
+### Datos sensibles
+
+- La PII de los integrantes solo sale por `/personal-data`. Cualquier miembro puede leer, cambiar y **borrar** la suya, aunque el viaje tenga campos obligatorios; un `owner`, la de cualquiera. No aparece en el viaje, en los listados, en los errores ni en la copia offline.
+- El correo de un miembro solo sale en `pendingLink`, solo para un `owner` y solo mientras el vínculo está pendiente. El campo se omite para los demás. **Nunca es un error ni una pista**: quien no es `owner` no sabe si hay propuesta.
+- El token de invitación viaja en el cuerpo. No se guarda en logs, ni tampoco el texto buscado en `places/search`, las URL firmadas o el `logout_token`. El proxy debe registrar la ruta **sin la cadena de consulta**.
+
+### Archivos
+
+1. `requestUpload` comprueba permiso, tipo y tamaño, y devuelve una URL `PUT` de 5 minutos.
+2. El navegador envía el archivo a S3, sin cookies y con el `Content-Type` indicado.
+3. `verifyUpload` comprueba el contenido y lo deja en `ready`.
+4. El archivo se enlaza con su operación: portada, foto o recibo.
+
+Desenlazar es borrar: el objeto se elimina después ([04, §4](04-datos-privacidad-y-retencion.md#4-retención-y-borrado)). No hay una operación para borrar un archivo suelto.
+
+## 2. Errores
+
+Todos son `application/problem+json` (RFC 9457):
+
+```json
+{
+  "type": "urn:traveler:problem:VERSION_CONFLICT",
+  "title": "Alguien lo ha cambiado",
+  "status": 409,
+  "code": "VERSION_CONFLICT",
+  "correlationId": "00000000-0000-4000-8000-000000000999",
+  "aggregate": { "type": "TripPlan", "id": "00000000-0000-4000-8000-000000000001", "currentVersion": 13 }
+}
+```
+
+- **El cliente decide por `code`**, nunca por `title` ni `detail`. Un `code` desconocido se trata según su `status`.
+- Ningún error incluye valores recibidos, nombres, correos ni ids de otros viajes. Los títulos de `blockingTrips` son viajes de los que la persona es `owner`.
+- **`409` o `422`:** `409` si la misma petición podría valer con otro estado del servidor; `422` si lo que falla es su contenido.
+- Las navegaciones de `/api/auth` no muestran JSON: vuelven a la app con `?authError=`, que vale `LOGIN_FAILED`, `LOGIN_EXPIRED`, `REAUTH_FAILED`, `PROVIDER_UNAVAILABLE` o `SESSION_EXPIRED`.
+- Cada operación enumera sus códigos en `x-traveler-problem-codes`.
+
+| `code`                         | `status` | Cuándo                                                                                                                        | Qué hace el cliente                                                         |
+| ------------------------------ | -------- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `REQUEST_INVALID`              | 400      | El cuerpo, un parámetro o una cabecera no cumplen el esquema. `errors` señala los campos                                      | Marca los campos. No reintenta                                              |
+| `PRECONDITION_REQUIRED`        | 400      | No llega `If-Match` (ni `If-None-Match` donde se admite), o llegan las dos                                                    | Es un fallo de la app: lo registra                                          |
+| `IDEMPOTENCY_KEY_REQUIRED`     | 400      | Un alta sin `Idempotency-Key`                                                                                                 | Es un fallo de la app: lo registra                                          |
+| `CONTENT_DIGEST_MISMATCH`      | 400      | El SHA-256 de `Content-Digest` no es el del cuerpo                                                                            | Reintenta una vez                                                           |
+| `LOGOUT_TOKEN_INVALID`         | 400      | El `logout_token` no supera la validación                                                                                     | Solo lo recibe Logto                                                        |
+| `SESSION_EXPIRED`              | 401      | La sesión caducó, no existe o no llega la cookie                                                                              | **Bloquea** la copia offline y pide entrar                                  |
+| `SESSION_REVOKED`              | 401      | La sesión se revocó                                                                                                           | **Borra** la copia offline y pide entrar                                    |
+| `CSRF_REJECTED`                | 403      | Falla `Origin`, `Sec-Fetch-Site` o `X-Traveler-Client`                                                                        | No reintenta. Pide recargar la app                                          |
+| `PERMISSION_DENIED`            | 403      | Es miembro, pero su rol no llega. También un registro de otra persona (`D-90`) o la PII de otra ficha; no revela si hay datos | Recarga el viaje, porque su rol pudo cambiar                                |
+| `REAUTH_REQUIRED`              | 403      | No se ha identificado en los últimos 10 minutos para borrar la cuenta                                                         | Navega a `/api/auth/login?purpose=reauth`                                   |
+| `TRIP_NOT_FOUND`               | 404      | El viaje no existe o no es miembro. No se distinguen                                                                          | **Borra ese viaje** de la copia offline                                     |
+| `RESOURCE_NOT_FOUND`           | 404      | El viaje existe, pero el elemento no                                                                                          | Recarga el viaje. **No borra la copia**                                     |
+| `INVITATION_NOT_VALID`         | 404      | No existe, caducó, se usó o se revocó. No se distinguen                                                                       | Pide otra invitación                                                        |
+| `VERSION_CONFLICT`             | 409      | `If-Match` no es la versión actual, o con `If-None-Match: *` ya existe                                                        | Recarga el agregado y pide repetir el cambio. Nunca lo repite solo          |
+| `BALANCE_CHANGED`              | 409      | `balanceRevision` ya no es la actual                                                                                          | Recarga el balance y pide confirmar otra vez                                |
+| `ID_ALREADY_EXISTS`            | 409      | Un alta usa un id ocupado, con otra clave de idempotencia                                                                     | Recarga. Si es suyo, ya está guardado                                       |
+| `IDEMPOTENT_RESULT_GONE`       | 409      | Se repite un alta ya hecha, pero alguien borró el elemento                                                                    | Recarga. No lo crea otra vez sin preguntar                                  |
+| `ACCOUNT_SOLE_OWNER`           | 409      | Borraría la cuenta de la única `owner` de un viaje con más miembros. `blockingTrips` los lista                                | Lleva a esos viajes para nombrar a otro `owner`                             |
+| `ACCOUNT_IMPACT_CHANGED`       | 409      | `impactRevision` ya no es la actual                                                                                           | Vuelve a mostrar la consulta previa                                         |
+| `LAST_OWNER_REQUIRED`          | 409      | Salir, expulsar o bajar de rol dejaría el viaje sin `owner`                                                                   | Pide nombrar antes a otro                                                   |
+| `MEMBER_LINK_CHANGED`          | 409      | La propuesta ya no es la que vio, o la ficha o la cuenta ya están vinculadas                                                  | Recarga los accesos                                                         |
+| `MEMBER_HAS_REFERENCES`        | 409      | Tiene partidas, pagos o aportes                                                                                               | Ofrece darlo de baja                                                        |
+| `TRIP_MEMBERS_LIMIT`           | 409      | Pasaría de 99 activos o de 500 en total                                                                                       | Lo explica                                                                  |
+| `COLLECTION_LIMIT_REACHED`     | 409      | Pasaría de un máximo de [§6](#6-límites)                                                                                      | Lo explica                                                                  |
+| `ORIGIN_DUPLICATED`            | 409      | Ya hay un origen igual                                                                                                        | Usa el existente                                                            |
+| `ROUTE_LIMIT_REACHED`          | 409      | El viaje ya tiene 3 rutas                                                                                                     | Lo explica                                                                  |
+| `ROUTE_LAST_CANNOT_BE_DELETED` | 409      | Se intenta borrar la última                                                                                                   | Lo explica                                                                  |
+| `ROUTE_NOT_APPROVED`           | 409      | Se mueve dinero con `routeApproved = false` (`D-70`)                                                                          | Muestra «Borrador provisional» y lleva a la aprobación                      |
+| `BOOKING_NO_ROUTE`             | 409      | No hay ruta de la que sacar partidas                                                                                          | Lleva al Planner                                                            |
+| `BOOKING_DATES_REQUIRED`       | 409      | Se aprueba un viaje sin fechas                                                                                                | Pide las fechas                                                             |
+| `BOOKING_SOURCE_DUPLICATED`    | 409      | `sourceKey` ya existe en el viaje                                                                                             | Abre la partida existente                                                   |
+| `PAYMENT_NEEDS_TWO_MEMBERS`    | 409      | Hay menos de 2 integrantes (RN-60)                                                                                            | Lo explica                                                                  |
+| `CONTRIBUTION_NOT_PENDING`     | 409      | Se confirma un aporte que no está pendiente                                                                                   | Recarga el fondo                                                            |
+| `FUND_NO_DEFICIT`              | 409      | No hay nada que cubrir                                                                                                        | Recarga el fondo                                                            |
+| `FUND_DEFICIT_NO_CONTRIBUTORS` | 409      | Se reparte el déficit y no hay aportantes                                                                                     | Pide quién lo adelantó                                                      |
+| `FILE_NOT_READY`               | 409      | Se enlaza o descarga un archivo sin verificar, o se verifica sin haber llegado                                                | Termina la subida                                                           |
+| `IMPORT_NOT_AVAILABLE`         | 409      | El id existe y no es miembro. Sin título, dueño ni fechas                                                                     | Ofrece pedir invitación o subirlo como copia                                |
+| `PAYLOAD_TOO_LARGE`            | 413      | Más de 256 KB, o de 5 MB en `importTrip`                                                                                      | Pide reducir                                                                |
+| `IDEMPOTENCY_KEY_REUSED`       | 422      | La misma clave con otra operación u otro contenido                                                                            | Es un fallo de la app: genera otra clave                                    |
+| `REFERENCE_INVALID`            | 422      | El cuerpo cita un integrante, parada, ruta, origen o archivo que no es del viaje                                              | Recarga el viaje                                                            |
+| `TRIP_DEFINITION_INVALID`      | 422      | Fechas al revés o mínimo de integrantes mayor que el máximo                                                                   | Marca los campos                                                            |
+| `MEMBER_FIELD_REQUIRED`        | 422      | El viaje exige un dato personal que no llega (RN-11)                                                                          | Marca los campos                                                            |
+| `STOP_HAS_NO_LEG`              | 422      | Se conecta o separa la primera parada                                                                                         | Recarga el plan                                                             |
+| `STOP_INDEX_OUT_OF_RANGE`      | 422      | `index` no existe en la ruta                                                                                                  | Recarga el plan                                                             |
+| `BOOKING_PAYER_INACTIVE`       | 422      | Alguien de baja pasa a ser el pagador                                                                                         | Pide otro pagador                                                           |
+| `BOOKING_PARTICIPANT_INACTIVE` | 422      | Alguien de baja entra en un reparto nuevo                                                                                     | Quita a esa persona                                                         |
+| `BOOKING_SPLIT_INVALID`        | 422      | Los participantes no coinciden o los importes no suman el total                                                               | Marca el reparto                                                            |
+| `BOOKING_DATES_INVALID`        | 422      | `endDate` es anterior a `startDate`                                                                                           | Marca los campos                                                            |
+| `PAYMENT_SAME_MEMBER`          | 422      | `from` es igual a `to`                                                                                                        | Marca los campos                                                            |
+| `FUND_MEMBER_INACTIVE`         | 422      | Aporta alguien de baja                                                                                                        | Pide otra persona                                                           |
+| `FILE_NOT_ALLOWED`             | 422      | Tipo o tamaño no permitidos para ese uso, o el contenido no es lo que dice                                                    | Pide otro archivo                                                           |
+| `IMPORT_BUNDLE_INCONSISTENT`   | 422      | Hay referencias internas rotas                                                                                                | No guarda nada. Muestra qué corregir                                        |
+| `IMPORT_BALANCE_MISMATCH`      | 422      | Un saldo difiere en 1 céntimo o más                                                                                           | No guarda nada. Conserva el original y avisa                                |
+| `RATE_LIMITED`                 | 429      | Se supera un límite de [§6](#6-límites)                                                                                       | Espera lo que diga `Retry-After`                                            |
+| `INTERNAL_ERROR`               | 500      | Fallo inesperado. Puede darse en cualquier operación                                                                          | Muestra `correlationId`. Reintenta solo lecturas o altas con la misma clave |
+| `GEOCODER_UNAVAILABLE`         | 503      | Nominatim no responde en 5 s o la búsqueda está desactivada                                                                   | Usa las ciudades populares. No reintenta solo                               |
+| `STORAGE_UNAVAILABLE`          | 503      | No hay conexión con S3                                                                                                        | Reintenta más tarde. El resto sigue funcionando                             |
+| `SERVICE_UNAVAILABLE`          | 503      | Mantenimiento o base de datos caída. Puede darse en cualquier operación                                                       | Pasa a solo lectura con la copia offline                                    |
+
+**Dos `404` distintos.** `TRIP_NOT_FOUND` borra ese viaje de la copia offline ([07, §4](07-identidad-y-sesiones.md#4-salir-y-revocar)). `RESOURCE_NOT_FOUND` no: el viaje sigue ahí y solo falta un elemento, por ejemplo una subida que esa persona no hizo (`getTripImport`).
+
+## 3. Trazabilidad
+
+115 operaciones en 90 rutas. **«…» es `/api/v1/trips/{tripId}`.** La columna «Caso de uso» cita la clase de `app/` que sustituye; «—» es nuevo en la V1.
+
+- **Además** indica una segunda capacidad que se exige según el caso.
+- **Propio:** un `editor` solo actúa sobre lo que registró.
+
+### `identity`
+
+| `operationId`              | Método y ruta                        | Capacidad      | Caso de uso                         |
+| -------------------------- | ------------------------------------ | -------------- | ----------------------------------- |
+| `login`                    | `GET /api/auth/login`                | —              | —                                   |
+| `loginCallback`            | `GET /api/auth/callback`             | —              | —                                   |
+| `logout`                   | `POST /api/auth/logout`              | `account.self` | `SignOut`                           |
+| `logoutAll`                | `POST /api/auth/logout-all`          | `account.self` | —                                   |
+| `backchannelLogout`        | `POST /api/auth/backchannel-logout`  | —              | —                                   |
+| `getMe`                    | `GET /api/v1/me`                     | `account.self` | `GetProfileQuery`                   |
+| `updateMe`                 | `PATCH /api/v1/me`                   | `account.self` | `RenameTraveler`, `StartAsTraveler` |
+| `deleteMe`                 | `DELETE /api/v1/me`                  | `account.self` | —                                   |
+| `markNotificationsSeen`    | `POST /api/v1/me/seen-notifications` | `account.self` | `MarkNotificationsSeen`             |
+| `getAccountDeletionImpact` | `GET /api/v1/me/deletion-impact`     | `account.self` | —                                   |
+
+### `trips`
+
+| `operationId`              | Método y ruta                               | Capacidad                                                                                               | Caso de uso                                       |
+| -------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| `listTrips`                | `GET /api/v1/trips`                         | `trip.read`                                                                                             | `ListTripsQuery`, `ListTripSummariesQuery`        |
+| `createTrip`               | `POST /api/v1/trips`                        | `trip.create`                                                                                           | `CreateTrip`                                      |
+| `getTrip`                  | `GET …`                                     | `trip.read`                                                                                             | `GetTripQuery`, `GetTripGroupsQuery`              |
+| `deleteTrip`               | `DELETE …`                                  | `trip.delete`                                                                                           | `DeleteTrip`                                      |
+| `updateTripDefinition`     | `PUT …/definition`                          | `trip.define`                                                                                           | `UpdateTripDefinition`                            |
+| `updateBudgetGoal`         | `PUT …/budget-goal`                         | `trip.budget-goal`                                                                                      | `SetBudgetGoal`                                   |
+| `setTripCover`             | `PUT …/cover`                               | `trip.define`                                                                                           | `SetTripCover`                                    |
+| `configureMemberFields`    | `PUT …/member-fields`                       | `trip.define`                                                                                           | `ConfigureMemberFields`                           |
+| `duplicateTrip`            | `POST …/duplicate`                          | `trip.duplicate`                                                                                        | `DuplicateTrip`                                   |
+| `addMember`                | `POST …/members`                            | `trip.people`                                                                                           | `AddMember`                                       |
+| `updateMember`             | `PUT …/members/{memberId}`                  | `trip.people`                                                                                           | `UpdateMember`                                    |
+| `removeMember`             | `DELETE …/members/{memberId}`               | `trip.people`                                                                                           | `RemoveMember`                                    |
+| `setMemberStatus`          | `PUT …/members/{memberId}/status`           | `trip.people`                                                                                           | `SetMemberStatus`                                 |
+| `deactivateMember`         | `POST …/members/{memberId}/deactivate`      | `trip.people`                                                                                           | `DeactivateMember`                                |
+| `getMemberPersonalData`    | `GET …/members/{memberId}/personal-data`    | `personal-data.own`. **Además**, `personal-data.any` si `memberId` no es la ficha vinculada a la cuenta | `GetTripQuery`                                    |
+| `updateMemberPersonalData` | `PUT …/members/{memberId}/personal-data`    | `personal-data.own`. **Además**, `personal-data.any` si `memberId` no es la ficha vinculada a la cuenta | `UpdateMember`                                    |
+| `clearMemberPersonalData`  | `DELETE …/members/{memberId}/personal-data` | `personal-data.own`. **Además**, `personal-data.any` si `memberId` no es la ficha vinculada a la cuenta | `UpdateMember`                                    |
+| `saveGroup`                | `PUT …/groups/{groupId}`                    | `trip.people`                                                                                           | `SaveGroup`                                       |
+| `removeGroup`              | `DELETE …/groups/{groupId}`                 | `trip.people`                                                                                           | `RemoveGroup`                                     |
+| `addOrigin`                | `POST …/origins`                            | `trip.origins`                                                                                          | `AddOrigin`                                       |
+| `updateOrigin`             | `PUT …/origins/{originId}`                  | `trip.origins`                                                                                          | `UpdateOrigin`                                    |
+| `removeOrigin`             | `DELETE …/origins/{originId}`               | `trip.origins`                                                                                          | `RemoveOrigin`                                    |
+| `setResidents`             | `PUT …/residents`                           | `trip.origins`                                                                                          | `SetResidents`                                    |
+| `listActivity`             | `GET …/activity`                            | `trip.read`                                                                                             | `GetTripActivityQuery`, `GetSummaryActivityQuery` |
+| `clearActivity`            | `DELETE …/activity`                         | `activity.clear`                                                                                        | `ClearTripActivity`, `ClearSummaryActivity`       |
+
+### `access`
+
+| `operationId`          | Método y ruta                                       | Capacidad           | Caso de uso |
+| ---------------------- | --------------------------------------------------- | ------------------- | ----------- |
+| `listMemberships`      | `GET …/memberships`                                 | `membership.read`   | —           |
+| `leaveTrip`            | `POST …/leave`                                      | `membership.leave`  | —           |
+| `changeMembershipRole` | `PUT …/memberships/{userId}/role`                   | `membership.manage` | —           |
+| `removeMembership`     | `DELETE …/memberships/{userId}`                     | `membership.manage` | —           |
+| `proposeMemberLink`    | `PUT …/memberships/{userId}/link-proposal`          | `membership.link`   | —           |
+| `confirmMemberLink`    | `POST …/memberships/{userId}/link-proposal/confirm` | `membership.link`   | —           |
+| `rejectMemberLink`     | `POST …/memberships/{userId}/link-proposal/reject`  | `membership.link`   | —           |
+| `unlinkMember`         | `DELETE …/memberships/{userId}/link`                | `membership.link`   | —           |
+| `linkMyself`           | `PUT …/my-link`                                     | `membership.link`   | —           |
+| `listInvitations`      | `GET …/invitations`                                 | `membership.manage` | —           |
+| `createInvitation`     | `POST …/invitations`                                | `membership.manage` | —           |
+| `revokeInvitation`     | `DELETE …/invitations/{invitationId}`               | `membership.manage` | —           |
+| `previewInvitation`    | `POST /api/v1/invitations/preview`                  | `invitation.accept` | —           |
+| `acceptInvitation`     | `POST /api/v1/invitations/accept`                   | `invitation.accept` | —           |
+
+### `planning`
+
+| `operationId`       | Método y ruta                                                        | Capacidad                                                                      | Caso de uso          |
+| ------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------ | -------------------- |
+| `getTripPlan`       | `GET …/plan`                                                         | `trip.read`                                                                    | `GetTripPlanQuery`   |
+| `getMyTripState`    | `GET …/my-state`                                                     | `plan.my-view`                                                                 | `GetTripPlanQuery`   |
+| `setMyTripState`    | `PUT …/my-state`                                                     | `plan.my-view`                                                                 | `SelectEditingRoute` |
+| `setAgendaRoute`    | `PUT …/plan/agenda-route`                                            | `plan.agenda-route`                                                            | `SetAgendaRoute`     |
+| `createRoute`       | `POST …/plan/routes`                                                 | `plan.edit`                                                                    | `CreateRoute`        |
+| `renameRoute`       | `PATCH …/plan/routes/{routeId}`                                      | `plan.edit`                                                                    | `RenameRoute`        |
+| `deleteRoute`       | `DELETE …/plan/routes/{routeId}`                                     | `plan.edit`. **Además**, `plan.agenda-route` si `routeId` es la ruta de agenda | `DeleteRoute`        |
+| `addRouteStop`      | `POST …/plan/routes/{routeId}/stops`                                 | `plan.edit`                                                                    | `AddRouteStop`       |
+| `removeRouteStop`   | `DELETE …/plan/routes/{routeId}/stops/{stopId}`                      | `plan.edit`                                                                    | `RemoveRouteStop`    |
+| `moveRouteStop`     | `PUT …/plan/routes/{routeId}/stops/{stopId}/position`                | `plan.edit`                                                                    | `MoveRouteStop`      |
+| `setStopNights`     | `PUT …/plan/routes/{routeId}/stops/{stopId}/nights`                  | `plan.edit`                                                                    | `SetStopNights`      |
+| `setStopTransport`  | `PUT …/plan/routes/{routeId}/stops/{stopId}/transport`               | `plan.edit`                                                                    | `SetStopTransport`   |
+| `setLegConnection`  | `PUT …/plan/routes/{routeId}/stops/{stopId}/leg-connection`          | `plan.edit`                                                                    | `SetLegConnection`   |
+| `setCustomRate`     | `PUT …/plan/routes/{routeId}/stops/{stopId}/custom-rates/{rateKind}` | `plan.edit`                                                                    | `SetCustomRate`      |
+| `resetCustomRates`  | `POST …/plan/routes/{routeId}/reset-custom-rates`                    | `plan.edit`                                                                    | `ResetCustomRates`   |
+| `setFreeStays`      | `PUT …/plan/routes/{routeId}/free-stays`                             | `plan.edit`                                                                    | `SetFreeStays`       |
+| `toggleCountry`     | `POST …/plan/toggle-country`                                         | `plan.edit`                                                                    | `ToggleCountry`      |
+| `clearMap`          | `POST …/plan/routes/{routeId}/clear-map`                             | `plan.edit`                                                                    | `ClearMap`           |
+| `updateRouteStyle`  | `PUT …/plan/route-style`                                             | `plan.edit`                                                                    | `UpdateRouteStyle`   |
+| `setBudgetSettings` | `PUT …/plan/budget-settings`                                         | `plan.edit`                                                                    | `SetBudgetSettings`  |
+
+### `places`
+
+| `operationId`  | Método y ruta               | Capacidad       | Caso de uso         |
+| -------------- | --------------------------- | --------------- | ------------------- |
+| `searchPlaces` | `GET /api/v1/places/search` | `places.search` | `SearchPlacesQuery` |
+
+### `bookings`
+
+| `operationId`           | Método y ruta                                 | Capacidad            | Caso de uso                |
+| ----------------------- | --------------------------------------------- | -------------------- | -------------------------- |
+| `getBookingGate`        | `GET …/booking-gate`                          | `trip.read`          | `GetBookingsOverviewQuery` |
+| `setGateCheck`          | `PUT …/booking-gate/checks/{check}`           | `bookings.gate`      | `SetGateCheck`             |
+| `approveBookingGate`    | `POST …/booking-gate/approve`                 | `bookings.gate`      | `ApproveBookingGate`       |
+| `reopenBookingGate`     | `POST …/booking-gate/reopen`                  | `bookings.gate`      | `ReopenBookingGate`        |
+| `addChecklistTask`      | `POST …/booking-gate/checklist`               | `bookings.checklist` | `UpdateChecklist`          |
+| `setChecklistTaskDone`  | `PUT …/booking-gate/checklist/{taskId}`       | `bookings.checklist` | `UpdateChecklist`          |
+| `removeChecklistTask`   | `DELETE …/booking-gate/checklist/{taskId}`    | `bookings.checklist` | `UpdateChecklist`          |
+| `listBookingItems`      | `GET …/booking-items`                         | `trip.read`          | `GetBookingsOverviewQuery` |
+| `createBookingItem`     | `POST …/booking-items`                        | `bookings.edit`      | `SaveBookingItem`          |
+| `createBookingExpense`  | `POST …/expenses`                             | `bookings.edit`      | `CreateBookingExpense`     |
+| `syncRouteBookings`     | `POST …/booking-items/sync-from-route`        | `bookings.edit`      | `SyncRouteBookings`        |
+| `getBookingItem`        | `GET …/booking-items/{bookingItemId}`         | `trip.read`          | `GetBookingsOverviewQuery` |
+| `updateBookingItem`     | `PUT …/booking-items/{bookingItemId}`         | `bookings.edit`      | `SaveBookingItem`          |
+| `deleteBookingItem`     | `DELETE …/booking-items/{bookingItemId}`      | `bookings.edit`      | `DeleteBookingItem`        |
+| `setBookingItemStatus`  | `PUT …/booking-items/{bookingItemId}/status`  | `bookings.edit`      | `CycleBookingStatus`       |
+| `setBookingItemReceipt` | `PUT …/booking-items/{bookingItemId}/receipt` | `bookings.edit`      | `SaveBookingItem`          |
+
+### `agenda`
+
+| `operationId`           | Método y ruta                             | Capacidad     | Caso de uso             |
+| ----------------------- | ----------------------------------------- | ------------- | ----------------------- |
+| `listAgendaEntries`     | `GET …/agenda-entries`                    | `trip.read`   | `GetTripAgendaQuery`    |
+| `addAgendaEntry`        | `POST …/agenda-entries`                   | `agenda.edit` | `AddAgendaEntry`        |
+| `getAgendaEntry`        | `GET …/agenda-entries/{agendaEntryId}`    | `trip.read`   | `GetTripAgendaQuery`    |
+| `updateAgendaEntry`     | `PUT …/agenda-entries/{agendaEntryId}`    | `agenda.edit` | `UpdateAgendaEntry`     |
+| `removeAgendaEntry`     | `DELETE …/agenda-entries/{agendaEntryId}` | `agenda.edit` | `RemoveAgendaEntry`     |
+| `listExperiences`       | `GET …/experiences`                       | `trip.read`   | `GetTripAgendaQuery`    |
+| `getExperience`         | `GET …/experiences/{itemKey}`             | `trip.read`   | `GetTripAgendaQuery`    |
+| `updateExperience`      | `PATCH …/experiences/{itemKey}`           | `agenda.edit` | `UpdateExperience`      |
+| `setExperiencePhoto`    | `PUT …/experiences/{itemKey}/photo`       | `agenda.edit` | `SetExperiencePhoto`    |
+| `removeExperiencePhoto` | `DELETE …/experiences/{itemKey}/photo`    | `agenda.edit` | `RemoveExperiencePhoto` |
+
+### `finance`
+
+| `operationId`            | Método y ruta                                               | Capacidad                  | Caso de uso              |
+| ------------------------ | ----------------------------------------------------------- | -------------------------- | ------------------------ |
+| `getTripBalance`         | `GET …/balance`                                             | `trip.read`                | `GetTripBalanceQuery`    |
+| `listPayments`           | `GET …/payments`                                            | `trip.read`                | `GetTripBalanceQuery`    |
+| `registerPayment`        | `POST …/payments`                                           | `money.record`             | `RegisterPayment`        |
+| `getPayment`             | `GET …/payments/{paymentId}`                                | `trip.read`                | `GetTripBalanceQuery`    |
+| `deletePayment`          | `DELETE …/payments/{paymentId}`                             | `money.delete`. **Propio** | `DeletePayment`          |
+| `getCommonFund`          | `GET …/common-fund`                                         | `trip.read`                | `GetFundOverviewQuery`   |
+| `contribute`             | `POST …/common-fund/contributions`                          | `money.record`             | `Contribute`             |
+| `confirmContribution`    | `POST …/common-fund/contributions/{contributionId}/confirm` | `money.record`             | `ConfirmContribution`    |
+| `deleteContribution`     | `DELETE …/common-fund/contributions/{contributionId}`       | `money.delete`. **Propio** | `DeleteContribution`     |
+| `setFundClosed`          | `PUT …/common-fund/closed`                                  | `money.settle-fund`        | `SetFundClosed`          |
+| `settleFundDeficit`      | `POST …/common-fund/settle-deficit`                         | `money.settle-fund`        | `SettleFundDeficit`      |
+| `getTripExchangeRates`   | `GET …/exchange-rates`                                      | `trip.read`                | `GetTripBalanceQuery`    |
+| `setTripExchangeRates`   | `PUT …/exchange-rates`                                      | `money.rates`              | `SetTripExchangeRates`   |
+| `resetTripExchangeRates` | `POST …/exchange-rates/reset`                               | `money.rates`              | `ResetTripExchangeRates` |
+
+### `files`
+
+| `operationId`        | Método y ruta                       | Capacidad                                                                                                                                                                                                     | Caso de uso                                                                         |
+| -------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `requestUpload`      | `POST …/uploads`                    | `trip.read`. **Además**, `trip.define` si `purpose` es cover; `bookings.edit` si `purpose` es booking-receipt; `money.record` si `purpose` es payment-receipt; `agenda.edit` si `purpose` es experience-photo | `SetTripCover`, `SaveBookingItem`, `RegisterPayment`, `SetExperiencePhoto`          |
+| `verifyUpload`       | `POST …/files/{fileId}/verify`      | `trip.read`. **Además**, `trip.define` si `purpose` es cover; `bookings.edit` si `purpose` es booking-receipt; `money.record` si `purpose` es payment-receipt; `agenda.edit` si `purpose` es experience-photo | `SetTripCover`, `SaveBookingItem`, `RegisterPayment`, `SetExperiencePhoto`          |
+| `getFileDownloadUrl` | `GET …/files/{fileId}/download-url` | `trip.read`                                                                                                                                                                                                   | `GetTripCoverQuery`, `GetBookingReceipt`, `GetPaymentReceipt`, `GetExperiencePhoto` |
+
+### `trip-imports`
+
+| `operationId`   | Método y ruta                       | Capacidad     | Caso de uso  |
+| --------------- | ----------------------------------- | ------------- | ------------ |
+| `importTrip`    | `POST /api/v1/trip-imports`         | `trip.create` | `ImportTrip` |
+| `getTripImport` | `GET /api/v1/trip-imports/{tripId}` | `trip.create` | —            |
+
+### Correspondencias que no son una a una
+
+| En la app                                    | En la API                                                                                |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `UpdateChecklist`                            | Tres operaciones: añadir, marcar y quitar                                                |
+| `CycleBookingStatus`                         | `setBookingItemStatus` recibe el estado final, para que un reintento no avance dos veces |
+| `SaveBookingItem`                            | Crear, editar y recibo por separado                                                      |
+| `UpdateMember`                               | Los datos personales van aparte, con su versión                                          |
+| `SetBudgetGoal`                              | `updateBudgetGoal` (`UpdateBudgetGoal` en ADR-010)                                       |
+| `ClearTripActivity` y `ClearSummaryActivity` | `clearActivity`: borran lo mismo                                                         |
+| Comandos del plan sobre «la ruta en edición» | La ruta va en la URL. El servidor no usa la ruta en edición para decidir qué se cambia   |
+
+## 4. Lo que no está en la API
+
+| Caso de uso                                                                                                                                                                                                                        | Motivo                                                                                                     |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `RenameLinkedMembers`, `NoopLinkedMemberRenamer`                                                                                                                                                                                   | No existe en los viajes con cuenta (`D-100`)                                                               |
+| `ConvertStopToOrigin`                                                                                                                                                                                                              | Retirado de la interfaz (`D-74`)                                                                           |
+| `ExportTripReport`, `ExportBackup`, `GetTripReportQuery`, `GetReportPlanQuery`, `ListExportableTripsQuery`                                                                                                                         | El archivo se genera en la app (`trip.export`). La PII se pide aparte: solo un `owner` obtiene la de otros |
+| `SetTheme`, `GetThemeQuery`                                                                                                                                                                                                        | El tema es del dispositivo                                                                                 |
+| `PreviewImport`, `ApplyImport`, `RestoreBackup`, `ListLocalBackupsQuery`, `EraseAllData`, `RestoreTravelerProfile`                                                                                                                 | Respaldos y datos del dispositivo                                                                          |
+| `GetLegacyDataStatusQuery`, `ExportLegacyData`, `EraseLegacyStorage`, `DismissLegacyNotice`, `GetPendingTripPayloadQuery`, `CopyPendingTripPayload`, `ConsumeLegacyAgendaPayload`, `ImportTripPlan`                                | Migración legacy. Se resuelve en el dispositivo antes de subir                                             |
+| `GetNotificationsQuery`, `MarkPendingAsSeen`                                                                                                                                                                                       | La app calcula los avisos. Solo se guardan las claves vistas                                               |
+| `GetDashboardSummaryQuery`, `GetTripReadinessQuery`, `GetTripPresenceQuery`, `GetBudgetContextQuery`, `GetPlanSummariesQuery`, `GetAgendaRoutePlanQuery`, `GetAgendaStopsQuery`, `HasAgendaRouteWorkQuery`, `CountAgendaSummaries` | Se calculan en la app con datos que ya tiene                                                               |
+| `DuplicateTripFromDashboard`, `DeleteTripFromDashboard`                                                                                                                                                                            | Llaman a `DuplicateTrip` y `DeleteTrip`                                                                    |
+
+El resto de clases de `application` son piezas internas, no casos de uso: `BookingsRouteApprovalCommands`, `BookingsRouteApprovalReader`, `BookingsWorkspace`, `ConcurrencyConflictError`, `CopyTripAgendaWithRepositories`, `CopyTripPlan`, `FundSpending`, `FundWorkspace`, `InvalidPortableAgendaError`, `InvalidPortableBookingsError`, `InvalidPortableFinanceError`, `InvalidProfileError`, `InvalidTripError`, `InvalidTripPlanError`, `NoActivityLog`, `PaymentsWorkspace`, `PlanEditor`, `RemoveTripAgendaWithRepositories`, `RemoveTripPlan`, `RepositoryRemoveTripBookings`, `TripEditor`, `WorkspaceBookingSummariesQuery`, `WorkspaceCopyTripBookings`, `WorkspaceCopyTripFinance`, `WorkspaceCopyTripFund`, `WorkspaceFundBalanceQuery`, `WorkspaceFundBalanceSource`, `WorkspaceFundMemberReferences`, `WorkspaceGetFinanceSummariesQuery`, `WorkspaceHasMemberBookingsQuery`, `WorkspaceHasMemberFinanceReferencesQuery`, `WorkspaceInvalidateRouteApproval`, `WorkspaceListTripExpensesQuery`, `WorkspaceScheduleBookingItemsQuery`.
+
+## 5. Transición de `0.1.x` a `1.0.0`
+
+### Dos modos en la misma app
+
+|                  | Sin cuenta (`D-85`)                 | Con cuenta (`D-82`)                                         |
+| ---------------- | ----------------------------------- | ----------------------------------------------------------- |
+| Fuente de verdad | IndexedDB, base `serbaros-traveler` | PostgreSQL                                                  |
+| Adaptadores      | Dexie, los de hoy                   | HTTP para escribir; copia de solo lectura para leer sin red |
+| Escribir sin red | Sí                                  | **No.** Se avisa; no se guarda para después                 |
+| Datos personales | En el dispositivo                   | Solo en línea. Nunca en la copia                            |
+| Búsqueda         | Nominatim directo                   | `searchPlaces`                                              |
+
+- El puerto es el mismo; la composición elige el adaptador **por viaje**. Los viajes locales siguen siendo locales aunque haya sesión.
+- La copia offline es otra base por cuenta ([03, §4](03-mapping-y-subida-unica.md#4-dónde-guarda-la-app-los-viajes-con-cuenta)). No guarda PII ni archivos. Se bloquea a los 30 días sin conexión (`D-92`).
+- **No hay cola de cambios.** Es del Sync Engine (`1.1`). Lo único que se repite al volver la red es el cierre de sesión pendiente.
+- Tras escribir, la app actualiza la copia con la respuesta. Hay dos excepciones: `syncRouteBookings` y `approveBookingGate` obligan a releer las partidas, y cualquier cambio de dinero, el balance.
+- Que un viaje falte en `listTrips` no basta para borrarlo de la copia: se confirma con `getTrip` y solo se borra con `TRIP_NOT_FOUND`.
+
+### Subida única
+
+`importTrip` recibe `TripBundle v1`. El recorrido está en [03, §5](03-mapping-y-subida-unica.md#5-subida-única-01x--100).
+
+1. La app prepara el paquete, calcula los saldos netos **de todos los integrantes** y el SHA-256 de los bytes que envía (`Content-Digest`). El servidor guarda esa huella.
+2. Si la respuesta es `awaiting_files`, sube cada archivo de `pendingFiles` con `requestUpload` y `verifyUpload`. Para reanudar, `getTripImport`. Pasa a `completed` cuando no queda ninguno, o cuando los abandonados se purgan a los 7 días.
+3. La persona elige qué integrante es (`linkMyself`).
+
+Todas las tasas y `amountEur` se copian tal cual. El paquete no admite `v6`: ese respaldo se importa antes en la app.
+
+### Tipos sin `packages/`
+
+`app/` obtiene los tipos del YAML con una herramienta aislada y **guarda el resultado en el repositorio** (`D-88`, `D-105`). No se añade como dependencia: `openapi-typescript` 7 pide TypeScript 5 y `app/` usa 6.
+
+Orden orientativo para S10, desde la raíz:
+
+```powershell
+npx --yes --package typescript@5 --package openapi-typescript@7.13.0 openapi-typescript api/openapi/traveler-v1.yaml -o app/src/app/shared/infrastructure/http/traveler-v1.ts
+```
+
+- La CI lo regenera y falla si hay diferencias.
+- Los tipos generados **solo se usan en los adaptadores HTTP**. El dominio no los importa; un mapper los convierte.
+- En `api/`, las pruebas comparan las respuestas reales con el YAML. El YAML manda: no se genera desde el código.
+
+### PWA
+
+| Cambio                                                                                              | Cuándo                                                                                                   |
+| --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Añadir `!/api/**` a `navigationUrls` en `app/ngsw-config.json`, conservando los valores por defecto | **En una versión anterior al login** ([07, §7](07-identidad-y-sesiones.md#dos-cambios-en-la-web-actual)) |
+| No declarar `/api` en `dataGroups`                                                                  | Siempre. El service worker no guarda respuestas                                                          |
+| Coolify envía `/api` a la API antes que a nginx                                                     | Al desplegar la API                                                                                      |
+
+Al salir, la app sigue las dos marcas de [07, §4](07-identidad-y-sesiones.md#cerrar-sesión):
+
+1. Pone «cierre de Traveler pendiente» y borra la copia.
+2. Llama a `logout`. Con el `200`, cambia a «cierre de Logto pendiente» y navega a `logoutUrl`.
+3. Sin `200`, repite la llamada **antes de usar la API**.
+
+`logoutAll` y `deleteMe` también devuelven `logoutUrl` y siguen el mismo recorrido.
+
+## 6. Límites
+
+| Qué                                                              | Máximo                 | Origen                   |
+| ---------------------------------------------------------------- | ---------------------- | ------------------------ |
+| Rutas por viaje                                                  | 3                      | Beta                     |
+| Paradas por ruta                                                 | 100                    | `D-104`                  |
+| Integrantes activos                                              | 99                     | Beta (RN-03)             |
+| Integrantes con las bajas                                        | 500                    | `D-110`                  |
+| Orígenes · subgrupos · tareas                                    | 50 · 50 · 200          | `D-104`                  |
+| Partidas, pagos, aportes y entradas de agenda, de cada tipo      | 2.000                  | `D-104`                  |
+| Experiencias                                                     | 2.000                  | `D-110`                  |
+| Países pintados · noches por parada · claves de notificación     | 300 · 3.650 · 2.000    | `D-110`                  |
+| Historial por viaje                                              | 50, los más recientes  | Beta (RN-10)             |
+| Título y nombres · nombre de ruta · de cuenta                    | 200 · 40 · 60          | `D-104`, Beta            |
+| Título de partida · tarea · medio y nota de un aporte            | 120 · 120 · 40 y 200   | Beta                     |
+| Ubicaciones, notas de partida y pago · reseñas y notas de agenda | 2.000 · 10.000         | Beta, `D-104`            |
+| Cuerpo de una petición · subida única                            | 256 KB · 5 MB          | `D-104`                  |
+| Portada y foto · recibo                                          | 15 MB · 5 MB           | `D-27`                   |
+| Búsqueda de lugares                                              | 10 por minuto y cuenta | [05](05-threat-model.md) |
+
+- Los límites de texto cuentan caracteres Unicode, no bytes.
+- `RATE_LIMITED` se aplica también a login (por IP), invitaciones, subidas de archivos y `importTrip`. Sus cifras se fijan en S10, con datos reales.
+- Una subida única puede chocar con un límite que la Beta no tenía. La app lo señala **antes** de enviar.
+
+## 7. Evolución sin rupturas
+
+La PWA puede tardar en actualizarse, así que la API debe aceptar al menos **la versión anterior del cliente** ([06, §6](06-despliegue-backup-y-auditoria.md)).
+
+| Se puede en `v1`                                       | Exige `/api/v2`                                         |
+| ------------------------------------------------------ | ------------------------------------------------------- |
+| Añadir una operación                                   | Quitar o renombrar una operación, un campo o un `code`  |
+| Añadir un campo **a una respuesta**                    | Hacer obligatorio un campo de una petición              |
+| Añadir un campo **opcional** a una petición            | Cambiar el tipo, la unidad o el significado de un campo |
+| Añadir un `code` a un `status` que la operación ya usa | Cambiar el `status` de un `code`                        |
+| Ampliar un límite                                      | Reducir un límite                                       |
+
+- **Enumerados:** añadir un valor a una respuesta rompe a un cliente que no lo espera. La app debe tratar uno desconocido sin fallar, y el valor se publica en la app antes que en la API.
+- **Orden de despliegue:** primero la API y después la web. Como una petición con campos desconocidos se rechaza, la web no puede ir por delante.
+- **Los esquemas de respuesta llevan `additionalProperties: false`** para que las pruebas de `api/` detecten un dato que no debería salir, por ejemplo PII. **No obliga al cliente**, que ignora lo que no conoce.
+- `TripBundle` lleva su propio `formatVersion`.
+- **Retirar algo:** se marca `deprecated` y se mantiene mientras lo use la versión anterior del cliente. `X-Traveler-Client` permite medirlo.
+- La CI compara el YAML con el de `main` y avisa de las rupturas.
+
+## 8. Para S09 y S10
+
+- **Prueba de contrato:** cada operación con cada rol, según [08, §4](08-matriz-de-permisos.md#4-pruebas), y comparada con el YAML.
+- **Reintento:** repetir un aporte ya guardado con la misma clave responde bien aunque la versión haya cambiado.
+- **Carreras:** dos pagos con la misma `balanceRevision`; dos primeros aportes con `If-None-Match: *`; aceptar dos veces la misma invitación.
+- **Tasa al cambiar de estado (`TV2-010`).** En la Beta, el comentario de `CycleBookingStatus` dice que una partida sin tasa toma la del viaje, pero `stampAppliedRate` le pone `legacy-2026-11` si no cambia el coste. Afecta a partidas generadas en otra moneda en viajes con tasas propias. Hay que decidir cuál vale antes de copiar la regla.
+- **Rol cambiado a mitad:** un `editor` que pasa a `viewer` recibe `403`, no `409`.
+- **PII:** ninguna respuesta distinta de `/personal-data` contiene un valor de una ficha.
+- **Logs:** ni tokens, ni URL firmadas, ni textos buscados.
+- **NestJS** rechaza por defecto los cuerpos de más de 100 KB: hay que subirlo a 256 KB, y a 5 MB solo en `importTrip`. `backchannelLogout` no recibe JSON.
+
+## 9. Añadidos aceptados en la revisión
+
+Surgieron al redactar el contrato. El PO los aceptó el 22-dic-2026 (`D-110`).
+
+| Añadido                                                                                                                         | Motivo                                                                                  |
+| ------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `impactRevision` obligatoria al borrar la cuenta                                                                                | Los viajes pueden cambiar entre la consulta y el borrado, que es irreversible           |
+| `getTripImport`                                                                                                                 | Reanudar los adjuntos sin enviar otra vez 5 MB                                          |
+| Borrar una ficha de datos personales, o vaciar una experiencia, deja la fila vacía                                              | Que la versión no retroceda. No queda ningún dato. Matiza [02](02-modelo-relacional.md) |
+| 500 integrantes con las bajas, 300 países, 3.650 noches, 2.000 experiencias y 2.000 claves vistas (se olvidan las más antiguas) | La Beta no tiene tope y el contrato lo necesita                                         |
+| Con la ruta sin aprobar **se puede reabrir el fondo, pero no confirmar un aporte pendiente**                                    | Confirmarlo cambia los saldos reales; en la Beta también está bloqueado                 |
+| Cualquier miembro puede borrar su propia ficha de datos personales                                                              | Es su derecho de supresión                                                              |
+| `no-store` en toda la API                                                                                                       | Más simple y seguro que decidirlo operación a operación                                 |
