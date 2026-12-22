@@ -1,6 +1,7 @@
 # AGENTS.md — Traveler by Serbaros
 
 ## Producto y alcance
+
 - Traveler by Serbaros es el único producto. Las capacidades históricas de Tracker forman parte de Planner; no crear un producto Tracker separado.
 - Fuente funcional legacy: `legacy/index.html`, captura de producción de https://traveler.serbaros.com del 25-nov-2026 (v33 TailAdmin + parches de producción). SHA-256 `5279957d444f335b423baef5505614f165c748113024bbb80c02faf40b228001`. Es inmutable: no se edita. Procedencia y verificación en `legacy/README.md` y `legacy/SHA256SUMS`. `legacy/reference/index-diseno.html` es solo referencia de diseño.
 - Stack Beta 0.x: Angular + TypeScript strict + Zard UI real + Tailwind CSS v4 + Signals/RxJS + Dexie/IndexedDB + D3/TopoJSON + Playwright.
@@ -10,12 +11,15 @@
 - **Fases y equivalencias (ADR-025, `D-78`/`D-80`/`D-81`):** los nombres definitivos son **Beta `0.x`** (`v0.1.0` publicada), **V1 `1.0.0`** (backend con cuentas, sin sync), **`1.1`** (Sync Engine) y **Mobile**. Los documentos anteriores al 22-dic-2026 (docx/xlsx del 17-nov, guía consolidada, informes e ADR históricos, backlog `TV1-…`/`TV2-…`/`TV3-…`) usan los nombres antiguos: «V1» = Beta `0.x`, «V2» = V1 `1.0.0`, «V2.x» = `1.1`, «V3» = Mobile. Esos documentos no se reescriben; los IDs del backlog no cambian.
 
 ## Estructura del repositorio (ADR-022)
+
 - `app/`: proyecto Angular (Beta 0.x, y base de Mobile). Los comandos se ejecutan dentro (`cd app && npm ci`), y las rutas de código de la documentación (`src/app/...`, `tools/...`, `e2e/...`) son relativas a `app/`.
 - `api/`: backend NestJS de la V1 (`1.0.0`). Está reservada; de momento solo tiene un README.
 - En la raíz: documentación, `legacy/`, reglas de agentes y configuración común (`.githooks/`, `.github/`, `.editorconfig`, `.gitattributes`).
 
 ## Arquitectura obligatoria
+
 **Hexagonal (Ports & Adapters) desde la Beta + DDD ligero selectivo + feature-first + local-first.**
+
 1. `domain`: TypeScript puro; entidades, value objects, invariantes y servicios de dominio justificados. Sin Angular, RxJS, DOM, Zard, Dexie, HTTP, SDKs nativos ni infraestructura.
 2. `application`: casos de uso, puertos de entrada y contratos de salida requeridos por los casos de uso. Coordina transacciones/servicios.
 3. `infrastructure`: adaptadores concretos (Dexie, HTTP, Nominatim, archivos, reloj, IDs, Capacitor, Prisma, S3).
@@ -27,10 +31,13 @@
 9. Añadir tests de arquitectura/import boundaries a CI para detectar dependencias prohibidas y ciclos.
 
 ## Regla crítica: legacy ≠ Angular ni Zard
+
 La fuente legacy registra hosts con `customElements.define` (`registerTravelerTailAdminV33Components`) y clona `<template>`: son Custom Elements nativos, no componentes Angular ni componentes oficiales `zard/ui`. Esta fuente (diseño TailAdmin) ni siquiera lleva tokens `--z-*`. Reconstruir con componentes standalone Angular y componentes Zard instalados selectivamente mediante CLI.
 
 ## Comportamientos de producción que NO se replican
+
 Están observados en `legacy/index.html` y son contrarios a "no borrar ni reescribir datos sin backup":
+
 - Al llenarse LocalStorage, borra sin aviso las portadas de más de 500 KB.
 - Importar varios viajes reemplaza todos los existentes sin pedir un backup previo.
 - Importar un viaje sobrescribe el que tenga el mismo título.
@@ -38,16 +45,18 @@ Están observados en `legacy/index.html` y son contrarios a "no borrar ni reescr
 Sí es un formato de datos real que hay que leer: el export unificado (`trips` v4 + `selectedCountries/pinnedCities/budgetTier/budgetCurrency/tripMeta` del viaje activo) y las portadas comprimidas a JPEG 1280×800. El script `/.netlify/scripts/hud` lo inyecta el hosting y no forma parte de la fuente.
 
 ## Puertos y adaptadores
+
 - Puertos de entrada: casos de uso como CreateTrip, AddRouteStop, ApproveBooking, RegisterExpense, SettleTrip.
 - Puertos de salida: repositorios por necesidad, Clock, IdGenerator, Geocoder, FileStorage. En la Beta no hay `NotificationGateway`: las notificaciones son un módulo de consulta interno, y el gateway llega con push en Mobile (C6).
 - Reserva y gasto son la misma partida (`BookingItem`, cuyo dueño es Booking). Finance la consume como `Expense` a través de un ACL. En la Beta no existe `ExpenseRepository` (C3).
 - Beta 0.x: IndexedDB/Dexie detrás de repositorios. Ningún componente accede a LocalStorage/IndexedDB.
-- V1 (`1.0.0`): añadir adaptadores HTTP/API y SyncCoordinator; no reemplazar IndexedDB por un caché descartable.
-- 1.1: operationId/idempotencyKey, aggregateId, payloadVersion, actor/device, createdAt, baseVersion, cursor y tombstones cuando aplique. Reintentos idempotentes.
+- V1 (`1.0.0`): añadir adaptadores HTTP/API con control optimista de versión por agregado (`version`/`If-Match`), lectura offline respaldada en IndexedDB (no reemplazarlo por un caché descartable) y subida única e idempotente de viajes locales al crear cuenta (`D-82`).
+- 1.1: `SyncCoordinator` (outbox/inbox), `operationId`/`idempotencyKey`, `aggregateId`, `payloadVersion`, `actor`/`device`, `createdAt`, `baseVersion`, `cursor` y `tombstones` cuando aplique. Reintentos idempotentes (`D-80`, `D-82`).
 - Conflictos por agregado y regla de negocio. Nunca aplicar last-write-wins a gastos, aportes o liquidaciones sin aprobación.
 - Mobile: plugins Capacitor detrás de puertos/adaptadores; secretos en almacenamiento seguro nativo.
 
 ## DDD ligero: guía de modelado
+
 - Validar lenguaje ubicuo y bounded contexts con producto.
 - Entidades para identidad/ciclo de vida; value objects para conceptos validados (Money, Currency, DateRange, IDs).
 - Agregados solo para invariantes/transacciones que requieran consistencia.
@@ -55,6 +64,7 @@ Sí es un formato de datos real que hay que leer: el export unificado (`trips` v
 - Reporting puede ser proyección/consulta; Notifications puede ser política + gateway. No forzar contextos separados sin razón.
 
 ## Datos, migraciones y privacidad
+
 - Claves legacy: `serbaros_tracker_multitrip_v4`, `geotracker_saved_map_v3`, `geotracker_saved_map_v2`, `serbaros_traveler_theme_v1`, `serbaros_traveler_profile_v1`.
 - No borrar ni reescribir datos legacy sin fixtures, backup, migrador idempotente, round-trip y restauración probada.
 - No usar PII real en fixtures/logs. La PII está en los integrantes del viaje (`tripMeta.travelers[]`: documento, fecha de nacimiento, teléfono, correo). El perfil (`serbaros_traveler_profile_v1`) solo guarda id, nombre, fecha de alta y notificaciones vistas (C1).
@@ -62,6 +72,7 @@ Sí es un formato de datos real que hay que leer: el export unificado (`trips` v
 - Máximo tres rutas alternativas por viaje. La **ruta de agenda** (`agendaRouteId`) gobierna Reservas, Agenda y Balance y debe ser consistente en las tres. La **ruta en edición** (`activeRouteId`) es la que se modifica en el Planner. Se evita el término ambiguo "ruta activa" (C2).
 
 ## Calidad
+
 - Domain/application: unit tests puros.
 - Adaptadores: tests de contrato e integración.
 - Angular: TestBed/component tests; E2E Playwright.
@@ -72,6 +83,7 @@ Sí es un formato de datos real que hay que leer: el export unificado (`trips` v
 - No afirmar que una prueba/build pasó sin ejecutar y registrar evidencia.
 
 ## Trabajo con agentes
+
 - Coordinador/Tech Lead asigna IDs, define archivos permitidos y resuelve dependencias.
 - Un agente dueño por archivo o conjunto claramente delimitado; no editar simultáneamente.
 - Leer la skill asignada (`.claude/skills/<nombre>/SKILL.md`) y los ADR antes de cambiar arquitectura. Los subagentes están en `.claude/agents/`.
@@ -80,6 +92,7 @@ Sí es un formato de datos real que hay que leer: el export unificado (`trips` v
 - `main` está protegida (hooks en `.githooks/`; activarlos con `git config core.hooksPath .githooks`). Se trabaja en una rama por tarea (`feature/<ID>-…`, `chore/…`) y se integra mediante Pull Request. No usar `--no-verify`.
 
 ## Sprints y fuentes de verdad
+
 - Índice y orden de lectura: `docs/README.md`.
 - Roadmap: `docs/roadmap/Traveler_Roadmap_Arquitectura_Hexagonal_DDD_Ligero_V1_V3.docx`
 - Inventario: `docs/migration/Traveler_Inventario_y_Plan_Migracion_Hexagonal_V1_V3.docx`
