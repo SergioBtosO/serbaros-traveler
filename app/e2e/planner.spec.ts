@@ -331,11 +331,20 @@ test('TV1-028: rutas alternativas, transporte por tramo y tramos cortados, y se 
   const status = page.getByTestId('planner-status');
   // Selector de rutas (móvil y escritorio): las rutas se ven al abrir el desplegable.
   const routePicker = page.getByTestId('route-picker');
-  const tabs = page.getByRole('listbox', { name: 'Rutas del viaje' }).getByRole('option');
+  const routeListbox = page.getByRole('listbox', { name: 'Rutas del viaje' });
+  const tabs = routeListbox.getByRole('option');
   const openRoutes = async () => {
-    if ((await routePicker.getAttribute('aria-expanded')) !== 'true') await routePicker.click();
+    await expect(async () => {
+      if (!(await routeListbox.isVisible())) await routePicker.click();
+      await expect(routeListbox).toBeVisible({ timeout: 1_000 });
+    }).toPass();
   };
-  const closeRoutes = () => page.keyboard.press('Escape');
+  const closeRoutes = async () => {
+    if (await routeListbox.isVisible()) {
+      await page.keyboard.press('Escape');
+      await expect(routeListbox).toBeHidden();
+    }
+  };
   const stops = page.getByTestId('stop-list').locator('li');
   const addPopular = async (query: string, name: string) => {
     await page.getByLabel('Buscar ciudad').fill(query);
@@ -370,6 +379,7 @@ test('TV1-028: rutas alternativas, transporte por tramo y tramos cortados, y se 
   await expect(status).toHaveText('Creada «Ruta 1 (copia)» a partir de «Ruta 1»');
   await page.getByRole('button', { name: 'Añadir ruta' }).click();
   await page.getByRole('menuitem', { name: 'Nueva ruta vacía' }).click();
+  await expect(status).toContainText('añade paradas con el buscador');
   await openRoutes();
   await expect(tabs).toHaveCount(3);
   await closeRoutes();
