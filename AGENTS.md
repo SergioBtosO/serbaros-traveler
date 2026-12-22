@@ -7,6 +7,7 @@
 - V2: NestJS modular + REST/OpenAPI + PostgreSQL + Prisma + OIDC/OAuth 2.0.
 - V2.x: Sync Engine incremental con outbox/inbox, idempotencia y conflictos por agregado.
 - V3: Angular + Capacitor para Android/iOS. La web/PWA sigue siendo cliente de primera clase.
+- **Equivalencia de fases (ADR-025, `D-78`/`D-80`):** en este archivo y en los documentos del 17-nov, «V1» es la **Beta `0.x`** (`v0.1.0` publicada), «V2» es la **V1 `1.0.0`** (backend con cuentas, sin sync), «V2.x» es la **`1.1`** (Sync Engine) y «V3» es la fase **Mobile**. Los nombres definitivos se aplican al arrancar S08.
 
 ## Estructura del repositorio (ADR-022)
 - `app/`: proyecto Angular (V1, y base de V3). Los comandos se ejecutan dentro (`cd app && npm ci`), y las rutas de código de la documentación (`src/app/...`, `tools/...`, `e2e/...`) son relativas a `app/`.
