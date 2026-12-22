@@ -1,18 +1,18 @@
 # S08 · Arranque técnico — Descubrimiento y contratos del backend
 
-> **Arranque `T0` completo en local (pendiente de revisión y commit del PO).** Rama `chore/S08-arranque`, 22-dic-2026, sobre `development` en `564ea08`; decisiones `D-82`..`D-88` registradas en [S08-decisiones-po.md](S08-decisiones-po.md).
+> **Estado a 22-dic-2026: S08 en curso.** Arranque `T0` fusionado (PR #115, `3b8603e`), puerta Beta → V1 cumplida (§1) y las tres historias aceptadas por el PO; falta fusionar `TV2-002` (PR #118) y el cierre (§3). Decisiones `D-82`..`D-110` en [S08-decisiones-po.md](S08-decisiones-po.md).
 > Fase **V1 `1.0.0`** (backend con cuentas, sin sync; «V2 · F8» en los documentos del 17-nov, ADR-025).
 > Historias: **TV2-001**, **TV2-002** y **TV2-003**, todas P0. Fuentes: backlog, guía S08 y guía consolidada.
 
-## 1. Prerrequisitos (puerta Beta → V1)
+## 1. Prerrequisitos (puerta Beta → V1): cumplida, 5 de 5
 
-| Condición                            | Estado                                              | Evidencia                                                                                                                            |
-| ------------------------------------ | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Beta aceptada                        | Cumplida                                            | `D-77`, `D-79`, tag y prerelease `v0.1.0`. La UAT no se repitió en `staging` tras las correcciones del PR #96 (`V1-checklist.md` §4) |
-| Backup y restore probados            | Cumplida                                            | `e2e/upgrade/restore-upgrade.spec.ts`, incluido en la CI en verde de `e87d405`; `docs/runbooks/restore.md`                           |
-| Seguridad y privacidad revisadas     | Cumplida para la app sin servidor                   | `docs/reports/S07/calidad-privacidad.md`. El backend necesita su propio threat model (TV2-001)                                       |
-| Fixtures financieros aprobados       | Cumplida con observación                            | `check:cases`: 18 casos, 17 bloques `net` a 0,00. No cubren reparto desigual ni ingresos, que solo tienen tests unitarios            |
-| **Dominio y contratos documentados** | **Actualizado en `T0` (pendiente revisión del PO)** | `domain-model.md` actualizado el 22-dic en `chore/S08-arranque` alineado con `v0.1.0` (§2)                                           |
+| Condición                        | Estado                            | Evidencia                                                                                                                            |
+| -------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Beta aceptada                    | Cumplida                          | `D-77`, `D-79`, tag y prerelease `v0.1.0`. La UAT no se repitió en `staging` tras las correcciones del PR #96 (`V1-checklist.md` §4) |
+| Backup y restore probados        | Cumplida                          | `e2e/upgrade/restore-upgrade.spec.ts`, incluido en la CI en verde de `e87d405`; `docs/runbooks/restore.md`                           |
+| Seguridad y privacidad revisadas | Cumplida para la app sin servidor | `docs/reports/S07/calidad-privacidad.md`. El backend necesita su propio threat model (TV2-001)                                       |
+| Fixtures financieros aprobados   | Cumplida con observación          | `check:cases`: 18 casos, 17 bloques `net` a 0,00. No cubren reparto desigual ni ingresos, que solo tienen tests unitarios            |
+| Dominio y contratos documentados | Cumplida                          | `domain-model.md` alineado con `v0.1.0` en `T0` (§2), PR #115 fusionado el 22-dic-2026                                               |
 
 Comprobaciones locales del 22-dic: `check:cases` y `arch` en verde (899 módulos, 0 violaciones), 64 tests seleccionados de respaldo, restauración y liquidación en verde, y SHA-256 de `legacy/index.html` correcto. No se ejecutó la suite completa en local.
 
@@ -30,33 +30,33 @@ Comprobaciones locales del 22-dic: `check:cases` y `arch` en verde (899 módulos
 | Conversión parada → origen (`D-74`)    | Activa en `ConvertStopToOrigin` sin salvedad                          | Retirada de la UI en Beta `0.1.0` (`RN-17`); se mantiene `Origin` en Rutas (`RN-16`)                            |
 | Pendientes cerrados en Beta            | `RN-05`, `RN-45`, `RN-68`, `RN-69`, `F-Q16` como abiertos             | Reflejadas `D-20`, `D-25`/`D-33`, `D-47`, `D-67`, `D-70` y cierre `ADR-025`                                     |
 
-Con `domain-model.md` al día y las decisiones `D-82`..`D-88` registradas en `chore/S08-arranque`, `TV2-001` queda desbloqueada en cuanto apruebes este arranque.
+Con `domain-model.md` al día y las decisiones `D-82`..`D-88` registradas, el PR #115 desbloqueó `TV2-001`.
 
 ## 3. Orden de trabajo
 
 En serie, con una rama por tarea desde `development` actualizada y un PR a `development`. Push, PR y merge requieren aprobación del PO.
 
-| Orden | Tarea                                                                           | Rama                             | Estimación | Depende de           |
-| ----- | ------------------------------------------------------------------------------- | -------------------------------- | ---------- | -------------------- |
-| 0     | `T0`: este arranque, `domain-model.md` al día y ronda de decisiones del PO (§5) | `chore/S08-arranque`             | —          | —                    |
-| 1     | `TV2-001`: contextos, modelo relacional, threat model y despliegue              | `feature/TV2-001-modelo-backend` | 3 d        | `T0`                 |
-| 2     | `TV2-003`: proveedor OIDC/OAuth 2.0, sesiones y matriz de permisos              | `feature/TV2-003-identidad`      | 2 d        | `TV2-001`            |
-| 3     | `TV2-002`: contratos REST y OpenAPI versionada                                  | `feature/TV2-002-openapi`        | 2 d        | `TV2-001`, `TV2-003` |
-| 4     | Cierre: segunda opinión, resolución e informe                                   | `chore/S08-cierre`               | —          | 1–3                  |
+| Orden | Tarea                                                                           | Rama                             | Estimación | Depende de           | Estado                              |
+| ----- | ------------------------------------------------------------------------------- | -------------------------------- | ---------- | -------------------- | ----------------------------------- |
+| 0     | `T0`: este arranque, `domain-model.md` al día y ronda de decisiones del PO (§5) | `chore/S08-arranque`             | —          | —                    | Fusionado, PR #115 (`3b8603e`)      |
+| 1     | `TV2-001`: contextos, modelo relacional, threat model y despliegue              | `feature/TV2-001-modelo-backend` | 3 d        | `T0`                 | Fusionado, PR #116 (`124b4aa`)      |
+| 2     | `TV2-003`: proveedor OIDC/OAuth 2.0, sesiones y matriz de permisos              | `feature/TV2-003-identidad`      | 2 d        | `TV2-001`            | Fusionado, PR #117 (`fffb2d4`)      |
+| 3     | `TV2-002`: contratos REST y OpenAPI versionada                                  | `feature/TV2-002-openapi`        | 2 d        | `TV2-001`, `TV2-003` | Aceptado (`D-110`); PR #118 abierto |
+| 4     | Cierre: segunda opinión, resolución e informe                                   | `chore/S08-cierre`               | —          | 1–3                  | Pendiente                           |
 
 Al ejecutar `TV2-003` antes que `TV2-002`, los contratos OpenAPI incorporan desde el principio la matriz de roles, membresías y permisos sin doble pasada.
 
 ## 4. Entregables y criterios de aceptación
 
-Las rutas son propuestas.
+`TV2-001` y `TV2-003` están en `development`; `TV2-002`, en el PR #118.
 
-| Historia  | Criterio del backlog                                                                                | Entregables                                                                                                                                                                                                |
-| --------- | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `TV2-001` | Modelo revisado; riesgos, privacidad y límites modulares aprobados                                  | `ADR-010` (reservado); `docs/architecture/backend/`: módulos y ownership, modelo relacional y mapping agregado ↔ recurso, clasificación y retención de datos, threat model, despliegue, backup y auditoría |
-| `TV2-002` | Contratos para viajes, usuarios, grupos, reservas, agenda y balance; errores y paginación definidos | `api/openapi/traveler-v1.yaml` y guía de convenciones; compatibilidad con el cliente Beta y plan de transición                                                                                             |
-| `TV2-003` | ADR de proveedor; flujos seguros y matriz de permisos aprobados                                     | `ADR-026` (siguiente número libre): comparación de proveedores, sesiones, refresh y revocación; matriz de roles y permisos                                                                                 |
+| Historia  | Criterio del backlog                                                                                | Entregables                                                                                                                                                                                                       |
+| --------- | --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TV2-001` | Modelo revisado; riesgos, privacidad y límites modulares aprobados                                  | `ADR-010` (aceptado, `D-95`); `docs/architecture/backend/`: módulos y ownership, modelo relacional y mapping agregado ↔ recurso, clasificación y retención de datos, threat model, despliegue, backup y auditoría |
+| `TV2-002` | Contratos para viajes, usuarios, grupos, reservas, agenda y balance; errores y paginación definidos | `api/openapi/traveler-v1.yaml` y guía de convenciones; compatibilidad con el cliente Beta y plan de transición                                                                                                    |
+| `TV2-003` | ADR de proveedor; flujos seguros y matriz de permisos aprobados                                     | `ADR-026` (aceptado, `D-101`): comparación de proveedores, sesiones, refresh y revocación; matriz de roles y permisos                                                                                             |
 
-**DoD:** contratos revisados, ownership y permisos claros, amenazas priorizadas y ADR aprobados.
+**DoD:** contratos revisados (`D-110`, pendiente de fusionar), ownership y permisos claros (01 y 08), amenazas priorizadas (05) y ADR aprobados (ADR-010 y ADR-026). Para cerrar el sprint faltan la verificación arquitectónica y la segunda opinión.
 
 **Fuera de alcance:** login, base de datos productiva, scaffold de NestJS (S09) y Sync Engine (`1.1`).
 
