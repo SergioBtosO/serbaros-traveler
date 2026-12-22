@@ -1,5 +1,7 @@
 # Traveler by Serbaros — Guía consolidada paso a paso (V1 → V3)
 
+> **Nombres de fase (ADR-025, `D-81`):** este documento conserva los nombres del 24-nov. Equivalencia vigente: «V1» = Beta `0.x`, «V2» = V1 `1.0.0` (backend), «V2.x» = `1.1` (sync), «V3» = Mobile.
+
 > **Documento único de arranque y ejecución** del proyecto nuevo `serbaros-traveler`.
 > Consolida y reemplaza para lectura la documentación dispersa en `_documentacion/serbaros-traveling` y `_documentacion/serbaros-tracker`.
 > **Versión de referencia:** esta copia del repositorio (`docs/`). La carpeta local `planning/` (fuera de Git) conserva el material de trabajo y el histórico. En el repo, la fuente legacy está en `legacy/index.html` (ver `legacy/README.md`).

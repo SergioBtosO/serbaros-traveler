@@ -1,5 +1,7 @@
 # docs/ — documentación de Traveler
 
+> **Nombres de fase (ADR-025, `D-81`):** Beta `0.x`, V1 `1.0.0` (backend), `1.1` (sync) y Mobile. Los documentos anteriores al 22-dic-2026 usan «V1» = Beta, «V2» = V1, «V2.x» = 1.1 y «V3» = Mobile; no se reescriben.
+
 **Orden de lectura obligatorio:**
 
 1. [`roadmap/`](roadmap/): roadmap y arquitectura Hexagonal + DDD ligero, V1 a V3. Es normativo.

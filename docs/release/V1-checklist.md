@@ -89,3 +89,4 @@ Cubre los commits posteriores a `662e4af` (`main`): Balance, 12 monedas, exporta
 - [x] Crear tag anotado `git tag -a v0.1.0 -m "Release Traveler Beta 0.1.0"` y GitHub Release (22-dic-2026, sobre `main` en `ad339b9`; release marcada como prerelease).
 - [x] Promover a producción la Beta `0.1.0`: PR #106 (`staging → main`) fusionado el 22-dic-2026 (`b49d74b`).
 - [x] Promover a producción: PR #99 (`staging → main`) fusionado el 14-dic-2026 (`662e4af`); `traveler.apps.serbaros.com` (dominio provisional) sirve los cambios. El tag `v0.1.0` (`ADR-025`) se creó el 22-dic-2026.
+- [x] Puerta Beta → V1 (backend) cumplida, 5 de 5 (22-dic-2026): Beta aceptada (`D-77`, `D-79`), backup y restore probados, dominio documentado (PR #115), seguridad y privacidad revisadas para la app sin servidor, y fixtures financieros aprobados. Evidencia en `docs/agent-work/S08-arranque.md` §1.
