@@ -76,7 +76,7 @@ Cubre los commits posteriores a `662e4af` (`main`): Balance, 12 monedas, exporta
 - [x] CI de `development` (`4197d8f`, PR #101–#104 + cierre `chore/S07-d79-cierre-beta`): guardarraíles y «App web (lint, typecheck, arquitectura, tests, build, E2E)» en verde.
 - [x] Recorrido en `staging` con datos sintéticos (21-dic-2026): validación manual del PO sobre `a46a766` (versión `0.1.0`, exportación selectiva, gasto rápido USD con reparto por partes y comprobante, devolución, saldos `0,00` y sync de Reservas) complementada con recorrido automatizado 7/7 en Chromium escritorio/móvil `390×844` sobre `1307ae0` (SW `1797894323149`: reparto «Por importes», `12` monedas, selector unificado de fechas, `0 px` de desborde y botones táctiles WCAG en `/agenda` y `/reservas`, con `0` errores de consola/red).
 - [x] Aceptación del PO de esa comprobación (decisión `D-79`, 21-dic-2026).
-- [x] Comprobación en Chrome de escritorio sobre producción (22-dic-2026): Service Worker `activated` con control de la página, actualización de la versión anterior a `main-IDTOPYQQ.js` tras una recarga, «Acerca de» muestra `0.1.0` y `0` errores o avisos en consola. Sin repetir en móvil físico.
+- [x] Comprobación en Chrome de escritorio sobre producción (22-dic-2026): Service Worker `activated` con control de la página, actualización de la versión anterior a `main-IDTOPYQQ.js` tras una recarga, «Acerca de» muestra `0.1.0` y `0` errores o avisos en consola. Prueba en móvil físico confirmada por el PO (22-dic-2026): «Acerca de» muestra `0.1.0` y Agenda y Reservas sin desborde lateral; modelo y navegador no registrados.
 
 ---
 
@@ -84,8 +84,8 @@ Cubre los commits posteriores a `662e4af` (`main`): Balance, 12 monedas, exporta
 
 - [x] Ronda 11 del PO (`D-63`..`D-73`) aprobada el 10-dic-2026 y sus condiciones aplicadas en `chore/S07-release-v1`: E2E de `TV1-027` reactivado (`D-68`), E2E de `P05` (`D-67`), tests de `RN-27` (`D-65`), fixtures `D-66` y puerta única `D-70`.
 - [x] PR #66 (`fix/onboarding-anclas`) fusionado con CI en verde antes del tag (`D-72`, `91b6c3f`).
-- [ ] Luz verde explícita del PO para etiquetar, tras `D-60` (✔) y `D-62` (✔, `D-77`).
+- [x] Luz verde explícita del PO para etiquetar, tras `D-60` (✔) y `D-62` (✔, `D-77`). Aprobada por el PO el 22-dic-2026.
 - [x] Merge de `chore/S07-release-v1` en `main` (`bc729e4`), `#83` y `#85` (`675e42a`), y candidata `V1.0.0` integrada en `development` y `staging` (`#86`–`#92`, `2802caa`, limpieza `trip-card` y cierre `T9` en `chore/S07-cierre`, pendiente de UAT y PR `staging → main`).
-- [ ] Crear tag anotado `git tag -a v0.1.0 -m "Release Traveler Beta 0.1.0"` y GitHub Release.
+- [x] Crear tag anotado `git tag -a v0.1.0 -m "Release Traveler Beta 0.1.0"` y GitHub Release (22-dic-2026, sobre `main` en `ad339b9`; release marcada como prerelease).
 - [x] Promover a producción la Beta `0.1.0`: PR #106 (`staging → main`) fusionado el 22-dic-2026 (`b49d74b`).
-- [x] Promover a producción: PR #99 (`staging → main`) fusionado el 14-dic-2026 (`662e4af`); `traveler.apps.serbaros.com` (dominio provisional) sirve los cambios. El tag (ahora `v0.1.0`, `ADR-025`) sigue pendiente.
+- [x] Promover a producción: PR #99 (`staging → main`) fusionado el 14-dic-2026 (`662e4af`); `traveler.apps.serbaros.com` (dominio provisional) sirve los cambios. El tag `v0.1.0` (`ADR-025`) se creó el 22-dic-2026.

@@ -26,8 +26,17 @@ La aplicación local-first (web/PWA, sin servidor) se venía llamando «V1» y s
 
 Donde la documentación anterior dice «V1», se refiere a la Beta. «V2» y «V2.x» designan el trabajo de backend y sincronización previsto.
 
-## Pendiente de decidir
+## Decisiones posteriores (22-dic-2026, `D-80`)
 
-- Si la V1 (`1.0.0`) incluye la sincronización entre dispositivos (lo que antes era «V2.x»).
-- Qué número recibe la app móvil (antes «V3»).
-- Renombrar las fases en `AGENTS.md`, el roadmap y el backlog.
+1. **Alcance de la V1:** la V1 (`1.0.0`) es el **backend completo con cuentas**, sin la sincronización incremental entre dispositivos. El Sync Engine (antes «V2.x») llega en la `1.1`, con su propio ADR. Motivo: el sync tiene riesgos propios (idempotencia, conflictos por agregado, sin last-write-wins en gastos, aportes ni liquidaciones) y no es necesario para cerrar el backend.
+2. **App móvil (antes «V3»):** se llama fase **Mobile**. No recibe un número fijo ahora; lo recibirá cuando exista (`1.x` o `2.0`).
+3. **Nombres de las fases:** no se renombran los documentos históricos. `AGENTS.md` incluye una tabla de equivalencias y los nombres definitivos se aplican al arrancar S08.
+
+### Equivalencias entre la numeración antigua y la vigente
+
+| Antes (documentos del 17-nov) | Ahora | Contenido |
+| --- | --- | --- |
+| V1 | **Beta `0.x`** (`v0.1.0` publicada) | App local-first web/PWA |
+| V2 | **V1 (`1.0.0`)** | Backend NestJS, cuentas, REST/OpenAPI, PostgreSQL |
+| V2.x | **`1.1`** | Sync Engine incremental |
+| V3 | **Mobile** | Angular + Capacitor (Android/iOS) |
