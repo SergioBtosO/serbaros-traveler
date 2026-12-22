@@ -2,9 +2,9 @@
 
 Todos los cambios notables de **Traveler by Serbaros** se documentan en este archivo siguiendo [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [Versionado Semántico](https://semver.org/lang/es/).
 
-## [0.1.0] - Sin publicar
+## [0.1.0] - 2026-12-22
 
-> Candidata del 21-dic-2026 (`development` / `staging`; UAT `D-62` aceptada en `D-77` sobre la candidata del 13-dic, con el trabajo posterior listado abajo; pendiente de aprobación explícita para crear el tag `v0.1.0`; numeración según `ADR-025`). La fecha se fija al etiquetar la release.
+> Release del 22-dic-2026 (UAT `D-62` aceptada en `D-77` sobre la candidata del 13-dic, con el trabajo posterior listado abajo; recorrido en staging aceptado en `D-79`; numeración según `ADR-025`). En producción desde el PR #106 (`staging → main`).
 
 Primera versión **Beta (Local-First Web/PWA)** construida con Angular 22, TypeScript strict, Zard UI, Tailwind CSS v4, Dexie/IndexedDB, D3/TopoJSON y arquitectura Hexagonal + DDD ligero (`TV1-001`..`TV1-040`, `TVA-001`..`TVA-005`).
 
