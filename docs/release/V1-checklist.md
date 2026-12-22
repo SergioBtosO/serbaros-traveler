@@ -74,8 +74,8 @@ Cubre los commits posteriores a `662e4af` (`main`): Balance, 12 monedas, exporta
 - [x] `npm run check:cases` — 18 casos válidos, 17 bloques `net` suman 0,00.
 - [x] `npm audit --omit=dev` — 0 vulnerabilidades (21-dic-2026).
 - [x] CI de `development` (`4197d8f`, PR #101–#104 + cierre `chore/S07-d79-cierre-beta`): guardarraíles y «App web (lint, typecheck, arquitectura, tests, build, E2E)» en verde.
-- [x] Recorrido en `staging` con datos sintéticos (21-dic-2026, `1307ae0`, SW `1797894323149`): versión `0.1.0`, selector unificado de fechas sin solape móvil, sincronización de Reservas (noches/borrado seguro e insignia `2`), Balance (gasto rápido con PNG, reparto exacto, devolución y `12` monedas con `Σ netos = 0,00`), exportación de 1 y varios viajes (`profile: null`), y `0 px` de desborde / botones táctiles WCAG en móvil `390×844` (incluidos `/agenda` y `/reservas`), con `0` errores de consola/red.
-- [ ] Aceptación del PO de esa comprobación (decisión `D-79`).
+- [x] Recorrido en `staging` con datos sintéticos (21-dic-2026): validación manual del PO sobre `a46a766` (versión `0.1.0`, exportación selectiva, gasto rápido USD con reparto por partes y comprobante, devolución, saldos `0,00` y sync de Reservas) complementada con recorrido automatizado 7/7 en Chromium escritorio/móvil `390×844` sobre `1307ae0` (SW `1797894323149`: reparto «Por importes», `12` monedas, selector unificado de fechas, `0 px` de desborde y botones táctiles WCAG en `/agenda` y `/reservas`, con `0` errores de consola/red).
+- [x] Aceptación del PO de esa comprobación (decisión `D-79`, 21-dic-2026).
 
 ---
 
