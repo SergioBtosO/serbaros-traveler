@@ -1,6 +1,6 @@
 # Backend V1: matriz de permisos
 
-> **Aceptado** por el PO el 22-dic-2026 con ADR-026 (`TV2-003`, `D-101`). Concreta `D-84` y `D-89` a `D-94`. `plan.my-view` depende de `P-8`, que sigue abierta.
+> **Aceptado** por el PO el 22-dic-2026 con ADR-026 (`TV2-003`, `D-101`). Concreta `D-84` y `D-89` a `D-94`. `plan.my-view` quedó cerrada con `D-103`. Las rutas de cada operación están en [09](09-convenciones-api-y-transicion.md#3-trazabilidad).
 
 ## 1. Cómo se aplica
 
@@ -20,12 +20,12 @@
 
 ### Cuenta (sin viaje)
 
-| Capacidad           | Operaciones                                                                | Quién             |
-| ------------------- | -------------------------------------------------------------------------- | ----------------- |
-| `account.self`      | Ver y cambiar su nombre, notificaciones vistas, sesiones, borrar su cuenta | La propia persona |
-| `trip.create`       | `CreateTrip`, `ImportTrip`                                                 | Cualquier cuenta  |
-| `places.search`     | `SearchPlacesQuery` por el proxy                                           | Cualquier cuenta  |
-| `invitation.accept` | Ver y aceptar una invitación con su token                                  | Cualquier cuenta  |
+| Capacidad           | Operaciones                                                                                                            | Quién             |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| `account.self`      | Ver y cambiar su nombre, notificaciones vistas, sesiones, consultar el efecto de borrar su cuenta (`D-109`) y borrarla | La propia persona |
+| `trip.create`       | `CreateTrip`, `ImportTrip` y consultar el estado de su propia subida                                                   | Cualquier cuenta  |
+| `places.search`     | `SearchPlacesQuery` por el proxy                                                                                       | Cualquier cuenta  |
+| `invitation.accept` | Ver y aceptar una invitación con su token                                                                              | Cualquier cuenta  |
 
 ### Viaje e integrantes
 
@@ -38,7 +38,7 @@
 | `trip.budget-goal`  | `UpdateBudgetGoal` (en la app, `SetBudgetGoal`)                                                                | Sí  | Sí  | No  | `D-90`         |
 | `trip.people`       | `AddMember`, `UpdateMember`, `SetMemberStatus`, `DeactivateMember`, `RemoveMember`, `SaveGroup`, `RemoveGroup` | Sí  | No  | No  | `D-84`, `D-90` |
 | `trip.origins`      | `AddOrigin`, `UpdateOrigin`, `RemoveOrigin`, `SetResidents`                                                    | Sí  | No  | No  | `D-90`         |
-| `personal-data.own` | Leer y cambiar la ficha vinculada a su cuenta                                                                  | Sí  | Sí  | Sí  | `D-84`         |
+| `personal-data.own` | Leer, cambiar y borrar la ficha vinculada a su cuenta (`D-110`)                                                | Sí  | Sí  | Sí  | `D-84`         |
 | `personal-data.any` | Leer, cambiar y borrar cualquier ficha                                                                         | Sí  | No  | No  | `D-84`         |
 | `activity.clear`    | `ClearTripActivity`, `ClearSummaryActivity`                                                                    | Sí  | No  | No  | `D-100`        |
 | `trip.delete`       | `DeleteTrip`                                                                                                   | Sí  | No  | No  | `D-84`         |
@@ -54,11 +54,11 @@
 
 ### Plan y presupuesto
 
-| Capacidad           | Operaciones                                                                                                                                                                                                                                                                                                 | O   | E   | V   | Origen |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- | --- | --- | ------ |
-| `plan.edit`         | `CreateRoute`, `RenameRoute`, `DeleteRoute` (si no es la de agenda), `AddRouteStop`, `MoveRouteStop`, `RemoveRouteStop`, `SetStopNights`, `SetStopTransport`, `SetLegConnection`, `ToggleCountry`, `ClearMap`, `UpdateRouteStyle`, `SetBudgetSettings`, `SetCustomRate`, `ResetCustomRates`, `SetFreeStays` | Sí  | Sí  | No  | `D-84` |
-| `plan.agenda-route` | `SetAgendaRoute`; `DeleteRoute` **si es la ruta de agenda**                                                                                                                                                                                                                                                 | Sí  | No  | No  | `D-84` |
-| `plan.my-view`      | `SelectEditingRoute`, solo si la ruta en edición es de cada persona                                                                                                                                                                                                                                         | Sí  | Sí  | Sí  | `P-8`  |
+| Capacidad           | Operaciones                                                                                                                                                                                                                                                                                                 | O   | E   | V   | Origen  |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- | --- | --- | ------- |
+| `plan.edit`         | `CreateRoute`, `RenameRoute`, `DeleteRoute` (si no es la de agenda), `AddRouteStop`, `MoveRouteStop`, `RemoveRouteStop`, `SetStopNights`, `SetStopTransport`, `SetLegConnection`, `ToggleCountry`, `ClearMap`, `UpdateRouteStyle`, `SetBudgetSettings`, `SetCustomRate`, `ResetCustomRates`, `SetFreeStays` | Sí  | Sí  | No  | `D-84`  |
+| `plan.agenda-route` | `SetAgendaRoute`; `DeleteRoute` **si es la ruta de agenda**                                                                                                                                                                                                                                                 | Sí  | No  | No  | `D-84`  |
+| `plan.my-view`      | `SelectEditingRoute`: la ruta en edición es de cada persona                                                                                                                                                                                                                                                 | Sí  | Sí  | Sí  | `D-103` |
 
 ### Reservas y agenda
 
@@ -104,4 +104,4 @@
 
 ## 5. Para `TV2-002`
 
-Cada operación de OpenAPI declara su capacidad y sus respuestas `401`, `403` y `404`. Así los tests pueden comparar el contrato con esta matriz.
+Hecho: cada operación de [`traveler-v1.yaml`](../../../api/openapi/traveler-v1.yaml) declara su capacidad en `x-traveler-capability` y sus respuestas `401`, `403` y `404`. Así los tests pueden comparar el contrato con esta matriz. `trip.export` no tiene operación: el archivo se genera en la app (`D-108`).

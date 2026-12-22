@@ -1,6 +1,6 @@
 # Backend V1: modelo relacional preliminar
 
-> **Aceptado** por el PO el 22-dic-2026 con ADR-010 (`TV2-001`, `D-95`). Siguen abiertas `P-6` a `P-12` ([índice](README.md#pueden-esperar-a-s09s12)). Es un diseño lógico: el esquema Prisma y las migraciones son de `TV2-005`. No se ha ejecutado contra PostgreSQL.
+> **Aceptado** por el PO el 22-dic-2026 con ADR-010 (`TV2-001`, `D-95`). Siguen abiertas `P-6`, `P-7` y `P-9` a `P-12` ([índice](README.md#pueden-esperar-a-s09s12)). Es un diseño lógico: el esquema Prisma y las migraciones son de `TV2-005`. No se ha ejecutado contra PostgreSQL.
 > Fuente: agregados de la Beta `0.1.0` en `app/src/app/features/*/domain`. La correspondencia campo a campo está en [03-mapping-y-subida-unica.md](03-mapping-y-subida-unica.md).
 
 ## 1. Convenciones
@@ -176,7 +176,7 @@ PK `trip_id`. Columnas: `agenda_route_id NOT NULL`, `budget_tier` (`budget`, `mi
 
 PK `(trip_id, user_id)`; `editing_route_id`, con FK a `route` (`CASCADE`).
 
-La ruta en edición es de quien edita, no del viaje. Si siguiera dentro de `trip_plan`, que una persona cambiara de pestaña movería la ruta de las demás y provocaría conflictos de versión. Un `viewer` ni siquiera podría elegir qué ruta mirar. Si no hay fila, se usa la ruta de agenda. Cambia la invariante de `TripPlan` en el servidor, así que requiere aprobación (`P-8`).
+La ruta en edición es de quien edita, no del viaje. Si siguiera dentro de `trip_plan`, que una persona cambiara de pestaña movería la ruta de las demás y provocaría conflictos de versión. Un `viewer` ni siquiera podría elegir qué ruta mirar. Si no hay fila, se usa la ruta de agenda. Cambia la invariante de `TripPlan` en el servidor, aprobado en `D-103` (antes `P-8`).
 
 ## 6. Bookings
 

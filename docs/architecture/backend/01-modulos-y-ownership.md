@@ -1,6 +1,6 @@
 # Backend V1: módulos, dependencias y dueños de los datos
 
-> **Aceptado** por el PO el 22-dic-2026 con ADR-010 (`TV2-001`, `D-95`). Siguen abiertas `P-6` a `P-12` ([índice](README.md#pueden-esperar-a-s09s12)). Desarrolla [ADR-010](../decisions/ADR-010-arquitectura-backend-v1.md) sobre el [modelo de dominio](../domain-model.md) de la Beta.
+> **Aceptado** por el PO el 22-dic-2026 con ADR-010 (`TV2-001`, `D-95`). Siguen abiertas `P-6`, `P-7` y `P-9` a `P-12` ([índice](README.md#pueden-esperar-a-s09s12)). Desarrolla [ADR-010](../decisions/ADR-010-arquitectura-backend-v1.md) sobre el [modelo de dominio](../domain-model.md) de la Beta.
 
 ## 1. Módulos
 

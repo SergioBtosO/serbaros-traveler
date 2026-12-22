@@ -1,6 +1,6 @@
 # Backend V1: clasificación de datos, PII, retención y logs
 
-> **Aceptado** por el PO el 22-dic-2026 con ADR-010 (`TV2-001`, `D-95`). Siguen abiertas `P-6` a `P-12` ([índice](README.md#pueden-esperar-a-s09s12)). Extiende [ADR-007](../decisions/ADR-007-privacidad-minimizacion-pii.md) al servidor.
+> **Aceptado** por el PO el 22-dic-2026 con ADR-010 (`TV2-001`, `D-95`). Siguen abiertas `P-6`, `P-7` y `P-9` a `P-12` ([índice](README.md#pueden-esperar-a-s09s12)). Extiende [ADR-007](../decisions/ADR-007-privacidad-minimizacion-pii.md) al servidor.
 > Es un diseño técnico, no un dictamen jurídico. Los plazos y textos legales necesitan validación antes de abrir la V1 a usuarios.
 
 ## 1. Qué cambia respecto a la Beta
@@ -81,7 +81,7 @@ No hay papelera: tras borrar un viaje solo queda el backup. La app exige escribi
 | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | Acceso y portabilidad                                           | Respaldo desde la app, con lo que su rol le permite ver                                        |
 | Rectificación                                                   | Edita su ficha si está vinculada, o lo pide a un `owner`                                       |
-| Supresión, con cuenta                                           | Borrar la cuenta                                                                               |
+| Supresión, con cuenta                                           | Borrar su ficha en un viaje (`D-110`) o la cuenta entera                                       |
 | Supresión, **sin cuenta** (integrante anotado por otra persona) | Contacto con Serbaros. Procedimiento manual documentado, porque hay que verificar la identidad |
 
 ## 5. Logs

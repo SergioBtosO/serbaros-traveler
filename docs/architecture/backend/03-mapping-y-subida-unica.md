@@ -1,6 +1,6 @@
 # Backend V1: mapping y subida única de viajes locales
 
-> **Aceptado** por el PO el 22-dic-2026 con ADR-010 (`TV2-001`, `D-95`). Siguen abiertas `P-6` a `P-12` ([índice](README.md#pueden-esperar-a-s09s12)). Las rutas de la API son orientativas: las fija `TV2-002`.
+> **Aceptado** por el PO el 22-dic-2026 con ADR-010 (`TV2-001`, `D-95`). Siguen abiertas `P-6`, `P-7` y `P-9` a `P-12` ([índice](README.md#pueden-esperar-a-s09s12)). Las rutas definitivas están en [09](09-convenciones-api-y-transicion.md#3-trazabilidad).
 
 ## 1. Dos versiones que no hay que confundir
 
@@ -176,7 +176,7 @@ La comparación de saldos del paso 5 confirma que ninguna corrección ha cambiad
 
 Varios textos no tienen máximo en la Beta: título del viaje, nombres, reseñas, notas de agenda, `returnTo` y lugares. El servidor necesita uno. **Nunca se recorta en silencio**: el paso 2 señala cada campo que no cabe y la persona lo corrige.
 
-Propuesta inicial, por confirmar en `TV2-002`: 200 caracteres en títulos y nombres, 2.000 en ubicaciones y textos medios, 10.000 en reseñas y notas de agenda, y 5 MB para el viaje sin archivos.
+Confirmado en `D-104` (lista completa en [09, §6](09-convenciones-api-y-transicion.md#6-límites)): 200 caracteres en títulos y nombres, 2.000 en ubicaciones y textos medios, 10.000 en reseñas y notas de agenda, y 5 MB para el viaje sin archivos.
 
 ## 6. Dependencias de calendario
 

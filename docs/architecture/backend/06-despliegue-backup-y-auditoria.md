@@ -1,6 +1,6 @@
 # Backend V1: despliegue, backups y auditoría
 
-> **Aceptado** por el PO el 22-dic-2026 con ADR-010 (`TV2-001`, `D-95`). Siguen abiertas `P-6` a `P-12` ([índice](README.md#pueden-esperar-a-s09s12)). Los Dockerfiles, Compose y el pipeline son de S09 (`TV2-006`); los backups reales, de `TV2-018`.
+> **Aceptado** por el PO el 22-dic-2026 con ADR-010 (`TV2-001`, `D-95`). Siguen abiertas `P-6`, `P-7` y `P-9` a `P-12` ([índice](README.md#pueden-esperar-a-s09s12)). Los Dockerfiles, Compose y el pipeline son de S09 (`TV2-006`); los backups reales, de `TV2-018`.
 > **Las cifras de memoria son estimaciones sin medir.** Nadie ha consultado el VPS para este documento.
 
 ## 1. Punto de partida
