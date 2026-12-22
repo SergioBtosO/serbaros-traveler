@@ -72,21 +72,21 @@ Son el equivalente de `DR-01…DR-14` para `api/`. Se verifican en la CI con la 
 
 Solo el módulo dueño escribe sus tablas. Los nombres son los del [modelo relacional](02-modelo-relacional.md).
 
-| Módulo        | Tablas                                                                                          |
-| ------------- | ----------------------------------------------------------------------------------------------- |
-| `identity`    | `user_account`, `user_seen_notification`                                                        |
-| `access`      | `trip_membership`, `trip_invitation`                                                            |
-| `trips`       | `trip`, `trip_member`, `member_personal_data`, `trip_origin`, `trip_group`, `trip_group_member` |
-| `planning`    | `trip_plan`, `route`, `route_stop`, `painted_country`, `trip_user_state`                        |
-| `bookings`    | `booking_gate`, `booking_checklist_task`, `booking_item`, `booking_item_participant`            |
-| `agenda`      | `agenda_entry`, `experience`                                                                    |
-| `finance`     | `payment`, `common_fund`, `fund_contribution`, `trip_exchange_rates`, `trip_exchange_rate`      |
-| `files`       | `file_object`, `file_deletion`                                                                  |
-| `geocoding`   | `geocode_cache`                                                                                 |
-| `trip-import` | `trip_import`                                                                                   |
-| `activity`    | `activity_log`                                                                                  |
-| `audit`       | `security_audit_event`                                                                          |
-| `platform`    | `idempotency_key`                                                                               |
+| Módulo        | Tablas                                                                                                   |
+| ------------- | -------------------------------------------------------------------------------------------------------- |
+| `identity`    | `user_account`, `user_seen_notification`; `auth_session`, `login_attempt`, `identity_deletion` (ADR-026) |
+| `access`      | `trip_membership`, `trip_invitation`                                                                     |
+| `trips`       | `trip`, `trip_member`, `member_personal_data`, `trip_origin`, `trip_group`, `trip_group_member`          |
+| `planning`    | `trip_plan`, `route`, `route_stop`, `painted_country`, `trip_user_state`                                 |
+| `bookings`    | `booking_gate`, `booking_checklist_task`, `booking_item`, `booking_item_participant`                     |
+| `agenda`      | `agenda_entry`, `experience`                                                                             |
+| `finance`     | `payment`, `common_fund`, `fund_contribution`, `trip_exchange_rates`, `trip_exchange_rate`               |
+| `files`       | `file_object`, `file_deletion`                                                                           |
+| `geocoding`   | `geocode_cache`                                                                                          |
+| `trip-import` | `trip_import`                                                                                            |
+| `activity`    | `activity_log`                                                                                           |
+| `audit`       | `security_audit_event`                                                                                   |
+| `platform`    | `idempotency_key`                                                                                        |
 
 Las claves foráneas sí cruzan módulos: por ejemplo, el pagador de una partida apunta a `trip_member`. Es una garantía de integridad de la base de datos, no un permiso para leer o escribir la tabla ajena desde el código.
 
@@ -115,7 +115,7 @@ Las claves foráneas sí cruzan módulos: por ejemplo, el pagador de una partida
 
 ## 5. Autorización
 
-La matriz completa es de `TV2-003`. Aquí se fijan los puntos en que `D-84` parte un agregado, porque obligan a separar comandos.
+La matriz completa está en [08](08-matriz-de-permisos.md) (`TV2-003`). Aquí se fijan los puntos en que `D-84` parte un agregado, porque obligan a separar comandos.
 
 | Agregado             | `editor`                                                                                  | Solo `owner`                                                                                          |
 | -------------------- | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |

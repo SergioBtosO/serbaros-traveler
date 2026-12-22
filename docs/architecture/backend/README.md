@@ -1,6 +1,6 @@
 # Arquitectura del backend de la V1 (`1.0.0`)
 
-> **Estado:** Aceptado por el PO el 22-dic-2026 (`TV2-001`, S08, `D-95`). Siguen abiertas `P-6` a `P-12`.
+> **Estado:** Aceptado por el PO el 22-dic-2026 (`TV2-001`, S08, `D-95`). Siguen abiertas `P-6` a `P-12`. Los documentos 07 y 08, y lo marcado «ADR-026» en los demás, son de `TV2-003` (`D-101`).
 > Decisión principal: [ADR-010](../decisions/ADR-010-arquitectura-backend-v1.md). Decisiones de partida: `D-82` a `D-88` en [S08-decisiones-po.md](../../agent-work/S08-decisiones-po.md).
 
 | Documento                                                                  | Contenido                                                                   |
@@ -11,6 +11,8 @@
 | [04 · Datos, privacidad y retención](04-datos-privacidad-y-retencion.md)   | Clasificación, PII, plazos, borrado y logs                                  |
 | [05 · Threat model](05-threat-model.md)                                    | Amenazas priorizadas, archivos y Nominatim                                  |
 | [06 · Despliegue, backup y auditoría](06-despliegue-backup-y-auditoria.md) | Coolify, memoria, copias, restauración y auditoría                          |
+| [07 · Identidad y sesiones](07-identidad-y-sesiones.md)                    | Login, sesión, cierre, invitaciones y borrado de cuenta (`TV2-003`)         |
+| [08 · Matriz de permisos](08-matriz-de-permisos.md)                        | Qué puede hacer cada rol, operación a operación (`TV2-003`)                 |
 
 ## Decisiones abiertas para el PO
 
@@ -29,6 +31,18 @@ El PO las aprobó el 22-dic-2026. El texto completo está en [S08-decisiones-po.
 | `D-93`   | `P-4` | El único `owner` nombra a otro antes de borrar su cuenta; si está solo, el viaje se borra con aviso              |
 | `D-94`   | `P-5` | El viaje local ya subido se conserva en solo lectura                                                             |
 
+### Resueltas antes de `TV2-002`
+
+El PO las aprobó el 22-dic-2026 con [ADR-026](../decisions/ADR-026-identidad-sesiones-y-permisos.md) (`D-101`).
+
+| Decisión | Antes  | Resumen                                                                                      |
+| -------- | ------ | -------------------------------------------------------------------------------------------- |
+| `D-96`   | `P-14` | Varias formas de entrar por etapas y una sola cuenta por persona                             |
+| `D-97`   | `P-13` | Logto Cloud gratuito, **si S10 confirma el bloqueo por intentos**. Sin segundo factor propio |
+| `D-98`   | `P-15` | Sesión de 30 días sin uso y 90 como máximo                                                   |
+| `D-99`   | `P-16` | Invitación por enlace; el `owner` confirma el vínculo al ver el correo verificado            |
+| `D-100`  | `P-17` | Lo que faltaba en la [matriz de permisos](08-matriz-de-permisos.md)                          |
+
 ### Pueden esperar a S09–S12
 
 | ID     | Pregunta                                                                               | Propuesta                                                                                                                                                                                                                                                                    | Antes de  |
@@ -44,7 +58,7 @@ El PO las aprobó el 22-dic-2026. El texto completo está en [S08-decisiones-po.
 ## Datos que faltan
 
 - Memoria y disco reales del VPS ([comandos](06-despliegue-backup-y-auditoria.md#3-memoria)).
-- Contrato de tratamiento de datos con el proveedor del VPS. El país ya se conoce: **España** (panel del proveedor, 22-dic-2026). `TV2-003` parte de ahí para elegir la región del proveedor OIDC (`D-86`).
+- Contrato de tratamiento de datos con el proveedor del VPS. El país ya se conoce: **España** (panel del proveedor, 22-dic-2026). El proveedor de identidad guarda los suyos en Países Bajos (`D-97`).
 
 ## Riesgos principales
 

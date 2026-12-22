@@ -192,6 +192,9 @@ Notas de los ADR reservados (no se redactan ahora):
 | 021     | Versiones fijadas del stack V1 (Angular 22, Node 24, Zard 1.13.1, Tailwind v4)                       | **Aceptado** (S01)                 | No                        |
 | 022     | Estructura del repositorio (`app/` y `api/`)                                                         | **Aceptado** (S01)                 | No                        |
 | 023     | Presupuesto del bundle inicial de la PWA V1 (`650 kB` aviso / `850 kB` error)                        | **Aceptado** (D-28)                | Sí                        |
+| 024     | Ampliación del catálogo de monedas                                                                   | **Aceptado** (16-dic-2026)         | Sí                        |
+| 025     | La versión actual es la Beta `0.x`; la V1 `1.0.0` llega con el backend completo                      | **Aceptado** (D-78)                | Sí                        |
+| 026     | Identidad, sesiones y permisos de la V1 `1.0.0`                                                      | **Aceptado** (D-101)               | Sí                        |
 
 ## 11. Riesgos de la arquitectura
 
