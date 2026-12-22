@@ -225,6 +225,17 @@ describe('RouteToBookingSync (RN-39/40/42, D-18, D-45)', () => {
     });
   });
 
+  it('RN-40: con dos partidas de la misma sourceKey no añade ni retira ninguna', () => {
+    const p = plan([stop({ id: S0, lodgingPerPerson: eur(90) })]);
+    const [first] = run({ plan: p, people: res02People }).added;
+    const second = { ...first!, id: uuid(899) as BookingItemId };
+    expect(run({ plan: p, people: res02People, existing: [first!, second] })).toEqual({
+      added: [],
+      recalculated: [],
+      removed: [],
+    });
+  });
+
   describe('D-45: C se confirma después', () => {
     const p = plan([stop({ id: S0, lodgingPerPerson: eur(90) })]);
     const confirmed = peopleOf(
