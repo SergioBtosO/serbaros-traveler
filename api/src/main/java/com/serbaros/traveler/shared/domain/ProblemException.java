@@ -9,7 +9,7 @@ import java.util.Map;
  * <p>{@code details} son los campos que el contrato añade a ese código, como {@code aggregate}. Nunca
  * lleva valores recibidos.
  */
-public final class ProblemException extends RuntimeException {
+public class ProblemException extends RuntimeException {
 
   private final ProblemCode code;
   private final transient Map<String, Object> details;

@@ -16,20 +16,25 @@ import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Límite por IP para rutas que no exigen sesión. Vive en memoria: hay un solo proceso, y reiniciarlo
- * solo pone los contadores a cero. La IP no se registra ni se guarda.
+ * Límites propios de algunas rutas, por IP o por cuenta. Vive en memoria: hay un solo proceso, y
+ * reiniciarlo solo pone los contadores a cero. La IP no se registra ni se guarda.
  */
 public final class RateLimitFilter extends OncePerRequestFilter {
 
-  /** Tope de memoria. Al llenarse, las IP nuevas comparten un contador. */
+  /** Tope de memoria. Al llenarse, los clientes nuevos comparten un contador. */
   private static final int MAX_CLIENTS = 10_000;
 
-  private record Client(int route, String address) {}
+  /** @param client a quién se le cuenta; {@code null} si a esta petición no le toca */
+  public record Limit(RequestMatcher route, Function<HttpServletRequest, String> client, int maxRequests,
+      Duration window) {}
+
+  private record Client(int limit, String id) {}
 
   private static final class Window {
     final Instant end;
@@ -40,18 +45,13 @@ public final class RateLimitFilter extends OncePerRequestFilter {
     }
   }
 
-  private final List<RequestMatcher> routes;
-  private final int maxRequests;
-  private final Duration window;
+  private final List<Limit> limits;
   private final InstantSource clock;
   private final ProblemWriter problems;
   private final Map<Client, Window> clients = new HashMap<>();
 
-  public RateLimitFilter(List<RequestMatcher> routes, int maxRequests, Duration window, InstantSource clock,
-      ProblemWriter problems) {
-    this.routes = routes;
-    this.maxRequests = maxRequests;
-    this.window = window;
+  public RateLimitFilter(List<Limit> limits, InstantSource clock, ProblemWriter problems) {
+    this.limits = limits;
     this.clock = clock;
     this.problems = problems;
   }
@@ -59,9 +59,10 @@ public final class RateLimitFilter extends OncePerRequestFilter {
   @Override
   protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
       throws ServletException, IOException {
-    for (int route = 0; route < routes.size(); route++) {
-      if (routes.get(route).matches(request)) {
-        long wait = secondsToWait(route, network(request.getRemoteAddr()));
+    for (int limit = 0; limit < limits.size(); limit++) {
+      if (limits.get(limit).route().matches(request)) {
+        String client = limits.get(limit).client().apply(request);
+        long wait = client == null ? 0 : secondsToWait(limit, client);
         if (wait > 0) {
           response.setHeader(HttpHeaders.RETRY_AFTER, Long.toString(wait));
           problems.write(request, response, ProblemCode.RATE_LIMITED);
@@ -73,24 +74,24 @@ public final class RateLimitFilter extends OncePerRequestFilter {
   }
 
   /** 0 si la petición puede pasar. */
-  synchronized long secondsToWait(int route, String address) {
+  synchronized long secondsToWait(int limit, String id) {
     Instant now = clock.instant();
-    Client client = new Client(route, address);
+    Client client = new Client(limit, id);
     Window current = clients.get(client);
     if (current == null || !now.isBefore(current.end)) {
       if (clients.size() >= MAX_CLIENTS) {
         clients.values().removeIf(other -> !now.isBefore(other.end));
       }
       if (clients.size() >= MAX_CLIENTS) {
-        client = new Client(route, "");
+        client = new Client(limit, "");
         current = clients.get(client);
       }
       if (current == null || !now.isBefore(current.end)) {
-        current = new Window(now.plus(window));
+        current = new Window(now.plus(limits.get(limit).window()));
         clients.put(client, current);
       }
     }
-    if (current.requests >= maxRequests) {
+    if (current.requests >= limits.get(limit).maxRequests()) {
       return Math.max(1, Duration.between(now, current.end).plusMillis(999).toSeconds());
     }
     current.requests++;
@@ -98,6 +99,10 @@ public final class RateLimitFilter extends OncePerRequestFilter {
   }
 
   /** En IPv6, una conexión doméstica recibe un {@code /64} entero: se cuenta la red, no la dirección. */
+  public static String network(HttpServletRequest request) {
+    return network(request.getRemoteAddr());
+  }
+
   static String network(String address) {
     if (!address.contains(":")) {
       return address;

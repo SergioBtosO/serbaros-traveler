@@ -34,9 +34,10 @@ Usa **un tenant de Logto por entorno**, en la región de Europa.
 2. **Redirect URI:** `https://<dominio>/api/auth/callback`. **Post sign-out redirect URI:** `https://<dominio>/`, con la barra final.
 3. **Backchannel logout URI:** `https://<dominio>/api/auth/backchannel-logout`, con **Is session required** activado.
 4. **Sign-in experience:** solo código por correo y Google, sin contraseña (`D-96`). No crees usuarios a mano: su correo figuraría como verificado sin estarlo.
-5. Copia _App ID_, _App secret_ y el emisor (_Issuer endpoint_, acabado en `/oidc`) para el paso siguiente.
+5. **Security:** en los códigos de verificación, 3 intentos y 600 segundos de caducidad. El bloqueo por intentos ya viene activo con los valores por defecto.
+6. Copia _App ID_, _App secret_ y el emisor (_Issuer endpoint_, acabado en `/oidc`) para el paso siguiente.
 
-**No abras el acceso a usuarios reales** hasta resolver el bloqueo por intentos ([07, §9](../architecture/backend/07-identidad-y-sesiones.md#9-por-comprobar-en-s10)).
+**No abras el acceso a usuarios reales** hasta comprobar que el bloqueo por intentos actúa ([07, §9](../architecture/backend/07-identidad-y-sesiones.md#9-por-comprobar-en-s10)).
 
 ### 4. API
 

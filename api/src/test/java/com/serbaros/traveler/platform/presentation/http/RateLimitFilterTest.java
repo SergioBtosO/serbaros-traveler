@@ -11,15 +11,20 @@ class RateLimitFilterTest {
 
   private Instant now = Instant.parse("2027-04-10T08:00:00Z");
   private final RateLimitFilter limit =
-      new RateLimitFilter(List.of(), 2, Duration.ofMinutes(10), () -> now, null);
+      new RateLimitFilter(List.of(limit(2), limit(1)), () -> now, null);
+
+  private static RateLimitFilter.Limit limit(int requests) {
+    return new RateLimitFilter.Limit(null, null, requests, Duration.ofMinutes(10));
+  }
 
   @Test
-  void countsPerRouteAndAddressUntilTheWindowEnds() {
+  void countsPerLimitAndClientUntilTheWindowEnds() {
     assertThat(limit.secondsToWait(0, "a")).isZero();
     assertThat(limit.secondsToWait(0, "a")).isZero();
     now = now.plusSeconds(100);
     assertThat(limit.secondsToWait(0, "a")).isEqualTo(500);
     assertThat(limit.secondsToWait(1, "a")).isZero();
+    assertThat(limit.secondsToWait(1, "a")).isPositive();
     assertThat(limit.secondsToWait(0, "b")).isZero();
     now = now.plusSeconds(500);
     assertThat(limit.secondsToWait(0, "a")).isZero();

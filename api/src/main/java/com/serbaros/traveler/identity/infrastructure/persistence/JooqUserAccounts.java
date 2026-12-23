@@ -9,6 +9,7 @@ import com.serbaros.traveler.identity.application.port.UserAccounts;
 import com.serbaros.traveler.identity.domain.UserAccount;
 import com.serbaros.travelerdb.tables.records.UserAccountRecord;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -64,6 +65,11 @@ public class JooqUserAccounts implements UserAccounts {
   @Override
   public Optional<UserAccount> find(UUID userId) {
     return database.fetchOptional(USER_ACCOUNT, USER_ACCOUNT.ID.eq(userId)).map(JooqUserAccounts::toDomain);
+  }
+
+  @Override
+  public List<UserAccount> findAll(Collection<UUID> userIds) {
+    return database.fetch(USER_ACCOUNT, USER_ACCOUNT.ID.in(userIds)).map(JooqUserAccounts::toDomain);
   }
 
   @Override

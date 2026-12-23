@@ -2,6 +2,7 @@ package com.serbaros.traveler.bootstrap;
 
 import com.serbaros.traveler.audit.application.SecurityAudit;
 import com.serbaros.traveler.audit.infrastructure.persistence.JooqSecurityAudit;
+import com.serbaros.traveler.identity.application.AccountDirectory;
 import com.serbaros.traveler.identity.application.AuthenticateSession;
 import com.serbaros.traveler.identity.application.CloseSessions;
 import com.serbaros.traveler.identity.application.CompleteLogin;
@@ -17,6 +18,8 @@ import com.serbaros.traveler.identity.infrastructure.logto.LogtoIdentityVerifier
 import com.serbaros.traveler.identity.infrastructure.persistence.JooqLoginAttempts;
 import com.serbaros.traveler.identity.infrastructure.persistence.JooqSessionStore;
 import com.serbaros.traveler.identity.infrastructure.persistence.JooqUserAccounts;
+import com.serbaros.traveler.platform.application.DeniedAccess;
+import com.serbaros.traveler.platform.infrastructure.AuditedDeniedAccess;
 import com.serbaros.traveler.shared.application.port.TransactionRunner;
 import java.time.InstantSource;
 import org.springframework.context.annotation.Bean;
@@ -66,6 +69,16 @@ class IdentityConfiguration {
   CloseSessions closeSessions(SessionStore sessions, IdentityVerifier identities, SecurityEvents events,
       TransactionRunner transactions, InstantSource clock) {
     return new CloseSessions(sessions, identities, events, transactions, clock);
+  }
+
+  @Bean
+  AccountDirectory accountDirectory(UserAccounts accounts) {
+    return new AccountDirectory(accounts);
+  }
+
+  @Bean
+  DeniedAccess deniedAccess(SecurityAudit audit) {
+    return new AuditedDeniedAccess(audit);
   }
 
   @Bean

@@ -11,12 +11,14 @@ public final class ProblemCatalog {
 
   public static int status(ProblemCode code) {
     return switch (code) {
-      case REQUEST_INVALID, PRECONDITION_REQUIRED, LOGOUT_TOKEN_INVALID -> 400;
+      case REQUEST_INVALID, PRECONDITION_REQUIRED, IDEMPOTENCY_KEY_REQUIRED, LOGOUT_TOKEN_INVALID -> 400;
       case SESSION_EXPIRED, SESSION_REVOKED -> 401;
       case CSRF_REJECTED, PERMISSION_DENIED -> 403;
-      case RESOURCE_NOT_FOUND -> 404;
-      case VERSION_CONFLICT -> 409;
+      case TRIP_NOT_FOUND, RESOURCE_NOT_FOUND, INVITATION_NOT_VALID -> 404;
+      case VERSION_CONFLICT, ID_ALREADY_EXISTS, IDEMPOTENT_RESULT_GONE, LAST_OWNER_REQUIRED,
+          MEMBER_LINK_CHANGED -> 409;
       case PAYLOAD_TOO_LARGE -> 413;
+      case IDEMPOTENCY_KEY_REUSED, REFERENCE_INVALID -> 422;
       case RATE_LIMITED -> 429;
       case INTERNAL_ERROR -> 500;
       case SERVICE_UNAVAILABLE -> 503;
@@ -27,14 +29,23 @@ public final class ProblemCatalog {
     return switch (code) {
       case REQUEST_INVALID -> "Petición no válida";
       case PRECONDITION_REQUIRED -> "Falta la versión";
+      case IDEMPOTENCY_KEY_REQUIRED -> "Falta la clave de idempotencia";
       case LOGOUT_TOKEN_INVALID -> "Aviso de cierre no válido";
       case SESSION_EXPIRED -> "La sesión ha caducado";
       case SESSION_REVOKED -> "La sesión se cerró";
       case CSRF_REJECTED -> "Origen no permitido";
       case PERMISSION_DENIED -> "No tienes permiso";
+      case TRIP_NOT_FOUND -> "Viaje no encontrado";
       case RESOURCE_NOT_FOUND -> "Elemento no encontrado";
+      case INVITATION_NOT_VALID -> "La invitación ya no vale";
       case VERSION_CONFLICT -> "Alguien lo ha cambiado";
+      case ID_ALREADY_EXISTS -> "Ese identificador ya existe";
+      case IDEMPOTENT_RESULT_GONE -> "Se creó, pero ya no existe";
+      case LAST_OWNER_REQUIRED -> "El viaje necesita un propietario";
+      case MEMBER_LINK_CHANGED -> "El vínculo ha cambiado";
       case PAYLOAD_TOO_LARGE -> "Demasiados datos";
+      case IDEMPOTENCY_KEY_REUSED -> "La clave ya se usó con otra petición";
+      case REFERENCE_INVALID -> "Cita algo que no está en el viaje";
       case RATE_LIMITED -> "Demasiadas peticiones";
       case INTERNAL_ERROR -> "Algo ha fallado";
       case SERVICE_UNAVAILABLE -> "Servicio no disponible";

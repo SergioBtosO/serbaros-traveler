@@ -1,6 +1,6 @@
 # Backend V1: identidad y sesiones
 
-> **Aceptado** por el PO el 22-dic-2026 con ADR-026 (`TV2-003`, `D-101`). Desarrolla [ADR-026](../decisions/ADR-026-identidad-sesiones-y-permisos.md). El login, las sesiones y el perfil están en `api/` desde `TV2-007`, probados con un proveedor falso; falta un tenant real (§9). El borrado de cuenta (§6) llega después de los viajes.
+> **Aceptado** por el PO el 22-dic-2026 con ADR-026 (`TV2-003`, `D-101`). Desarrolla [ADR-026](../decisions/ADR-026-identidad-sesiones-y-permisos.md). El login, las sesiones y el perfil están en `api/` desde `TV2-007`, probados con un proveedor falso y con un tenant de desarrollo (§9). Las invitaciones y los vínculos (§5), desde `TV2-008`. El borrado de cuenta (§6) llega después de los viajes.
 
 ## 1. Quién hace qué
 
@@ -119,7 +119,7 @@ Ninguna petición `GET` cambia datos, salvo el inicio y la vuelta del login, que
 
 **Si quien la creó deja de ser `owner`, sale del viaje o borra su cuenta, sus invitaciones pendientes se revocan** en la misma transacción (`D-115`).
 
-Una invitación caducada, usada, revocada o inexistente da la misma respuesta. Los intentos se limitan por cuenta e IP. Quien ya es miembro no gasta la invitación ni cambia de rol.
+Una invitación caducada, usada, revocada o inexistente da la misma respuesta. Los intentos se limitan por cuenta e IP ([09, §6](09-convenciones-api-y-transicion.md#6-límites)). Quien ya es miembro no gasta la invitación ni cambia de rol.
 
 ### Estado del vínculo
 
@@ -200,25 +200,27 @@ La comprobación de `auth_time` al identificarse otra vez (§6) también es prop
 
 **Condición para abrir a usuarios:** que el bloqueo por intentos funcione en el plan gratuito y que se puedan bajar a 3 los intentos por código. Si no, cambia el proveedor ([ADR-026](../decisions/ADR-026-identidad-sesiones-y-permisos.md#condición-antes-de-abrir-a-usuarios-reales)).
 
-**Lectura de la documentación y el código de Logto (`TV2-007`, 23-dic-2026).** Falta confirmarlo en un tenant:
+**Comprobado en un tenant de desarrollo (23-dic-2026).** Falta repetirlo en uno **gratuito de producción**:
 
-| Punto                                  | Lo que se ha encontrado                                                                                                                                                                                             |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Bloqueo por intentos                   | **Figura como función de pago** (_Advanced security_). Con el plan gratuito, la condición de apertura no se cumple                                                                                                  |
-| Intentos por código                    | No se ha encontrado cómo bajarlos                                                                                                                                                                                   |
-| `prompt=login`, `max_age`, `auth_time` | Los admite y devuelve `auth_time`. Si faltara, la API no marca la nueva identificación                                                                                                                              |
-| `email` y `email_verified`             | Vienen en el ID token. En su código, `email_verified` equivale a «tiene correo principal»: la garantía depende de que toda vía de alta lo verifique. **No crear usuarios a mano ni importar correos sin verificar** |
-| Aviso de cierre                        | Está en el plan gratuito. Solo trae `sid` si se activa _Is session required_                                                                                                                                        |
-| Cerrar la sesión de Logto              | La API envía `client_id` y `post_logout_redirect_uri`, sin ID token. Falta ver si Logto lo acepta sin pedir confirmación                                                                                            |
+| Punto                             | Resultado                                                                                                                                                                                                   |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bloqueo por intentos              | La consola dice que está disponible para todos con los valores por defecto; de pago es solo personalizarlo. **Corrige la lectura anterior**, que lo daba por función de pago. **Falta comprobar que actúa** |
+| Intentos por código               | Se pueden bajar: 3 intentos y 600 segundos, sin etiqueta de pago                                                                                                                                            |
+| Rechazo de claves filtradas       | Disponible y activado. Falta probarlo antes de ofrecer contraseñas                                                                                                                                          |
+| `prompt=login` y `auth_time`      | Funcionan: la API marca la nueva identificación. Si `auth_time` faltara, no lo haría                                                                                                                        |
+| `email`, `email_verified` y `sid` | Vienen en el ID token, que se firma con ES384. En el código de Logto, `email_verified` equivale a «tiene correo principal»: **no crear usuarios a mano ni importar correos sin verificar**                  |
+| Cerrar la sesión de Logto         | Acepta `client_id` y `post_logout_redirect_uri`, sin ID token ni confirmación. No hace falta guardar el token                                                                                               |
+| Aviso de cierre                   | Está en el plan gratuito y trae `sid` si se activa _Is session required_. Falta probarlo en `development`: a un equipo local no le llega                                                                    |
 
-La documentación leída tampoco aclara estos puntos:
+**Al volver de Logto, la primera navegación no lleva la cookie**, porque es `SameSite=Strict` y el salto viene de otro sitio. La web debe pedir `/api/v1/me` con `fetch` y no decidir por esa navegación (`TV2-011`).
+
+Siguen sin aclarar:
 
 - Qué emisor aparece en los tokens con dominio propio.
 - Si, al identificarse otra vez con Google, Google pide algo o reutiliza su propia sesión abierta. En ese caso la prueba es más débil.
-- Si Logto exige el ID token al cerrar su sesión. En ese caso, habrá que guardarlo cifrado en `auth_session`, algo que hoy el modelo descarta.
+- Si, tras salir, Logto pide otra vez el código.
 - Qué ocurre al superar la cuota gratuita, y si hay un tope total de correos de acceso.
 - Si la unión automática y la gestión de la cuenta conservan el `subject` en todos los casos de §2.
-- Si la política de contraseñas del plan gratuito rechaza claves filtradas.
 - Si los permisos de la aplicación que borra usuarios se pueden limitar a esa acción.
 
 ## 10. Pruebas para S10

@@ -34,6 +34,7 @@ class ArchitectureTest {
   @ArchTest static final ArchRule moduleBoundaries = RULES.modulesUseEachOtherThroughApplication();
   @ArchTest static final ArchRule noModuleCycles = RULES.noModuleCycles();
   @ArchTest static final ArchRule noPackageCycles = RULES.noPackageCycles();
+  @ArchTest static final ArchRule tripUseCases = RULES.tripUseCasesRequireACapability();
   @ArchTest static final ArchRule noHttpSession = RULES.noHttpSession();
 
   /** Una tabla nueva sin dueño, o una borrada que sigue en la lista, falla aquí. */

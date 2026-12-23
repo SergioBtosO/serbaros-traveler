@@ -2,6 +2,7 @@ package com.serbaros.traveler.identity.application.port;
 
 import com.serbaros.traveler.identity.domain.UserAccount;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -20,6 +21,8 @@ public interface UserAccounts {
   Optional<UUID> findId(String issuer, String subject);
 
   Optional<UserAccount> find(UUID userId);
+
+  List<UserAccount> findAll(Collection<UUID> userIds);
 
   /** Vacío si la versión no es la actual. */
   Optional<UserAccount> rename(UUID userId, int version, String displayName, Instant now);

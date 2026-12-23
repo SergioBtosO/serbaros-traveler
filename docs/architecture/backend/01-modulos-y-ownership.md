@@ -62,9 +62,10 @@ Las clases que genera jOOQ están en `com.serbaros.travelerdb`, fuera del paquet
 
 La flecha apunta al módulo del que se depende. Todos los contextos de negocio consultan además `access` para autorizar.
 
-Dos casos podrían crear un ciclo y se resuelven así:
+Tres casos podrían crear un ciclo y se resuelven así:
 
 - **`CreateTrip` y `DeleteTrip`** escriben datos de otros contextos. `trips` declara el puerto (`TripDependents`, como en la Beta) y cada contexto lo implementa; se conectan en la raíz de composición.
+- **La vista previa de una invitación enseña el título del viaje.** `access` declara el puerto `TripTitles`, `trips` ofrece el dato y `bootstrap` los conecta.
 - **`access` guarda un `member_id`** de `trips`. No lee el módulo: la clave foránea comprueba que el integrante existe en ese viaje. `trips` ya depende de `access`, así que `RemoveMember` puede llamar a su puerto sin crear un ciclo.
 
 | Regla  | Descripción                                                                                                                                                                                           |
@@ -77,7 +78,7 @@ Dos casos podrían crear un ciclo y se resuelven así:
 | `BR-6` | Todo caso de uso con `tripId` declara la capacidad que exige. Un test recorre los casos de uso y falla si alguno no la declara                                                                        |
 | `BR-7` | `api/` no importa nada de `app/`, ni al revés (`D-88`)                                                                                                                                                |
 
-Son el equivalente de `DR-01…DR-14` para `api/`. Se verifican en la CI con **ArchUnit** (`archunit-junit6`) desde `TV2-004`; las que dependen de las tablas, desde `TV2-005`. `BR-6` necesita además un test que recorra los casos de uso: llega con el primero que use `tripId` (`TV2-008`).
+Son el equivalente de `DR-01…DR-14` para `api/`. Se verifican en la CI con **ArchUnit** (`archunit-junit6`) desde `TV2-004`; las que dependen de las tablas, desde `TV2-005`. `BR-6`, desde `TV2-008`: un método público de `application` que recibe un `tripId` debe llamar al puerto `TripAccess` con su `Capability`. Los dos están en `shared`; el adaptador y la tabla de permisos, en `access`.
 
 ## 3. Dueño de cada dato
 

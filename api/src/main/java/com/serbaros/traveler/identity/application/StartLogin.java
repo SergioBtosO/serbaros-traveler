@@ -6,6 +6,7 @@ import com.serbaros.traveler.identity.application.port.SessionStore;
 import com.serbaros.traveler.identity.domain.AuthSession;
 import com.serbaros.traveler.identity.domain.LoginAttempt;
 import com.serbaros.traveler.identity.domain.ReturnTo;
+import com.serbaros.traveler.shared.application.Secrets;
 import java.net.URI;
 import java.time.Instant;
 import java.time.InstantSource;
