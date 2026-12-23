@@ -1,6 +1,6 @@
 package com.serbaros.traveler.platform.infrastructure.persistence;
 
-import com.serbaros.traveler.shared.application.TransactionRunner;
+import com.serbaros.traveler.shared.application.port.TransactionRunner;
 import java.util.function.Supplier;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;

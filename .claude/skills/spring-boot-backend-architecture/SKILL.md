@@ -17,6 +17,7 @@ Al crear o modificar cualquier cosa en `api/`: módulos, casos de uso, persisten
 - Los casos de uso se crean en clases `@Configuration`. Las transacciones van por el puerto `TransactionRunner`.
 - `infrastructure`: adaptadores. jOOQ solo en `infrastructure/persistence`; convierte `Record` en entidades y al revés.
 - `presentation`: controladores y DTO. Invocan casos de uso, sin reglas ni repositorios.
+- Los puertos de salida van en `application/port`; ni los controladores ni otros módulos los usan.
 - Un módulo usa otro por un puerto que declara él mismo y nunca toca sus tablas.
 
 ## Datos

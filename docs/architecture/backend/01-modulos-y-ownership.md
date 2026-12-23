@@ -33,10 +33,10 @@ Un solo proceso Spring Boot. Cada módulo es un paquete Java de `api/`, bajo el 
 
 ### Paquetes que no son módulos
 
-| Paquete     | Contenido                                                                                                                                                                        |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `shared`    | Kernel pequeño: `ProblemCode`; en `application`, los puertos comunes, como `TransactionRunner`; y, en `presentation`, `PatchField`. Lo pueden usar todos y no depende de ninguno |
-| `bootstrap` | Raíz de composición: clases `@Configuration` y configuración tipada. Conecta puertos y adaptadores; ningún módulo depende de ella                                                |
+| Paquete     | Contenido                                                                                                                                                                                                                   |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `shared`    | Kernel pequeño: `ProblemCode`; en `application`, `CurrentUser` y los puertos comunes, como `TransactionRunner`; y, en `presentation`, `PatchField`, `EntityVersion` y `@Text`. Lo pueden usar todos y no depende de ninguno |
+| `bootstrap` | Raíz de composición: clases `@Configuration` y configuración tipada. Conecta puertos y adaptadores; ningún módulo depende de ella                                                                                           |
 
 En Java, `trip-import` es el paquete `tripimport`.
 
@@ -67,17 +67,17 @@ Dos casos podrían crear un ciclo y se resuelven así:
 - **`CreateTrip` y `DeleteTrip`** escriben datos de otros contextos. `trips` declara el puerto (`TripDependents`, como en la Beta) y cada contexto lo implementa; se conectan en la raíz de composición.
 - **`access` guarda un `member_id`** de `trips`. No lee el módulo: la clave foránea comprueba que el integrante existe en ese viaje. `trips` ya depende de `access`, así que `RemoveMember` puede llamar a su puerto sin crear un ciclo.
 
-| Regla  | Descripción                                                                                                                                                                                    |
-| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BR-1` | `domain` y `application` son Java puro: no importan `org.springframework.*`, `java.sql.*`, `org.jooq.*`, `software.amazon.awssdk.*` ni `jakarta.*`, ni leen variables de entorno               |
-| `BR-2` | jOOQ, sus clases generadas y JDBC solo se usan en `infrastructure/persistence`. Cada módulo usa solo las clases de sus tablas (§3); se prohíbe la clase global `Tables`, que da acceso a todas |
-| `BR-3` | Un módulo usa otro solo por su API pública y a través de un puerto que declara él mismo (ADR-020). Nunca importa su dominio ni consulta sus tablas                                             |
-| `BR-4` | No hay ciclos entre módulos                                                                                                                                                                    |
-| `BR-5` | Un controlador invoca casos de uso. No contiene reglas ni accede a repositorios                                                                                                                |
-| `BR-6` | Todo caso de uso con `tripId` declara la capacidad que exige. Un test recorre los casos de uso y falla si alguno no la declara                                                                 |
-| `BR-7` | `api/` no importa nada de `app/`, ni al revés (`D-88`)                                                                                                                                         |
+| Regla  | Descripción                                                                                                                                                                                           |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BR-1` | `domain` y `application` son Java puro: no importan `org.springframework.*`, `java.sql.*`, `org.jooq.*`, `software.amazon.awssdk.*` ni `jakarta.*`, ni leen variables de entorno                      |
+| `BR-2` | jOOQ, sus clases generadas y JDBC solo se usan en `infrastructure/persistence`. Cada módulo usa solo las clases de sus tablas (§3); se prohíbe la clase global `Tables`, que da acceso a todas        |
+| `BR-3` | Un módulo usa otro solo por su API pública (su paquete `application`, sin `application/port`) y a través de un puerto que declara él mismo (ADR-020). Nunca importa su dominio ni consulta sus tablas |
+| `BR-4` | No hay ciclos entre módulos                                                                                                                                                                           |
+| `BR-5` | Un controlador invoca casos de uso. No contiene reglas ni usa puertos de salida (`application/port`)                                                                                                  |
+| `BR-6` | Todo caso de uso con `tripId` declara la capacidad que exige. Un test recorre los casos de uso y falla si alguno no la declara                                                                        |
+| `BR-7` | `api/` no importa nada de `app/`, ni al revés (`D-88`)                                                                                                                                                |
 
-Son el equivalente de `DR-01…DR-14` para `api/`. Se verifican en la CI con **ArchUnit** (`archunit-junit6`) desde `TV2-004`; las que dependen de las tablas, desde `TV2-005`. `BR-6` necesita además un test que recorra los casos de uso.
+Son el equivalente de `DR-01…DR-14` para `api/`. Se verifican en la CI con **ArchUnit** (`archunit-junit6`) desde `TV2-004`; las que dependen de las tablas, desde `TV2-005`. `BR-6` necesita además un test que recorra los casos de uso: llega con el primero que use `tripId` (`TV2-008`).
 
 ## 3. Dueño de cada dato
 

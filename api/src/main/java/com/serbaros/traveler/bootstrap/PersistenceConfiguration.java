@@ -1,7 +1,7 @@
 package com.serbaros.traveler.bootstrap;
 
 import com.serbaros.traveler.platform.infrastructure.persistence.SpringTransactionRunner;
-import com.serbaros.traveler.shared.application.TransactionRunner;
+import com.serbaros.traveler.shared.application.port.TransactionRunner;
 import java.util.List;
 import org.springframework.beans.factory.config.BeanFactoryPostProcessor;
 import org.springframework.context.annotation.Bean;
@@ -19,9 +19,10 @@ class PersistenceConfiguration {
    * contraseña el texto «${TRAVELER_DB_PASSWORD}».
    */
   @Bean
-  static BeanFactoryPostProcessor requiredDatabaseSettings(Environment environment) {
+  static BeanFactoryPostProcessor requiredSettings(Environment environment) {
     return factory -> {
-      for (String name : List.of("TRAVELER_DB_URL", "TRAVELER_DB_PASSWORD")) {
+      for (String name : List.of("TRAVELER_DB_URL", "TRAVELER_DB_PASSWORD", "TRAVELER_PUBLIC_URL",
+          "TRAVELER_OIDC_ISSUER", "TRAVELER_OIDC_CLIENT_ID", "TRAVELER_OIDC_CLIENT_SECRET")) {
         Assert.state(StringUtils.hasText(environment.getProperty(name)), () -> "Falta " + name);
       }
     };

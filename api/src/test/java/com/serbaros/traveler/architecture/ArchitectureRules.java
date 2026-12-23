@@ -69,6 +69,12 @@ record ArchitectureRules(String root, String schema, Map<String, String> tableOw
         .allowEmptyShould(true).as("BR-5: presentation no toca infrastructure");
   }
 
+  ArchRule controllersUseUseCases() {
+    return noClasses().that().resideInAPackage("..presentation..")
+        .should().dependOnClassesThat().resideInAPackage("..application.port..")
+        .allowEmptyShould(true).as("BR-5: un controlador invoca casos de uso, no puertos de salida");
+  }
+
   ArchRule infrastructureDoesNotKnowPresentation() {
     return noClasses().that().resideInAPackage("..infrastructure..")
         .should().dependOnClassesThat().resideInAnyPackage("..presentation..", "..bootstrap..")
@@ -95,7 +101,7 @@ record ArchitectureRules(String root, String schema, Map<String, String> tableOw
 
   ArchRule modulesUseEachOtherThroughApplication() {
     return classes().that().resideInAPackage(root + "..").should(respectModuleBoundaries())
-        .as("BR-3: un módulo solo usa el application de otro, y desde su infrastructure");
+        .as("BR-3: un módulo solo usa el application de otro, sin sus puertos, y desde su infrastructure");
   }
 
   ArchRule noModuleCycles() {
@@ -158,7 +164,7 @@ record ArchitectureRules(String root, String schema, Map<String, String> tableOw
     if (from.getFirst().equals("bootstrap") || to.getFirst().equals("shared")) {
       return true;
     }
-    return !from.getFirst().equals("shared") && from.size() > 1 && to.size() > 1
+    return !from.getFirst().equals("shared") && from.size() > 1 && to.size() == 2
         && from.get(1).equals("infrastructure") && to.get(1).equals("application");
   }
 

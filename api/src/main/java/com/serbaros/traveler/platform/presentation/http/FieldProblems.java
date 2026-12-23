@@ -60,6 +60,7 @@ final class FieldProblems {
       case "NotNull", "NotBlank", "NotEmpty" -> "REQUIRED";
       case "Size" -> error.getRejectedValue() instanceof CharSequence text && isTooLong(error, text)
           ? "TOO_LONG" : "INVALID_SIZE";
+      case "Text" -> error.getDefaultMessage(); // El propio código: véase la anotación.
       case null, default -> "INVALID_VALUE";
     };
   }

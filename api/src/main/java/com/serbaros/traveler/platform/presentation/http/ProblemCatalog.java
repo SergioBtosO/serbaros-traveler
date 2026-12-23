@@ -11,11 +11,13 @@ public final class ProblemCatalog {
 
   public static int status(ProblemCode code) {
     return switch (code) {
-      case REQUEST_INVALID -> 400;
-      case SESSION_EXPIRED -> 401;
-      case PERMISSION_DENIED -> 403;
+      case REQUEST_INVALID, PRECONDITION_REQUIRED, LOGOUT_TOKEN_INVALID -> 400;
+      case SESSION_EXPIRED, SESSION_REVOKED -> 401;
+      case CSRF_REJECTED, PERMISSION_DENIED -> 403;
       case RESOURCE_NOT_FOUND -> 404;
+      case VERSION_CONFLICT -> 409;
       case PAYLOAD_TOO_LARGE -> 413;
+      case RATE_LIMITED -> 429;
       case INTERNAL_ERROR -> 500;
       case SERVICE_UNAVAILABLE -> 503;
     };
@@ -24,10 +26,16 @@ public final class ProblemCatalog {
   public static String title(ProblemCode code) {
     return switch (code) {
       case REQUEST_INVALID -> "Petición no válida";
+      case PRECONDITION_REQUIRED -> "Falta la versión";
+      case LOGOUT_TOKEN_INVALID -> "Aviso de cierre no válido";
       case SESSION_EXPIRED -> "La sesión ha caducado";
+      case SESSION_REVOKED -> "La sesión se cerró";
+      case CSRF_REJECTED -> "Origen no permitido";
       case PERMISSION_DENIED -> "No tienes permiso";
       case RESOURCE_NOT_FOUND -> "Elemento no encontrado";
+      case VERSION_CONFLICT -> "Alguien lo ha cambiado";
       case PAYLOAD_TOO_LARGE -> "Demasiados datos";
+      case RATE_LIMITED -> "Demasiadas peticiones";
       case INTERNAL_ERROR -> "Algo ha fallado";
       case SERVICE_UNAVAILABLE -> "Servicio no disponible";
     };
