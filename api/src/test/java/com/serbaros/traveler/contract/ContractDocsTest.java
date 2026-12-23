@@ -3,8 +3,12 @@ package com.serbaros.traveler.contract;
 import static java.util.stream.Collectors.toCollection;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.serbaros.traveler.access.domain.Permissions;
+import com.serbaros.traveler.access.domain.Role;
 import com.serbaros.traveler.platform.presentation.http.ProblemCatalog;
+import com.serbaros.traveler.shared.domain.Capability;
 import com.serbaros.traveler.shared.domain.ProblemCode;
+import com.serbaros.traveler.shared.domain.Scope;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -113,6 +117,25 @@ class ContractDocsTest {
     documented.remove("trip.export");
 
     assertThat(used).isEqualTo(documented);
+  }
+
+  /** {@code Sí}, {@code No} o {@code Solo propio}, en las columnas de {@code owner}, {@code editor} y {@code viewer}. */
+  @Test
+  void theMatrixIsTheOneInTheCode() {
+    var documented = new TreeMap<String, List<String>>();
+    for (String line : section(permissions, "2. Matriz").lines().toList()) {
+      if (line.startsWith("| `") && cells(line).length == 6) {
+        documented.put(codes(line).getFirst(), List.of(cells(line)).subList(2, 5));
+      }
+    }
+    var code = new TreeMap<String, List<String>>();
+    for (Capability capability : Capability.values()) {
+      code.put(capability.id(), Stream.of(Role.values())
+          .map(role -> Permissions.scope(role, capability).map(scope -> scope == Scope.OWN ? "Solo propio" : "Sí")
+              .orElse("No")).toList());
+    }
+
+    assertThat(code).isEqualTo(documented);
   }
 
   @Test

@@ -3,6 +3,7 @@ package com.serbaros.traveler.identity.application;
 import com.serbaros.traveler.identity.application.port.IdentityVerifier;
 import com.serbaros.traveler.identity.application.port.SecurityEvents;
 import com.serbaros.traveler.identity.application.port.SessionStore;
+import com.serbaros.traveler.shared.application.Secrets;
 import com.serbaros.traveler.shared.application.port.TransactionRunner;
 import com.serbaros.traveler.shared.domain.ProblemCode;
 import com.serbaros.traveler.shared.domain.ProblemException;

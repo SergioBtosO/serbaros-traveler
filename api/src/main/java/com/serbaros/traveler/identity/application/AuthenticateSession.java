@@ -3,6 +3,7 @@ package com.serbaros.traveler.identity.application;
 import com.serbaros.traveler.identity.application.port.SessionStore;
 import com.serbaros.traveler.identity.domain.AuthSession;
 import com.serbaros.traveler.shared.application.CurrentUser;
+import com.serbaros.traveler.shared.application.Secrets;
 import java.time.Instant;
 import java.time.InstantSource;
 

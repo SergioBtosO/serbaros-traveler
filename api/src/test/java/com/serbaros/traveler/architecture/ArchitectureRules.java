@@ -7,16 +7,21 @@ import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.sli
 
 import com.tngtech.archunit.core.domain.Dependency;
 import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaMethod;
+import com.tngtech.archunit.core.domain.JavaModifier;
 import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
- * Reglas BR-1 a BR-5 de {@code 01-modulos-y-ownership.md}, para un paquete raíz, las clases que genera jOOQ y
+ * Reglas BR-1 a BR-6 de {@code 01-modulos-y-ownership.md}, para un paquete raíz, las clases que genera jOOQ y
  * el módulo dueño de cada tabla.
  *
  * <p>{@code allowEmptyShould}: hay módulos que todavía no tienen clases. Que cada regla detecta lo que
@@ -112,10 +117,60 @@ record ArchitectureRules(String root, String schema, Map<String, String> tableOw
     return slices().matching(root + ".(**)").should().beFreeOfCycles().as("Paquetes sin ciclos");
   }
 
+  /**
+   * Un método público de {@code application} que recibe un {@code tripId}, suelto o dentro de una orden,
+   * llama a {@code TripAccess} con una capacidad fija, él mismo o a través de un método de su clase.
+   */
+  ArchRule tripUseCasesRequireACapability() {
+    return classes().that().resideInAPackage(root + ".*.application").and().areNotInterfaces()
+        .and().doNotImplement(root + ".shared.application.port.TripAccess")
+        .should(requireACapability())
+        .allowEmptyShould(true).as("BR-6: todo caso de uso con tripId exige su capacidad");
+  }
+
   ArchRule noHttpSession() {
     return noClasses().should().dependOnClassesThat()
         .haveFullyQualifiedName("jakarta.servlet.http.HttpSession")
         .as("ADR-026: sin HttpSession");
+  }
+
+  private ArchCondition<JavaClass> requireACapability() {
+    return new ArchCondition<>("exigir una capacidad") {
+      @Override
+      public void check(JavaClass useCase, ConditionEvents events) {
+        for (JavaMethod method : useCase.getMethods()) {
+          if (method.getModifiers().contains(JavaModifier.PUBLIC) && receivesTripId(method)) {
+            Set<JavaMethod> reached = new HashSet<>();
+            reach(method, reached);
+            boolean declares = reached.stream().flatMap(code -> code.getFieldAccesses().stream())
+                .anyMatch(access -> access.getTargetOwner().getName().equals(root + ".shared.domain.Capability"));
+            boolean checks = reached.stream().flatMap(code -> code.getMethodCallsFromSelf().stream())
+                .anyMatch(call -> call.getName().equals("require") && call.getTargetOwner().getName()
+                    .equals(root + ".shared.application.port.TripAccess"));
+            if (!declares || !checks) {
+              events.add(SimpleConditionEvent.violated(method, method.getFullName()));
+            }
+          }
+        }
+      }
+    };
+  }
+
+  /** Los nombres existen porque se compila con {@code -parameters}. */
+  private boolean receivesTripId(JavaMethod method) {
+    return Arrays.stream(method.reflect().getParameters()).anyMatch(parameter ->
+        parameter.getName().equals("tripId") || parameter.getType().isRecord()
+            && Arrays.stream(parameter.getType().getRecordComponents())
+                .anyMatch(component -> component.getName().equals("tripId")));
+  }
+
+  private static void reach(JavaMethod method, Set<JavaMethod> reached) {
+    if (reached.add(method)) {
+      method.getMethodCallsFromSelf().stream()
+          .filter(call -> call.getTargetOwner().equals(method.getOwner()))
+          .flatMap(call -> call.getTarget().resolveMember().stream())
+          .forEach(called -> reach(called, reached));
+    }
   }
 
   private ArchCondition<JavaClass> respectModuleBoundaries() {

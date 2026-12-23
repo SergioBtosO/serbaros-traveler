@@ -181,5 +181,5 @@ Es distinta de la bitácora del viaje. La **bitácora** es para el grupo, se rec
 | Operación  | Restauraciones y reaplicación de borrados                                                                                                               |
 
 - Cada registro guarda quién, qué, cuándo, sobre qué id, resultado y `correlationId`. **Nunca** valores, importes ni nombres.
-- Se escribe en la misma transacción que la acción. Si no se puede auditar, la acción no se guarda. Los accesos denegados se escriben aparte, porque no hay transacción que confirmar.
+- Se escribe en la misma transacción que la acción. Si no se puede auditar, la acción no se guarda. Los accesos denegados se escriben aparte, porque no hay transacción que confirmar: la acción es la capacidad que faltaba (`membership_manage`) y el resultado, `denied`. Solo los `PERMISSION_DENIED` de un miembro; un `CSRF_REJECTED` no se guarda, porque cualquiera podría llenar la tabla sin tener cuenta.
 - El usuario de base de datos de la API puede insertar, pero no modificar ni borrar. La purga de los registros caducados usa otro usuario.

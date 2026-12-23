@@ -9,7 +9,7 @@
 3. **Con membresía, sin la capacidad:** `403`.
 4. **Con la capacidad:** se aplican después las reglas del dominio (puerta `D-70`, versiones, saldos).
 
-- Cada caso de uso declara **una** capacidad (`BR-6`). La matriz es una tabla de datos en `access/domain`, no condiciones repartidas por el código.
+- Cada caso de uso declara **una** capacidad (`BR-6`). La matriz es una tabla de datos en `access/domain` (`Permissions`), no condiciones repartidas por el código. `ContractDocsTest` la compara con este documento.
 - El rol se lee en la misma transacción que la escritura. No se guarda en caché.
 - `Member.role` («Organizador», «Invitado»…) no concede nada.
 - La interfaz oculta lo que no se puede hacer, pero quien decide es la API.
@@ -96,7 +96,8 @@
 
 ## 4. Pruebas
 
-- **Se generan desde la tabla:** cada operación con `owner`, `editor`, `viewer`, un miembro de otro viaje, un antiguo miembro y sin sesión. Un caso de uso sin capacidad hace fallar la CI.
+- **Se generan desde la tabla y el contrato** (`TripPermissionsTest`): una operación nueva entra sola al tener controlador.
+- **Qué prueban:** cada operación con `owner`, `editor`, `viewer`, un miembro de otro viaje, un antiguo miembro y sin sesión. Un caso de uso sin capacidad hace fallar la CI.
 - **Ids cruzados:** `tripId` propio con el id de una entidad de otro viaje.
 - **Casos por estado:** borrar la ruta de agenda como `editor`; borrar un aporte ajeno, propio y sin autor.
 - **PII:** ninguna respuesta a un `editor` o `viewer` contiene datos de otra ficha, tampoco al exportar o duplicar.

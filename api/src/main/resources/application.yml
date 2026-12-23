@@ -87,6 +87,9 @@ traveler:
   login-limit:
     requests: 30
     window: 10m
+  invitation-limit:
+    requests: 30
+    window: 10m
 
 logging:
   charset:

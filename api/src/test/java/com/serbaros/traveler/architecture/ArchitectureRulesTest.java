@@ -44,6 +44,9 @@ class ArchitectureRulesTest {
         Arguments.of(RULES.modulesUseEachOtherThroughApplication(), "alpha.application.port.Store"),
         Arguments.of(RULES.noModuleCycles(), "Cycle detected"),
         Arguments.of(RULES.noPackageCycles(), "Cycle detected"),
+        Arguments.of(RULES.tripUseCasesRequireACapability(), "TripUseCases.unchecked("),
+        Arguments.of(RULES.tripUseCasesRequireACapability(), "TripUseCases.uncheckedOrder("),
+        Arguments.of(RULES.tripUseCasesRequireACapability(), "TripUseCases.onlyNamesIt("),
         Arguments.of(RULES.noHttpSession(), "HttpSession"));
   }
 
@@ -57,6 +60,12 @@ class ArchitectureRulesTest {
   void allowsInfrastructureToUseAnotherModulesApplication() {
     var report = RULES.modulesUseEachOtherThroughApplication().evaluate(FIXTURE);
     assertThat(report.getFailureReport().getDetails()).noneMatch(detail -> detail.contains("BackToAlpha"));
+  }
+
+  @Test
+  void acceptsUseCasesThatRequireACapability() {
+    assertThat(RULES.tripUseCasesRequireACapability().evaluate(FIXTURE).getFailureReport().getDetails())
+        .hasSize(3).noneMatch(detail -> detail.contains("TripUseCases.checked"));
   }
 
   @Test

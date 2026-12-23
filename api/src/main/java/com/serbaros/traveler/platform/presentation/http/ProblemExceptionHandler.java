@@ -1,5 +1,7 @@
 package com.serbaros.traveler.platform.presentation.http;
 
+import com.serbaros.traveler.platform.application.DeniedAccess;
+import com.serbaros.traveler.shared.domain.PermissionDeniedException;
 import com.serbaros.traveler.shared.domain.ProblemCode;
 import com.serbaros.traveler.shared.domain.ProblemException;
 import java.io.IOException;
@@ -34,9 +36,11 @@ public class ProblemExceptionHandler extends ResponseEntityExceptionHandler {
   private static final Logger LOG = LoggerFactory.getLogger(ProblemExceptionHandler.class);
 
   private final ProblemWriter problems;
+  private final DeniedAccess deniedAccess;
 
-  public ProblemExceptionHandler(ProblemWriter problems) {
+  public ProblemExceptionHandler(ProblemWriter problems, DeniedAccess deniedAccess) {
     this.problems = problems;
+    this.deniedAccess = deniedAccess;
   }
 
   /** Los resuelven los filtros de Spring Security, que distinguen 401 de 403. */
@@ -50,6 +54,18 @@ public class ProblemExceptionHandler extends ResponseEntityExceptionHandler {
   public void problem(ProblemException exception, HttpServletRequest request, HttpServletResponse response)
       throws IOException {
     problems.write(request, response, exception.code(), List.of(), exception.details());
+  }
+
+  /** Si no se puede auditar, sigue siendo un {@code 403}: no hay ninguna acción que deshacer. */
+  @ExceptionHandler(PermissionDeniedException.class)
+  public void denied(PermissionDeniedException exception, HttpServletRequest request,
+      HttpServletResponse response) throws IOException {
+    try {
+      deniedAccess.record(exception);
+    } catch (RuntimeException failure) {
+      LOG.error("Acceso denegado sin auditar", failure);
+    }
+    problem(exception, request, response);
   }
 
   /** Formulario que Tomcat no sabe interpretar: trae su propio {@code status}. */

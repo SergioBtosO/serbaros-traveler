@@ -16,7 +16,7 @@ import org.springframework.validation.annotation.Validated;
 @ConfigurationProperties("traveler")
 public record TravelerProperties(@NotNull Environment environment, @NotNull @Valid Http http,
     @NotNull @Pattern(regexp = ORIGIN) String publicUrl, @NotNull @Valid Oidc oidc,
-    @NotNull @Valid LoginLimit loginLimit) {
+    @NotNull @Valid Limit loginLimit, @NotNull @Valid Limit invitationLimit) {
 
   /** Sin barra final: es también el valor exacto de {@code Origin}. Sin HTTPS, solo en el propio equipo. */
   private static final String ORIGIN =
@@ -30,8 +30,8 @@ public record TravelerProperties(@NotNull Environment environment, @NotNull @Val
   public record Oidc(@NotNull @Pattern(regexp = "(" + ORIGIN + ")/[a-z/]*[a-z]") String issuer,
       @NotBlank String clientId, @NotBlank String clientSecret) {}
 
-  /** Peticiones por IP y ventana, por separado para el inicio y para la vuelta. */
-  public record LoginLimit(@Positive int requests, @NotNull Duration window) {}
+  /** Peticiones por ventana y ruta: el acceso, por IP; las invitaciones, por IP y por cuenta (09, §6). */
+  public record Limit(@Positive int requests, @NotNull Duration window) {}
 
   /** Los valores son los del contrato ({@code 09}, §6). */
   public record Http(@NotNull DataSize maxBody, @NotNull DataSize maxImportBody) {

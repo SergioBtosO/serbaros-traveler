@@ -2,7 +2,7 @@
 
 Monolito modular hexagonal con Java 25 y Spring Boot 4.2 ([ADR-027](../docs/architecture/decisions/ADR-027-stack-backend-spring-boot.md)). El contrato, [`openapi/traveler-v1.yaml`](openapi/traveler-v1.yaml), es la fuente de verdad de la API y no se genera desde el código. El diseño está en [`docs/architecture/backend/`](../docs/architecture/backend/README.md).
 
-**Estado (`TV2-007`):** acceso con Logto, sesiones y perfil (`/api/auth/*` y `/api/v1/me`). Faltan el borrado de cuenta y los endpoints de viajes (resto de S10).
+**Estado (`TV2-008`):** acceso con Logto, sesiones, perfil, membresías, invitaciones y permisos por viaje. Faltan el borrado de cuenta y los viajes (resto de S10).
 
 ## Comandos
 
@@ -83,11 +83,13 @@ Sin perfil, o con un valor no válido, la API no arranca. El puerto `8081` es in
 
 ## Estructura
 
-`com.serbaros.traveler` tiene un paquete por módulo ([01](../docs/architecture/backend/01-modulos-y-ownership.md)), con `domain`, `application`, `infrastructure` y `presentation`, además de `shared` (kernel) y `bootstrap` (composición). ArchUnit comprueba las reglas `BR-1` a `BR-5` en cada `verify`.
+`com.serbaros.traveler` tiene un paquete por módulo ([01](../docs/architecture/backend/01-modulos-y-ownership.md)), con `domain`, `application`, `infrastructure` y `presentation`, además de `shared` (kernel) y `bootstrap` (composición). ArchUnit comprueba las reglas `BR-1` a `BR-6` en cada `verify`.
 
 En cada módulo, los puertos de salida van en `application/port`: no los usan ni los controladores ni otros módulos. El resto de `application` es la API pública del módulo.
 
 Un caso de uso que no puede seguir lanza `ProblemException` con su `ProblemCode`. Para los textos de una petición, usa `@Text`, no `@Size`: cuenta caracteres Unicode y rechaza lo que PostgreSQL no puede guardar.
+
+Un caso de uso que recibe un `tripId` empieza por `access.require(user, tripId, Capability.X)`, dentro de su transacción. Si su regla depende de varias filas, bloquea antes el viaje con `TripLock`. Si es un alta, registra la clave con `IdempotencyKeys` después del permiso. Las pruebas de cada rol salen solas del contrato (`TripPermissionsTest`); `TripTestBase` crea cuentas y viajes.
 
 Al añadir un código de error: `ProblemCode`, y su `status` y título en `ProblemCatalog`. En un `PATCH`, usa `PatchField` para distinguir un campo ausente de uno `null`.
 
