@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Sustituye al settings.xml del usuario: api/ solo descarga de Maven Central (T-21).
+  Un repositorio privado activo en ~/.m2/settings.xml se consultaría antes que Central.
+  Sin credenciales: este archivo está en Git.
+-->
+<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.0.0 http://maven.apache.org/xsd/settings-1.0.0.xsd">
+</settings>

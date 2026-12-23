@@ -1,0 +1,87 @@
+package com.serbaros.traveler.platform.presentation.http;
+
+import com.serbaros.traveler.shared.domain.ProblemCode;
+import jakarta.servlet.DispatcherType;
+import jakarta.servlet.Filter;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.ServletRequest;
+import jakarta.servlet.ServletResponse;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
+import org.slf4j.spi.LoggingEventBuilder;
+import org.springframework.web.servlet.HandlerMapping;
+
+/**
+ * Primer filtro: {@code correlationId}, {@code no-store}, una línea de log por petición y red de
+ * seguridad para lo que falle en los demás filtros.
+ *
+ * <p>La línea solo lleva los datos permitidos en {@code 04}, §5. La ruta es la plantilla del
+ * controlador, nunca la URL.
+ */
+public final class RequestTraceFilter implements Filter {
+
+  private static final Logger LOG = LoggerFactory.getLogger(RequestTraceFilter.class);
+
+  /** El método también lo escribe el cliente: fuera de esta lista no se registra. */
+  private static final Set<String> METHODS =
+      Set.of("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS");
+
+  private final ProblemWriter problems;
+
+  public RequestTraceFilter(ProblemWriter problems) {
+    this.problems = problems;
+  }
+
+  @Override
+  public void doFilter(ServletRequest servletRequest, ServletResponse servletResponse, FilterChain chain)
+      throws IOException, ServletException {
+    HttpServletRequest request = (HttpServletRequest) servletRequest;
+    HttpServletResponse response = (HttpServletResponse) servletResponse;
+    long start = System.nanoTime();
+    MDC.put("correlationId", RequestTrace.start(request, response));
+    try {
+      chain.doFilter(request, response);
+    } catch (Exception exception) {
+      recover(request, response, exception);
+    } finally {
+      if (request.getDispatcherType() == DispatcherType.REQUEST) {
+        log(request, response, System.nanoTime() - start);
+      }
+      MDC.remove("correlationId");
+    }
+  }
+
+  private void recover(HttpServletRequest request, HttpServletResponse response, Exception exception)
+      throws IOException {
+    boolean tooLarge = PayloadTooLargeException.isCauseOf(exception);
+    if (!tooLarge) {
+      LOG.error("Error inesperado", exception);
+    }
+    if (response.isCommitted()) {
+      // Corta la respuesta a medias. Sin causa: Tomcat escribiría su mensaje en el log.
+      throw new IOException("Respuesta interrumpida");
+    }
+    problems.write(request, response,
+        tooLarge ? ProblemCode.PAYLOAD_TOO_LARGE : ProblemCode.INTERNAL_ERROR);
+  }
+
+  private static void log(HttpServletRequest request, HttpServletResponse response, long nanos) {
+    Object route = request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
+    LoggingEventBuilder line = LOG.atInfo()
+        .addKeyValue("method", METHODS.contains(request.getMethod()) ? request.getMethod() : "OTHER")
+        .addKeyValue("route", route != null ? route.toString() : "unmatched")
+        .addKeyValue("status", response.getStatus())
+        .addKeyValue("durationMs", nanos / 1_000_000);
+    ProblemCode code = RequestTrace.problem(request);
+    if (code != null) {
+      line = line.addKeyValue("problemCode", code.name());
+    }
+    line.log("Petición atendida");
+  }
+}

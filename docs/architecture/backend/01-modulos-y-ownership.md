@@ -4,7 +4,7 @@
 
 ## 1. Módulos
 
-Un solo proceso Spring Boot. Cada módulo es un paquete Java de `api/`, bajo un paquete raíz común que fija `TV2-004`, con `domain`, `application`, `infrastructure` y `presentation`, salvo los de soporte que no tienen dominio.
+Un solo proceso Spring Boot. Cada módulo es un paquete Java de `api/`, bajo el paquete raíz `com.serbaros.traveler` (`TV2-004`), con `domain`, `application`, `infrastructure` y `presentation`, salvo los de soporte que no tienen dominio.
 
 ### Contextos de negocio
 
@@ -30,6 +30,15 @@ Un solo proceso Spring Boot. Cada módulo es un paquete Java de `api/`, bajo un 
 | `platform`    | Configuración, salud, logs, `correlationId`, transacciones, bloqueo por viaje, idempotencia, `Clock` e IDs |
 
 **Lo que no existe en el servidor:** Reporting y Notifications siguen siendo consultas del cliente sobre los datos que ya tiene. No hay `NotificationGateway` hasta Mobile (C6), ni un módulo «Settlement»: la liquidación es un cálculo.
+
+### Paquetes que no son módulos
+
+| Paquete     | Contenido                                                                                                                         |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `shared`    | Kernel pequeño: `ProblemCode` y, en `presentation`, `PatchField`. Lo pueden usar todos y no depende de ninguno                    |
+| `bootstrap` | Raíz de composición: clases `@Configuration` y configuración tipada. Conecta puertos y adaptadores; ningún módulo depende de ella |
+
+En Java, `trip-import` es el paquete `tripimport`.
 
 ### Por qué `access` es un módulo propio
 

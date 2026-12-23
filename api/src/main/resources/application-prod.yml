@@ -1,0 +1,3 @@
+# Entornos desplegados. Sin valor por defecto: si falta la variable, la API no arranca.
+traveler:
+  environment: ${TRAVELER_ENVIRONMENT} # development, staging o production

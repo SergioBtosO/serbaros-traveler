@@ -1,0 +1,10 @@
+# Equipo de desarrollo: solo accesible desde la propia máquina.
+server:
+  address: 127.0.0.1
+
+management:
+  server:
+    address: 127.0.0.1
+
+traveler:
+  environment: local

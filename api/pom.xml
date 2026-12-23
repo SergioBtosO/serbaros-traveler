@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-parent</artifactId>
+    <version>4.2.1</version>
+    <relativePath/>
+  </parent>
+
+  <groupId>com.serbaros</groupId>
+  <artifactId>traveler-api</artifactId>
+  <version>1.0.0</version>
+  <name>Traveler API</name>
+  <description>Backend de Traveler by Serbaros (V1 1.0.0)</description>
+
+  <properties>
+    <java.version>25</java.version>
+    <!-- Spring Boot no gestiona ArchUnit: se fija a mano (ADR-027). -->
+    <archunit.version>1.5.1</archunit.version>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-webmvc</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-validation</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-actuator</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-security</artifactId>
+    </dependency>
+
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.tngtech.archunit</groupId>
+      <artifactId>archunit-junit6</artifactId>
+      <version>${archunit.version}</version>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-maven-plugin</artifactId>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-enforcer-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>reproducibilidad</id>
+            <phase>validate</phase>
+            <goals>
+              <goal>enforce</goal>
+            </goals>
+            <configuration>
+              <rules>
+                <requireJavaVersion>
+                  <version>[25,26)</version>
+                  <message>api/ se compila con Java 25 LTS (ADR-027).</message>
+                </requireJavaVersion>
+                <requireMavenVersion>
+                  <version>[3.9.16,4)</version>
+                  <message>Usa el wrapper: ./mvnw.</message>
+                </requireMavenVersion>
+                <!-- Ni rangos, ni LATEST/RELEASE, ni SNAPSHOT, tampoco en las transitivas (T-21). -->
+                <banDynamicVersions/>
+                <bannedDependencies>
+                  <message>ADR-027 prohíbe esta dependencia.</message>
+                  <excludes>
+                    <exclude>org.hibernate.orm</exclude>
+                    <exclude>jakarta.persistence</exclude>
+                    <exclude>org.springframework.data</exclude>
+                    <exclude>org.springframework.session</exclude>
+                    <exclude>com.h2database</exclude>
+                    <exclude>io.undertow</exclude>
+                  </excludes>
+                </bannedDependencies>
+              </rules>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>
