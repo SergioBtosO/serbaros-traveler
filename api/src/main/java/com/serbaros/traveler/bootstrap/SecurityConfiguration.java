@@ -73,6 +73,12 @@ class SecurityConfiguration {
       }
     }
 
+    RequestMatcher everything = pathPattern("/api/**");
+    limits.add(new RateLimitFilter.Limit(everything, SecurityConfiguration::account,
+        properties.accountLimit().requests(), properties.accountLimit().window()));
+    limits.add(new RateLimitFilter.Limit(everything, RateLimitFilter::network,
+        properties.addressLimit().requests(), properties.addressLimit().window()));
+
     stateless(http);
     return http
         .addFilterBefore(new CsrfFilter(properties.publicUrl(), providerNotice, problems),

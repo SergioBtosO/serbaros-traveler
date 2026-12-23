@@ -50,12 +50,18 @@ class TripPermissionsTest extends TripTestBase {
         // El estado de la propia subida se consulta con una capacidad de cuenta: no exige ser miembro.
         if (path.contains("{tripId}") && !"trip.create".equals(operation.get("x-traveler-capability"))) {
           Capability capability = Stream.of(Capability.values())
-              .filter(known -> known.id().equals(operation.get("x-traveler-capability"))).findFirst().orElseThrow();
+              .filter(known -> known.id().equals(required(operation))).findFirst().orElseThrow();
           TRIP_OPERATIONS.add(new Operation((String) operation.get("operationId"), method.toUpperCase(), path,
               capability, example((Map<String, Object>) operation.get("requestBody"), examples)));
         }
       }
     }));
+  }
+
+  /** La petición lleva ids inventados: la ficha no es la de la cuenta y la ruta no es la de agenda. */
+  private static Object required(Map<?, ?> operation) {
+    Object usual = operation.get("x-traveler-capability");
+    return "personal-data.own".equals(usual) ? "personal-data.any" : usual;
   }
 
   @SuppressWarnings("unchecked")
@@ -145,7 +151,7 @@ class TripPermissionsTest extends TripTestBase {
   }
 
   private static String path(Operation operation, UUID trip, Person target) {
-    return operation.path().replace("{tripId}", trip.toString()).replace("{userId}", target.id().toString())
+    return operation.path().replace("{rateKind}", "leg").replace("{tripId}", trip.toString()).replace("{userId}", target.id().toString())
         .replaceAll("\\{[a-zA-Z]+}", UUID.randomUUID().toString());
   }
 }

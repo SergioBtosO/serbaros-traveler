@@ -98,6 +98,7 @@ El PO las aprobó el 23-dic-2026. El texto completo está en [S10-decisiones-po.
 | `D-124`  | `BR-6` y la auditoría de los `403` pasan a `TV2-008`; el límite general de peticiones, a `TV2-009` |
 | `D-125`  | Inicio de sesión: 30 inicios y 30 vueltas cada 10 minutos por IP                                   |
 | `D-126`  | Límite de invitaciones, qué `403` se auditan y registro de accesos retirados (`TV2-008`)           |
+| `D-127`  | Límite general de peticiones, bloqueo por viaje, auditoría y endpoints aplazados (`TV2-009`)       |
 
 ### Pueden esperar a S09–S12
 

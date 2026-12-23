@@ -91,6 +91,17 @@ public class JooqInvitations implements InvitationStore {
     revoke(TRIP_INVITATION.TRIP_ID.eq(tripId).and(TRIP_INVITATION.CREATED_BY.eq(creator)), revokedBy, now);
   }
 
+  @Override
+  public void clearMember(UUID tripId, UUID memberId, UUID changedBy, Instant now) {
+    database.update(TRIP_INVITATION)
+        .setNull(TRIP_INVITATION.MEMBER_ID)
+        .set(TRIP_INVITATION.VERSION, TRIP_INVITATION.VERSION.plus(1))
+        .set(TRIP_INVITATION.UPDATED_AT, now.atOffset(UTC))
+        .set(TRIP_INVITATION.UPDATED_BY, changedBy)
+        .where(TRIP_INVITATION.TRIP_ID.eq(tripId), TRIP_INVITATION.MEMBER_ID.eq(memberId))
+        .execute();
+  }
+
   private void revoke(Condition which, UUID revokedBy, Instant now) {
     database.update(TRIP_INVITATION)
         .set(TRIP_INVITATION.STATUS, "revoked")

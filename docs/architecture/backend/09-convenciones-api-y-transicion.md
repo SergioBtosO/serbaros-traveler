@@ -465,30 +465,31 @@ Al salir, la app sigue las dos marcas de [07, §4](07-identidad-y-sesiones.md#ce
 
 ## 6. Límites
 
-| Qué                                                              | Máximo                                  | Origen                   |
-| ---------------------------------------------------------------- | --------------------------------------- | ------------------------ |
-| Rutas por viaje                                                  | 3                                       | Beta                     |
-| Paradas por ruta                                                 | 100                                     | `D-104`                  |
-| Integrantes activos                                              | 99                                      | Beta (RN-03)             |
-| Integrantes con las bajas                                        | 500                                     | `D-110`                  |
-| Orígenes · subgrupos · tareas                                    | 50 · 50 · 200                           | `D-104`                  |
-| Partidas, pagos, aportes y entradas de agenda, de cada tipo      | 2.000                                   | `D-104`                  |
-| Experiencias                                                     | 2.000                                   | `D-110`                  |
-| Países pintados · noches por parada · claves de notificación     | 300 · 3.650 · 2.000                     | `D-110`                  |
-| Historial por viaje                                              | 50, los más recientes                   | Beta (RN-10)             |
-| Título y nombres · nombre de ruta · de cuenta                    | 200 · 40 · 60                           | `D-104`, Beta            |
-| Título de partida · tarea · medio y nota de un aporte            | 120 · 120 · 40 y 200                    | Beta                     |
-| Ubicaciones, notas de partida y pago · reseñas y notas de agenda | 2.000 · 10.000                          | Beta, `D-104`            |
-| Cuerpo de una petición · subida única                            | 256 KB · 5 MB                           | `D-104`                  |
-| Portada y foto · recibo                                          | 15 MB · 5 MB                            | `D-27`                   |
-| Archivos por cuenta, en total                                    | 500 MB, configurable                    | `D-115`                  |
-| Inicio de login · vuelta                                         | 30 cada 10 minutos y IP                 | `TV2-007`                |
-| Ver una invitación · aceptarla                                   | 30 cada 10 minutos, por IP y por cuenta | `TV2-008`                |
-| Búsqueda de lugares                                              | 10 por minuto y cuenta                  | [05](05-threat-model.md) |
+| Qué                                                              | Máximo                                       | Origen                   |
+| ---------------------------------------------------------------- | -------------------------------------------- | ------------------------ |
+| Rutas por viaje                                                  | 3                                            | Beta                     |
+| Paradas por ruta                                                 | 100                                          | `D-104`                  |
+| Integrantes activos                                              | 99                                           | Beta (RN-03)             |
+| Integrantes con las bajas                                        | 500                                          | `D-110`                  |
+| Orígenes · subgrupos · tareas                                    | 50 · 50 · 200                                | `D-104`                  |
+| Partidas, pagos, aportes y entradas de agenda, de cada tipo      | 2.000                                        | `D-104`                  |
+| Experiencias                                                     | 2.000                                        | `D-110`                  |
+| Países pintados · noches por parada · claves de notificación     | 300 · 3.650 · 2.000                          | `D-110`                  |
+| Historial por viaje                                              | 50, los más recientes                        | Beta (RN-10)             |
+| Título y nombres · nombre de ruta · de cuenta                    | 200 · 40 · 60                                | `D-104`, Beta            |
+| Título de partida · tarea · medio y nota de un aporte            | 120 · 120 · 40 y 200                         | Beta                     |
+| Ubicaciones, notas de partida y pago · reseñas y notas de agenda | 2.000 · 10.000                               | Beta, `D-104`            |
+| Cuerpo de una petición · subida única                            | 256 KB · 5 MB                                | `D-104`                  |
+| Portada y foto · recibo                                          | 15 MB · 5 MB                                 | `D-27`                   |
+| Archivos por cuenta, en total                                    | 500 MB, configurable                         | `D-115`                  |
+| Inicio de login · vuelta                                         | 30 cada 10 minutos y IP                      | `TV2-007`                |
+| Ver una invitación · aceptarla                                   | 30 cada 10 minutos, por IP y por cuenta      | `TV2-008`                |
+| Todas las peticiones                                             | 300 por minuto y cuenta; 900 por minuto e IP | `TV2-009`                |
+| Búsqueda de lugares                                              | 10 por minuto y cuenta                       | [05](05-threat-model.md) |
 
 - Los límites de texto cuentan caracteres Unicode, no bytes.
 - **Espacio por cuenta:** suma lo que ha subido esa cuenta, incluidos los archivos aún pendientes. Renovar la URL de un `fileId` no cuenta dos veces. Se comprueba en `requestUpload`, `duplicateTrip` e `importTrip` (con los tamaños declarados), y responde `COLLECTION_LIMIT_REACHED`. Dos subidas simultáneas pueden pasarse por poco: se acepta.
-- **`429` puede darse en cualquier operación**, por el límite general por cuenta e IP. El YAML lo declara solo donde hay además un límite propio: login (por IP), invitaciones, subidas de archivos, `importTrip` y búsqueda de lugares. Sus cifras se fijan en S10. **Login (`TV2-007`):** 30 peticiones cada 10 minutos por IP para el inicio y otras 30 para la vuelta; en IPv6 cuenta la red `/64`. **Invitaciones (`TV2-008`):** 30 vistas previas y 30 aceptaciones cada 10 minutos, contadas por IP y también por cuenta. El general, con `TV2-009`.
+- **`429` puede darse en cualquier operación**, por el límite general por cuenta e IP. El YAML lo declara solo donde hay además un límite propio: login (por IP), invitaciones, subidas de archivos, `importTrip` y búsqueda de lugares. Sus cifras se fijan en S10. **Login (`TV2-007`):** 30 peticiones cada 10 minutos por IP para el inicio y otras 30 para la vuelta; en IPv6 cuenta la red `/64`. **Invitaciones (`TV2-008`):** 30 vistas previas y 30 aceptaciones cada 10 minutos, contadas por IP y también por cuenta. **General (`TV2-009`):** 300 peticiones por minuto y cuenta, y 900 por minuto e IP (en IPv6, por red `/64`), porque varias personas pueden compartir una IP.
 - Una subida única puede chocar con un límite que la Beta no tenía. La app lo señala **antes** de enviar.
 
 ## 7. Evolución sin rupturas

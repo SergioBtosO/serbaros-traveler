@@ -35,13 +35,19 @@ public abstract class TripTestBase extends HttpTestBase {
     return person;
   }
 
-  /** Con {@code owner} como único miembro. */
+  /** Con {@code owner} como único miembro y una ruta vacía. */
   protected static UUID trip(Person owner) throws SQLException {
     UUID trip = UUID.randomUUID();
     execute("INSERT INTO trip (id, title, members_min, members_max, base_currency, fields_config, created_by)"
         + " VALUES (?, 'Viaje ficticio', 1, 9, 'EUR', '{\"birthDate\":\"optional\",\"document\":\"optional\","
         + "\"city\":\"optional\",\"country\":\"optional\",\"phone\":\"optional\",\"email\":\"optional\"}', ?)",
         trip, owner.id());
+    execute("WITH plan AS (INSERT INTO trip_plan (trip_id, agenda_route_id, budget_tier, display_currency, route_style)"
+        + " VALUES (?, ?, 'mid', 'EUR', '{\"curveStyle\":\"arc\",\"dashStyle\":\"solid\",\"width\":2,\"curvature\":35,"
+        + "\"colorMode\":\"custom\",\"color\":\"#38bdf8\",\"opacity\":1,\"showArrows\":true,\"showRoutes\":true}')"
+        + " RETURNING trip_id, agenda_route_id), gate AS (INSERT INTO booking_gate (trip_id) SELECT trip_id FROM plan)"
+        + " INSERT INTO route (trip_id, id, position, name) SELECT trip_id, agenda_route_id, 0, 'Ruta 1' FROM plan",
+        trip, UUID.randomUUID());
     join(trip, owner, "owner");
     return trip;
   }

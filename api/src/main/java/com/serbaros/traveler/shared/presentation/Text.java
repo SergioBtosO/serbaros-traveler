@@ -23,7 +23,7 @@ public @interface Text {
 
   int max();
 
-  /** Si es {@code false}, hace falta algo que no sea espacio y los extremos no cuentan. */
+  /** Si admite un texto vacío o de espacios. Si no, hace falta algo más, y los extremos no cuentan. */
   boolean blank() default false;
 
   String message() default "INVALID_VALUE";
@@ -49,7 +49,7 @@ public @interface Text {
         return true;
       }
       String text = blank ? value : value.strip();
-      String problem = text.isEmpty() ? "REQUIRED"
+      String problem = text.isEmpty() && !blank ? "REQUIRED"
           : text.codePointCount(0, text.length()) > max ? "TOO_LONG"
           : text.codePoints().anyMatch(Validator::cannotBeStored) ? "INVALID_VALUE" : null;
       if (problem == null) {

@@ -14,5 +14,9 @@ public interface RemovalLog {
   /** @param resultingRole {@code editor} o {@code viewer} */
   void roleLowered(UUID tripId, UUID userId, String resultingRole, Instant now);
 
+  void tripDeleted(UUID tripId, Instant now);
+
+  void personalDataDeleted(UUID tripId, UUID memberId, Instant now);
+
   void memberUnlinked(UUID tripId, UUID userId, UUID memberId, Instant now);
 }
