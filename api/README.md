@@ -2,7 +2,7 @@
 
 Monolito modular hexagonal con Java 25 y Spring Boot 4.2 ([ADR-027](../docs/architecture/decisions/ADR-027-stack-backend-spring-boot.md)). El contrato, [`openapi/traveler-v1.yaml`](openapi/traveler-v1.yaml), es la fuente de verdad de la API y no se genera desde el código. El diseño está en [`docs/architecture/backend/`](../docs/architecture/backend/README.md).
 
-**Estado (`TV2-005`):** la base y el esquema de PostgreSQL. Todavía no hay imagen ni CI (`TV2-006`), ni login ni endpoints de negocio (S10). Toda petición a `/api/v1` responde `401`.
+**Estado (`TV2-006`):** la base, el esquema de PostgreSQL, la imagen y la CI. Todavía no hay login ni endpoints de negocio (S10). Toda petición a `/api/v1` responde `401`.
 
 ## Comandos
 
@@ -17,29 +17,46 @@ Hacen falta **Docker en marcha** y **JDK 25** (Eclipse Temurin); en Windows, `JA
 
 ## Base de datos
 
-PostgreSQL 18, con dos usuarios: `traveler_migrator`, dueño del esquema, y `traveler_api`, que solo lee y escribe datos. **La API no migra al arrancar.** Para tener una en local, desde `api/` y con tus propias contraseñas en las dos variables:
+PostgreSQL 18, con dos usuarios: `traveler_migrator`, dueño del esquema, y `traveler_api`, que solo lee y escribe datos. **La API no migra al arrancar.**
+
+La primera vez, desde `api/`, crea tus contraseñas con `sh new-env.sh` (en Windows, en Git Bash). Quedan en `.env`, que Git ignora y leen Docker Compose y el perfil `local`. Después:
 
 ```powershell
-docker run -d --name traveler-db -p 127.0.0.1:5434:5432 -v traveler-db:/var/lib/postgresql -v "${PWD}/db/01-roles.sh:/docker-entrypoint-initdb.d/01-roles.sh:ro" -e POSTGRES_DB=traveler -e POSTGRES_PASSWORD=$env:TRAVELER_DB_MIGRATOR_PASSWORD -e TRAVELER_MIGRATOR_PASSWORD=$env:TRAVELER_DB_MIGRATOR_PASSWORD -e TRAVELER_API_PASSWORD=$env:TRAVELER_DB_PASSWORD postgres:18
+docker compose up -d --wait
 ```
 
 ```powershell
 .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local" "-Dspring-boot.run.arguments=migrate"
 ```
 
-- **Si ya tienes un PostgreSQL 18,** ejecuta en él `db/01-roles.sh` una vez, como administrador, con las variables `POSTGRES_USER`, `POSTGRES_DB`, `TRAVELER_MIGRATOR_PASSWORD` y `TRAVELER_API_PASSWORD`. Con otro puerto o nombre, define `TRAVELER_DB_URL`.
+- **Si el puerto 5434 está ocupado,** cambia `TRAVELER_DB_PORT` en `.env`.
+- **Para empezar de cero,** `docker compose down -v` borra la base de datos local. Hace falta si cambias las contraseñas.
+- **Si prefieres tu propio PostgreSQL 18,** ejecuta en él `db/01-roles.sh` una vez, como administrador, con `POSTGRES_USER`, `POSTGRES_DB`, `TRAVELER_MIGRATOR_PASSWORD` y `TRAVELER_API_PASSWORD`. Con otro nombre de base de datos, define `TRAVELER_DB_URL`.
 - **Migraciones:** `src/main/resources/db/migration`, solo SQL. Una ya publicada no se edita: se añade otra. Los cambios que rompen van en dos versiones ([06, §6](../docs/architecture/backend/06-despliegue-backup-y-auditoria.md#6-migraciones-y-despliegue)).
 - **jOOQ:** Maven genera sus clases en `target/`, contra un PostgreSQL temporal con las migraciones aplicadas. Solo lo repite si cambian las migraciones, el script de usuarios, la imagen, el generador o la versión de jOOQ.
 - **Tabla nueva:** añade su dueño en [01, §3](../docs/architecture/backend/01-modulos-y-ownership.md#3-dueño-de-cada-dato) y en `ArchitectureTest`.
 - **Imagen de las pruebas:** `src/test/resources/postgres-image.txt`, fijada por digest.
 
+## Imagen y despliegue
+
+El [`Dockerfile`](Dockerfile) no compila: usa el JAR que crea `./mvnw verify`. Para probar la imagen en local, con la migración incluida y los mismos límites que en `development`:
+
+```powershell
+docker compose --profile api up -d --build --wait
+```
+
+- **CI:** [`api.yml`](../.github/workflows/api.yml) prueba, arranca la imagen, busca vulnerabilidades y, en `development`, `staging` y `main`, la publica. Desplegar en Coolify: [runbook](../docs/runbooks/deploy-api.md).
+- **Archivos (Garage):** `docker compose --profile files up -d` lo arranca en `localhost:3900` y aplica su CORS. La API todavía no lo usa.
+- **Contrato y documentos:** `ContractDocsTest` falla si el YAML, la matriz de permisos (08) y las convenciones (09) dejan de coincidir.
+- **Actualizar una imagen:** cambia la etiqueta y el digest a la vez. La de PostgreSQL está en `docker-compose.yml` y en `postgres-image.txt`.
+
 ## Configuración
 
-| Variable                        | Quién la usa    | Valor                                                                     |
-| ------------------------------- | --------------- | ------------------------------------------------------------------------- |
-| `TRAVELER_DB_URL`               | API y `migrate` | `jdbc:postgresql://…`. En `local`, por defecto, `localhost:5434/traveler` |
-| `TRAVELER_DB_PASSWORD`          | API             | Contraseña de `traveler_api`                                              |
-| `TRAVELER_DB_MIGRATOR_PASSWORD` | `migrate`       | Contraseña de `traveler_migrator`. La API no debe recibirla               |
+| Variable                        | Quién la usa    | Valor                                                                                 |
+| ------------------------------- | --------------- | ------------------------------------------------------------------------------------- |
+| `TRAVELER_DB_URL`               | API y `migrate` | `jdbc:postgresql://…`. En `local`, por defecto, `localhost:5434/traveler`             |
+| `TRAVELER_DB_PASSWORD`          | API             | Contraseña de `traveler_api`                                                          |
+| `TRAVELER_DB_MIGRATOR_PASSWORD` | `migrate`       | Contraseña de `traveler_migrator`. En un entorno desplegado, la API no debe recibirla |
 
 | Perfil  | Uso                                                                                                  |
 | ------- | ---------------------------------------------------------------------------------------------------- |

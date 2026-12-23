@@ -1,5 +1,5 @@
 # CI de Traveler. Guardarraíles del repo (TV1-008, S00) y app web V1 en app/ (TV1-014, TVA-004, S01).
-# El backend V2 vivirá en api/ con su propio job (ADR-022).
+# El backend de api/ tiene su propio workflow: api.yml (TV2-006).
 name: CI
 
 on:
@@ -21,6 +21,14 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # Los secretos se buscan en todo el historial.
+
+      - name: Sin secretos en el repositorio (T-11)
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" \
+            ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
+            git /repo --no-banner --redact --verbose
 
       - name: Fuente legacy intacta (legacy/SHA256SUMS)
         working-directory: legacy

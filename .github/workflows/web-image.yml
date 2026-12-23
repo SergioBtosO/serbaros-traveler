@@ -1,0 +1,59 @@
+# Imagen de la web (D-113): la compila GitHub Actions para que no lo haga el VPS. Las pruebas ya han
+# pasado en el PR (ci.yml). Mientras los recursos de Coolify usen docker-compose.<entorno>.yml, esta
+# imagen se publica pero no se usa (docs/runbooks/deploy-api.md).
+name: Imagen de la web
+
+on:
+  push:
+    branches: [development, staging, main]
+    paths:
+      - app/**
+      - deploy/coolify/Dockerfile
+      - deploy/coolify/*.conf
+      - .dockerignore
+      - .github/workflows/web-image.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-image-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Compilar y publicar
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/sergiobtoso/traveler-web
+      DEPLOY_ENV: ${{ github.ref_name == 'main' && 'production' || github.ref_name }}
+      ANGULAR_CONFIGURATION: ${{ github.ref_name == 'development' && 'development' || 'production' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # La imagen lleva dentro su entorno (franja y noindex): no vale la de uno para otro.
+      - name: Compilar
+        run: |
+          docker build --file deploy/coolify/Dockerfile --tag "$IMAGE:$DEPLOY_ENV-$GITHUB_SHA" --tag "$IMAGE:$DEPLOY_ENV" \
+            --build-arg "APP_ENV=$DEPLOY_ENV" --build-arg "ANGULAR_CONFIGURATION=$ANGULAR_CONFIGURATION" \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" .
+
+      - name: Comprobar que responde y es del entorno correcto
+        run: |
+          docker run --detach --name web --publish 127.0.0.1:8088:80 "$IMAGE:$DEPLOY_ENV"
+          curl --silent --fail --retry 10 --retry-delay 1 --retry-all-errors http://localhost:8088/healthz
+          curl --silent --fail http://localhost:8088/config/environment.json | grep --fixed-strings "\"$DEPLOY_ENV\""
+
+      - name: Publicar
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker push --all-tags "$IMAGE"

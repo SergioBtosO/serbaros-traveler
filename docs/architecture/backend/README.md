@@ -93,16 +93,16 @@ El PO la aprobó el 23-dic-2026. El texto completo está en [S09-decisiones-po.m
 
 ## Datos que faltan
 
-- Memoria y disco reales del VPS ([comandos](06-despliegue-backup-y-auditoria.md#3-memoria)).
+- Memoria y disco reales del VPS ([comandos](../../runbooks/deploy-api.md#medir-el-vps)).
 - Contrato de tratamiento de datos con el proveedor del VPS. El país ya se conoce: **España** (panel del proveedor, 22-dic-2026). El proveedor de identidad guarda los suyos en Países Bajos (`D-97`).
 
 ## Riesgos principales
 
-| Riesgo                                                    | Respuesta                                                                                  |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| El VPS se queda sin memoria con los tres backends activos | Medir en `TV2-006`, compilar fuera, limitar cada contenedor y ampliar a 8 GB si hace falta |
-| Un solo VPS y un solo nodo de Garage                      | Backup externo y restore ensayado                                                          |
-| Las reglas financieras divergen entre `app/` y `api/`     | Ampliar los fixtures antes de `TV2-010`; comparar saldos al subir                          |
-| Dos personas pagan la misma deuda a la vez                | `balanceRevision`                                                                          |
-| El modo sin cuenta agota el límite de Nominatim           | Interruptor remoto; no hay control total                                                   |
-| Archivos y backups llegan en S12, después de la API (S10) | No abrir a usuarios reales antes de S12                                                    |
+| Riesgo                                                    | Respuesta                                                                                                  |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| El VPS se queda sin memoria con los tres backends activos | Medir con los backends desplegados, compilar fuera, limitar cada contenedor y ampliar a 8 GB si hace falta |
+| Un solo VPS y un solo nodo de Garage                      | Backup externo y restore ensayado                                                                          |
+| Las reglas financieras divergen entre `app/` y `api/`     | Ampliar los fixtures antes de `TV2-010`; comparar saldos al subir                                          |
+| Dos personas pagan la misma deuda a la vez                | `balanceRevision`                                                                                          |
+| El modo sin cuenta agota el límite de Nominatim           | Interruptor remoto; no hay control total                                                                   |
+| Archivos y backups llegan en S12, después de la API (S10) | No abrir a usuarios reales antes de S12                                                                    |

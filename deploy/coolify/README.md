@@ -27,3 +27,11 @@ El build arg `APP_ENV` (`production`, `staging` o `development`) decide la cabec
 ### Franja de entorno
 
 El Dockerfile genera `/config/environment.json` con el valor de `APP_ENV`. La app lo lee al arrancar y muestra una franja superior **verde con «DEV»** en `development` y **naranja con «STAGING»** en `staging`. En `production`, o si el archivo no existe (en local, en los E2E o en otro hosting), no muestra nada.
+
+## API
+
+[docker-compose.api.yml](docker-compose.api.yml) despliega la API en los tres entornos, con la imagen que publica GitHub Actions y las variables de [env.api.example](env.api.example). Los pasos están en el [runbook](../../docs/runbooks/deploy-api.md).
+
+## Web sin compilar en el VPS
+
+[docker-compose.web.yml](docker-compose.web.yml) usa la imagen ya compilada por GitHub Actions (`D-113`). Sustituirá a los tres `docker-compose.<entorno>.yml` cuando se cambie cada recurso: [cómo hacerlo](../../docs/runbooks/deploy-api.md#pasar-la-web-a-la-imagen-de-github-actions).

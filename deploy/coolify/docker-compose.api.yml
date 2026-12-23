@@ -1,0 +1,44 @@
+# API en Coolify, igual para los tres entornos: lo que cambia son las variables (README.md).
+# No compila nada: descarga la imagen que publica .github/workflows/api.yml (D-113).
+# PostgreSQL es un recurso aparte de Coolify, para que sus copias programadas funcionen.
+services:
+  migrate:
+    image: ghcr.io/sergiobtoso/traveler-api:${TRAVELER_API_TAG:?}
+    pull_policy: always
+    command: ["migrate"]
+    environment:
+      TRAVELER_ENVIRONMENT: ${TRAVELER_ENVIRONMENT:?}
+      TRAVELER_HEAP_PERCENT: ${TRAVELER_HEAP_PERCENT:-45}
+      TRAVELER_DB_URL: ${TRAVELER_DB_URL:?}
+      TRAVELER_DB_MIGRATOR_PASSWORD: ${TRAVELER_DB_MIGRATOR_PASSWORD:?}
+    restart: "no"
+    # Propio de Coolify: termina al acabar, así que no cuenta para el estado del recurso.
+    exclude_from_hc: true
+    healthcheck:
+      disable: true
+    mem_limit: ${TRAVELER_API_MEMORY:-384m}
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  api:
+    image: ghcr.io/sergiobtoso/traveler-api:${TRAVELER_API_TAG:?}
+    pull_policy: always
+    environment:
+      TRAVELER_ENVIRONMENT: ${TRAVELER_ENVIRONMENT:?}
+      TRAVELER_HEAP_PERCENT: ${TRAVELER_HEAP_PERCENT:-45}
+      TRAVELER_DB_URL: ${TRAVELER_DB_URL:?}
+      TRAVELER_DB_PASSWORD: ${TRAVELER_DB_PASSWORD:?}
+    # 8081 (estado) no se publica ni se declara (06, §7).
+    expose:
+      - "8080"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    mem_limit: ${TRAVELER_API_MEMORY:-384m}
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]

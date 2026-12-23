@@ -5,7 +5,8 @@
 #
 #   traveler_migrator  dueño de la base de datos; solo lo usa la migración.
 #   traveler_api       el de la API; sus permisos los da la migración V8.
-set -eu
+# Sin «-u»: si el archivo no es ejecutable, la imagen lo carga dentro de su propio script.
+set -e
 : "${TRAVELER_MIGRATOR_PASSWORD:?falta}" "${TRAVELER_API_PASSWORD:?falta}"
 
 psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<'SQL'

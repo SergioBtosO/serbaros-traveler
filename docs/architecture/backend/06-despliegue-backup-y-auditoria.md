@@ -1,13 +1,13 @@
 # Backend V1: despliegue, backups y auditoría
 
-> **Aceptado** por el PO el 22-dic-2026 con ADR-010 (`TV2-001`, `D-95`). Revisado en el cierre de S08 (`D-111` a `D-116`) y con el cambio de stack (`D-117`, [ADR-027](../decisions/ADR-027-stack-backend-spring-boot.md)). Siguen abiertas `P-6`, `P-10` y `P-18` ([índice](README.md#pueden-esperar-a-s09s12)). Los Dockerfiles, Compose y el pipeline son de S09 (`TV2-006`); los backups reales, de `TV2-018`.
-> **Las cifras de memoria son estimaciones sin medir.** Nadie ha consultado el VPS para este documento.
+> **Aceptado** por el PO el 22-dic-2026 con ADR-010 (`TV2-001`, `D-95`). Revisado en el cierre de S08 (`D-111` a `D-116`) y con el cambio de stack (`D-117`, [ADR-027](../decisions/ADR-027-stack-backend-spring-boot.md)). Siguen abiertas `P-6`, `P-10` y `P-18` ([índice](README.md#pueden-esperar-a-s09s12)). La imagen, Compose y el pipeline ya existen (`TV2-006`); cómo desplegar, en el [runbook](../../runbooks/deploy-api.md). Los backups reales son de `TV2-018`.
+> **Las cifras de memoria del VPS son estimaciones sin medir.** La API sí se ha medido en local (§3).
 
 ## 1. Punto de partida
 
 - Un VPS con 3,8 GB de RAM y 4 GB de swap, `Concurrent builds = 1` (S07).
 - Coolify y tres webs estáticas con nginx, una por entorno.
-- Las imágenes de la web se compilan hoy en el propio VPS. Pasarán a GitHub Actions (`D-113`).
+- Las imágenes de la web se compilan hoy en el propio VPS. GitHub Actions ya publica la suya (`D-113`), pero falta cambiar cada recurso de Coolify ([runbook](../../runbooks/deploy-api.md#pasar-la-web-a-la-imagen-de-github-actions)).
 - Logto corre en Logto Cloud (`D-97`): no consume memoria del VPS.
 
 ## 2. Servicios por entorno
@@ -27,7 +27,8 @@
 - La API comparte dominio con la web, en `/api` (ADR-026): el proxy de Coolify debe dirigir esa ruta a la API antes que a nginx. El puerto S3 de Garage tiene dominio propio. PostgreSQL y la administración de Garage quedan en la red interna.
 - **Cada bucket de Garage lleva su regla de CORS**, porque el almacén y la app usan dominios distintos: solo el origen de la app de ese entorno, métodos `PUT` y `GET`, y cabecera `Content-Type` ([05, §5](05-threat-model.md#cors-del-bucket)). En local, el origen es el del servidor de desarrollo.
   - Se aplica al crear el bucket, con un script versionado (`PutBucketCors`) y una clave de administración distinta de la que usa la API.
-  - La documentación de Garage marca `PutBucketCors` como implementado, pero en las páginas consultadas no detalla el permiso necesario ni la respuesta al preflight `OPTIONS`. S09 lo comprueba con un navegador real.
+  - Es `api/files/cors.sh`. **Probado en local** con Garage `2.6.0` y Chromium (`TV2-006`): con URL firmadas, `PUT` y `GET` funcionan desde el origen permitido; `DELETE`, una cabecera `x-amz-*` y cualquier petición desde otro origen quedan bloqueados.
+  - Garage no se despliega hasta que la API use archivos (`TV2-016`). Entonces hará falta otra clave, con menos permisos, para la API.
   - El proxy de Coolify deja pasar `OPTIONS` y no añade sus propias cabeceras CORS: duplicadas, el navegador las rechaza.
 - **Los tres entornos están activos** (`D-117`, que cambia esa parte de `D-113`). Las tres webs, siempre. Los backends de `development` y `staging` pueden correr en el VPS mientras `production` siga en la Beta estática, sin backend. Cuándo apagar uno, en [§3](#contingencia).
 - El trabajo diario del backend se hace en el equipo local, con Docker Compose.
@@ -71,10 +72,12 @@ La base común suma **1.350 MB**: sistema y Docker, ~400; Coolify con sus servic
 | `-XX:+UseCompactObjectHeaders` | Sí                    | Sí                                 |
 
 - Fuera del heap quedan metaspace, código compilado, hilos y memoria nativa. Por eso el heap no pasa de la mitad.
-- **Son valores iniciales sin medir.** Si `TV2-006` ve reinicios por memoria o el heap siempre lleno, se ajustan.
+- **Medido en local (`TV2-006`),** con los límites de 384 y 256 MB: la API ocupa 186 MB en reposo y 211 MB con 40 clientes a la vez, y PostgreSQL, 54 MB. Sin reinicios. Aún no hay operaciones de negocio, así que se repite en S10.
 - Los archivos se leen de Garage en flujo, sin cargarlos enteros en memoria: una foto llega a 15 MB.
 
-### Medir en `TV2-006`
+### Medir en el VPS
+
+**Pendiente:** hace falta tener los backends desplegados.
 
 Se mide el **uso real de todo el VPS**, incluidos el sistema y Coolify. No se suman límites. Umbral: **80 %, unos 3.040 MB**.
 
@@ -145,10 +148,10 @@ El ensayo de `production` contiene datos reales: se hace en un entorno aislado y
 
 ## 6. Migraciones y despliegue
 
-1. La CI genera el código de jOOQ, ejecuta las pruebas y crea el JAR **en el runner**, donde Testcontainers tiene Docker. Después construye la imagen multi-stage a partir de ese JAR (`-Djarmode=tools`) y la publica, etiquetada con el SHA del commit.
+1. La CI genera el código de jOOQ, ejecuta las pruebas y crea el JAR **en el runner**, donde Testcontainers tiene Docker. Después construye la imagen multi-stage a partir de ese JAR (`-Djarmode=tools`), la arranca, busca vulnerabilidades y la publica en GHCR, etiquetada con el SHA del commit y con el nombre del entorno.
 2. Copia previa de la base de datos.
 3. La migración de Flyway se ejecuta una vez, **antes** de arrancar la versión nueva, con la misma imagen y con un usuario distinto del de la API. **En la API, Flyway va desactivado** (`spring.flyway.enabled=false`): por defecto migraría al arrancar. El comando es `java -jar traveler-api.jar migrate`, con `TRAVELER_DB_MIGRATOR_PASSWORD`; los dos usuarios los crea antes `api/db/01-roles.sh` (`TV2-005`). Si falla, PostgreSQL deshace la migración entera y termina con error.
-4. La API arranca y responde en su comprobación de estado. Si no, se mantiene la anterior.
+4. La API arranca y responde en su comprobación de estado. Si la migración falla, la nueva no arranca. **Sin comprobar en Coolify:** si mantiene la anterior mientras tanto o hay un corte breve.
 
 - **Al desplegar `production` se apagan antes los backends de prueba** ([§3](#contingencia)).
 - **Cambios en dos pasos:** primero se añade y se rellena; se elimina en una versión posterior. Así la versión anterior sigue funcionando y se puede volver atrás sin restaurar.

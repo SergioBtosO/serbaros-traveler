@@ -1,0 +1,3 @@
+# Al construir la imagen solo hace falta el JAR.
+*
+!target/traveler-api-*.jar
