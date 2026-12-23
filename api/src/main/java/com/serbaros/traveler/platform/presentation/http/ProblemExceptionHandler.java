@@ -7,12 +7,14 @@ import java.util.List;
 import org.apache.tomcat.util.http.InvalidParameterException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -44,6 +46,14 @@ public class ProblemExceptionHandler extends ResponseEntityExceptionHandler {
   public ResponseEntity<Object> invalidForm(InvalidParameterException exception, WebRequest request) {
     return handleExceptionInternal(
         exception, null, new HttpHeaders(), HttpStatusCode.valueOf(exception.getErrorCode()), request);
+  }
+
+  /** PostgreSQL no responde. El cliente pasa a solo lectura con su copia offline. */
+  @ExceptionHandler({CannotCreateTransactionException.class, DataAccessResourceFailureException.class})
+  public ResponseEntity<Object> databaseUnavailable(RuntimeException exception, WebRequest request) {
+    LOG.warn("Base de datos no disponible", exception);
+    return handleExceptionInternal(
+        exception, null, new HttpHeaders(), HttpStatus.SERVICE_UNAVAILABLE, request);
   }
 
   @ExceptionHandler(Exception.class)

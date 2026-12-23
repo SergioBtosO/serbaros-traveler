@@ -1,6 +1,6 @@
 # Backend V1: modelo relacional preliminar
 
-> **Aceptado** por el PO el 22-dic-2026 con ADR-010 (`TV2-001`, `D-95`). Revisado en el cierre de S08 (`D-111` a `D-116`). Siguen abiertas `P-6`, `P-10` y `P-18` ([índice](README.md#pueden-esperar-a-s09s12)). Es un diseño lógico: las migraciones Flyway y el código de jOOQ son de `TV2-005` ([ADR-027](../decisions/ADR-027-stack-backend-spring-boot.md)). No se ha ejecutado contra PostgreSQL.
+> **Aceptado** por el PO el 22-dic-2026 con ADR-010 (`TV2-001`, `D-95`). Revisado en el cierre de S08 (`D-111` a `D-116`). Siguen abiertas `P-6`, `P-10` y `P-18` ([índice](README.md#pueden-esperar-a-s09s12)). Implementado en `TV2-005` ([ADR-027](../decisions/ADR-027-stack-backend-spring-boot.md)): el esquema exacto son las migraciones de `api/src/main/resources/db/migration`, probadas con PostgreSQL 18. Lo que precisaron está en [§11](#11-implementación-tv2-005).
 > Fuente: agregados de la Beta `0.1.0` en `app/src/app/features/*/domain`. La correspondencia campo a campo está en [03-mapping-y-subida-unica.md](03-mapping-y-subida-unica.md).
 
 ## 1. Convenciones
@@ -322,10 +322,21 @@ La subida única las acepta rotas, y lo indica en sus avisos. Las demás referen
 
 La autorización por filas de PostgreSQL (RLS) no se usa en la `1.0.0`. Las reglas de `D-84` son por campo y por comando, y RLS solo cubriría la pertenencia al viaje. Se puede añadir más adelante como segunda barrera.
 
-## 11. Para `TV2-005`
+## 11. Implementación (`TV2-005`)
 
-- Escribir todas las migraciones en SQL con Flyway, incluidos `CHECK`, claves diferibles, `SET NULL` por columna e índices parciales.
-- Generar el código de jOOQ contra `postgres:18` con Testcontainers y esas mismas migraciones. Ni `DDLDatabase` ni H2.
-- Leer `bigint` como `long` y rechazar en el dominio un importe mayor que `9007199254740991`: Java lo admite, pero el cliente no. Las tasas llegan a 18 cifras y viajan como texto.
-- Probar con un viaje completo: borrado en cascada **con portada, recibos y fotos**, purga de un recibo `pending` enlazado, borrado de un origen con residentes, cuarta ruta, integrante con historial y dos escrituras con la misma versión base.
-- Indexar las columnas de integrante de `booking_item`, `booking_item_participant`, `payment` y `fund_contribution`: PostgreSQL no indexa las claves foráneas por sí solo.
+Las migraciones siguen este documento. Al escribirlas se precisó lo siguiente:
+
+| Tema                       | Precisión                                                                                                                                                                                                    |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Tipos comunes              | Moneda, importe, tasa, color, transporte y hash son **dominios** de PostgreSQL: un tipo con su `CHECK`, definido una sola vez                                                                                |
+| Cascada del viaje          | Toda tabla que apunta a `trip_member` con `NO ACTION` cuelga **también directamente de `trip`**. Si solo colgara de su raíz, PostgreSQL podría comprobar la clave antes de borrarla, y `DeleteTrip` fallaría |
+| `created_by`, `updated_by` | `ON DELETE SET NULL`, como red de seguridad de [04, §4](04-datos-privacidad-y-retencion.md#borrar-la-cuenta). `user_account` no las lleva: a una cuenta solo la cambia su titular                            |
+| Datos propios de la cuenta | `trip_user_state`, `user_seen_notification` e `idempotency_key` se borran con ella (`CASCADE`). `trip_membership` lo impide: primero hay que tratar cada viaje                                               |
+| `trip_group_member`        | `NO ACTION` hacia el integrante: `RemoveMember` lo saca antes de sus grupos, y borra el que quede vacío                                                                                                      |
+| `position`                 | Única dentro de su lista en todas las tablas, y diferible salvo en `trip_member`. Para reordenar con varias sentencias: `SET CONSTRAINTS ALL DEFERRED`                                                       |
+| Auditoría                  | `action` y `outcome` son identificadores en minúsculas (hasta 60 caracteres) y `target_id` es `uuid`: así no cabe un texto libre con PII. El usuario de la API solo puede insertar, tampoco leer             |
+| Límites de texto           | Los de [09, §6](09-convenciones-api-y-transicion.md#6-límites) y el contrato, en `CHECK`. PostgreSQL cuenta caracteres Unicode, como el contrato                                                             |
+
+Las pruebas usan `postgres:18` y un viaje completo: borrado en cascada con portada, recibos y fotos, purga de un recibo `pending`, origen con residentes, cuarta ruta, integrante con historial y dos escrituras con la misma versión base.
+
+**Para S10:** un importe mayor que `9007199254740991` lo rechaza PostgreSQL, pero el dominio debe comprobarlo antes. Las tasas llegan a 18 cifras y viajan como texto.

@@ -27,6 +27,21 @@ spring:
   web:
     resources:
       add-mappings: false
+  datasource:
+    url: ${TRAVELER_DB_URL}
+    username: traveler_api
+    password: ${TRAVELER_DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 5000 # ms
+      data-source-properties:
+        # Sin el detalle del servidor, que trae los valores de la fila (04, §5).
+        logServerErrorDetail: false
+  jooq:
+    sql-dialect: postgres
+  flyway:
+    # La API no migra al arrancar (06, §6). Lo activa MigrationApplication, con otro usuario.
+    enabled: false
 
 server:
   port: 8080
@@ -53,6 +68,10 @@ management:
       show-components: never
       probes:
         enabled: true
+      group:
+        # «Puede atender» exige PostgreSQL; «está vivo» no: reiniciar la API no arregla la base de datos.
+        readiness:
+          include: readinessState, db
 
 traveler:
   http:
@@ -96,3 +115,5 @@ logging:
     org.apache.coyote: warn
     org.apache.tomcat.util.http: warn
     org.springframework.web: error
+    # Publicidad de jOOQ al arrancar. Las consultas no se registran: QueryLoggingConfiguration.
+    org.jooq: warn

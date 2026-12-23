@@ -13,7 +13,7 @@
 ## Estructura del repositorio (ADR-022)
 
 - `app/`: proyecto Angular (Beta 0.x, y base de Mobile). Los comandos se ejecutan dentro (`cd app && npm ci`), y las rutas de código de la documentación (`src/app/...`, `tools/...`, `e2e/...`) son relativas a `app/`.
-- `api/`: backend Spring Boot de la V1 (`1.0.0`), con Maven (`./mvnw`). De momento solo tiene un README y el contrato `openapi/traveler-v1.yaml`.
+- `api/`: backend Spring Boot de la V1 (`1.0.0`), con Maven (`./mvnw`). Tiene la base (`TV2-004`), el esquema de PostgreSQL (`TV2-005`) y el contrato `openapi/traveler-v1.yaml`; los endpoints de negocio llegan en S10. Compilar exige Docker.
 - En la raíz: documentación, `legacy/`, reglas de agentes y configuración común (`.githooks/`, `.github/`, `.editorconfig`, `.gitattributes`).
 
 ## Arquitectura obligatoria

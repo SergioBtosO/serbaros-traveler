@@ -1,0 +1,8 @@
+# Solo para «migrate»: se suma a application.yml. Aquí no llega la contraseña de la API.
+spring:
+  flyway:
+    enabled: true
+    url: ${TRAVELER_DB_URL}
+    user: traveler_migrator
+    password: ${TRAVELER_DB_MIGRATOR_PASSWORD}
+    clean-disabled: true

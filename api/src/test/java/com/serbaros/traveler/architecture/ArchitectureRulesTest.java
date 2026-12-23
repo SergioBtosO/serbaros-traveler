@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.lang.ArchRule;
+import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -16,23 +18,29 @@ class ArchitectureRulesTest {
 
   private static final String ROOT = "com.serbaros.archfixture";
   private static final JavaClasses FIXTURE = new ClassFileImporter().importPackages(ROOT);
+  private static final ArchitectureRules RULES =
+      new ArchitectureRules(ROOT, "com.serbaros.archfixturedb", Map.of("big_thing", "beta"));
 
   static Stream<Arguments> violations() {
-    ArchitectureRules rules = new ArchitectureRules(ROOT);
     return Stream.of(
-        Arguments.of(rules.coreHasNoFrameworks(), "java.sql.Connection"),
-        Arguments.of(rules.coreHasNoFrameworks(), "org.springframework.stereotype.Service"),
-        Arguments.of(rules.coreHasNoFrameworks(), "jakarta.validation.constraints.NotNull"),
-        Arguments.of(rules.coreIsPlainJava(), "org.slf4j.Logger"),
-        Arguments.of(rules.coreDoesNotReadEnvironment(), "getenv"),
-        Arguments.of(rules.coreDoesNotKnowOuterLayers(), "UseCaseWithAdapter"),
-        Arguments.of(rules.domainDoesNotKnowApplication(), "DomainUsingApplication"),
-        Arguments.of(rules.adaptersDoNotKnowEachOther(), "Controller"),
-        Arguments.of(rules.infrastructureDoesNotKnowPresentation(), "Adapter"),
-        Arguments.of(rules.modulesUseEachOtherThroughApplication(), "beta.domain.Entity"),
-        Arguments.of(rules.noModuleCycles(), "Cycle detected"),
-        Arguments.of(rules.noPackageCycles(), "Cycle detected"),
-        Arguments.of(rules.noHttpSession(), "HttpSession"));
+        Arguments.of(RULES.coreHasNoFrameworks(), "java.sql.Connection"),
+        Arguments.of(RULES.coreHasNoFrameworks(), "org.springframework.stereotype.Service"),
+        Arguments.of(RULES.coreHasNoFrameworks(), "jakarta.validation.constraints.NotNull"),
+        Arguments.of(RULES.coreIsPlainJava(), "org.slf4j.Logger"),
+        Arguments.of(RULES.coreDoesNotReadEnvironment(), "getenv"),
+        Arguments.of(RULES.coreDoesNotKnowOuterLayers(), "UseCaseWithAdapter"),
+        Arguments.of(RULES.domainDoesNotKnowApplication(), "DomainUsingApplication"),
+        Arguments.of(RULES.adaptersDoNotKnowEachOther(), "Controller"),
+        Arguments.of(RULES.infrastructureDoesNotKnowPresentation(), "Adapter"),
+        Arguments.of(RULES.jooqOnlyInPersistence(), "org.jooq.DSLContext"),
+        Arguments.of(RULES.jooqOnlyInPersistence(), "archfixturedb.tables.BigThing"),
+        Arguments.of(RULES.tablesOnlyByTheirOwner(), "archfixturedb.tables.BigThing"),
+        Arguments.of(RULES.tablesOnlyByTheirOwner(), "archfixturedb.tables.records.BigThingRecord"),
+        Arguments.of(RULES.tablesOnlyByTheirOwner(), "archfixturedb.Keys"),
+        Arguments.of(RULES.modulesUseEachOtherThroughApplication(), "beta.domain.Entity"),
+        Arguments.of(RULES.noModuleCycles(), "Cycle detected"),
+        Arguments.of(RULES.noPackageCycles(), "Cycle detected"),
+        Arguments.of(RULES.noHttpSession(), "HttpSession"));
   }
 
   @ParameterizedTest(name = "{0} · {1}")
@@ -43,7 +51,15 @@ class ArchitectureRulesTest {
 
   @Test
   void allowsInfrastructureToUseAnotherModulesApplication() {
-    var report = new ArchitectureRules(ROOT).modulesUseEachOtherThroughApplication().evaluate(FIXTURE);
+    var report = RULES.modulesUseEachOtherThroughApplication().evaluate(FIXTURE);
     assertThat(report.getFailureReport().getDetails()).noneMatch(detail -> detail.contains("BackToAlpha"));
+  }
+
+  @Test
+  void allowsAModuleToUseItsOwnTables() {
+    for (ArchRule rule : List.of(RULES.jooqOnlyInPersistence(), RULES.tablesOnlyByTheirOwner())) {
+      assertThat(rule.evaluate(FIXTURE).getFailureReport().getDetails())
+          .noneMatch(detail -> detail.contains("OwnTable"));
+    }
   }
 }
