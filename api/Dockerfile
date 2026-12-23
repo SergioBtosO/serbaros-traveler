@@ -29,5 +29,6 @@ EXPOSE 8080
 HEALTHCHECK --interval=15s --timeout=5s --start-period=60s --start-interval=2s --retries=3 \
   CMD ["bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8081 && printf 'GET /actuator/health/readiness HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && read -r _ status _ <&3 && [ \"$status\" = 200 ]"]
 
-# «exec» deja a Java como proceso 1, para que reciba la señal de parada.
-ENTRYPOINT ["sh", "-c", "exec java -XX:MaxRAMPercentage=\"$TRAVELER_HEAP_PERCENT\" -XX:+UseSerialGC -XX:+UseCompactObjectHeaders -XX:+ExitOnOutOfMemoryError -jar traveler-api.jar \"$@\"", "--"]
+# Coolify pasa todas las variables del recurso a cada servicio: Java no recibe la contraseña que no usa.
+# «exec» lo deja como proceso 1, para que reciba la señal de parada.
+ENTRYPOINT ["sh", "-c", "if [ \"$1\" = migrate ]; then unset TRAVELER_DB_PASSWORD; else unset TRAVELER_DB_MIGRATOR_PASSWORD; fi; exec java -XX:MaxRAMPercentage=\"$TRAVELER_HEAP_PERCENT\" -XX:+UseSerialGC -XX:+UseCompactObjectHeaders -XX:+ExitOnOutOfMemoryError -jar traveler-api.jar \"$@\"", "--"]

@@ -28,6 +28,7 @@ class ArchitectureTest {
   @ArchTest static final ArchRule adaptersDoNotKnowEachOther = RULES.adaptersDoNotKnowEachOther();
   @ArchTest static final ArchRule infraDoesNotKnowPresentation = RULES.infrastructureDoesNotKnowPresentation();
   @ArchTest static final ArchRule jooqOnlyInPersistence = RULES.jooqOnlyInPersistence();
+  @ArchTest static final ArchRule sqlOnlyInPersistence = RULES.sqlOnlyInPersistence();
   @ArchTest static final ArchRule tablesOnlyByTheirOwner = RULES.tablesOnlyByTheirOwner();
   @ArchTest static final ArchRule moduleBoundaries = RULES.modulesUseEachOtherThroughApplication();
   @ArchTest static final ArchRule noModuleCycles = RULES.noModuleCycles();

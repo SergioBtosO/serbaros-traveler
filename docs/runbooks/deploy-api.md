@@ -51,13 +51,14 @@ Sin ellos, el workflow publica la imagen y avisa de que no ha desplegado.
 ## Comprobar un despliegue
 
 - `migrate` ha terminado con código 0 y la API figura como _healthy_.
-- `https://<dominio>/api/v1/me` responde `401` con un JSON que incluye `SESSION_EXPIRED`. Si responde el HTML de la web, la ruta `/api` no llega a la API. Con _Strip prefixes_ activo también saldría `401`, porque sin sesión toda ruta responde eso: revisa el ajuste en Coolify.
+- `curl -i https://<dominio>/api/v1/me` responde `401` con un JSON que incluye `SESSION_EXPIRED`. Usa `curl`: en un navegador, la PWA instalada puede responder con la web. Si `curl` recibe el HTML de la web, la ruta `/api` no llega a la API. Con _Strip prefixes_ activo también saldría `401`, porque sin sesión toda ruta responde eso: revisa el ajuste en Coolify.
 - `https://<dominio>/actuator/health` **no** devuelve el estado de la API.
 - La web sigue cargando.
+- En la terminal del servicio `api`, `tr '\0' '\n' < /proc/1/environ | grep -c MIGRATOR` da `0`: la API no tiene la contraseña de la migración.
 
 ## Volver a la versión anterior
 
-Pon en `TRAVELER_API_TAG` el SHA completo del commit anterior y despliega. No toca la base de datos: las migraciones van en dos pasos, así que la versión anterior funciona con el esquema nuevo ([06, §6](../architecture/backend/06-despliegue-backup-y-auditoria.md#6-migraciones-y-despliegue)). Al arreglarlo, devuelve la variable al nombre del entorno.
+Pon en `TRAVELER_API_TAG` el SHA completo de la versión anterior y despliega. Elígelo entre las etiquetas del paquete `traveler-api` en GitHub: no todos los commits tienen imagen, solo los que cambian la API. No toca la base de datos: las migraciones van en dos pasos, así que la versión anterior funciona con el esquema nuevo ([06, §6](../architecture/backend/06-despliegue-backup-y-auditoria.md#6-migraciones-y-despliegue)). Al arreglarlo, en `development` y `staging` devuelve la variable al nombre del entorno.
 
 `migrate` de una versión anterior no falla si la base de datos tiene migraciones más nuevas: las ignora.
 
@@ -65,8 +66,38 @@ Pon en `TRAVELER_API_TAG` el SHA completo del commit anterior y despliega. No to
 
 1. Apaga los backends de `staging` y `development` ([06, §3](../architecture/backend/06-despliegue-backup-y-auditoria.md#contingencia)).
 2. Lanza una copia de PostgreSQL y espera a que termine.
-3. Despliega desde Coolify y haz las comprobaciones de arriba.
-4. Vuelve a encender los de prueba si la memoria lo permite.
+3. Pon en `TRAVELER_API_TAG` el SHA de la versión que quieres publicar. **En `production`, siempre un SHA, nunca `production`:** esa etiqueta cambia al fusionar en `main`, y cualquier redespliegue instalaría y migraría la versión nueva sin copia previa.
+4. Despliega desde Coolify y haz las comprobaciones de arriba.
+5. Vuelve a encender los de prueba si la memoria lo permite.
+
+## Cambiar los secretos
+
+Hazlo si sospechas que uno se ha filtrado o si alguien deja de tener acceso. Cada entorno tiene los suyos: cambia solo los afectados.
+
+**Contraseñas de la API y de la migración.** Cambiar la variable en Coolify no basta: `01-roles.sh` solo se ejecuta al crear la base de datos.
+
+1. Genera la nueva con `openssl rand -hex 32` y guárdala en tu gestor de contraseñas.
+2. En la terminal del recurso PostgreSQL en Coolify, ejecuta la línea que corresponda. Pide la contraseña dos veces y no la deja en el historial ni en los registros:
+
+   ```bash
+   psql -U postgres -d traveler -c '\password traveler_api'
+   psql -U postgres -d traveler -c '\password traveler_migrator'
+   ```
+
+3. **Enseguida**, cambia `TRAVELER_DB_PASSWORD` o `TRAVELER_DB_MIGRATOR_PASSWORD` en el recurso de la API y despliega. Las conexiones abiertas siguen funcionando, pero las nuevas fallan hasta entonces.
+4. Actualiza también la variable del recurso PostgreSQL, por si algún día se crea la base de datos de nuevo.
+5. Haz las comprobaciones de [un despliegue](#comprobar-un-despliegue).
+
+Si la filtración es real, corta también las conexiones abiertas con la contraseña anterior: `SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE usename = 'traveler_api';`.
+
+**Tokens.** Crea el nuevo, sustitúyelo, comprueba que funciona y revoca el anterior:
+
+| Token                  | Dónde se sustituye                     | Comprobación                                  |
+| ---------------------- | -------------------------------------- | --------------------------------------------- |
+| GHCR (`read:packages`) | Coolify, **Registries**                | Un despliegue descarga la imagen              |
+| Coolify (`deploy`)     | GitHub, secreto `COOLIFY_DEPLOY_TOKEN` | El workflow **API** avisa a Coolify sin fallo |
+
+El cambio de contraseña está ensayado con `postgres:18` en local; los pasos de Coolify, no.
 
 ## Medir el VPS
 

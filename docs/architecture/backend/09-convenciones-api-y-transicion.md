@@ -506,7 +506,7 @@ La PWA puede tardar en actualizarse, así que la API debe aceptar al menos **la 
 - **Los esquemas de respuesta llevan `additionalProperties: false`** para que las pruebas de `api/` detecten un dato que no debería salir, por ejemplo PII. **No obliga al cliente**, que ignora lo que no conoce.
 - `TripBundle` lleva su propio `formatVersion`.
 - **Retirar algo:** se marca `deprecated` y se mantiene mientras lo use la versión anterior del cliente. `X-Traveler-Client` permite medirlo.
-- La CI compara el YAML con el de `main` y avisa de las rupturas.
+- **Pendiente:** que la CI compare el YAML con el de `main` y avise de las rupturas. Hace falta cuando haya un cliente publicado, así que llega con `TV2-011`.
 
 ## 8. Para S09 y S10
 

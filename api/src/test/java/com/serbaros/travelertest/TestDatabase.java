@@ -71,6 +71,11 @@ public final class TestDatabase {
     return result.getStdout();
   }
 
+  /** Lo que ha escrito el propio PostgreSQL. */
+  public static String serverLog() {
+    return POSTGRES.getLogs();
+  }
+
   private static String url(String database) {
     return "jdbc:postgresql://" + POSTGRES.getHost() + ":" + POSTGRES.getMappedPort(5432) + "/" + database;
   }
