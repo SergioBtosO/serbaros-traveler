@@ -17,3 +17,12 @@
 - **Correcciones a la definición inicial:** `SQLDialect.POSTGRES`, porque `POSTGRES_18` no está en jOOQ Open Source; `spring-boot-starter-security-oauth2-client`, porque el nombre anterior está obsoleto; y la marca de sesión revocada sigue en su propia tabla, `revoked_session`.
 - **`RETURNING OLD/NEW`** queda como opcional.
 - **Skills:** `spring-boot-backend-architecture` sustituye a `nestjs-backend-architecture` y `postgres-prisma-data-modeling`, que se retiran.
+
+## Ronda 18: entrega de `TV2-006` (23-dic-2026)
+
+| ID    | Pregunta                                      | Decisión del PO                                                                                             | Cambia respecto a docs previos | Afecta a                                                                     |
+| ----- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------ | ---------------------------------------------------------------------------- |
+| D-118 | ¿Se despliega `production` automáticamente?   | No. Se despliega a mano, después de hacer una copia y apagar los backends de prueba                         | Concreta `D-117`               | `api.yml`, `deploy-api.md`                                                   |
+| D-119 | ¿Cuándo pasa la web a usar la imagen de GHCR? | La imagen ya se publica, pero Coolify sigue compilando la web en el VPS hasta que el PO cambie cada recurso | Aplica `D-113` por entornos    | `web-image.yml`, `deploy-api.md`                                             |
+| D-120 | ¿Cuándo se despliega Garage?                  | Con `TV2-016`, cuando la API use archivos. Hasta entonces solo está en el Compose local                     | —                              | `TV2-016`, [06](../architecture/backend/06-despliegue-backup-y-auditoria.md) |
+| D-121 | ¿Qué vulnerabilidades detienen la CI?         | Las críticas que ya tienen arreglo. Las altas solo se listan                                                | —                              | `api.yml`                                                                    |

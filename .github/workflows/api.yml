@@ -1,0 +1,180 @@
+# Backend de api/ (TV2-006): compila, prueba y crea la imagen. En development, staging y main, además
+# la publica en GHCR. Los guardarraíles y la web están en ci.yml.
+name: API
+
+on:
+  pull_request:
+  push:
+    branches: [development, staging, main]
+    paths:
+      - api/**
+      - docs/architecture/backend/08-matriz-de-permisos.md
+      - docs/architecture/backend/09-convenciones-api-y-transicion.md
+      - deploy/coolify/*api*
+      - deploy/coolify/docker-compose.web.yml
+      - .github/workflows/api.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: api-${{ github.ref }}
+  # Una publicación empezada termina.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    name: Detectar cambios
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      api: ${{ steps.filter.outputs.api }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'pull_request' && github.base_ref != 'staging' && github.base_ref != 'main'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - id: filter
+        name: Comprobar si el cambio afecta a la API
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$EVENT_NAME" = "push" ] || [ "$BASE_REF" = "staging" ] || [ "$BASE_REF" = "main" ]; then
+            echo "api=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ -n "$BASE_SHA" ] && [ -n "$HEAD_SHA" ] && files=$(git diff --name-only "$BASE_SHA...$HEAD_SHA" 2>/dev/null); then
+            :
+          elif files=$(git diff --name-only HEAD^1 HEAD 2>/dev/null); then
+            :
+          else
+            echo "::warning::No se pudo determinar el diff del PR; se ejecuta la API por seguridad."
+            echo "api=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if printf '%s\n' "$files" | grep -qE '^(api/|docs/architecture/backend/08-matriz-de-permisos\.md$|docs/architecture/backend/09-convenciones-api-y-transicion\.md$|docs/testing/|deploy/coolify/[^/]*api[^/]*$|deploy/coolify/docker-compose\.web\.yml$|\.github/workflows/api\.yml$)'; then
+            echo "api=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "api=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  verify:
+    name: API (pruebas, arquitectura, contrato e imagen)
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+          cache-dependency-path: api/pom.xml
+
+      - name: Compilar y probar (Testcontainers con PostgreSQL 18)
+        run: ./mvnw -B -ntp verify
+
+      - name: Compose de Coolify válido
+        working-directory: deploy/coolify
+        run: |
+          # exclude_from_hc solo lo entiende Coolify, que lo quita antes de usar Compose.
+          grep -v 'exclude_from_hc' docker-compose.api.yml |
+            TRAVELER_DB_MIGRATOR_PASSWORD=x TRAVELER_DB_PASSWORD=x docker compose --env-file env.api.example -f - config --quiet
+          TRAVELER_WEB_TAG=x docker compose -f docker-compose.web.yml config --quiet
+
+      - name: Migrar y arrancar la imagen
+        run: |
+          sh new-env.sh
+          docker compose --profile api up -d --build --wait --wait-timeout 120
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/v1/me)" = 401
+
+      - name: Registros de los contenedores
+        if: failure()
+        run: "[ ! -e .env ] || docker compose --profile api logs --no-color"
+
+      - name: Vulnerabilidades de la imagen
+        run: |
+          # Se listan las altas y críticas con arreglo publicado; solo las críticas detienen la CI.
+          scan() {
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$RUNNER_TEMP/trivy:/root/.cache" \
+              ghcr.io/aquasecurity/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
+              image --quiet --timeout 10m --scanners vuln --ignore-unfixed "$@" traveler-api:local
+          }
+          scan --severity HIGH,CRITICAL
+          scan --severity CRITICAL --exit-code 1 > /dev/null
+
+      - name: Informes de las pruebas
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: api-surefire
+          path: api/target/surefire-reports/
+          retention-days: 7
+
+      - name: JAR para publicar
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: api-jar
+          path: api/target/traveler-api-*.jar
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Publicar la imagen y desplegar
+    if: github.event_name == 'push'
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/sergiobtoso/traveler-api
+      DEPLOY_ENV: ${{ github.ref_name == 'main' && 'production' || github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: api-jar
+          path: api/target
+
+      - name: Publicar con el SHA y con el nombre del entorno
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker build --tag "$IMAGE:$GITHUB_SHA" --tag "$IMAGE:$DEPLOY_ENV" \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" api
+          docker push --all-tags "$IMAGE"
+
+      # production no se despliega solo: antes hay copia y se apagan los backends de prueba (06, §6).
+      - name: Avisar a Coolify
+        if: github.ref_name != 'main'
+        env:
+          WEBHOOK: ${{ github.ref_name == 'staging' && secrets.COOLIFY_API_WEBHOOK_STAGING || secrets.COOLIFY_API_WEBHOOK_DEVELOPMENT }}
+          TOKEN: ${{ secrets.COOLIFY_DEPLOY_TOKEN }}
+        run: |
+          if [ -z "$WEBHOOK" ] || [ -z "$TOKEN" ]; then
+            echo "::notice::Imagen publicada, sin desplegar: faltan los secretos de Coolify (docs/runbooks/deploy-api.md)"
+            exit 0
+          fi
+          printf 'header = "Authorization: Bearer %s"\nurl = "%s"\n' "$TOKEN" "$WEBHOOK" |
+            curl --config - --request POST --fail --silent --show-error --output /dev/null --max-time 30

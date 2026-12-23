@@ -6,8 +6,12 @@ management:
   server:
     address: 127.0.0.1
 
-# El PostgreSQL del README.
-TRAVELER_DB_URL: jdbc:postgresql://localhost:5434/traveler
+# El de docker-compose.yml, con las contraseñas de tu archivo .env.
+spring:
+  config:
+    import: "optional:file:.env[.properties]"
+
+TRAVELER_DB_URL: jdbc:postgresql://localhost:${TRAVELER_DB_PORT:5434}/traveler
 
 traveler:
   environment: local

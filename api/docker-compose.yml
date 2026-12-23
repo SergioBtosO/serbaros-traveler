@@ -1,0 +1,116 @@
+# Entorno local de la API. Los desplegados están en deploy/coolify/.
+#
+#   docker compose up -d --wait                       solo PostgreSQL
+#   docker compose --profile api up -d --build --wait además, migra y arranca la API en su imagen
+#   docker compose --profile files up -d              además, el almacén de archivos (Garage)
+name: traveler
+
+services:
+  db:
+    # La misma imagen que usan las pruebas (src/test/resources/postgres-image.txt).
+    image: postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
+    # Los ajustes de staging y development (06, §3).
+    command: ["-c", "shared_buffers=64MB", "-c", "work_mem=4MB", "-c", "max_connections=30"]
+    environment:
+      POSTGRES_DB: traveler
+      POSTGRES_PASSWORD: ${TRAVELER_DB_ADMIN_PASSWORD:?copia .env.example como .env}
+      TRAVELER_MIGRATOR_PASSWORD: ${TRAVELER_DB_MIGRATOR_PASSWORD:?falta en .env}
+      TRAVELER_API_PASSWORD: ${TRAVELER_DB_PASSWORD:?falta en .env}
+    ports:
+      - "127.0.0.1:${TRAVELER_DB_PORT:-5434}:5432"
+    volumes:
+      - db:/var/lib/postgresql
+      - ./db/01-roles.sh:/docker-entrypoint-initdb.d/01-roles.sh:ro
+    healthcheck:
+      # Por TCP: durante la preparación inicial, PostgreSQL solo atiende por el socket.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "traveler"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    mem_limit: 256m
+
+  migrate:
+    profiles: [api]
+    image: traveler-api:local
+    build: .
+    command: ["migrate"]
+    environment:
+      TRAVELER_ENVIRONMENT: development
+      TRAVELER_HEAP_PERCENT: "45"
+      TRAVELER_DB_URL: jdbc:postgresql://db:5432/traveler
+      TRAVELER_DB_MIGRATOR_PASSWORD: ${TRAVELER_DB_MIGRATOR_PASSWORD}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+    healthcheck:
+      disable: true
+    mem_limit: 384m
+
+  api:
+    profiles: [api]
+    image: traveler-api:local
+    build: .
+    environment:
+      TRAVELER_ENVIRONMENT: development
+      TRAVELER_HEAP_PERCENT: "45"
+      TRAVELER_DB_URL: jdbc:postgresql://db:5432/traveler
+      TRAVELER_DB_PASSWORD: ${TRAVELER_DB_PASSWORD}
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    # Los mismos límites que en deploy/coolify/docker-compose.api.yml.
+    mem_limit: 384m
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  files:
+    profiles: [files]
+    image: dxflrs/garage:v2.6.0@sha256:4b5a318fc9fe2fbec5d3af590eeafe05d83492e6411266fa0b9e215c20264013
+    command: ["/garage", "server", "--single-node", "--default-bucket"]
+    environment:
+      GARAGE_RPC_SECRET: ${TRAVELER_S3_RPC_SECRET:-}
+      # Clave de administración del bucket. La de la API, con menos permisos, llega con los archivos.
+      GARAGE_DEFAULT_ACCESS_KEY: ${TRAVELER_S3_ADMIN_ACCESS_KEY:-}
+      GARAGE_DEFAULT_SECRET_KEY: ${TRAVELER_S3_ADMIN_SECRET_KEY:-}
+      GARAGE_DEFAULT_BUCKET: traveler
+    ports:
+      - "127.0.0.1:3900:3900"
+    volumes:
+      - files-meta:/var/lib/garage/meta
+      - files-data:/var/lib/garage/data
+      - ./files/garage.toml:/etc/garage.toml:ro
+    healthcheck:
+      test: ["CMD", "/garage", "status"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    mem_limit: 128m
+
+  files-cors:
+    profiles: [files]
+    image: curlimages/curl:8.24.0@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c
+    command: ["sh", "/cors.sh"]
+    environment:
+      S3_URL: http://files:3900
+      S3_REGION: garage
+      S3_BUCKET: traveler
+      S3_ADMIN_ACCESS_KEY: ${TRAVELER_S3_ADMIN_ACCESS_KEY:-}
+      S3_ADMIN_SECRET_KEY: ${TRAVELER_S3_ADMIN_SECRET_KEY:-}
+      # El servidor de desarrollo de app/.
+      APP_ORIGIN: http://localhost:4200
+    volumes:
+      - ./files/cors.sh:/cors.sh:ro
+    depends_on:
+      files:
+        condition: service_healthy
+    restart: "no"
+
+volumes:
+  db:
+  files-meta:
+  files-data:

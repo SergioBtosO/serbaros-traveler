@@ -1,0 +1,10 @@
+# Búsqueda de secretos en la CI (T-11). Reglas por defecto y las excepciones revisadas.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "«LEGACY_KEYS.…» es el nombre de una clave de LocalStorage, no un secreto"
+condition = "AND"
+paths = ['''^app/src/app/features/data-portability/infrastructure/legacy-format/json-legacy-format-reader\.ts$''']
+regexes = ['''LEGACY_KEYS\.savedMapV3''']
+regexTarget = "line"

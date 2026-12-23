@@ -1,0 +1,10 @@
+# Web en Coolify con la imagen ya compilada por .github/workflows/web-image.yml (D-113). Sustituirá a
+# docker-compose.<entorno>.yml, que compilan en el VPS, cuando se cambie cada recurso (README.md).
+services:
+  traveler-web:
+    image: ghcr.io/sergiobtoso/traveler-web:${TRAVELER_WEB_TAG:?}
+    pull_policy: always
+    expose:
+      - "80"
+    restart: unless-stopped
+    mem_limit: 64m
