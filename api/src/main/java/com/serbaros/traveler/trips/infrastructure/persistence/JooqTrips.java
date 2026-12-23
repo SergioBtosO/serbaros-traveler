@@ -82,6 +82,11 @@ public class JooqTrips implements TripLock, TripTitles, TripStore {
   }
 
   @Override
+  public void share(UUID tripId) {
+    database.select(TRIP.ID).from(TRIP).where(TRIP.ID.eq(tripId)).forShare().execute();
+  }
+
+  @Override
   public Optional<String> title(UUID tripId) {
     return database.select(TRIP.TITLE).from(TRIP).where(TRIP.ID.eq(tripId)).fetchOptional(TRIP.TITLE);
   }

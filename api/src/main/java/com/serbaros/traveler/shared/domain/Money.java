@@ -1,6 +1,7 @@
 package com.serbaros.traveler.shared.domain;
 
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.util.Locale;
@@ -37,6 +38,15 @@ public record Money(long amountMinor, Currency currency) {
 
   /** @throws ArithmeticException si el resultado no cabe */
   public Money convertTo(Currency to) {
-    return to == currency ? this : new Money(currency.convert(amountMinor, to).longValueExact(), to);
+    return to == currency ? this : new Money(currency.convert(BigInteger.valueOf(amountMinor), to).longValueExact(), to);
+  }
+
+  /**
+   * Varias veces este importe, convertido una sola vez con la tabla de referencia. Es una estimación: si no
+   * cabe, se queda en {@link #MAX}.
+   */
+  public Money times(long quantity, Currency to) {
+    BigInteger total = currency.convert(BigInteger.valueOf(amountMinor).multiply(BigInteger.valueOf(quantity)), to);
+    return new Money(total.min(BigInteger.valueOf(MAX)).longValueExact(), to);
   }
 }

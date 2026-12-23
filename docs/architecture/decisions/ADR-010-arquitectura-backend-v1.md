@@ -67,7 +67,7 @@ Falta fijar la forma del backend. Tres hechos la condicionan:
 
 El PO aceptó esta arquitectura el 22-dic-2026 (`D-95`) y resolvió `P-1` a `P-5` (`D-89` a `D-94`). La aceptación **no cierra `P-6` a `P-12`**, que se deciden entre S09 y S12 ([`backend/README.md`](../backend/README.md#pueden-esperar-a-s09s12)). En particular, Garage en un solo nodo (`P-9`) y el destino del backup externo (`P-10`) siguen siendo propuestas.
 
-**Actualización del 22-dic-2026, cierre de S08.** El PO cerró `P-7`, `P-9`, `P-11` y `P-12` (`D-111` a `D-114`). `P-8` se había cerrado con `D-103`. Siguen abiertas `P-6`, `P-10` y la nueva `P-18`.
+**Actualización del 22-dic-2026, cierre de S08.** El PO cerró `P-7`, `P-9`, `P-11` y `P-12` (`D-111` a `D-114`). `P-8` se había cerrado con `D-103`. Siguen abiertas `P-6`, `P-10` y la nueva `P-18`, que se cerró con `D-128` (23-dic-2026).
 
 ## Fuentes externas (consultadas el 22-dic-2026)
 

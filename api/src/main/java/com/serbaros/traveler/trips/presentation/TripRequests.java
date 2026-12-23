@@ -2,7 +2,6 @@ package com.serbaros.traveler.trips.presentation;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.serbaros.traveler.shared.domain.Currency;
-import com.serbaros.traveler.shared.domain.Money;
 import com.serbaros.traveler.shared.domain.ProblemCode;
 import com.serbaros.traveler.shared.domain.ProblemException;
 import com.serbaros.traveler.shared.domain.TransportMode;
@@ -10,6 +9,7 @@ import com.serbaros.traveler.shared.presentation.CalendarDate;
 import com.serbaros.traveler.shared.presentation.GeoPointRequest;
 import com.serbaros.traveler.shared.presentation.HexColor;
 import com.serbaros.traveler.shared.presentation.PatchField;
+import com.serbaros.traveler.shared.presentation.PositiveMoneyRequest;
 import com.serbaros.traveler.shared.presentation.Text;
 import com.serbaros.traveler.trips.application.Trips;
 import com.serbaros.traveler.trips.domain.BudgetGoal;
@@ -57,15 +57,12 @@ final class TripRequests {
     }
   }
 
-  /** Mayor que 0: quitar la meta es enviar {@code null}. */
-  record PositiveMoneyRequest(@JsonProperty(required = true) @Min(1) @Max(Money.MAX) long amountMinor,
-      @JsonProperty(required = true) @NotNull Currency currency) {}
-
+  /** Quitar la meta es enviar {@code null}. */
   record GoalRequest(@JsonProperty(required = true) @NotNull BudgetGoal.Scope scope,
       @JsonProperty(required = true) @NotNull @Valid PositiveMoneyRequest amount) {
 
     BudgetGoal toDomain() {
-      return new BudgetGoal(scope, new Money(amount.amountMinor(), amount.currency()));
+      return new BudgetGoal(scope, amount.toMoney());
     }
   }
 

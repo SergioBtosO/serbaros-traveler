@@ -516,7 +516,7 @@ La PWA puede tardar en actualizarse, así que la API debe aceptar al menos **la 
 - **Prueba de contrato:** cada operación con cada rol, según [08, §4](08-matriz-de-permisos.md#4-pruebas), y comparada con el YAML.
 - **Reintento:** repetir un aporte ya guardado con la misma clave responde bien aunque la versión haya cambiado.
 - **Carreras:** dos pagos con la misma `balanceRevision`; dos primeros aportes con `If-None-Match: *`; aceptar dos veces la misma invitación.
-- **Tasa al cambiar de estado (`P-18`, `TV2-010`).** En la Beta, el comentario de `CycleBookingStatus` dice que una partida sin tasa toma la del viaje, pero `stampAppliedRate` le pone `legacy-2026-11` si no cambia el coste. Afecta a partidas generadas en otra moneda en viajes con tasas propias. Hay que decidir cuál vale antes de copiar la regla.
+- **Tasa al cambiar de estado (`D-128`).** Una partida prevista y sin tasa, como las que salen de la ruta, toma la tasa vigente del viaje cuando pasa a gasto real. La que ya era gasto real sin tasa conserva `legacy-2026-11`, para no mover saldos. **La Beta le pone `legacy-2026-11` en los dos casos** si no cambia el coste (`stampAppliedRate`) y hay que corregirla antes de conectar la app (`TV2-011`).
 - **Un archivo en dos entidades:** el segundo enlace responde `422`, también con dos peticiones a la vez.
 - **Invitación de un `owner` expulsado:** deja de valer en el acto.
 - **Duplicar con Garage caído a mitad:** no queda viaje, y la limpieza borra lo copiado.

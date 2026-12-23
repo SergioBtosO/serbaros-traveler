@@ -1,6 +1,6 @@
 # Arquitectura del backend de la V1 (`1.0.0`)
 
-> **Estado:** Aceptado por el PO el 22-dic-2026 (`TV2-001`, S08, `D-95`). Revisado en el cierre de S08 (`D-111` a `D-116`). Siguen abiertas `P-6`, `P-10` y `P-18`. Los documentos 07 y 08, y lo marcado «ADR-026» en los demás, son de `TV2-003` (`D-101`). El 09 y el contrato [`traveler-v1.yaml`](../../../api/openapi/traveler-v1.yaml) son de `TV2-002` (`D-110`).
+> **Estado:** Aceptado por el PO el 22-dic-2026 (`TV2-001`, S08, `D-95`). Revisado en el cierre de S08 (`D-111` a `D-116`). Siguen abiertas `P-6` y `P-10`. Los documentos 07 y 08, y lo marcado «ADR-026» en los demás, son de `TV2-003` (`D-101`). El 09 y el contrato [`traveler-v1.yaml`](../../../api/openapi/traveler-v1.yaml) son de `TV2-002` (`D-110`).
 > Decisión principal: [ADR-010](../decisions/ADR-010-arquitectura-backend-v1.md), con el stack de [ADR-027](../decisions/ADR-027-stack-backend-spring-boot.md) (`D-117`). Decisiones de partida: `D-82` a `D-88` en [S08-decisiones-po.md](../../agent-work/S08-decisiones-po.md).
 
 | Documento                                                                       | Contenido                                                                           |
@@ -99,14 +99,15 @@ El PO las aprobó el 23-dic-2026. El texto completo está en [S10-decisiones-po.
 | `D-125`  | Inicio de sesión: 30 inicios y 30 vueltas cada 10 minutos por IP                                   |
 | `D-126`  | Límite de invitaciones, qué `403` se auditan y registro de accesos retirados (`TV2-008`)           |
 | `D-127`  | Límite general de peticiones, bloqueo por viaje, auditoría y endpoints aplazados (`TV2-009`)       |
+| `D-128`  | Al pasar a gasto real una partida sin tasa, toma la del viaje (`P-18`)                             |
+| `D-129`  | Recibos y fotos a `TV2-016`, tasa de lo previsto, bloqueo por viaje y ruta sin aprobar (`TV2-010`) |
 
 ### Pueden esperar a S09–S12
 
-| ID     | Pregunta                                                     | Propuesta                                                                                                                                                                 | Antes de  |
-| ------ | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
-| `P-6`  | ¿Qué casillas vienen marcadas al subir un viaje?             | Localizadores y adjuntos, sí. Datos personales, no                                                                                                                        | `TV2-011` |
-| `P-10` | ¿Dónde se guarda el backup externo, sin tarjeta?             | Un equipo del PO por SFTP, o un proveedor con plan gratuito. **Sin él no se abre la V1**                                                                                  | `TV2-018` |
-| `P-18` | Al cambiar de estado una partida sin tasa, ¿cuál se le pone? | Sin propuesta todavía. En la Beta, el comentario dice que la del viaje y el código pone `legacy-2026-11` ([09, §8](09-convenciones-api-y-transicion.md#8-para-s09-y-s10)) | `TV2-010` |
+| ID     | Pregunta                                         | Propuesta                                                                                | Antes de  |
+| ------ | ------------------------------------------------ | ---------------------------------------------------------------------------------------- | --------- |
+| `P-6`  | ¿Qué casillas vienen marcadas al subir un viaje? | Localizadores y adjuntos, sí. Datos personales, no                                       | `TV2-011` |
+| `P-10` | ¿Dónde se guarda el backup externo, sin tarjeta? | Un equipo del PO por SFTP, o un proveedor con plan gratuito. **Sin él no se abre la V1** | `TV2-018` |
 
 ## Datos que faltan
 
@@ -119,7 +120,7 @@ El PO las aprobó el 23-dic-2026. El texto completo está en [S10-decisiones-po.
 | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | El VPS se queda sin memoria con los tres backends activos | Medir con los backends desplegados, compilar fuera, limitar cada contenedor y ampliar a 8 GB si hace falta |
 | Un solo VPS y un solo nodo de Garage                      | Backup externo y restore ensayado                                                                          |
-| Las reglas financieras divergen entre `app/` y `api/`     | Ampliar los fixtures antes de `TV2-010`; comparar saldos al subir                                          |
+| Las reglas financieras divergen entre `app/` y `api/`     | [Casos compartidos](../../testing/casos-financieros-S10.md) (`TV2-010`); comparar saldos al subir          |
 | Dos personas pagan la misma deuda a la vez                | `balanceRevision`                                                                                          |
 | El modo sin cuenta agota el límite de Nominatim           | Interruptor remoto; no hay control total                                                                   |
 | Archivos y backups llegan en S12, después de la API (S10) | No abrir a usuarios reales antes de S12                                                                    |

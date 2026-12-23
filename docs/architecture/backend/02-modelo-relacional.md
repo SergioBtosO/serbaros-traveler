@@ -1,6 +1,6 @@
 # Backend V1: modelo relacional preliminar
 
-> **Aceptado** por el PO el 22-dic-2026 con ADR-010 (`TV2-001`, `D-95`). Revisado en el cierre de S08 (`D-111` a `D-116`). Siguen abiertas `P-6`, `P-10` y `P-18` ([índice](README.md#pueden-esperar-a-s09s12)). Implementado en `TV2-005` ([ADR-027](../decisions/ADR-027-stack-backend-spring-boot.md)): el esquema exacto son las migraciones de `api/src/main/resources/db/migration`, probadas con PostgreSQL 18. Lo que precisaron está en [§11](#11-implementación-tv2-005).
+> **Aceptado** por el PO el 22-dic-2026 con ADR-010 (`TV2-001`, `D-95`). Revisado en el cierre de S08 (`D-111` a `D-116`). Siguen abiertas `P-6` y `P-10` ([índice](README.md#pueden-esperar-a-s09s12)). Implementado en `TV2-005` ([ADR-027](../decisions/ADR-027-stack-backend-spring-boot.md)): el esquema exacto son las migraciones de `api/src/main/resources/db/migration`, probadas con PostgreSQL 18. Lo que precisaron está en [§11](#11-implementación-tv2-005).
 > Fuente: agregados de la Beta `0.1.0` en `app/src/app/features/*/domain`. La correspondencia campo a campo está en [03-mapping-y-subida-unica.md](03-mapping-y-subida-unica.md).
 
 ## 1. Convenciones
