@@ -1,26 +1,27 @@
 # Backend V1: despliegue, backups y auditoría
 
-> **Aceptado** por el PO el 22-dic-2026 con ADR-010 (`TV2-001`, `D-95`). Revisado en el cierre de S08 (`D-111` a `D-116`). Siguen abiertas `P-6`, `P-10` y `P-18` ([índice](README.md#pueden-esperar-a-s09s12)). Los Dockerfiles, Compose y el pipeline son de S09 (`TV2-006`); los backups reales, de `TV2-018`.
+> **Aceptado** por el PO el 22-dic-2026 con ADR-010 (`TV2-001`, `D-95`). Revisado en el cierre de S08 (`D-111` a `D-116`) y con el cambio de stack (`D-117`, [ADR-027](../decisions/ADR-027-stack-backend-spring-boot.md)). Siguen abiertas `P-6`, `P-10` y `P-18` ([índice](README.md#pueden-esperar-a-s09s12)). Los Dockerfiles, Compose y el pipeline son de S09 (`TV2-006`); los backups reales, de `TV2-018`.
 > **Las cifras de memoria son estimaciones sin medir.** Nadie ha consultado el VPS para este documento.
 
 ## 1. Punto de partida
 
 - Un VPS con 3,8 GB de RAM y 4 GB de swap, `Concurrent builds = 1` (S07).
 - Coolify y tres webs estáticas con nginx, una por entorno.
-- Las imágenes se compilan en el propio VPS.
+- Las imágenes de la web se compilan hoy en el propio VPS. Pasarán a GitHub Actions (`D-113`).
+- Logto corre en Logto Cloud (`D-97`): no consume memoria del VPS.
 
 ## 2. Servicios por entorno
 
-| Servicio               | `production`     | `staging`                         | `development`                |
-| ---------------------- | ---------------- | --------------------------------- | ---------------------------- |
-| Rama                   | `main`           | `staging`                         | `development`                |
-| Web (nginx, ya existe) | Sí               | Sí                                | Sí                           |
-| API NestJS             | Sí, una réplica  | Sí, una réplica                   | **Apagada por defecto**      |
-| PostgreSQL             | Instancia propia | Instancia propia                  | Apagada por defecto          |
-| Garage                 | Instancia propia | Instancia propia, volumen pequeño | En local, con Docker Compose |
-| Nominatim              | Real             | Simulado                          | Simulado                     |
-| Datos                  | Reales           | Sintéticos                        | Sintéticos                   |
-| Cliente OIDC           | Propio           | Propio                            | Propio                       |
+| Servicio               | `production`     | `staging`                         | `development`             |
+| ---------------------- | ---------------- | --------------------------------- | ------------------------- |
+| Rama                   | `main`           | `staging`                         | `development`             |
+| Web (nginx, ya existe) | Sí               | Sí                                | Sí                        |
+| API Spring Boot        | Sí, una réplica  | Sí, una réplica                   | Sí, una réplica (`D-117`) |
+| PostgreSQL 18          | Instancia propia | Instancia propia                  | Instancia propia          |
+| Garage                 | Instancia propia | Instancia propia, volumen pequeño | Igual que en `staging`    |
+| Nominatim              | Real             | Simulado                          | Simulado                  |
+| Datos                  | Reales           | Sintéticos                        | Sintéticos                |
+| Cliente OIDC           | Propio           | Propio                            | Propio                    |
 
 - **Nada se comparte entre entornos:** ni base de datos, ni bucket, ni claves, ni cliente OIDC.
 - La API comparte dominio con la web, en `/api` (ADR-026): el proxy de Coolify debe dirigir esa ruta a la API antes que a nginx. El puerto S3 de Garage tiene dominio propio. PostgreSQL y la administración de Garage quedan en la red interna.
@@ -28,33 +29,60 @@
   - Se aplica al crear el bucket, con un script versionado (`PutBucketCors`) y una clave de administración distinta de la que usa la API.
   - La documentación de Garage marca `PutBucketCors` como implementado, pero en las páginas consultadas no detalla el permiso necesario ni la respuesta al preflight `OPTIONS`. S09 lo comprueba con un navegador real.
   - El proxy de Coolify deja pasar `OPTIONS` y no añade sus propias cabeceras CORS: duplicadas, el navegador las rechaza.
-- **El backend de `development` está apagado por defecto** (`D-113`) y se enciende para probar una rama. El trabajo diario del backend se hace en el equipo local.
+- **Los tres entornos están activos** (`D-117`, que cambia esa parte de `D-113`). Las tres webs, siempre. Los backends de `development` y `staging` pueden correr en el VPS mientras `production` siga en la Beta estática, sin backend. Cuándo apagar uno, en [§3](#contingencia).
+- El trabajo diario del backend se hace en el equipo local, con Docker Compose.
+- **El volumen de PostgreSQL 18 se monta en `/var/lib/postgresql`**, no en `/var/lib/postgresql/data`: la imagen oficial cambió la ruta en esa versión.
 
 ## 3. Memoria
 
-| Componente                           | Límite propuesto      |
-| ------------------------------------ | --------------------- |
-| Sistema y Docker                     | ~400 MB               |
-| Coolify con sus servicios y su proxy | ~900 MB               |
-| Tres webs nginx                      | ~50 MB                |
-| `production`: API                    | 384 MB                |
-| `production`: PostgreSQL             | 512 MB                |
-| `production`: Garage                 | 192 MB                |
-| `staging`: API                       | 256 MB                |
-| `staging`: PostgreSQL                | 256 MB                |
-| `staging`: Garage                    | 128 MB                |
-| **Total**                            | **~3,1 GB**           |
-| Añadir `development` completo        | +640 MB → **~3,7 GB** |
+Límites máximos de cada contenedor, no consumo real. Total del VPS: 3.800 MB.
+
+| Componente           | `production` | `staging`  | `development` |
+| -------------------- | ------------ | ---------- | ------------- |
+| API                  | 512 MB       | 384 MB     | 384 MB        |
+| PostgreSQL 18        | 512 MB       | 256 MB     | 256 MB        |
+| Garage               | 192 MB       | 128 MB     | 128 MB        |
+| **Backend completo** | **1.216 MB** | **768 MB** | **768 MB**    |
+
+La base común suma **1.350 MB**: sistema y Docker, ~400; Coolify con sus servicios y su proxy, ~900; y las tres webs nginx, ~50.
+
+| Backends encendidos                                  | Suma de límites | Del total | Margen      |
+| ---------------------------------------------------- | --------------- | --------- | ----------- |
+| `development` y `staging` (**fase actual**, `D-117`) | 2.886 MB        | 76 %      | 914 MB      |
+| Solo `production`                                    | 2.566 MB        | 68 %      | 1.234 MB    |
+| `production` y `staging`                             | 3.334 MB        | 88 %      | 466 MB      |
+| **Los tres**                                         | **4.102 MB**    | **108 %** | **−302 MB** |
 
 **Conclusiones:**
 
-1. `production` y `staging` caben con poco margen: unos 700 MB. Los tres entornos completos a la vez, no.
-2. **Compilar en el VPS es el mayor riesgo.** Un build de Angular o NestJS puede necesitar más de 1 GB y dejaría a PostgreSQL sin memoria. **Las imágenes se compilan en GitHub Actions** y Coolify solo las descarga (`D-113`). Incluye la web actual.
-3. El swap amortigua picos, pero no debe sostener PostgreSQL de forma continua.
-4. Cada contenedor lleva límite de memoria, para que un fallo no arrastre a los demás.
-5. Si la medición real supera el 80 % de forma sostenida, hay que ampliar el VPS o llevar `staging` a otro sitio antes de abrir la V1.
+1. **Hoy caben los dos backends de prueba**, porque `production` sigue siendo una web estática.
+2. **Los tres backends a la vez superan los 3,8 GB si cada uno llega a su límite.** El uso real debería ser menor, pero no se ha medido. Cuando `production` tenga backend, la decisión depende de esa medición.
+3. **Compilar en el VPS es un riesgo mayor.** Un build de Angular o de Maven puede necesitar más de 1 GB y dejaría a PostgreSQL sin memoria. **Las imágenes se compilan en GitHub Actions** y Coolify solo las descarga (`D-113`). Incluye la web actual.
+4. El swap amortigua picos, pero no debe sostener PostgreSQL ni la JVM de forma continua.
+5. Cada contenedor lleva límite de memoria, para que un fallo no arrastre a los demás.
 
-**Hace falta medir antes de S09.** En el VPS, mejor durante un build:
+### JVM
+
+| Opción                         | `production` (512 MB) | `staging` y `development` (384 MB) |
+| ------------------------------ | --------------------- | ---------------------------------- |
+| `-XX:MaxRAMPercentage`         | `50` (heap ~256 MB)   | `45` (heap ~173 MB)                |
+| Fuera del heap                 | ~256 MB               | ~211 MB                            |
+| `-XX:+UseSerialGC`             | Sí                    | Sí                                 |
+| `-XX:+UseCompactObjectHeaders` | Sí                    | Sí                                 |
+
+- Fuera del heap quedan metaspace, código compilado, hilos y memoria nativa. Por eso el heap no pasa de la mitad.
+- **Son valores iniciales sin medir.** Si `TV2-006` ve reinicios por memoria o el heap siempre lleno, se ajustan.
+- Los archivos se leen de Garage en flujo, sin cargarlos enteros en memoria: una foto llega a 15 MB.
+
+### Medir en `TV2-006`
+
+Se mide el **uso real de todo el VPS**, incluidos el sistema y Coolify. No se suman límites. Umbral: **80 %, unos 3.040 MB**.
+
+| Momento               | Qué se mira                                                                                    |
+| --------------------- | ---------------------------------------------------------------------------------------------- |
+| En reposo             | Todos los backends activos, tras una hora encendidos                                           |
+| Con carga             | Peticiones simultáneas y una subida de 5 MB (`importTrip`)                                     |
+| Durante un despliegue | La versión nueva y la anterior a la vez, si Coolify las solapa (sin comprobar), y la migración |
 
 ```bash
 free -m
@@ -62,7 +90,18 @@ docker stats --no-stream
 df -h
 ```
 
-Ajustes iniciales de PostgreSQL para 512 MB: `shared_buffers` 128 MB, `work_mem` 4 MB, `max_connections` 30 y un pool de 10 conexiones en la API. Se revisan con datos reales.
+Con esos datos se decide **cuándo ampliar a 8 GB**. Como tarde, se decide antes de encender el backend de `production` junto a los otros dos, y siempre antes de abrir la V1 a usuarios reales.
+
+### Contingencia
+
+Apagar un backend de prueba es una medida **temporal**, no la configuración habitual. Se usa solo en dos casos:
+
+1. **El uso real supera el 80 %.** Se apaga primero el de `development` y después el de `staging`, hasta ampliar el VPS.
+2. **Se despliega `production`.** Si conviven dos API de 512 MB, `production` y `staging` suman 3.846 MB, más que el total. Con los dos backends de prueba apagados quedan 3.078 MB.
+
+Las webs no se apagan en ningún caso.
+
+Ajustes iniciales de PostgreSQL para 512 MB: `shared_buffers` 128 MB, `work_mem` 4 MB, `max_connections` 30 y un pool de 10 conexiones en la API. Con 256 MB hay que bajarlos: `shared_buffers` 64 MB. Se revisan con datos reales.
 
 ## 4. Backups
 
@@ -106,11 +145,12 @@ El ensayo de `production` contiene datos reales: se hace en un entorno aislado y
 
 ## 6. Migraciones y despliegue
 
-1. La CI comprueba y publica la imagen, etiquetada con el SHA del commit.
+1. La CI genera el código de jOOQ, ejecuta las pruebas y crea el JAR **en el runner**, donde Testcontainers tiene Docker. Después construye la imagen multi-stage a partir de ese JAR (`-Djarmode=tools`) y la publica, etiquetada con el SHA del commit.
 2. Copia previa de la base de datos.
-3. La migración se ejecuta una vez, **antes** de arrancar la versión nueva y con un usuario distinto del de la API.
+3. La migración de Flyway se ejecuta una vez, **antes** de arrancar la versión nueva, con la misma imagen y con un usuario distinto del de la API. **En la API, Flyway va desactivado** (`spring.flyway.enabled=false`): por defecto migraría al arrancar.
 4. La API arranca y responde en su comprobación de estado. Si no, se mantiene la anterior.
 
+- **Al desplegar `production` se apagan antes los backends de prueba** ([§3](#contingencia)).
 - **Cambios en dos pasos:** primero se añade y se rellena; se elimina en una versión posterior. Así la versión anterior sigue funcionando y se puede volver atrás sin restaurar.
 - Un error en los datos se corrige con otra migración. Restaurar es el último recurso, porque pierde lo escrito desde la copia.
 - La web y la API se publican por separado y la PWA puede tardar en actualizarse: la API debe aceptar la versión anterior del cliente. Las condiciones son de `TV2-002`.
@@ -119,6 +159,7 @@ El ensayo de `production` contiene datos reales: se hace en un entorno aislado y
 ## 7. Observabilidad mínima
 
 - Dos comprobaciones: el proceso vive, y puede atender (PostgreSQL responde). Si fallan Garage, Nominatim o el proveedor OIDC, el servicio se considera degradado y no se reinicia. **Las dos son internas** (`D-115`): el proxy no las publica y no forman parte del contrato. El vigilante externo comprueba la web y que `GET /api/v1/me`, sin sesión, responde `401`.
+- Las sirve Actuator en un **puerto aparte** (`management.server.port`), que ni el proxy ni Docker publican. La comprobación de «puede atender» incluye PostgreSQL y excluye Garage, Nominatim y Logto. Ningún otro endpoint de Actuator queda abierto sin necesidad.
 - Alertas: servicio caído, disco por encima del 80 %, memoria por encima del 85 %, copia con más de 26 h, muchos `5xx` y muchos `403` o `404` de un mismo usuario (posible búsqueda de viajes ajenos).
 - Un vigilante **externo** al VPS. Si se cae el VPS, algo de fuera tiene que avisar.
 - Los logs siguen las reglas de [04, §5](04-datos-privacidad-y-retencion.md#5-logs).

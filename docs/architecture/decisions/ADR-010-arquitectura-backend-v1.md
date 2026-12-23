@@ -4,6 +4,8 @@
 - **Relacionado con:** ADR-006 (hexagonal y DDD ligero), ADR-007 (PII), ADR-015 (Nominatim), ADR-017 (adjuntos), ADR-018 y ADR-024 (dinero y monedas), ADR-019 (IDs y versiones), ADR-020 (integración entre contextos), ADR-022 (`app/` y `api/`), ADR-025 (fases). Decisiones del PO `D-82` a `D-95`.
 - **Detalle:** [`docs/architecture/backend/`](../backend/README.md).
 
+> **Enmendado por [ADR-027](ADR-027-stack-backend-spring-boot.md) el 23-dic-2026 (`D-117`).** Cambia solo el stack: Java 25, Spring Boot, jOOQ y Flyway sustituyen a NestJS, TypeScript y Prisma en los puntos 1, 2 y 3 y en las consecuencias. La arquitectura, los límites y el resto de decisiones siguen vigentes. El texto de abajo se conserva como se aprobó.
+
 ## Contexto
 
 La Beta `0.1.0` es local-first y no tiene servidor. La V1 añade cuentas, viajes compartidos por invitación y respaldo en la nube, y mantiene el uso sin cuenta (`D-85`). El PO ya ha decidido:

@@ -1,11 +1,11 @@
 # Arquitectura del backend de la V1 (`1.0.0`)
 
 > **Estado:** Aceptado por el PO el 22-dic-2026 (`TV2-001`, S08, `D-95`). Revisado en el cierre de S08 (`D-111` a `D-116`). Siguen abiertas `P-6`, `P-10` y `P-18`. Los documentos 07 y 08, y lo marcado «ADR-026» en los demás, son de `TV2-003` (`D-101`). El 09 y el contrato [`traveler-v1.yaml`](../../../api/openapi/traveler-v1.yaml) son de `TV2-002` (`D-110`).
-> Decisión principal: [ADR-010](../decisions/ADR-010-arquitectura-backend-v1.md). Decisiones de partida: `D-82` a `D-88` en [S08-decisiones-po.md](../../agent-work/S08-decisiones-po.md).
+> Decisión principal: [ADR-010](../decisions/ADR-010-arquitectura-backend-v1.md), con el stack de [ADR-027](../decisions/ADR-027-stack-backend-spring-boot.md) (`D-117`). Decisiones de partida: `D-82` a `D-88` en [S08-decisiones-po.md](../../agent-work/S08-decisiones-po.md).
 
 | Documento                                                                       | Contenido                                                                           |
 | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| [01 · Módulos y ownership](01-modulos-y-ownership.md)                           | Módulos NestJS, dependencias, dueño de cada tabla, transacciones y permisos         |
+| [01 · Módulos y ownership](01-modulos-y-ownership.md)                           | Módulos, dependencias, dueño de cada tabla, transacciones y permisos                |
 | [02 · Modelo relacional](02-modelo-relacional.md)                               | Tablas, claves, restricciones, índices y versiones                                  |
 | [03 · Mapping y subida única](03-mapping-y-subida-unica.md)                     | Agregado local ↔ tablas ↔ API, y paso de `0.1.x` a `1.0.0`                          |
 | [04 · Datos, privacidad y retención](04-datos-privacidad-y-retencion.md)        | Clasificación, PII, plazos, borrado y logs                                          |
@@ -66,14 +66,22 @@ El PO aceptó el contrato y sus [añadidos](09-convenciones-api-y-transicion.md#
 
 El PO las aprobó el 22-dic-2026, con la [resolución de la segunda opinión](../../second-reviews/S08/s08-cierre-resolucion.md).
 
-| Decisión | Antes  | Resumen                                                                             |
-| -------- | ------ | ----------------------------------------------------------------------------------- |
-| `D-111`  | `P-7`  | Auditoría 12 meses, logs 14 días, backups 28 días                                   |
-| `D-112`  | `P-9`  | Garage en un solo nodo, sin redundancia y con backup externo obligatorio            |
-| `D-113`  | `P-11` | Backend de `development` apagado por defecto; imágenes compiladas en GitHub Actions |
-| `D-114`  | `P-12` | El documento de identidad no se cifra aparte en la `1.0.0`; los backups, sí         |
-| `D-115`  | —      | Correcciones de la segunda opinión al modelo y al contrato                          |
-| `D-116`  | —      | Seis añadidos derivados de esas correcciones (A1 a A6)                              |
+| Decisión | Antes  | Resumen                                                                                                    |
+| -------- | ------ | ---------------------------------------------------------------------------------------------------------- |
+| `D-111`  | `P-7`  | Auditoría 12 meses, logs 14 días, backups 28 días                                                          |
+| `D-112`  | `P-9`  | Garage en un solo nodo, sin redundancia y con backup externo obligatorio                                   |
+| `D-113`  | `P-11` | Backend de `development` apagado por defecto (cambiado por `D-117`); imágenes compiladas en GitHub Actions |
+| `D-114`  | `P-12` | El documento de identidad no se cifra aparte en la `1.0.0`; los backups, sí                                |
+| `D-115`  | —      | Correcciones de la segunda opinión al modelo y al contrato                                                 |
+| `D-116`  | —      | Seis añadidos derivados de esas correcciones (A1 a A6)                                                     |
+
+### Resueltas antes de S09
+
+El PO la aprobó el 23-dic-2026. El texto completo está en [S09-decisiones-po.md](../../agent-work/S09-decisiones-po.md).
+
+| Decisión | Resumen                                                                                                                                                       |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `D-117`  | Java 25 y Spring Boot en lugar de NestJS y Prisma. Tres entornos activos en el VPS actual: cambia la parte de `D-113` que apagaba el backend de `development` |
 
 ### Pueden esperar a S09–S12
 
@@ -90,11 +98,11 @@ El PO las aprobó el 22-dic-2026, con la [resolución de la segunda opinión](..
 
 ## Riesgos principales
 
-| Riesgo                                                    | Respuesta                                                         |
-| --------------------------------------------------------- | ----------------------------------------------------------------- |
-| El VPS se queda sin memoria, sobre todo al compilar       | Medir, compilar fuera y limitar cada contenedor                   |
-| Un solo VPS y un solo nodo de Garage                      | Backup externo y restore ensayado                                 |
-| Las reglas financieras divergen entre `app/` y `api/`     | Ampliar los fixtures antes de `TV2-010`; comparar saldos al subir |
-| Dos personas pagan la misma deuda a la vez                | `balanceRevision`                                                 |
-| El modo sin cuenta agota el límite de Nominatim           | Interruptor remoto; no hay control total                          |
-| Archivos y backups llegan en S12, después de la API (S10) | No abrir a usuarios reales antes de S12                           |
+| Riesgo                                                    | Respuesta                                                                                  |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| El VPS se queda sin memoria con los tres backends activos | Medir en `TV2-006`, compilar fuera, limitar cada contenedor y ampliar a 8 GB si hace falta |
+| Un solo VPS y un solo nodo de Garage                      | Backup externo y restore ensayado                                                          |
+| Las reglas financieras divergen entre `app/` y `api/`     | Ampliar los fixtures antes de `TV2-010`; comparar saldos al subir                          |
+| Dos personas pagan la misma deuda a la vez                | `balanceRevision`                                                                          |
+| El modo sin cuenta agota el límite de Nominatim           | Interruptor remoto; no hay control total                                                   |
+| Archivos y backups llegan en S12, después de la API (S10) | No abrir a usuarios reales antes de S12                                                    |

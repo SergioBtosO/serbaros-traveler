@@ -21,12 +21,12 @@ Los subagentes del proyecto están definidos para Claude Code en `.claude/agents
 | `second-reviewer` | Validación cruzada de sprint y segunda opinión de mejoras | Solo lectura (borrador en `planning/borradores/` o informe en `docs/second-reviews/<sprint>/`) |
 
 ### Skills
-Las 21 skills del proyecto están en `.claude/skills/<nombre>/SKILL.md`. Gemini no las descubre solo: **antes de una tarea, lee la skill asignada**. Si no hay ninguna asignada, elige la que encaje:
+Las 20 skills del proyecto están en `.claude/skills/<nombre>/SKILL.md`. Gemini no las descubre solo: **antes de una tarea, lee la skill asignada**. Si no hay ninguna asignada, elige la que encaje:
 
 - **Arquitectura:** `hexagonal-architecture`, `ddd-light-modeling`, `architecture-boundaries-testing`, `software-architecture`.
 - **Front V1:** `angular-typescript-development`, `zard-ui-angular`, `tailwind-design-system`, `frontend-ui-engineering`, `d3-angular-integration`, `indexeddb-dexie`, `angular-pwa-offline-first`, `angular-testing-playwright`, `performance-optimization`.
 - **Proceso:** `legacy-code-analysis`, `test-driven-development`, `code-review`.
-- **V2 / V2.x / V3:** `nestjs-backend-architecture`, `postgres-prisma-data-modeling`, `offline-sync-engine`, `capacitor-angular-mobile`, `mobile-release-operations`.
+- **V1 `1.0.0` / `1.1` / Mobile:** `spring-boot-backend-architecture`, `offline-sync-engine`, `capacitor-angular-mobile`, `mobile-release-operations`.
 
 ### Prompts y fuentes de verdad
 - **Prompts listos para usar:** `docs/prompts/Traveler_Prompts_Agentes.md` (arranque 01–04, coordinador S00–S16, roles y plantilla de tarea). Sirven tal cual, aplicando la regla de subagentes de arriba.

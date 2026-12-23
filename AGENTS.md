@@ -5,7 +5,7 @@
 - Traveler by Serbaros es el único producto. Las capacidades históricas de Tracker forman parte de Planner; no crear un producto Tracker separado.
 - Fuente funcional legacy: `legacy/index.html`, captura de producción de https://traveler.serbaros.com del 25-nov-2026 (v33 TailAdmin + parches de producción). SHA-256 `5279957d444f335b423baef5505614f165c748113024bbb80c02faf40b228001`. Es inmutable: no se edita. Procedencia y verificación en `legacy/README.md` y `legacy/SHA256SUMS`. `legacy/reference/index-diseno.html` es solo referencia de diseño.
 - Stack Beta 0.x: Angular + TypeScript strict + Zard UI real + Tailwind CSS v4 + Signals/RxJS + Dexie/IndexedDB + D3/TopoJSON + Playwright.
-- V1 (`1.0.0`): NestJS modular + REST/OpenAPI + PostgreSQL + Prisma + OIDC/OAuth 2.0.
+- V1 (`1.0.0`): Java 25 LTS + Spring Boot 4.2 (monolito modular, Maven) + REST/OpenAPI + PostgreSQL 18 + jOOQ + Flyway + OIDC/OAuth 2.0 (ADR-027, `D-117`). Sin Hibernate/JPA.
 - 1.1: Sync Engine incremental con outbox/inbox, idempotencia y conflictos por agregado.
 - Mobile: Angular + Capacitor para Android/iOS. La web/PWA sigue siendo cliente de primera clase.
 - **Fases y equivalencias (ADR-025, `D-78`/`D-80`/`D-81`):** los nombres definitivos son **Beta `0.x`** (`v0.1.0` publicada), **V1 `1.0.0`** (backend con cuentas, sin sync), **`1.1`** (Sync Engine) y **Mobile**. Los documentos anteriores al 22-dic-2026 (docx/xlsx del 17-nov, guía consolidada, informes e ADR históricos, backlog `TV1-…`/`TV2-…`/`TV3-…`) usan los nombres antiguos: «V1» = Beta `0.x`, «V2» = V1 `1.0.0`, «V2.x» = `1.1`, «V3» = Mobile. Esos documentos no se reescriben; los IDs del backlog no cambian.
@@ -13,19 +13,19 @@
 ## Estructura del repositorio (ADR-022)
 
 - `app/`: proyecto Angular (Beta 0.x, y base de Mobile). Los comandos se ejecutan dentro (`cd app && npm ci`), y las rutas de código de la documentación (`src/app/...`, `tools/...`, `e2e/...`) son relativas a `app/`.
-- `api/`: backend NestJS de la V1 (`1.0.0`). Está reservada; de momento solo tiene un README.
+- `api/`: backend Spring Boot de la V1 (`1.0.0`), con Maven (`./mvnw`). De momento solo tiene un README y el contrato `openapi/traveler-v1.yaml`.
 - En la raíz: documentación, `legacy/`, reglas de agentes y configuración común (`.githooks/`, `.github/`, `.editorconfig`, `.gitattributes`).
 
 ## Arquitectura obligatoria
 
 **Hexagonal (Ports & Adapters) desde la Beta + DDD ligero selectivo + feature-first + local-first.**
 
-1. `domain`: TypeScript puro; entidades, value objects, invariantes y servicios de dominio justificados. Sin Angular, RxJS, DOM, Zard, Dexie, HTTP, SDKs nativos ni infraestructura.
+1. `domain`: lenguaje puro (TypeScript en `app/`, Java en `api/`); entidades, value objects, invariantes y servicios de dominio justificados. Sin Angular, RxJS, DOM, Zard, Dexie, HTTP, SDKs nativos ni infraestructura. En `api/`, ni `domain` ni `application` importan Spring, `java.sql`, jOOQ, el SDK de AWS ni `jakarta.*`.
 2. `application`: casos de uso, puertos de entrada y contratos de salida requeridos por los casos de uso. Coordina transacciones/servicios.
-3. `infrastructure`: adaptadores concretos (Dexie, HTTP, Nominatim, archivos, reloj, IDs, Capacitor, Prisma, S3).
-4. `presentation`: Angular components/routes/forms/view models. Invoca casos de uso; no implementa reglas ni persiste directamente.
+3. `infrastructure`: adaptadores concretos (Dexie, HTTP, Nominatim, archivos, reloj, IDs, Capacitor, jOOQ, S3).
+4. `presentation`: Angular components/routes/forms/view models; en `api/`, controladores y DTO. Invoca casos de uso; no implementa reglas ni persiste directamente.
 5. La composición DI conecta puertos y adaptadores. Las dependencias de código apuntan hacia el núcleo.
-6. Organizar por feature/contexto con capas internas; shared-kernel pequeño y explícito. Bounded Contexts no son obligatoriamente 1:1 con módulos Angular/NestJS.
+6. Organizar por feature/contexto con capas internas; shared-kernel pequeño y explícito. Bounded Contexts no son obligatoriamente 1:1 con módulos de Angular o de `api/`.
 7. Usar DDD táctico solo si hay lenguaje, identidad, invariantes o consistencia que lo justifique. No crear agregados/eventos/servicios artificiales.
 8. No Event Sourcing, CQRS completo, CRDT, microservicios ni NgRx por defecto. Requieren necesidad y ADR.
 9. Añadir tests de arquitectura/import boundaries a CI para detectar dependencias prohibidas y ciclos.
@@ -77,7 +77,7 @@ Sí es un formato de datos real que hay que leer: el export unificado (`trips` v
 - Adaptadores: tests de contrato e integración.
 - Angular: TestBed/component tests; E2E Playwright.
 - Componentes Angular propios: si la plantilla pasa de 30 líneas o los estilos de 20, van en `.html`/`.css` junto al `.ts` (`templateUrl`/`styleUrl`). ESLint lo exige (DR-16). El código de Zard queda fuera.
-- NestJS: unit/integration/API y autorización horizontal/vertical.
+- Spring Boot (`api/`): unit/integration/API con JUnit 6 y Testcontainers (`postgres:18`), límites con ArchUnit y autorización horizontal/vertical.
 - Mobile: pruebas físicas Android/iOS, permisos, WebView, rendimiento, batería y ciclo de vida.
 - CI: build, lint, typecheck, unit, architecture boundaries y E2E smoke.
 - No afirmar que una prueba/build pasó sin ejecutar y registrar evidencia.
@@ -86,7 +86,7 @@ Sí es un formato de datos real que hay que leer: el export unificado (`trips` v
 
 - Coordinador/Tech Lead asigna IDs, define archivos permitidos y resuelve dependencias.
 - Un agente dueño por archivo o conjunto claramente delimitado; no editar simultáneamente.
-- Leer la skill asignada (`.claude/skills/<nombre>/SKILL.md`) y los ADR antes de cambiar arquitectura. Los subagentes están en `.claude/agents/`.
+- Leer la skill asignada (`.claude/skills/<nombre>/SKILL.md`) y los ADR antes de cambiar arquitectura. Los subagentes están en `.claude/agents/`. Para `api/`, la skill es `spring-boot-backend-architecture`.
 - Entregar estado por ID, archivos, comandos, pruebas reales, riesgos y pendientes.
 - No hacer push, merge, release, publicar ni cambios destructivos sin aprobación humana.
 - `main` está protegida (hooks en `.githooks/`; activarlos con `git config core.hooksPath .githooks`). Se trabaja en una rama por tarea (`feature/<ID>-…`, `chore/…`) y se integra mediante Pull Request. No usar `--no-verify`.

@@ -114,7 +114,7 @@ La ficha de PII no se busca por una columna de usuario, sino por `trip_membershi
 | Tamaño y tipo de un archivo                                          | Nombre original del archivo                                                          |
 
 - El logger funciona con una **lista de campos permitidos**. Lo que no está en ella no se escribe.
-- Los errores de Prisma y de validación pueden incluir los valores recibidos: se traducen a un código antes de registrarlos.
+- Los errores de jOOQ, de PostgreSQL y de validación pueden incluir los valores recibidos: se traducen a un código antes de registrarlos. El log de consultas de jOOQ, que puede escribir los parámetros, queda desactivado fuera del equipo local.
 - El log del proxy de Coolify también guarda URL e IP. Hay que configurarlo con el mismo criterio y el mismo plazo.
 - La IP se usa para limitar peticiones y no se copia a la auditoría.
 - `TV2-004` incluye un test que envía PII sintética y comprueba que no aparece en los logs.

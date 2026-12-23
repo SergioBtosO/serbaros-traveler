@@ -520,7 +520,12 @@ La PWA puede tardar en actualizarse, así que la API debe aceptar al menos **la 
 - **Rol cambiado a mitad:** un `editor` que pasa a `viewer` recibe `403`, no `409`.
 - **PII:** ninguna respuesta distinta de `/personal-data` contiene un valor de una ficha.
 - **Logs:** ni tokens, ni URL firmadas, ni textos buscados.
-- **NestJS** rechaza por defecto los cuerpos de más de 100 KB: hay que subirlo a 256 KB, y a 5 MB solo en `importTrip`. `backchannelLogout` no recibe JSON.
+- **Tamaño del cuerpo:** Tomcat solo limita por configuración los formularios, no el JSON. Hace falta un filtro propio: 256 KB, y 5 MB solo en `importTrip`. Cuenta los bytes leídos, porque `Content-Length` puede faltar. `backchannelLogout` no recibe JSON.
+- **Campos desconocidos:** Jackson 3 los ignora por defecto. Hay que activar `FAIL_ON_UNKNOWN_PROPERTIES` para responder `400` (`T-02`).
+- **Ausente no es `null`:** un campo obligatorio que falta es un `400`; en un `PATCH`, un campo ausente no se cambia.
+- **`Cache-Control`:** Spring Security envía `no-cache, no-store, max-age=0, must-revalidate`. El contrato fija exactamente `no-store`: hay que sustituir la cabecera.
+- **Errores:** `ProblemDetail` (`spring.mvc.problemdetails.enabled=true`) no trae `code` ni `correlationId`, y sus textos pueden incluir valores recibidos. Se rellenan `type`, `title` y `code` con el catálogo de §2, y no se envía `instance`, que llevaría la ruta con sus ids. Vale también para los errores que salen de un filtro.
+- **Actuator:** solo en el puerto interno ([06, §7](06-despliegue-backup-y-auditoria.md#7-observabilidad-mínima)).
 
 ## 9. Añadidos aceptados en la revisión
 

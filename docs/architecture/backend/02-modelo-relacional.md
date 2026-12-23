@@ -1,6 +1,6 @@
 # Backend V1: modelo relacional preliminar
 
-> **Aceptado** por el PO el 22-dic-2026 con ADR-010 (`TV2-001`, `D-95`). Revisado en el cierre de S08 (`D-111` a `D-116`). Siguen abiertas `P-6`, `P-10` y `P-18` ([índice](README.md#pueden-esperar-a-s09s12)). Es un diseño lógico: el esquema Prisma y las migraciones son de `TV2-005`. No se ha ejecutado contra PostgreSQL.
+> **Aceptado** por el PO el 22-dic-2026 con ADR-010 (`TV2-001`, `D-95`). Revisado en el cierre de S08 (`D-111` a `D-116`). Siguen abiertas `P-6`, `P-10` y `P-18` ([índice](README.md#pueden-esperar-a-s09s12)). Es un diseño lógico: las migraciones Flyway y el código de jOOQ son de `TV2-005` ([ADR-027](../decisions/ADR-027-stack-backend-spring-boot.md)). No se ha ejecutado contra PostgreSQL.
 > Fuente: agregados de la Beta `0.1.0` en `app/src/app/features/*/domain`. La correspondencia campo a campo está en [03-mapping-y-subida-unica.md](03-mapping-y-subida-unica.md).
 
 ## 1. Convenciones
@@ -17,6 +17,19 @@
 | Fechas          | `date` para `LocalDate`, `time` para `LocalTime`, `timestamptz` para `Instant`                                                                                                                                           |
 | Orden           | Columna `position` en toda lista ordenada. **Afecta al dinero:** el céntimo sobrante de un reparto se asigna por orden de alta (`D-13`)                                                                                  |
 | Borrado         | Físico. Sin tombstones hasta la `1.1` (ADR-019)                                                                                                                                                                          |
+
+### Identificadores que genera el servidor
+
+El cliente sigue generando los suyos (ADR-019). Los del servidor usan `uuidv7()`, que PostgreSQL 18 trae de serie y ordena por fecha (`D-117`):
+
+| Dónde                                                                                                                                 | Cómo                                                                                                                  |
+| ------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `auth_session.id`, `security_audit_event.id`, `removal_log.id`                                                                        | `DEFAULT uuidv7()` en la tabla                                                                                        |
+| Entidades que crea el servidor ([09, §1](09-convenciones-api-y-transicion.md#1-convenciones)): paradas copiadas, partidas de la ruta… | Puerto `IdGenerator`, cuyo adaptador pide los ids a PostgreSQL. El caso de uso los conoce antes de escribir (ADR-019) |
+| `user_account.id`                                                                                                                     | UUID v4 aleatorio: un v7 mostraría a otros miembros cuándo se creó la cuenta                                          |
+| Tokens y `object_key`                                                                                                                 | **Nunca `uuidv7()`.** Son valores aleatorios ([05](05-threat-model.md), `T-07` y `T-10`)                              |
+
+### Claves foráneas
 
 **`NO ACTION` y no `RESTRICT`.** Las claves hacia `trip_member` impiden borrar un integrante con historial (`D-16`). Con `RESTRICT`, borrar el viaje entero en cascada también podría fallar, porque PostgreSQL lo comprueba en el acto. `NO ACTION` lo comprueba al final de la sentencia, cuando la cascada ya ha borrado las partidas. `TV2-005` lo prueba con un viaje completo.
 
@@ -311,7 +324,8 @@ La autorización por filas de PostgreSQL (RLS) no se usa en la `1.0.0`. Las regl
 
 ## 11. Para `TV2-005`
 
-- Escribir en SQL, dentro de las migraciones, lo que Prisma no expresa: `CHECK`, claves diferibles, `SET NULL` por columna e índices parciales.
-- Convertir `bigint` a entero seguro en el mapper y fallar si no cabe.
+- Escribir todas las migraciones en SQL con Flyway, incluidos `CHECK`, claves diferibles, `SET NULL` por columna e índices parciales.
+- Generar el código de jOOQ contra `postgres:18` con Testcontainers y esas mismas migraciones. Ni `DDLDatabase` ni H2.
+- Leer `bigint` como `long` y rechazar en el dominio un importe mayor que `9007199254740991`: Java lo admite, pero el cliente no. Las tasas llegan a 18 cifras y viajan como texto.
 - Probar con un viaje completo: borrado en cascada **con portada, recibos y fotos**, purga de un recibo `pending` enlazado, borrado de un origen con residentes, cuarta ruta, integrante con historial y dos escrituras con la misma versión base.
 - Indexar las columnas de integrante de `booking_item`, `booking_item_participant`, `payment` y `fund_contribution`: PostgreSQL no indexa las claves foráneas por sí solo.
