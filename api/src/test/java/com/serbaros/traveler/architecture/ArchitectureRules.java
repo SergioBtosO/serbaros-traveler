@@ -46,6 +46,8 @@ record ArchitectureRules(String root, String schema, Map<String, String> tableOw
         .should().callMethod(System.class, "getenv", String.class)
         .orShould().callMethod(System.class, "getenv")
         .orShould().callMethod(System.class, "getProperty", String.class)
+        .orShould().callMethod(System.class, "getProperty", String.class, String.class)
+        .orShould().callMethod(System.class, "getProperties")
         .allowEmptyShould(true).as("BR-1: domain y application no leen el entorno");
   }
 
@@ -77,6 +79,13 @@ record ArchitectureRules(String root, String schema, Map<String, String> tableOw
     return noClasses().that().resideOutsideOfPackage("..infrastructure.persistence..")
         .should().dependOnClassesThat().resideInAnyPackage("org.jooq..", schema + "..")
         .allowEmptyShould(true).as("BR-2: jOOQ solo en infrastructure/persistence");
+  }
+
+  /** Con SQL escrito a mano tampoco se sabría de quién es la tabla. */
+  ArchRule sqlOnlyInPersistence() {
+    return noClasses().that().resideOutsideOfPackages("..infrastructure.persistence..", "..bootstrap..")
+        .should().dependOnClassesThat().resideInAnyPackage("org.springframework.jdbc..", "java.sql..", "javax.sql..")
+        .allowEmptyShould(true).as("BR-2: SQL solo en infrastructure/persistence");
   }
 
   ArchRule tablesOnlyByTheirOwner() {

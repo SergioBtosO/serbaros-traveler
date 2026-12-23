@@ -20,14 +20,14 @@ Un solo proceso Spring Boot. Cada módulo es un paquete Java de `api/`, bajo el 
 
 ### Soporte
 
-| Módulo        | Responsabilidad                                                                                                                                                                 |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `files`       | Metadatos de adjuntos, puerto `FileStorage`, verificación y cola de borrado                                                                                                     |
-| `geocoding`   | Adaptador de `Geocoder` hacia Nominatim: caché, límite global e interruptor                                                                                                     |
-| `trip-import` | Subida única de viajes locales                                                                                                                                                  |
-| `activity`    | Bitácora visible del viaje (RN-10, 50 entradas)                                                                                                                                 |
-| `audit`       | Registro de seguridad, solo de inserción. No es la bitácora                                                                                                                     |
-| `platform`    | Configuración, salud, logs, `correlationId`, transacciones, bloqueo por viaje, idempotencia, `Clock` e IDs. Los puertos que usan los casos de uso están en `shared` (`TV2-005`) |
+| Módulo        | Responsabilidad                                                                                                                                              |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `files`       | Metadatos de adjuntos, puerto `FileStorage`, verificación y cola de borrado                                                                                  |
+| `geocoding`   | Adaptador de `Geocoder` hacia Nominatim: caché, límite global e interruptor                                                                                  |
+| `trip-import` | Subida única de viajes locales                                                                                                                               |
+| `activity`    | Bitácora visible del viaje (RN-10, 50 entradas)                                                                                                              |
+| `audit`       | Registro de seguridad, solo de inserción. No es la bitácora                                                                                                  |
+| `platform`    | Configuración, salud, logs, `correlationId`, transacciones, idempotencia, `Clock` e IDs. Los puertos que usan los casos de uso están en `shared` (`TV2-005`) |
 
 **Lo que no existe en el servidor:** Reporting y Notifications siguen siendo consultas del cliente sobre los datos que ya tiene. No hay `NotificationGateway` hasta Mobile (C6), ni un módulo «Settlement»: la liquidación es un cálculo.
 
@@ -67,15 +67,15 @@ Dos casos podrían crear un ciclo y se resuelven así:
 - **`CreateTrip` y `DeleteTrip`** escriben datos de otros contextos. `trips` declara el puerto (`TripDependents`, como en la Beta) y cada contexto lo implementa; se conectan en la raíz de composición.
 - **`access` guarda un `member_id`** de `trips`. No lee el módulo: la clave foránea comprueba que el integrante existe en ese viaje. `trips` ya depende de `access`, así que `RemoveMember` puede llamar a su puerto sin crear un ciclo.
 
-| Regla  | Descripción                                                                                                                                                                              |
-| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BR-1` | `domain` y `application` son Java puro: no importan `org.springframework.*`, `java.sql.*`, `org.jooq.*`, `software.amazon.awssdk.*` ni `jakarta.*`, ni leen variables de entorno         |
-| `BR-2` | jOOQ y sus clases generadas solo se usan en `infrastructure/persistence`. Cada módulo usa solo las clases de sus tablas (§3); se prohíbe la clase global `Tables`, que da acceso a todas |
-| `BR-3` | Un módulo usa otro solo por su API pública y a través de un puerto que declara él mismo (ADR-020). Nunca importa su dominio ni consulta sus tablas                                       |
-| `BR-4` | No hay ciclos entre módulos                                                                                                                                                              |
-| `BR-5` | Un controlador invoca casos de uso. No contiene reglas ni accede a repositorios                                                                                                          |
-| `BR-6` | Todo caso de uso con `tripId` declara la capacidad que exige. Un test recorre los casos de uso y falla si alguno no la declara                                                           |
-| `BR-7` | `api/` no importa nada de `app/`, ni al revés (`D-88`)                                                                                                                                   |
+| Regla  | Descripción                                                                                                                                                                                    |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BR-1` | `domain` y `application` son Java puro: no importan `org.springframework.*`, `java.sql.*`, `org.jooq.*`, `software.amazon.awssdk.*` ni `jakarta.*`, ni leen variables de entorno               |
+| `BR-2` | jOOQ, sus clases generadas y JDBC solo se usan en `infrastructure/persistence`. Cada módulo usa solo las clases de sus tablas (§3); se prohíbe la clase global `Tables`, que da acceso a todas |
+| `BR-3` | Un módulo usa otro solo por su API pública y a través de un puerto que declara él mismo (ADR-020). Nunca importa su dominio ni consulta sus tablas                                             |
+| `BR-4` | No hay ciclos entre módulos                                                                                                                                                                    |
+| `BR-5` | Un controlador invoca casos de uso. No contiene reglas ni accede a repositorios                                                                                                                |
+| `BR-6` | Todo caso de uso con `tripId` declara la capacidad que exige. Un test recorre los casos de uso y falla si alguno no la declara                                                                 |
+| `BR-7` | `api/` no importa nada de `app/`, ni al revés (`D-88`)                                                                                                                                         |
 
 Son el equivalente de `DR-01…DR-14` para `api/`. Se verifican en la CI con **ArchUnit** (`archunit-junit6`) desde `TV2-004`; las que dependen de las tablas, desde `TV2-005`. `BR-6` necesita además un test que recorra los casos de uso.
 
@@ -105,7 +105,7 @@ Las claves foráneas sí cruzan módulos: por ejemplo, el pagador de una partida
 
 - **Puerto `TransactionRunner`** (`shared/application`), como en la Beta. El adaptador abre la transacción de Spring y los repositorios jOOQ la usan sin que `application` la conozca. Los casos de uso no llevan `@Transactional` ni `@Service`: se crean en clases `@Configuration`.
 - **Eventos in-process** dentro de la misma transacción (ADR-020). El único sigue siendo `AgendaRouteChanged`.
-- **Bloqueo por viaje.** El puerto `TripLock` (`SELECT … FOR UPDATE` sobre `trip`) serializa, durante la transacción, las pocas operaciones cuya regla depende de varias filas. Las demás solo usan `version`.
+- **Bloqueo por viaje.** El puerto `TripLock` (`SELECT … FOR UPDATE` sobre `trip`) serializa, durante la transacción, las pocas operaciones cuya regla depende de varias filas. Las demás solo usan `version`. El puerto está en `shared/application`; el adaptador, en `trips`, dueño de la tabla; y `bootstrap` los conecta.
 - **Sin llamadas externas con la transacción abierta.** Los virtual threads no amplían el pool: con 10 conexiones, esperar a S3, Logto o Nominatim dentro de una transacción dejaría sin base de datos al resto.
 
 | Caso de uso                                             | Escribe en                                | Protección                                                                                                                                                                                                                                                                                                                        |
@@ -130,7 +130,7 @@ Las claves foráneas sí cruzan módulos: por ejemplo, el pagador de una partida
 2. Apuntar las claves nuevas en `file_deletion`, con `delete_after` a 24 h, y copiar los objetos. Si el proceso se cae aquí, la limpieza normal los borra.
 3. Abrir la transacción y comprobar otra vez la membresía y que los archivos citados siguen siendo los copiados. Guardar el viaje y retirar esas claves de `file_deletion`.
 
-Si falla una copia, o los archivos cambian dos veces seguidas mientras se copian, responde `503 STORAGE_UNAVAILABLE` y no crea nada. Los adjuntos que en el original siguen `pending` no se copian: la referencia y `receipt_name` quedan vacíos. **S09 mide cuánto tarda en Garage** un viaje con muchos adjuntos.
+Si falla una copia, o los archivos cambian dos veces seguidas mientras se copian, responde `503 STORAGE_UNAVAILABLE` y no crea nada. Los adjuntos que en el original siguen `pending` no se copian: la referencia y `receipt_name` quedan vacíos. **`TV2-016` mide cuánto tarda en Garage** (`D-120`) un viaje con muchos adjuntos.
 
 **Puerta única (`D-70`).** Con `routeApproved = false`, el servidor rechaza registrar o eliminar pagos y aportes, confirmar un aporte pendiente (`D-110`), liquidar el déficit y cerrar el fondo, igual que la app. Reabrirlo sí se permite. La subida de un viaje existente no pasa por esta comprobación.
 

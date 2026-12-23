@@ -4,4 +4,5 @@ package com.serbaros.archfixture.alpha.application;
 public class LibraryUseCase {
   org.slf4j.Logger logger;
   String home = System.getenv("HOME");
+  String zone = System.getProperty("user.timezone", "UTC");
 }

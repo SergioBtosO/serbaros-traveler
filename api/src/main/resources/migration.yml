@@ -6,3 +6,6 @@ spring:
     user: traveler_migrator
     password: ${TRAVELER_DB_MIGRATOR_PASSWORD}
     clean-disabled: true
+    jdbc-properties:
+      # Como en la API: sin el detalle del servidor, que trae los valores de la fila (04, §5).
+      logServerErrorDetail: "false"

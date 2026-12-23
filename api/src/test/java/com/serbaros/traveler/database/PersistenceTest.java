@@ -3,11 +3,15 @@ package com.serbaros.traveler.database;
 import static com.serbaros.travelerdb.tables.Trip.TRIP;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
 import com.serbaros.traveler.TravelerApplication;
 import com.serbaros.traveler.shared.application.TransactionRunner;
 import com.serbaros.travelerdb.tables.records.TripRecord;
 import com.serbaros.travelertest.TestDatabase;
+import java.sql.Connection;
+import java.time.Duration;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CyclicBarrier;
@@ -101,6 +105,27 @@ class PersistenceTest {
     }).isInstanceOf(DataIntegrityViolationException.class)
         .satisfies(failure -> assertThat(stackTrace(failure)).contains("trip_check").doesNotContain(personal));
     assertThat(output.getAll()).doesNotContain(personal);
+  }
+
+  /** El servidor también tiene su log: por defecto escribe la fila rechazada y la sentencia (04, §5). */
+  @Test
+  void theDatabaseServerLogCarriesNoValues() throws Exception {
+    String personal = "ZZ-FICTICIO-0099";
+    String sql = "INSERT INTO trip_group (trip_id, id, position, name, types)"
+        + " VALUES (gen_random_uuid(), gen_random_uuid(), 0, '" + personal + "', '{}')";
+    for (var user : List.<Callable<Connection>>of(
+        () -> TestDatabase.api("test"), () -> TestDatabase.migrator("test"))) {
+      long before = rejections();
+      try (var connection = user.call(); var statement = connection.createStatement()) {
+        assertThatThrownBy(() -> statement.execute(sql)).hasMessageContaining("trip_group");
+      }
+      await().atMost(Duration.ofSeconds(5)).until(() -> rejections() > before);
+    }
+    assertThat(TestDatabase.serverLog()).doesNotContain(personal);
+  }
+
+  private static long rejections() {
+    return TestDatabase.serverLog().lines().filter(line -> line.contains("relation \"trip_group\"")).count();
   }
 
   private TripRecord insert(String title) {

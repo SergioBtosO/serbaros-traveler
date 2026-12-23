@@ -18,4 +18,10 @@ SELECT current_database() AS db \gset
 ALTER DATABASE :"db" OWNER TO traveler_migrator;
 REVOKE ALL ON DATABASE :"db" FROM PUBLIC;
 GRANT CONNECT ON DATABASE :"db" TO traveler_api;
+-- Por defecto, PostgreSQL escribe en su log la fila rechazada y la sentencia, con datos personales (04, §5).
+-- Son ajustes de administrador: estos dos usuarios no pueden deshacerlos.
+ALTER ROLE traveler_migrator SET log_error_verbosity = 'terse';
+ALTER ROLE traveler_migrator SET log_min_error_statement = 'panic';
+ALTER ROLE traveler_api SET log_error_verbosity = 'terse';
+ALTER ROLE traveler_api SET log_min_error_statement = 'panic';
 SQL

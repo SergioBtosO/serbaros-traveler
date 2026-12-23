@@ -239,12 +239,12 @@ Que `exact_minor` sume el total y que la columna usada corresponda a `split_kind
 
 ### `payment` (R)
 
-PK `(trip_id, id)`. `from_member_id` y `to_member_id` con FK (`NO ACTION`) y `CHECK (from_member_id <> to_member_id)`; `amount_minor > 0` y moneda; tasa aplicada en cinco columnas, **obligatoria**, con `rate_to = 'EUR'`; `type` (`full`, `partial`); `date`; `method` (los cinco de la app); `notes` ≤ 2000; `receipt_file_id`, con FK a `file_object` y `ON DELETE SET NULL (receipt_file_id)` (§1); `receipt_name` ≤ 200.
+PK `(trip_id, id)`. `from_member_id` y `to_member_id` con FK (`NO ACTION`) y `CHECK (from_member_id <> to_member_id)`; `amount_minor > 0` y moneda; tasa aplicada en cinco columnas, **obligatoria**, con `rate_from` igual a la moneda del importe y `rate_to = 'EUR'`; `type` (`full`, `partial`); `date`; `method` (los cinco de la app); `notes` ≤ 2000; `receipt_file_id`, con FK a `file_object` y `ON DELETE SET NULL (receipt_file_id)` (§1); `receipt_name` ≤ 200.
 
 ### `common_fund` (R) y `fund_contribution`
 
 - `common_fund`: PK `trip_id`; `closed`.
-- `fund_contribution`: PK `(trip_id, id)`; `position`; `member_id` (`NO ACTION`); `amount_minor > 0` y moneda; `amount_eur_minor`; tasa aplicada; `date`; `method` 1–40; `notes` ≤ 200; `status` (`paid`, `pending`); `origin` (`manual`, `deficit-share`, `deficit-advance`); `created_by` anulable (ADR-026): `D-90` deja a un `editor` borrar solo los aportes que registró, y el aporte no es una raíz.
+- `fund_contribution`: PK `(trip_id, id)`; `position`; `member_id` (`NO ACTION`); `amount_minor > 0` y moneda; `amount_eur_minor`; tasa aplicada, con las mismas reglas que en `payment`; `date`; `method` 1–40; `notes` ≤ 200; `status` (`paid`, `pending`); `origin` (`manual`, `deficit-share`, `deficit-advance`); `created_by` anulable (ADR-026): `D-90` deja a un `editor` borrar solo los aportes que registró, y el aporte no es una raíz.
 
 `amount_eur_minor` se guarda aunque se podría calcular: es el valor convertido una sola vez al registrar el aporte (`D-13`). Puede ser 0 si el importe es muy pequeño.
 

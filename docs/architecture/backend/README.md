@@ -75,13 +75,18 @@ El PO las aprobó el 22-dic-2026, con la [resolución de la segunda opinión](..
 | `D-115`  | —      | Correcciones de la segunda opinión al modelo y al contrato                                                 |
 | `D-116`  | —      | Seis añadidos derivados de esas correcciones (A1 a A6)                                                     |
 
-### Resueltas antes de S09
+### Resueltas en S09
 
-El PO la aprobó el 23-dic-2026. El texto completo está en [S09-decisiones-po.md](../../agent-work/S09-decisiones-po.md).
+El PO las aprobó el 23-dic-2026. El texto completo está en [S09-decisiones-po.md](../../agent-work/S09-decisiones-po.md).
 
 | Decisión | Resumen                                                                                                                                                       |
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `D-117`  | Java 25 y Spring Boot en lugar de NestJS y Prisma. Tres entornos activos en el VPS actual: cambia la parte de `D-113` que apagaba el backend de `development` |
+| `D-118`  | `production` se despliega a mano, tras una copia y con los backends de prueba apagados                                                                        |
+| `D-119`  | La imagen de la web se publica, pero Coolify sigue compilándola hasta cambiar cada recurso                                                                    |
+| `D-120`  | Garage se despliega con `TV2-016`                                                                                                                             |
+| `D-121`  | Solo las vulnerabilidades críticas con arreglo detienen la CI                                                                                                 |
+| `D-122`  | Aprobada la resolución de la segunda opinión de cierre de S09                                                                                                 |
 
 ### Pueden esperar a S09–S12
 
