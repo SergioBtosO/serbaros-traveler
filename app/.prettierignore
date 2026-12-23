@@ -12,3 +12,5 @@ src/app/shared/core/
 src/app/shared/utils/
 src/app/shared/services/
 src/app/shared/blocks/
+# Generado con openapi-typescript a partir de api/openapi/traveler-v1.yaml (TV2-011).
+src/app/shared/infrastructure/http/traveler-v1.ts

@@ -210,14 +210,18 @@ export class AgendaStore {
 
   saveEntry(id: AgendaEntryId | null, draft: AgendaEntryDraft): Promise<string | null> {
     return this.run(
-      (tripId) => (id ? this.updateEntry.execute(id, draft) : this.addEntry.execute(tripId, draft)),
+      (tripId) =>
+        id ? this.updateEntry.execute(tripId, id, draft) : this.addEntry.execute(tripId, draft),
       id ? `Entrada «${draft.title.trim()}» guardada` : `Entrada «${draft.title.trim()}» añadida`,
       false,
     );
   }
 
   removeEntry(entry: AgendaEntry): Promise<string | null> {
-    return this.run(() => this.deleteEntry.execute(entry.id), `Entrada «${entry.title}» eliminada`);
+    return this.run(
+      (tripId) => this.deleteEntry.execute(tripId, entry.id),
+      `Entrada «${entry.title}» eliminada`,
+    );
   }
 
   toggleDone(item: ScheduleItem, done: boolean): Promise<string | null> {

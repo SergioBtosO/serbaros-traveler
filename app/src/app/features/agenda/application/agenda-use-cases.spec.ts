@@ -95,12 +95,15 @@ describe('Entradas de agenda (M09, RN-48, RN-52)', () => {
     const created = await add.execute(T, DRAFT);
     if (!created.ok) throw new Error('fixture');
     clock.set('2026-11-29T08:00:00.000Z');
-    const edited = await update.execute(created.value.id, { ...DRAFT, time: '' });
+    const edited = await update.execute(created.value.tripId, created.value.id, {
+      ...DRAFT,
+      time: '',
+    });
     expect(edited.ok && edited.value).toMatchObject({
       time: null,
       meta: { version: 2, updatedAt: '2026-11-29T08:00:00.000Z' },
     });
-    const missing = await update.execute('nope' as AgendaEntryId, DRAFT);
+    const missing = await update.execute(T, 'nope' as AgendaEntryId, DRAFT);
     expect(!missing.ok && missing.error.code).toBe('AGENDA_ENTRY_NOT_FOUND');
   });
 
@@ -109,7 +112,7 @@ describe('Entradas de agenda (M09, RN-48, RN-52)', () => {
     const created = await add.execute(T, DRAFT);
     if (!created.ok) throw new Error('fixture');
     const stale = created.value;
-    await update.execute(stale.id, { ...DRAFT, title: 'Otra pestaña' });
+    await update.execute(stale.tripId, stale.id, { ...DRAFT, title: 'Otra pestaña' });
     await expect(entries.save({ ...stale, meta: { ...stale.meta, version: 2 } })).rejects.toThrow();
   });
 
@@ -121,11 +124,11 @@ describe('Entradas de agenda (M09, RN-48, RN-52)', () => {
     await rate.execute({ tripId: T, itemKey: key, patch: { rating: 4 } });
     await setPhoto.execute({ tripId: T, itemKey: key, image: jpeg() });
     expect(files.files.size).toBe(1);
-    expect((await remove.execute(created.value.id)).ok).toBe(true);
+    expect((await remove.execute(created.value.tripId, created.value.id)).ok).toBe(true);
     expect(entries.rows.size).toBe(0);
     expect(experiences.rows.size).toBe(0);
     expect(files.files.size).toBe(0);
-    expect((await remove.execute(created.value.id)).ok).toBe(true);
+    expect((await remove.execute(created.value.tripId, created.value.id)).ok).toBe(true);
   });
 });
 

@@ -118,7 +118,8 @@ export class PlanEditor implements PlanReadBarrier {
     }
   }
 
-  private notify(plan: TripPlan): void {
+  /** Avisa de un plan ya guardado. También lo llaman los comandos de los viajes de la cuenta. */
+  notify(plan: TripPlan): void {
     for (const listener of [...this.listeners]) {
       try {
         listener(plan);

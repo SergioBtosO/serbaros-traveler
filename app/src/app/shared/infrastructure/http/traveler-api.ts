@@ -1,0 +1,154 @@
+import { ApiError, readProblem } from './api-error';
+import type { components, paths } from './traveler-v1';
+
+/** Cuerpos y respuestas del contrato. Se genera de `api/openapi/traveler-v1.yaml`; no se edita. */
+export type Schemas = components['schemas'];
+
+export type Method = 'get' | 'put' | 'post' | 'patch' | 'delete';
+type V1<K> = K extends `/api/v1${infer S}` ? S : never;
+type Operation<M extends Method, P extends string> = `/api/v1${P}` extends keyof paths
+  ? NonNullable<paths[`/api/v1${P}`][M]>
+  : never;
+
+/** Rutas del contrato que admiten el método, sin `/api/v1`. */
+export type PathOf<M extends Method> = {
+  [K in keyof paths]: NonNullable<paths[K][M]> extends never ? never : V1<K>;
+}[keyof paths];
+
+type Json<T> = T extends { readonly content: { readonly 'application/json': infer B } } ? B : void;
+type ParamsOf<O> = O extends { readonly parameters: { readonly path: infer X } } ? X : null;
+type BodyOf<O> = O extends { readonly requestBody: infer B } ? Json<B> : null;
+type HeadersOf<O> = O extends { readonly parameters: { readonly header: infer X } } ? X : object;
+export type ResultOf<M extends Method, P extends string> =
+  Operation<M, P> extends { readonly responses: infer R }
+    ? R extends { readonly 200: infer X }
+      ? Json<X>
+      : R extends { readonly 201: infer X }
+        ? Json<X>
+        : void
+    : never;
+
+type When<Condition, T> = Condition extends true ? T : unknown;
+type Has<O, H extends string> = H extends keyof HeadersOf<O> ? true : false;
+
+/** Elementos de una lista paginada. */
+export type ItemsOf<P extends string> =
+  ResultOf<'get', P> extends { readonly items: infer I } ? I : never;
+
+/** Lo que pide cada operación: si el contrato exige versión o clave, no compila sin ellas. */
+export type SendOptions<M extends Method, P extends string, O = Operation<M, P>> = When<
+  ParamsOf<O> extends null ? false : true,
+  { readonly path: ParamsOf<O> }
+> &
+  When<BodyOf<O> extends null ? false : true, { readonly body: BodyOf<O> }> &
+  When<
+    Has<O, 'If-Match'>,
+    { readonly version: 'If-None-Match' extends keyof HeadersOf<O> ? number | null : number }
+  > &
+  When<Has<O, 'Idempotency-Key'>, { readonly key: string }>;
+
+export interface AnyOptions {
+  readonly path?: Readonly<Record<string, string>>;
+  readonly query?: Readonly<Record<string, string | number>>;
+  readonly body?: unknown;
+  readonly version?: number | null;
+  readonly key?: string;
+}
+
+export const TRAVELER_CLIENT = 'web/1.0.0';
+const TIMEOUT_MS = 20_000;
+
+/**
+ * Cliente HTTP tipado de la API (09, §1). Solo sabe de peticiones: cabeceras, errores y reintentos.
+ * Reintenta **una vez**, y solo si falla la red, lo que se puede repetir sin riesgo: lecturas y altas con
+ * su misma `Idempotency-Key`. El resto de cambios no se repite: no se sabe si se guardó.
+ */
+export class TravelerApi {
+  constructor(
+    private readonly fetchFn: typeof fetch = (input, init) => fetch(input, init),
+    private readonly baseUrl = '',
+  ) {}
+
+  send<M extends Method, P extends PathOf<M> & string>(
+    method: M,
+    path: P,
+    options: SendOptions<M, P>,
+  ): Promise<ResultOf<M, P>> {
+    return this.raw(method, path, options as AnyOptions) as Promise<ResultOf<M, P>>;
+  }
+
+  /** Lee todas las páginas de una lista. */
+  async rawAll(path: string, options: AnyOptions): Promise<readonly unknown[]> {
+    const items: unknown[] = [];
+    let cursor: string | null = null;
+    do {
+      const query: Record<string, string | number> = { limit: 200, ...(cursor ? { cursor } : {}) };
+      const page = (await this.raw('get', path, { ...options, query })) as {
+        readonly items: readonly unknown[];
+        readonly nextCursor: string | null;
+      };
+      items.push(...page.items);
+      if (page.nextCursor === cursor) break;
+      cursor = page.nextCursor;
+    } while (cursor);
+    return items;
+  }
+
+  /** Sin tipos: solo para `AccountApi`, que ya los comprueba en su firma. */
+  async raw(method: Method, template: string, options: AnyOptions): Promise<unknown> {
+    const url = this.baseUrl + '/api/v1' + resolvePath(template, options);
+    const init: RequestInit = {
+      method: method.toUpperCase(),
+      headers: headersOf(method, options),
+      credentials: 'same-origin',
+      cache: 'no-store',
+      ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
+    };
+    let response: Response;
+    try {
+      response = await this.once(url, init);
+    } catch (cause) {
+      if (method !== 'get' && !options.key) throw cause;
+      response = await this.once(url, init);
+    }
+    if (!response.ok) throw await readProblem(response);
+    if (response.status === 204) return undefined;
+    // El proxy puede responder 200 con el index.html de la app: eso no son datos.
+    if (!(response.headers.get('Content-Type') ?? '').includes('application/json')) {
+      throw new ApiError('RESPONSE_INVALID', 0);
+    }
+    try {
+      return await response.json();
+    } catch {
+      throw new ApiError('RESPONSE_INVALID', 0);
+    }
+  }
+
+  private async once(url: string, init: RequestInit): Promise<Response> {
+    try {
+      return await this.fetchFn(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    } catch {
+      throw new ApiError('NETWORK_FAILED', 0);
+    }
+  }
+}
+
+function resolvePath(template: string, { path = {}, query }: AnyOptions): string {
+  const resolved = template.replace(/\{(\w+)\}/g, (_, name: string) =>
+    encodeURIComponent(path[name] ?? ''),
+  );
+  if (!query) return resolved;
+  const params = new URLSearchParams(Object.entries(query).map(([k, v]) => [k, String(v)]));
+  return `${resolved}?${params}`;
+}
+
+function headersOf(method: Method, options: AnyOptions): Record<string, string> {
+  const headers: Record<string, string> = { Accept: 'application/json, application/problem+json' };
+  if (method !== 'get') headers['X-Traveler-Client'] = TRAVELER_CLIENT;
+  if (options.body !== undefined) headers['Content-Type'] = 'application/json';
+  if (options.key) headers['Idempotency-Key'] = options.key;
+  // `null`: nadie lo ha guardado todavía, y la primera escritura exige que siga siendo así.
+  if (options.version === null) headers['If-None-Match'] = '*';
+  else if (options.version !== undefined) headers['If-Match'] = `"${options.version}"`;
+  return headers;
+}

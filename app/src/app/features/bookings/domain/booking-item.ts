@@ -272,23 +272,28 @@ function rateToCalculation(table: ExchangeRateTable, from: Currency): AppliedExc
   };
 }
 
+/** Gasto real (D-03, D-14): reservada o pagada y con pagador (integrante o fondo). */
+export const isActualExpense = (item: BookingItem): boolean =>
+  item.status !== 'pending' && item.payer.kind !== 'none';
+
 /**
- * **D-48**: fija la tasa del coste. Si la partida ya tenía tasa y el coste no cambió, la conserva:
- * cambiar después las tasas del viaje no mueve lo ya registrado. Si no, toma la de la tabla del viaje,
- * salvo lo anterior a S06 sin cambio de coste, que queda con `legacy-2026-11`.
+ * **D-48**: fija la tasa del coste. Si el coste no cambia, se conserva la que tuviera: cambiar después
+ * las tasas del viaje no mueve lo ya registrado. Si cambia, o es un alta, toma la de la tabla del viaje.
+ * Una partida sin tasa y con el mismo coste (**D-128**, **D-129**):
+ * - prevista que pasa a gasto real: la del viaje;
+ * - que ya era gasto real: `legacy-2026-11`, con la que se calculaba, para no mover los saldos;
+ * - que sigue prevista: continúa sin tasa.
  */
 export function stampAppliedRate(
   item: BookingItem,
   before: BookingItem | null,
   table: ExchangeRateTable,
 ): BookingItem {
+  const sameCost = before !== null && moneyEquals(before.cost, item.cost);
   const kept = before?.appliedRate;
-  if (kept && before && moneyEquals(before.cost, item.cost) && kept.from === item.cost.currency) {
-    return { ...item, appliedRate: kept };
-  }
-  // Anterior a S06 (sin tasa) y con el mismo coste: se fija la tasa con que ya se interpretaba,
-  // `legacy-2026-11` (nota de D-48), no la del viaje, para que no se muevan los saldos.
-  const legacy = before && !kept && moneyEquals(before.cost, item.cost);
+  if (sameCost && kept && kept.from === item.cost.currency) return { ...item, appliedRate: kept };
+  if (sameCost && !kept && !isActualExpense(before) && !isActualExpense(item)) return item;
+  const legacy = sameCost && !kept && isActualExpense(before);
   return {
     ...item,
     appliedRate: rateToCalculation(legacy ? LEGACY_2026_11 : table, item.cost.currency),

@@ -51,11 +51,12 @@ export class UpdateAgendaEntry {
   ) {}
 
   async execute(
+    tripId: TripId,
     id: AgendaEntryId,
     draft: AgendaEntryDraft,
   ): Promise<Result<AgendaEntry, DomainError>> {
     const current = await this.entries.get(id);
-    if (!current) return err(AGENDA_ENTRY_NOT_FOUND);
+    if (!current || current.tripId !== tripId) return err(AGENDA_ENTRY_NOT_FOUND);
     const revised = reviseAgendaEntry(current, draft);
     if (!revised.ok) return revised;
     const next = { ...revised.value, meta: touch(current.meta, this.clock.now()) };
@@ -80,15 +81,15 @@ export class RemoveAgendaEntry {
     private readonly tx: TransactionRunner,
   ) {}
 
-  async execute(id: AgendaEntryId): Promise<Result<void, DomainError>> {
+  async execute(tripId: TripId, id: AgendaEntryId): Promise<Result<void, DomainError>> {
     try {
       await this.tx.run(async () => {
         const entry = await this.entries.get(id);
-        if (!entry) return;
+        if (!entry || entry.tripId !== tripId) return;
         const key = { kind: 'entry', entryId: id } as const;
-        const experience = await this.experiences.get(entry.tripId, key);
+        const experience = await this.experiences.get(tripId, key);
         if (experience?.photo) await this.files.delete(experience.photo.fileId);
-        await this.experiences.delete(entry.tripId, key);
+        await this.experiences.delete(tripId, key);
         await this.entries.delete(id);
       });
       return ok(undefined);

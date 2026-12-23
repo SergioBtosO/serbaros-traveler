@@ -26,10 +26,11 @@ npm run verify         # lint, formato, typecheck, arquitectura y su autoprueba,
 | `npm run lint` | ESLint, incluidas las reglas DR-03, DR-12 y DR-13 |
 | `npm run typecheck` | TypeScript strict (app, tests y E2E) |
 | `npm run format:check` | Formato con Prettier (excluye el código de Zard) |
-| `npm run arch` | Límites hexagonales DR-01, 02, 04–11, 15 y ciclos (dependency-cruiser) |
+| `npm run arch` | Límites hexagonales DR-01, 02, 04–11, 15, 17 y ciclos (dependency-cruiser) |
 | `npm run arch:selftest` | Autoprueba de las reglas: infracciones sembradas en `tools/arch-selftest/` |
 | `npm run check:cases` | Esquema y suma 0,00 de `docs/testing/casos-financieros-S00.json` |
 | `npm run test:ci` | Tests unitarios, de contrato y de componentes (Vitest) |
+| `npm run api:types` | Regenera los tipos de la API desde `api/openapi/traveler-v1.yaml` |
 | `npm run e2e` | Playwright contra el build de producción servido con la CSP de ADR-016 (antes, `npm run build` y `npx playwright install chromium`) |
 
 Estructura del repositorio: [ADR-022](docs/architecture/decisions/ADR-022-estructura-repositorio-app-api.md). Versiones fijadas: [ADR-021](docs/architecture/decisions/ADR-021-versiones-stack-v1.md). Cómo crear una feature: [plantilla hexagonal](docs/architecture/feature-template.md).

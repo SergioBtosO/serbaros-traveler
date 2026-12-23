@@ -136,10 +136,15 @@ jobs:
       - name: Formato (Prettier)
         run: npm run format:check
 
+      - name: Tipos de la API al día con el contrato (TV2-011)
+        run: |
+          npm run api:types
+          git diff --exit-code -- src/app/shared/infrastructure/http/traveler-v1.ts || { echo "::error::Ejecuta npm run api:types en app/ y añade el resultado al commit"; exit 1; }
+
       - name: Typecheck (app, tests y E2E)
         run: npm run typecheck
 
-      - name: Límites de arquitectura (DR-01, 02, 04–11, 15, sin ciclos)
+      - name: Límites de arquitectura (DR-01, 02, 04–11, 15, 17, sin ciclos)
         run: npm run arch
 
       - name: Autoprueba de las reglas de arquitectura

@@ -1,3 +1,4 @@
+import { deviceOnly, type ProviderDecorator } from '@/shared/infrastructure/provider-decorator';
 import { type EnvironmentProviders, makeEnvironmentProviders } from '@angular/core';
 import { Clock } from '@/shared/kernel/application/clock';
 import { FileStorage } from '@/shared/kernel/application/file-storage';
@@ -49,170 +50,178 @@ import { ProfileCurrentTravelerReader } from './infrastructure/acl/profile-curre
 import { DexieTripRepository } from './infrastructure/dexie/dexie-trip-repository';
 
 /** Composición DI de trips (hexagonal-architecture §6). */
-export function provideTripsFeature(): EnvironmentProviders {
-  return makeEnvironmentProviders([
-    { provide: TripRepository, useClass: DexieTripRepository },
-    { provide: CurrentTravelerReader, useClass: ProfileCurrentTravelerReader },
-    { provide: TripDependents, useClass: FeatureTripDependents },
-    { provide: LegacyPayloadCopier, useClass: DataPortabilityPayloadCopier },
-    { provide: MemberReferences, useClass: BookingsMemberReferences },
-    { provide: RouteStopsReader, useClass: PlanningRouteStopsReader },
-    { provide: TripCitySearch, useClass: PlanningTripCitySearch },
-    {
-      provide: SaveGroup,
-      useFactory: (e: TripEditor, ids: IdGenerator) => new SaveGroup(e, ids),
-      deps: [TripEditor, IdGenerator],
-    },
-    { provide: RemoveGroup, useFactory: (e: TripEditor) => new RemoveGroup(e), deps: [TripEditor] },
-    {
-      provide: AddOrigin,
-      useFactory: (e: TripEditor, ids: IdGenerator) => new AddOrigin(e, ids),
-      deps: [TripEditor, IdGenerator],
-    },
-    {
-      provide: UpdateOrigin,
-      useFactory: (e: TripEditor) => new UpdateOrigin(e),
-      deps: [TripEditor],
-    },
-    {
-      provide: RemoveOrigin,
-      useFactory: (e: TripEditor) => new RemoveOrigin(e),
-      deps: [TripEditor],
-    },
-    {
-      provide: SetResidents,
-      useFactory: (e: TripEditor) => new SetResidents(e),
-      deps: [TripEditor],
-    },
-    {
-      provide: TripEditor,
-      useFactory: (r: TripRepository, c: Clock, log: ActivityLog) => new TripEditor(r, c, log),
-      deps: [TripRepository, Clock, ActivityLog],
-    },
-    {
-      provide: AddMember,
-      useFactory: (e: TripEditor, ids: IdGenerator) => new AddMember(e, ids),
-      deps: [TripEditor, IdGenerator],
-    },
-    {
-      provide: UpdateMember,
-      useFactory: (e: TripEditor) => new UpdateMember(e),
-      deps: [TripEditor],
-    },
-    {
-      provide: SetMemberStatus,
-      useFactory: (e: TripEditor) => new SetMemberStatus(e),
-      deps: [TripEditor],
-    },
-    {
-      provide: DeactivateMember,
-      useFactory: (e: TripEditor) => new DeactivateMember(e),
-      deps: [TripEditor],
-    },
-    {
-      provide: RemoveMember,
-      useFactory: (e: TripEditor, r: MemberReferences) => new RemoveMember(e, r),
-      deps: [TripEditor, MemberReferences],
-    },
-    {
-      provide: ConfigureMemberFields,
-      useFactory: (e: TripEditor) => new ConfigureMemberFields(e),
-      deps: [TripEditor],
-    },
-    {
-      provide: CreateTrip,
-      useFactory: (r: TripRepository, t: CurrentTravelerReader, ids: IdGenerator, c: Clock) =>
-        new CreateTrip(r, t, ids, c),
-      deps: [TripRepository, CurrentTravelerReader, IdGenerator, Clock],
-    },
-    {
-      provide: GetTripActivityQuery,
-      useFactory: (r: TripRepository, log: ActivityLog) => new GetTripActivityQuery(r, log),
-      deps: [TripRepository, ActivityLog],
-    },
-    {
-      provide: ClearTripActivity,
-      useFactory: (log: ActivityLog) => new ClearTripActivity(log),
-      deps: [ActivityLog],
-    },
-    {
-      provide: UpdateTripDefinition,
-      useFactory: (r: TripRepository, c: Clock, log: ActivityLog) =>
-        new UpdateTripDefinition(r, c, log),
-      deps: [TripRepository, Clock, ActivityLog],
-    },
-    {
-      provide: DeleteTrip,
-      useFactory: (
-        r: TripRepository,
-        d: TripDependents,
-        tx: TransactionRunner,
-        e: TripScopedDataEraser,
-      ) => new DeleteTrip(r, d, tx, e),
-      deps: [TripRepository, TripDependents, TransactionRunner, TripScopedDataEraser],
-    },
-    {
-      provide: DuplicateTrip,
-      useFactory: (
-        r: TripRepository,
-        d: TripDependents,
-        tx: TransactionRunner,
-        ids: IdGenerator,
-        c: Clock,
-        f: FileStorage,
-        p: LegacyPayloadCopier,
-      ) => new DuplicateTrip(r, d, tx, ids, c, f, p),
-      deps: [
-        TripRepository,
-        TripDependents,
-        TransactionRunner,
-        IdGenerator,
-        Clock,
-        FileStorage,
-        LegacyPayloadCopier,
-      ],
-    },
-    {
-      provide: ImportTrip,
-      useFactory: (r: TripRepository) => new ImportTrip(r),
-      deps: [TripRepository],
-    },
-    {
-      provide: ListTripsQuery,
-      useFactory: (r: TripRepository) => new ListTripsQuery(r),
-      deps: [TripRepository],
-    },
-    {
-      provide: ListTripSummariesQuery,
-      useFactory: (r: TripRepository) => new ListTripSummariesQuery(r),
-      deps: [TripRepository],
-    },
-    {
-      provide: GetTripQuery,
-      useFactory: (r: TripRepository) => new GetTripQuery(r),
-      deps: [TripRepository],
-    },
-    {
-      provide: SetTripCover,
-      useFactory: (
-        r: TripRepository,
-        f: FileStorage,
-        c: ImageCompressor,
-        ids: IdGenerator,
-        clock: Clock,
-        tx: TransactionRunner,
-      ) => new SetTripCover(r, f, c, ids, clock, tx),
-      deps: [TripRepository, FileStorage, ImageCompressor, IdGenerator, Clock, TransactionRunner],
-    },
-    {
-      provide: GetTripCoverQuery,
-      useFactory: (f: FileStorage, r: TripRepository) => new GetTripCoverQuery(f, r),
-      deps: [FileStorage, TripRepository],
-    },
-    {
-      provide: RenameLinkedMembers,
-      useFactory: (r: TripRepository, c: Clock) => new RenameLinkedMembers(r, c),
-      deps: [TripRepository, Clock],
-    },
-  ]);
+export function provideTripsFeature(
+  decorate: ProviderDecorator = deviceOnly,
+): EnvironmentProviders {
+  return makeEnvironmentProviders(
+    decorate([
+      { provide: TripRepository, useClass: DexieTripRepository },
+      { provide: CurrentTravelerReader, useClass: ProfileCurrentTravelerReader },
+      { provide: TripDependents, useClass: FeatureTripDependents },
+      { provide: LegacyPayloadCopier, useClass: DataPortabilityPayloadCopier },
+      { provide: MemberReferences, useClass: BookingsMemberReferences },
+      { provide: RouteStopsReader, useClass: PlanningRouteStopsReader },
+      { provide: TripCitySearch, useClass: PlanningTripCitySearch },
+      {
+        provide: SaveGroup,
+        useFactory: (e: TripEditor, ids: IdGenerator) => new SaveGroup(e, ids),
+        deps: [TripEditor, IdGenerator],
+      },
+      {
+        provide: RemoveGroup,
+        useFactory: (e: TripEditor) => new RemoveGroup(e),
+        deps: [TripEditor],
+      },
+      {
+        provide: AddOrigin,
+        useFactory: (e: TripEditor, ids: IdGenerator) => new AddOrigin(e, ids),
+        deps: [TripEditor, IdGenerator],
+      },
+      {
+        provide: UpdateOrigin,
+        useFactory: (e: TripEditor) => new UpdateOrigin(e),
+        deps: [TripEditor],
+      },
+      {
+        provide: RemoveOrigin,
+        useFactory: (e: TripEditor) => new RemoveOrigin(e),
+        deps: [TripEditor],
+      },
+      {
+        provide: SetResidents,
+        useFactory: (e: TripEditor) => new SetResidents(e),
+        deps: [TripEditor],
+      },
+      {
+        provide: TripEditor,
+        useFactory: (r: TripRepository, c: Clock, log: ActivityLog) => new TripEditor(r, c, log),
+        deps: [TripRepository, Clock, ActivityLog],
+      },
+      {
+        provide: AddMember,
+        useFactory: (e: TripEditor, ids: IdGenerator) => new AddMember(e, ids),
+        deps: [TripEditor, IdGenerator],
+      },
+      {
+        provide: UpdateMember,
+        useFactory: (e: TripEditor) => new UpdateMember(e),
+        deps: [TripEditor],
+      },
+      {
+        provide: SetMemberStatus,
+        useFactory: (e: TripEditor) => new SetMemberStatus(e),
+        deps: [TripEditor],
+      },
+      {
+        provide: DeactivateMember,
+        useFactory: (e: TripEditor) => new DeactivateMember(e),
+        deps: [TripEditor],
+      },
+      {
+        provide: RemoveMember,
+        useFactory: (e: TripEditor, r: MemberReferences) => new RemoveMember(e, r),
+        deps: [TripEditor, MemberReferences],
+      },
+      {
+        provide: ConfigureMemberFields,
+        useFactory: (e: TripEditor) => new ConfigureMemberFields(e),
+        deps: [TripEditor],
+      },
+      {
+        provide: CreateTrip,
+        useFactory: (r: TripRepository, t: CurrentTravelerReader, ids: IdGenerator, c: Clock) =>
+          new CreateTrip(r, t, ids, c),
+        deps: [TripRepository, CurrentTravelerReader, IdGenerator, Clock],
+      },
+      {
+        provide: GetTripActivityQuery,
+        useFactory: (r: TripRepository, log: ActivityLog) => new GetTripActivityQuery(r, log),
+        deps: [TripRepository, ActivityLog],
+      },
+      {
+        provide: ClearTripActivity,
+        useFactory: (log: ActivityLog) => new ClearTripActivity(log),
+        deps: [ActivityLog],
+      },
+      {
+        provide: UpdateTripDefinition,
+        useFactory: (r: TripRepository, c: Clock, log: ActivityLog) =>
+          new UpdateTripDefinition(r, c, log),
+        deps: [TripRepository, Clock, ActivityLog],
+      },
+      {
+        provide: DeleteTrip,
+        useFactory: (
+          r: TripRepository,
+          d: TripDependents,
+          tx: TransactionRunner,
+          e: TripScopedDataEraser,
+        ) => new DeleteTrip(r, d, tx, e),
+        deps: [TripRepository, TripDependents, TransactionRunner, TripScopedDataEraser],
+      },
+      {
+        provide: DuplicateTrip,
+        useFactory: (
+          r: TripRepository,
+          d: TripDependents,
+          tx: TransactionRunner,
+          ids: IdGenerator,
+          c: Clock,
+          f: FileStorage,
+          p: LegacyPayloadCopier,
+        ) => new DuplicateTrip(r, d, tx, ids, c, f, p),
+        deps: [
+          TripRepository,
+          TripDependents,
+          TransactionRunner,
+          IdGenerator,
+          Clock,
+          FileStorage,
+          LegacyPayloadCopier,
+        ],
+      },
+      {
+        provide: ImportTrip,
+        useFactory: (r: TripRepository) => new ImportTrip(r),
+        deps: [TripRepository],
+      },
+      {
+        provide: ListTripsQuery,
+        useFactory: (r: TripRepository) => new ListTripsQuery(r),
+        deps: [TripRepository],
+      },
+      {
+        provide: ListTripSummariesQuery,
+        useFactory: (r: TripRepository) => new ListTripSummariesQuery(r),
+        deps: [TripRepository],
+      },
+      {
+        provide: GetTripQuery,
+        useFactory: (r: TripRepository) => new GetTripQuery(r),
+        deps: [TripRepository],
+      },
+      {
+        provide: SetTripCover,
+        useFactory: (
+          r: TripRepository,
+          f: FileStorage,
+          c: ImageCompressor,
+          ids: IdGenerator,
+          clock: Clock,
+          tx: TransactionRunner,
+        ) => new SetTripCover(r, f, c, ids, clock, tx),
+        deps: [TripRepository, FileStorage, ImageCompressor, IdGenerator, Clock, TransactionRunner],
+      },
+      {
+        provide: GetTripCoverQuery,
+        useFactory: (f: FileStorage, r: TripRepository) => new GetTripCoverQuery(f, r),
+        deps: [FileStorage, TripRepository],
+      },
+      {
+        provide: RenameLinkedMembers,
+        useFactory: (r: TripRepository, c: Clock) => new RenameLinkedMembers(r, c),
+        deps: [TripRepository, Clock],
+      },
+    ]),
+  );
 }
