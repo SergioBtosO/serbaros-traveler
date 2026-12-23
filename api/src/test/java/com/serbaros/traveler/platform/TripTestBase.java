@@ -65,6 +65,13 @@ public abstract class TripTestBase extends HttpTestBase {
     return member;
   }
 
+  /** Un archivo ya subido, sin enlazar. Su clave es {@code trips/<id>}. */
+  protected static void file(UUID trip, UUID file, Person uploadedBy) throws SQLException {
+    execute("INSERT INTO file_object (trip_id, id, purpose, mime_type, size_bytes, object_key, status, uploaded_by,"
+        + " verified_at) VALUES (?, ?, 'booking-receipt', 'application/pdf', 1000, ?, 'ready', ?, now())",
+        trip, file, "trips/" + file, uploadedBy.id());
+  }
+
   protected HttpRequest.Builder as(Person person, String path) {
     return anonymous(path).header("X-Forwarded-For", person.address())
         .header("Cookie", "__Host-traveler_session=" + person.session());

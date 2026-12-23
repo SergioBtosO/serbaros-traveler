@@ -9,4 +9,7 @@ import java.util.UUID;
 public interface TripLock {
 
   void lock(UUID tripId);
+
+  /** Para leer varias filas de un viaje sin que nadie las cambie entre una consulta y otra. */
+  void share(UUID tripId);
 }

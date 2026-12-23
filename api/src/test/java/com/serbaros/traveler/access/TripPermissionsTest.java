@@ -151,7 +151,9 @@ class TripPermissionsTest extends TripTestBase {
   }
 
   private static String path(Operation operation, UUID trip, Person target) {
-    return operation.path().replace("{rateKind}", "leg").replace("{tripId}", trip.toString()).replace("{userId}", target.id().toString())
+    return operation.path().replace("{rateKind}", "leg").replace("{check}", "routeApproved")
+        .replace("{itemKey}", "entry:" + UUID.randomUUID()).replace("{tripId}", trip.toString())
+        .replace("{userId}", target.id().toString())
         .replaceAll("\\{[a-zA-Z]+}", UUID.randomUUID().toString());
   }
 }

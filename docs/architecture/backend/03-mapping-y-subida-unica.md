@@ -1,6 +1,6 @@
 # Backend V1: mapping y subida única de viajes locales
 
-> **Aceptado** por el PO el 22-dic-2026 con ADR-010 (`TV2-001`, `D-95`). Revisado en el cierre de S08 (`D-111` a `D-116`). Siguen abiertas `P-6`, `P-10` y `P-18` ([índice](README.md#pueden-esperar-a-s09s12)). Las rutas definitivas están en [09](09-convenciones-api-y-transicion.md#3-trazabilidad).
+> **Aceptado** por el PO el 22-dic-2026 con ADR-010 (`TV2-001`, `D-95`). Revisado en el cierre de S08 (`D-111` a `D-116`). Siguen abiertas `P-6` y `P-10` ([índice](README.md#pueden-esperar-a-s09s12)). Las rutas definitivas están en [09](09-convenciones-api-y-transicion.md#3-trazabilidad).
 
 ## 1. Dos versiones que no hay que confundir
 

@@ -8,3 +8,9 @@ condition = "AND"
 paths = ['''^app/src/app/features/data-portability/infrastructure/legacy-format/json-legacy-format-reader\.ts$''']
 regexes = ['''LEGACY_KEYS\.savedMapV3''']
 regexTarget = "line"
+
+[[allowlists]]
+description = "Localizador inventado de la prueba que comprueba que no sale en registros"
+condition = "AND"
+paths = ['''^api/src/test/java/com/serbaros/traveler/bookings/BookingsHttpTest\.java$''']
+regexes = ['''^LOC-SINTETICO-9917$''']

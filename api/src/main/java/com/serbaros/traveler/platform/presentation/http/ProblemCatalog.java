@@ -17,10 +17,13 @@ public final class ProblemCatalog {
       case TRIP_NOT_FOUND, RESOURCE_NOT_FOUND, INVITATION_NOT_VALID -> 404;
       case VERSION_CONFLICT, ID_ALREADY_EXISTS, IDEMPOTENT_RESULT_GONE, LAST_OWNER_REQUIRED,
           MEMBER_LINK_CHANGED, MEMBER_HAS_REFERENCES, TRIP_MEMBERS_LIMIT, COLLECTION_LIMIT_REACHED,
-          ORIGIN_DUPLICATED, ROUTE_LIMIT_REACHED, ROUTE_LAST_CANNOT_BE_DELETED -> 409;
+          ORIGIN_DUPLICATED, ROUTE_LIMIT_REACHED, ROUTE_LAST_CANNOT_BE_DELETED, BALANCE_CHANGED,
+          ROUTE_NOT_APPROVED, BOOKING_NO_ROUTE, BOOKING_DATES_REQUIRED, PAYMENT_NEEDS_TWO_MEMBERS,
+          CONTRIBUTION_NOT_PENDING, FUND_NO_DEFICIT, FUND_DEFICIT_NO_CONTRIBUTORS -> 409;
       case PAYLOAD_TOO_LARGE -> 413;
       case IDEMPOTENCY_KEY_REUSED, REFERENCE_INVALID, TRIP_DEFINITION_INVALID, MEMBER_FIELD_REQUIRED,
-          STOP_HAS_NO_LEG, STOP_INDEX_OUT_OF_RANGE -> 422;
+          STOP_HAS_NO_LEG, STOP_INDEX_OUT_OF_RANGE, BOOKING_PAYER_INACTIVE, BOOKING_PARTICIPANT_INACTIVE,
+          BOOKING_SPLIT_INVALID, BOOKING_DATES_INVALID, PAYMENT_SAME_MEMBER, FUND_MEMBER_INACTIVE -> 422;
       case RATE_LIMITED -> 429;
       case INTERNAL_ERROR -> 500;
       case SERVICE_UNAVAILABLE -> 503;
@@ -51,6 +54,14 @@ public final class ProblemCatalog {
       case ORIGIN_DUPLICATED -> "Ese origen ya existe";
       case ROUTE_LIMIT_REACHED -> "El viaje ya tiene tres rutas";
       case ROUTE_LAST_CANNOT_BE_DELETED -> "El viaje necesita una ruta";
+      case BALANCE_CHANGED -> "El balance ha cambiado";
+      case ROUTE_NOT_APPROVED -> "Falta aprobar la ruta";
+      case BOOKING_NO_ROUTE -> "La ruta de agenda no tiene paradas";
+      case BOOKING_DATES_REQUIRED -> "El viaje necesita fechas";
+      case PAYMENT_NEEDS_TWO_MEMBERS -> "Hacen falta dos integrantes";
+      case CONTRIBUTION_NOT_PENDING -> "El aporte ya está pagado";
+      case FUND_NO_DEFICIT -> "El fondo no tiene déficit";
+      case FUND_DEFICIT_NO_CONTRIBUTORS -> "Nadie ha aportado al fondo";
       case PAYLOAD_TOO_LARGE -> "Demasiados datos";
       case IDEMPOTENCY_KEY_REUSED -> "La clave ya se usó con otra petición";
       case REFERENCE_INVALID -> "Cita algo que no está en el viaje";
@@ -58,6 +69,12 @@ public final class ProblemCatalog {
       case MEMBER_FIELD_REQUIRED -> "Falta un dato que pide el viaje";
       case STOP_HAS_NO_LEG -> "La primera parada no tiene trayecto";
       case STOP_INDEX_OUT_OF_RANGE -> "Esa posición no existe en la ruta";
+      case BOOKING_PAYER_INACTIVE -> "Quien paga está de baja";
+      case BOOKING_PARTICIPANT_INACTIVE -> "Un participante está de baja";
+      case BOOKING_SPLIT_INVALID -> "El reparto no cuadra";
+      case BOOKING_DATES_INVALID -> "La fecha final es anterior a la inicial";
+      case PAYMENT_SAME_MEMBER -> "Quien paga y quien recibe son la misma persona";
+      case FUND_MEMBER_INACTIVE -> "Quien aporta está de baja";
       case RATE_LIMITED -> "Demasiadas peticiones";
       case INTERNAL_ERROR -> "Algo ha fallado";
       case SERVICE_UNAVAILABLE -> "Servicio no disponible";

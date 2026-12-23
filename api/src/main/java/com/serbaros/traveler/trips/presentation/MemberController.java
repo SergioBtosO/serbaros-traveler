@@ -1,8 +1,6 @@
 package com.serbaros.traveler.trips.presentation;
 
 import com.serbaros.traveler.shared.application.CurrentUser;
-import com.serbaros.traveler.shared.domain.ProblemCode;
-import com.serbaros.traveler.shared.domain.ProblemException;
 import com.serbaros.traveler.shared.presentation.EntityVersion;
 import com.serbaros.traveler.shared.presentation.IdempotencyKey;
 import com.serbaros.traveler.trips.application.PersonalDataSheets;
@@ -35,9 +33,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1/trips/{tripId}/members")
 public class MemberController {
-
-  /** «Aún no existe»: así se crea una ficha, que nace sin versión (09, §1). */
-  private static final String NONE = "*";
 
   private final Trips trips;
   private final PersonalDataSheets personalData;
@@ -103,7 +98,7 @@ public class MemberController {
       @RequestHeader(name = HttpHeaders.IF_NONE_MATCH, required = false) String ifNoneMatch,
       @Valid @RequestBody PersonalDataRequest request, HttpServletResponse response) {
     return body(personalData.put(
-        user, tripId, memberId, version(ifMatch, ifNoneMatch), request.toDomain()), response);
+        user, tripId, memberId, EntityVersion.orNew(ifMatch, ifNoneMatch), request.toDomain()), response);
   }
 
   @DeleteMapping("/{memberId}/personal-data")
@@ -111,20 +106,6 @@ public class MemberController {
       @PathVariable UUID tripId, @PathVariable UUID memberId,
       @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch, HttpServletResponse response) {
     return body(personalData.clear(user, tripId, memberId, EntityVersion.required(ifMatch)), response);
-  }
-
-  /** Una de las dos cabeceras, nunca ambas. {@code null} si se crea. */
-  private static Integer version(String ifMatch, String ifNoneMatch) {
-    if (ifNoneMatch == null) {
-      return EntityVersion.required(ifMatch);
-    }
-    if (ifMatch != null) {
-      throw new ProblemException(ProblemCode.PRECONDITION_REQUIRED);
-    }
-    if (!NONE.equals(ifNoneMatch)) {
-      throw new ProblemException(ProblemCode.REQUEST_INVALID);
-    }
-    return null;
   }
 
   private static MemberPersonalData body(PersonalDataSheets.View view, HttpServletResponse response) {

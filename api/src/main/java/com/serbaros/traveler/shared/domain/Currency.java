@@ -20,9 +20,17 @@ public enum Currency {
     this.denominator = denominator;
   }
 
+  /** Unidades por 1 EUR en la tabla de referencia. */
+  RateFraction legacyRate() {
+    return new RateFraction(numerator, denominator);
+  }
+
   /** En enteros y con un solo redondeo, al par ({@code D-13}). */
-  BigInteger convert(long amountMinor, Currency to) {
-    var dividend = BigInteger.valueOf(amountMinor)
+  BigInteger convert(BigInteger amountMinor, Currency to) {
+    if (to == this) {
+      return amountMinor;
+    }
+    var dividend = amountMinor
         .multiply(BigInteger.valueOf(to.numerator)).multiply(BigInteger.valueOf(denominator));
     var divisor = BigInteger.valueOf(to.denominator).multiply(BigInteger.valueOf(numerator));
     return new BigDecimal(dividend).divide(new BigDecimal(divisor), 0, RoundingMode.HALF_EVEN).toBigInteger();
