@@ -1,0 +1,19 @@
+# S09: registro de decisiones del Product Owner
+
+> Continúa la numeración de `S08-decisiones-po.md` (`D-82` a `D-116`).
+> Fase **V1 `1.0.0`** (backend con cuentas, sin sync).
+
+## Ronda 17: cambio de stack antes de `TV2-004` (23-dic-2026)
+
+| ID    | Pregunta                                                                 | Decisión del PO                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Cambia respecto a docs previos                                                                                                                                                                           | Afecta a                                   |
+| ----- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| D-117 | ¿Con qué stack se construye el backend, y qué entornos corren en el VPS? | **Java 25 LTS y Spring Boot `4.2.1`**, con Maven, jOOQ, Flyway y PostgreSQL 18, en lugar de NestJS, TypeScript y Prisma. La arquitectura, el contrato y la identidad de S08 no cambian. **Se mantiene por ahora el VPS de 3,8 GB con los tres entornos activos:** las tres webs, siempre; los backends de `development` y `staging` pueden correr en él mientras `production` siga en la Beta estática. Límites de la API: 512 MB en `production` y 384 MB en los otros dos entornos | Enmienda `ADR-010` y `ADR-022`. En `D-86`, cambia NestJS por Spring Boot. En `D-113`, el backend de `development` deja de estar apagado por defecto; las imágenes se siguen compilando en GitHub Actions | `ADR-027`, `TV2-004`, `TV2-005`, `TV2-006` |
+
+### Detalle de `D-117`
+
+- **Aviso conocido:** los tres backends a la vez suman unos 4,1 GB de límites máximos, más que los 3,8 GB del VPS ([06, §3](../architecture/backend/06-despliegue-backup-y-auditoria.md#3-memoria)).
+- **Cuándo ampliar a 8 GB:** se decide con el uso real de todo el VPS, que mide `TV2-006`.
+- **Contingencia:** los backends de prueba solo se apagan, y de forma temporal, si el uso real supera el 80 % o al desplegar `production`.
+- **Correcciones a la definición inicial:** `SQLDialect.POSTGRES`, porque `POSTGRES_18` no está en jOOQ Open Source; `spring-boot-starter-security-oauth2-client`, porque el nombre anterior está obsoleto; y la marca de sesión revocada sigue en su propia tabla, `revoked_session`.
+- **`RETURNING OLD/NEW`** queda como opcional.
+- **Skills:** `spring-boot-backend-architecture` sustituye a `nestjs-backend-architecture` y `postgres-prisma-data-modeling`, que se retiran.

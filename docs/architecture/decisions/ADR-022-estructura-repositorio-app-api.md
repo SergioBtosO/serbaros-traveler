@@ -3,6 +3,8 @@
 - **Estado:** Aceptado. Lo pidió el PO el 25-nov-2026, durante la revisión de S01.
 - **Historias:** TV1-009, TV1-014 y TVA-004. Afecta a la preparación de V2 (NestJS, ADR-006).
 
+> **Enmendado por [ADR-027](ADR-027-stack-backend-spring-boot.md) el 23-dic-2026 (`D-117`), solo para `api/`.** Será un proyecto Maven con Spring Boot, no un proyecto Node: no tiene `package.json` ni lockfile de npm, y su job de CI usa JDK 25. La separación entre `app/` y `api/` no cambia.
+
 ## Contexto
 El scaffold de S01 dejó el proyecto Angular en la raíz del repositorio, mezclado con `docs/`, `legacy/` y la configuración común. En V2 llega un backend NestJS (REST/OpenAPI, PostgreSQL y Prisma) con su propio `package.json`, su toolchain y su CI. Además, V3 empaqueta la misma app Angular con Capacitor.
 

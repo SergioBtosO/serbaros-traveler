@@ -1,10 +1,10 @@
 # Backend V1: módulos, dependencias y dueños de los datos
 
-> **Aceptado** por el PO el 22-dic-2026 con ADR-010 (`TV2-001`, `D-95`). Revisado en el cierre de S08 (`D-111` a `D-116`). Siguen abiertas `P-6`, `P-10` y `P-18` ([índice](README.md#pueden-esperar-a-s09s12)). Desarrolla [ADR-010](../decisions/ADR-010-arquitectura-backend-v1.md) sobre el [modelo de dominio](../domain-model.md) de la Beta.
+> **Aceptado** por el PO el 22-dic-2026 con ADR-010 (`TV2-001`, `D-95`). Revisado en el cierre de S08 (`D-111` a `D-116`). Siguen abiertas `P-6`, `P-10` y `P-18` ([índice](README.md#pueden-esperar-a-s09s12)). Desarrolla [ADR-010](../decisions/ADR-010-arquitectura-backend-v1.md), con el stack de [ADR-027](../decisions/ADR-027-stack-backend-spring-boot.md), sobre el [modelo de dominio](../domain-model.md) de la Beta.
 
 ## 1. Módulos
 
-Un solo proceso NestJS. Cada módulo es una carpeta de `api/src/modules/` con `domain`, `application`, `infrastructure` y `presentation`, salvo los de soporte que no tienen dominio.
+Un solo proceso Spring Boot. Cada módulo es un paquete Java de `api/`, bajo un paquete raíz común que fija `TV2-004`, con `domain`, `application`, `infrastructure` y `presentation`, salvo los de soporte que no tienen dominio.
 
 ### Contextos de negocio
 
@@ -56,17 +56,17 @@ Dos casos podrían crear un ciclo y se resuelven así:
 - **`CreateTrip` y `DeleteTrip`** escriben datos de otros contextos. `trips` declara el puerto (`TripDependents`, como en la Beta) y cada contexto lo implementa; se conectan en la raíz de composición.
 - **`access` guarda un `member_id`** de `trips`. No lee el módulo: la clave foránea comprueba que el integrante existe en ese viaje. `trips` ya depende de `access`, así que `RemoveMember` puede llamar a su puerto sin crear un ciclo.
 
-| Regla  | Descripción                                                                                                                                        |
-| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BR-1` | `domain` y `application` no importan NestJS, Prisma, HTTP, el SDK de S3 ni variables de entorno                                                    |
-| `BR-2` | `@prisma/client` solo se importa en `**/infrastructure/prisma/**`                                                                                  |
-| `BR-3` | Un módulo usa otro solo por su API pública y a través de un puerto que declara él mismo (ADR-020). Nunca importa su dominio ni consulta sus tablas |
-| `BR-4` | No hay ciclos entre módulos                                                                                                                        |
-| `BR-5` | Un controlador invoca casos de uso. No contiene reglas ni accede a repositorios                                                                    |
-| `BR-6` | Todo caso de uso con `tripId` declara la capacidad que exige. Un test recorre los casos de uso y falla si alguno no la declara                     |
-| `BR-7` | `api/` no importa nada de `app/`, ni al revés (`D-88`)                                                                                             |
+| Regla  | Descripción                                                                                                                                                                              |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BR-1` | `domain` y `application` son Java puro: no importan `org.springframework.*`, `java.sql.*`, `org.jooq.*`, `software.amazon.awssdk.*` ni `jakarta.*`, ni leen variables de entorno         |
+| `BR-2` | jOOQ y sus clases generadas solo se usan en `infrastructure/persistence`. Cada módulo usa solo las clases de sus tablas (§3); se prohíbe la clase global `Tables`, que da acceso a todas |
+| `BR-3` | Un módulo usa otro solo por su API pública y a través de un puerto que declara él mismo (ADR-020). Nunca importa su dominio ni consulta sus tablas                                       |
+| `BR-4` | No hay ciclos entre módulos                                                                                                                                                              |
+| `BR-5` | Un controlador invoca casos de uso. No contiene reglas ni accede a repositorios                                                                                                          |
+| `BR-6` | Todo caso de uso con `tripId` declara la capacidad que exige. Un test recorre los casos de uso y falla si alguno no la declara                                                           |
+| `BR-7` | `api/` no importa nada de `app/`, ni al revés (`D-88`)                                                                                                                                   |
 
-Son el equivalente de `DR-01…DR-14` para `api/`. Se verifican en la CI con la misma herramienta desde `TV2-004`.
+Son el equivalente de `DR-01…DR-14` para `api/`. Se verifican en la CI con **ArchUnit** (`archunit-junit6`) desde `TV2-004`; las que dependen de las tablas, desde `TV2-005`. `BR-6` necesita además un test que recorra los casos de uso.
 
 ## 3. Dueño de cada dato
 
@@ -92,9 +92,10 @@ Las claves foráneas sí cruzan módulos: por ejemplo, el pagador de una partida
 
 ## 4. Transacciones y concurrencia
 
-- **Puerto `TransactionRunner`**, como en la Beta. El adaptador abre la transacción de Prisma y los repositorios la usan sin que `application` la conozca.
+- **Puerto `TransactionRunner`**, como en la Beta. El adaptador abre la transacción de Spring y los repositorios jOOQ la usan sin que `application` la conozca. Los casos de uso no llevan `@Transactional` ni `@Service`: se crean en clases `@Configuration`.
 - **Eventos in-process** dentro de la misma transacción (ADR-020). El único sigue siendo `AgendaRouteChanged`.
-- **Bloqueo por viaje.** El puerto `TripLock` serializa, durante la transacción, las pocas operaciones cuya regla depende de varias filas. Las demás solo usan `version`.
+- **Bloqueo por viaje.** El puerto `TripLock` (`SELECT … FOR UPDATE` sobre `trip`) serializa, durante la transacción, las pocas operaciones cuya regla depende de varias filas. Las demás solo usan `version`.
+- **Sin llamadas externas con la transacción abierta.** Los virtual threads no amplían el pool: con 10 conexiones, esperar a S3, Logto o Nominatim dentro de una transacción dejaría sin base de datos al resto.
 
 | Caso de uso                                             | Escribe en                                | Protección                                                                                                                                                                                                                                                                                                                        |
 | ------------------------------------------------------- | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

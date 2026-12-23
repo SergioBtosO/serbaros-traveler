@@ -263,6 +263,8 @@ Respeta la arquitectura Hexagonal obligatoria y el DDD ligero selectivo. Domain/
 
 #### S09 — Fundación NestJS, PostgreSQL y DevOps
 
+> **Nota (`D-117`, 23-dic-2026):** el backend se construye con Java 25, Spring Boot, jOOQ y Flyway, no con NestJS y Prisma (ADR-027). El prompt se conserva como se escribió: donde diga NestJS o Prisma, aplica ADR-027 y la skill `spring-boot-backend-architecture`.
+
 *F9 · 1–2 semanas*
 
 ```text
@@ -278,6 +280,8 @@ Respeta la arquitectura Hexagonal obligatoria y el DDD ligero selectivo. Domain/
 ```
 
 #### S10 — Identidad, autorización y API de negocio
+
+> **Nota (`D-117`, 23-dic-2026):** el backend se construye con Java 25, Spring Boot, jOOQ y Flyway, no con NestJS y Prisma (ADR-027). El prompt se conserva como se escribió: donde diga NestJS o Prisma, aplica ADR-027 y la skill `spring-boot-backend-architecture`.
 
 *F10 · 2 semanas*
 

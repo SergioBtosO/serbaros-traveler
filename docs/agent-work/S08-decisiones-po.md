@@ -1,6 +1,7 @@
 # S08: registro de decisiones del Product Owner
 
 > Continúa la numeración de `S07-decisiones-po.md` (`D-56` a `D-81`).
+> **`D-117` ([S09-decisiones-po.md](S09-decisiones-po.md)) cambia el stack citado en `D-86` (NestJS) y la parte de `D-113` sobre el backend de `development`.**
 > Fase **V1 `1.0.0`** (backend con cuentas, sin sync; «V2 · F8» en los documentos del 17-nov, `ADR-025`).
 
 ## Ronda 12: arranque de S08 — Descubrimiento y contratos del backend (22-dic-2026)

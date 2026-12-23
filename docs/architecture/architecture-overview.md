@@ -138,7 +138,7 @@ Convenciones de V1 que preparan las versiones siguientes (ADR-019):
 
 Notas de los ADR reservados (no se redactan ahora):
 
-- **ADR-010 (S08)**: NestJS modular con módulos alineados a estos contextos (Profile pasa a Identity & Profile), PostgreSQL y Prisma fuera del dominio, REST/OpenAPI.
+- **ADR-010 (S08) y ADR-027 (S09)**: monolito modular en Spring Boot, con módulos alineados a estos contextos (Profile pasa a Identity & Profile), PostgreSQL y jOOQ fuera del dominio, REST/OpenAPI.
 - **ADR-011 (S11)**: Sync incremental. `SyncCoordinator` como adaptador de aplicación; IndexedDB sigue siendo la fuente local; conflictos por agregado (Trip, TripPlan, BookingItem, Payment, CommonFund); sin LWW financiero.
 - **ADR-012 (S13)**: Capacitor. Adaptadores nativos para `FileStorage`, `FileExporter` (share), cámara, `SecureStorage` y `NotificationGateway` (push). No se duplica el dominio.
 
@@ -179,7 +179,7 @@ Notas de los ADR reservados (no se redactan ahora):
 | 007     | Privacidad y minimización de PII                                                                     | **Aceptado** (D-19)                | Sí                        |
 | 008     | V1 local-first, PWA y matriz offline                                                                 | **Aceptado** (D-19)                | Sí                        |
 | 009     | Dexie detrás de repositorios                                                                         | **Aceptado** (D-19)                | No                        |
-| 010     | Arquitectura del backend de la V1 `1.0.0` (NestJS, PostgreSQL, REST/OpenAPI)                         | **Aceptado** (D-95)                | Sí                        |
+| 010     | Arquitectura del backend de la V1 `1.0.0` (stack enmendado por ADR-027)                              | **Aceptado** (D-95)                | Sí                        |
 | 011–012 | Sync (`1.1`) y Mobile                                                                                | Reservado (nota §8)                | —                         |
 | 013     | Fuente legacy de producción y comportamientos no replicados                                          | **Aceptado** (D-19)                | Sí                        |
 | 014     | Política de importación segura y respaldo                                                            | **Aceptado** (D-19)                | Sí                        |
@@ -195,6 +195,7 @@ Notas de los ADR reservados (no se redactan ahora):
 | 024     | Ampliación del catálogo de monedas                                                                   | **Aceptado** (16-dic-2026)         | Sí                        |
 | 025     | La versión actual es la Beta `0.x`; la V1 `1.0.0` llega con el backend completo                      | **Aceptado** (D-78)                | Sí                        |
 | 026     | Identidad, sesiones y permisos de la V1 `1.0.0`                                                      | **Aceptado** (D-101)               | Sí                        |
+| 027     | Stack del backend de la V1: Java 25, Spring Boot, jOOQ y PostgreSQL 18                               | **Aceptado** (D-117)               | Sí                        |
 
 ## 11. Riesgos de la arquitectura
 

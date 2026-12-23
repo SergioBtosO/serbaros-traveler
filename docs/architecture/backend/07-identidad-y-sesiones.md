@@ -177,8 +177,24 @@ Si alguien entra con esa identidad antes del paso 5, no se crea una cuenta nueva
 ## 8. Módulos y puertos
 
 - `identity` contiene el puerto `IdentityVerifier` (ya en ADR-010), que devuelve `{issuer, subject}` y, además, el correo verificado o `NULL` y `auth_time`; y dos nuevos: `SessionStore` e `IdentityEraser`.
-- El guard de NestJS convierte la cookie en un `userId`. Los casos de uso reciben ese dato y no conocen cookies, OIDC ni Logto.
+- Un filtro de Spring Security convierte la cookie en un `userId`. Los casos de uso reciben ese dato y no conocen cookies, OIDC ni Logto.
 - **Mobile** entrará con el navegador del sistema y PKCE, sin cookie. Será otro adaptador de entrada; se diseña en su fase.
+
+### Qué se sustituye de Spring Security
+
+El cliente OAuth2 de Spring hace el intercambio del código y valida el ID token. Su flujo estándar guarda estado en `HttpSession`, así que estas piezas son propias ([ADR-027](../decisions/ADR-027-stack-backend-spring-boot.md)):
+
+| Pieza estándar                             | En Traveler                                                                                                       |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| Intento de acceso en `HttpSession`         | Tabla `login_attempt`, unida al navegador con `__Host-traveler_login`. Incluye `purpose` y `reauth_session_id`    |
+| Sesión en `HttpSession` o `SPRING_SESSION` | `auth_session` y `revoked_session`. No se crea ninguna `HttpSession` ni se usa `spring-boot-starter-session-jdbc` |
+| Rutas de login y vuelta por defecto        | `/api/auth/login` y `/api/auth/callback`                                                                          |
+| Almacén de tokens del cliente OAuth2       | Ninguno: los tokens se descartan tras validar (§2)                                                                |
+| CSRF con token                             | Las tres condiciones de §3                                                                                        |
+| Cierre de sesión y aviso del proveedor     | `POST /api/auth/logout` y `/api/auth/backchannel-logout`, sobre las tablas propias (§4)                           |
+| Respuestas `401` y `403` de los filtros    | `application/problem+json` con el `code` del contrato                                                             |
+
+La comprobación de `auth_time` al identificarse otra vez (§6) también es propia.
 
 ## 9. Por comprobar en S10
 
