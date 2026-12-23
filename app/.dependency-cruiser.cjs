@@ -217,6 +217,23 @@ module.exports = {
       },
     },
     {
+      name: 'DR-17-api-solo-en-adaptadores-http',
+      comment:
+        'La API de la cuenta solo se conoce en features/*/infrastructure/http/ y en los *.providers.ts que la componen (TV2-011). Ni la interfaz, ni los casos de uso, ni los adaptadores del dispositivo la importan.',
+      severity: 'error',
+      from: {
+        pathNot: [
+          '^src/app/shared/infrastructure/http/',
+          '^src/app/features/[^/]+/infrastructure/http/',
+          '\\.providers\\.ts$',
+          '\\.spec\\.ts$',
+        ],
+      },
+      to: {
+        path: '^src/app/(shared|features/[^/]+)/infrastructure/http/',
+      },
+    },
+    {
       name: 'DR-15a-shell-solo-entradas-de-feature',
       comment:
         'El shell (core/ y src/app/*.ts) solo importa de cada feature public-api.ts, ui.ts, <x>.providers.ts y <x>.routes.ts.',

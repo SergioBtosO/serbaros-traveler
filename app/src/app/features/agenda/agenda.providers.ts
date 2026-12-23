@@ -1,3 +1,4 @@
+import { deviceOnly, type ProviderDecorator } from '@/shared/infrastructure/provider-decorator';
 import { type EnvironmentProviders, makeEnvironmentProviders } from '@angular/core';
 import { Clock } from '@/shared/kernel/application/clock';
 import { FileStorage } from '@/shared/kernel/application/file-storage';
@@ -54,147 +55,151 @@ import {
  * El calendario es derivado (no hay caché que invalidar en V1), así que agenda no se suscribe a
  * `AgendaRouteChanged`: cada lectura usa la ruta de agenda vigente.
  */
-export function provideAgendaFeature(): EnvironmentProviders {
-  return makeEnvironmentProviders([
-    { provide: AgendaEntryRepository, useClass: DexieAgendaEntryRepository },
-    { provide: ExperienceRepository, useClass: DexieExperienceRepository },
-    { provide: AgendaMigrationLog, useClass: DexieAgendaMigrationLog },
-    { provide: ExportTripAgenda, useClass: RepositoryExportTripAgenda },
-    { provide: RestoreTripAgenda, useClass: RepositoryRestoreTripAgenda },
-    { provide: AgendaTripReader, useClass: TripsAgendaTripReader },
-    { provide: AgendaRouteReader, useClass: PlanningAgendaRouteReader },
-    { provide: BookingItemsReader, useClass: BookingsBookingItemsReader },
-    { provide: LegacyAgendaPayloadReader, useClass: PendingPayloadAgendaReader },
-    {
-      provide: GetAgendaSummariesQuery,
-      useFactory: (e: AgendaEntryRepository, x: ExperienceRepository) =>
-        new CountAgendaSummaries(e, x),
-      deps: [AgendaEntryRepository, ExperienceRepository],
-    },
-    {
-      provide: CopyTripAgenda,
-      useFactory: (
-        e: AgendaEntryRepository,
-        x: ExperienceRepository,
-        r: AgendaRouteReader,
-        f: FileStorage,
-        ids: IdGenerator,
-      ) => new CopyTripAgendaWithRepositories(e, x, r, f, ids),
-      deps: [
-        AgendaEntryRepository,
-        ExperienceRepository,
-        AgendaRouteReader,
-        FileStorage,
-        IdGenerator,
-      ],
-    },
-    {
-      provide: RemoveTripAgenda,
-      useFactory: (e: AgendaEntryRepository, x: ExperienceRepository, l: AgendaMigrationLog) =>
-        new RemoveTripAgendaWithRepositories(e, x, l),
-      deps: [AgendaEntryRepository, ExperienceRepository, AgendaMigrationLog],
-    },
-    {
-      provide: GetTripAgendaQuery,
-      useFactory: (
-        t: AgendaTripReader,
-        r: AgendaRouteReader,
-        b: BookingItemsReader,
-        e: AgendaEntryRepository,
-        x: ExperienceRepository,
-        c: Clock,
-      ) => new GetTripAgendaQuery(t, r, b, e, x, c),
-      deps: [
-        AgendaTripReader,
-        AgendaRouteReader,
-        BookingItemsReader,
-        AgendaEntryRepository,
-        ExperienceRepository,
-        Clock,
-      ],
-    },
-    {
-      provide: AddAgendaEntry,
-      useFactory: (e: AgendaEntryRepository, ids: IdGenerator, c: Clock) =>
-        new AddAgendaEntry(e, ids, c),
-      deps: [AgendaEntryRepository, IdGenerator, Clock],
-    },
-    {
-      provide: UpdateAgendaEntry,
-      useFactory: (e: AgendaEntryRepository, c: Clock) => new UpdateAgendaEntry(e, c),
-      deps: [AgendaEntryRepository, Clock],
-    },
-    {
-      provide: RemoveAgendaEntry,
-      useFactory: (
-        e: AgendaEntryRepository,
-        x: ExperienceRepository,
-        f: FileStorage,
-        tx: TransactionRunner,
-      ) => new RemoveAgendaEntry(e, x, f, tx),
-      deps: [AgendaEntryRepository, ExperienceRepository, FileStorage, TransactionRunner],
-    },
-    {
-      provide: UpdateExperience,
-      useFactory: (x: ExperienceRepository, c: Clock) => new UpdateExperience(x, c),
-      deps: [ExperienceRepository, Clock],
-    },
-    {
-      provide: SetExperiencePhoto,
-      useFactory: (
-        x: ExperienceRepository,
-        f: FileStorage,
-        ic: ImageCompressor,
-        ids: IdGenerator,
-        tx: TransactionRunner,
-        c: Clock,
-      ) => new SetExperiencePhoto(x, f, ic, ids, tx, c),
-      deps: [
-        ExperienceRepository,
-        FileStorage,
-        ImageCompressor,
-        IdGenerator,
-        TransactionRunner,
-        Clock,
-      ],
-    },
-    {
-      provide: RemoveExperiencePhoto,
-      useFactory: (x: ExperienceRepository, f: FileStorage, tx: TransactionRunner, c: Clock) =>
-        new RemoveExperiencePhoto(x, f, tx, c),
-      deps: [ExperienceRepository, FileStorage, TransactionRunner, Clock],
-    },
-    {
-      provide: GetExperiencePhoto,
-      useFactory: (f: FileStorage) => new GetExperiencePhoto(f),
-      deps: [FileStorage],
-    },
-    {
-      provide: ConsumeLegacyAgendaPayload,
-      useFactory: (
-        p: LegacyAgendaPayloadReader,
-        l: AgendaMigrationLog,
-        r: AgendaRouteReader,
-        b: BookingItemsReader,
-        e: AgendaEntryRepository,
-        x: ExperienceRepository,
-        f: FileStorage,
-        ids: IdGenerator,
-        tx: TransactionRunner,
-        c: Clock,
-      ) => new ConsumeLegacyAgendaPayload(p, l, r, b, e, x, f, ids, tx, c),
-      deps: [
-        LegacyAgendaPayloadReader,
-        AgendaMigrationLog,
-        AgendaRouteReader,
-        BookingItemsReader,
-        AgendaEntryRepository,
-        ExperienceRepository,
-        FileStorage,
-        IdGenerator,
-        TransactionRunner,
-        Clock,
-      ],
-    },
-  ]);
+export function provideAgendaFeature(
+  decorate: ProviderDecorator = deviceOnly,
+): EnvironmentProviders {
+  return makeEnvironmentProviders(
+    decorate([
+      { provide: AgendaEntryRepository, useClass: DexieAgendaEntryRepository },
+      { provide: ExperienceRepository, useClass: DexieExperienceRepository },
+      { provide: AgendaMigrationLog, useClass: DexieAgendaMigrationLog },
+      { provide: ExportTripAgenda, useClass: RepositoryExportTripAgenda },
+      { provide: RestoreTripAgenda, useClass: RepositoryRestoreTripAgenda },
+      { provide: AgendaTripReader, useClass: TripsAgendaTripReader },
+      { provide: AgendaRouteReader, useClass: PlanningAgendaRouteReader },
+      { provide: BookingItemsReader, useClass: BookingsBookingItemsReader },
+      { provide: LegacyAgendaPayloadReader, useClass: PendingPayloadAgendaReader },
+      {
+        provide: GetAgendaSummariesQuery,
+        useFactory: (e: AgendaEntryRepository, x: ExperienceRepository) =>
+          new CountAgendaSummaries(e, x),
+        deps: [AgendaEntryRepository, ExperienceRepository],
+      },
+      {
+        provide: CopyTripAgenda,
+        useFactory: (
+          e: AgendaEntryRepository,
+          x: ExperienceRepository,
+          r: AgendaRouteReader,
+          f: FileStorage,
+          ids: IdGenerator,
+        ) => new CopyTripAgendaWithRepositories(e, x, r, f, ids),
+        deps: [
+          AgendaEntryRepository,
+          ExperienceRepository,
+          AgendaRouteReader,
+          FileStorage,
+          IdGenerator,
+        ],
+      },
+      {
+        provide: RemoveTripAgenda,
+        useFactory: (e: AgendaEntryRepository, x: ExperienceRepository, l: AgendaMigrationLog) =>
+          new RemoveTripAgendaWithRepositories(e, x, l),
+        deps: [AgendaEntryRepository, ExperienceRepository, AgendaMigrationLog],
+      },
+      {
+        provide: GetTripAgendaQuery,
+        useFactory: (
+          t: AgendaTripReader,
+          r: AgendaRouteReader,
+          b: BookingItemsReader,
+          e: AgendaEntryRepository,
+          x: ExperienceRepository,
+          c: Clock,
+        ) => new GetTripAgendaQuery(t, r, b, e, x, c),
+        deps: [
+          AgendaTripReader,
+          AgendaRouteReader,
+          BookingItemsReader,
+          AgendaEntryRepository,
+          ExperienceRepository,
+          Clock,
+        ],
+      },
+      {
+        provide: AddAgendaEntry,
+        useFactory: (e: AgendaEntryRepository, ids: IdGenerator, c: Clock) =>
+          new AddAgendaEntry(e, ids, c),
+        deps: [AgendaEntryRepository, IdGenerator, Clock],
+      },
+      {
+        provide: UpdateAgendaEntry,
+        useFactory: (e: AgendaEntryRepository, c: Clock) => new UpdateAgendaEntry(e, c),
+        deps: [AgendaEntryRepository, Clock],
+      },
+      {
+        provide: RemoveAgendaEntry,
+        useFactory: (
+          e: AgendaEntryRepository,
+          x: ExperienceRepository,
+          f: FileStorage,
+          tx: TransactionRunner,
+        ) => new RemoveAgendaEntry(e, x, f, tx),
+        deps: [AgendaEntryRepository, ExperienceRepository, FileStorage, TransactionRunner],
+      },
+      {
+        provide: UpdateExperience,
+        useFactory: (x: ExperienceRepository, c: Clock) => new UpdateExperience(x, c),
+        deps: [ExperienceRepository, Clock],
+      },
+      {
+        provide: SetExperiencePhoto,
+        useFactory: (
+          x: ExperienceRepository,
+          f: FileStorage,
+          ic: ImageCompressor,
+          ids: IdGenerator,
+          tx: TransactionRunner,
+          c: Clock,
+        ) => new SetExperiencePhoto(x, f, ic, ids, tx, c),
+        deps: [
+          ExperienceRepository,
+          FileStorage,
+          ImageCompressor,
+          IdGenerator,
+          TransactionRunner,
+          Clock,
+        ],
+      },
+      {
+        provide: RemoveExperiencePhoto,
+        useFactory: (x: ExperienceRepository, f: FileStorage, tx: TransactionRunner, c: Clock) =>
+          new RemoveExperiencePhoto(x, f, tx, c),
+        deps: [ExperienceRepository, FileStorage, TransactionRunner, Clock],
+      },
+      {
+        provide: GetExperiencePhoto,
+        useFactory: (f: FileStorage) => new GetExperiencePhoto(f),
+        deps: [FileStorage],
+      },
+      {
+        provide: ConsumeLegacyAgendaPayload,
+        useFactory: (
+          p: LegacyAgendaPayloadReader,
+          l: AgendaMigrationLog,
+          r: AgendaRouteReader,
+          b: BookingItemsReader,
+          e: AgendaEntryRepository,
+          x: ExperienceRepository,
+          f: FileStorage,
+          ids: IdGenerator,
+          tx: TransactionRunner,
+          c: Clock,
+        ) => new ConsumeLegacyAgendaPayload(p, l, r, b, e, x, f, ids, tx, c),
+        deps: [
+          LegacyAgendaPayloadReader,
+          AgendaMigrationLog,
+          AgendaRouteReader,
+          BookingItemsReader,
+          AgendaEntryRepository,
+          ExperienceRepository,
+          FileStorage,
+          IdGenerator,
+          TransactionRunner,
+          Clock,
+        ],
+      },
+    ]),
+  );
 }

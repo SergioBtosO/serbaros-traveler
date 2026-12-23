@@ -415,6 +415,29 @@ El resto de clases de `application` son piezas internas, no casos de uso: `Booki
 - Tras escribir, la app actualiza la copia con la respuesta. Hay dos excepciones: `syncRouteBookings` y `approveBookingGate` obligan a releer las partidas, y cualquier cambio de dinero, el balance.
 - Que un viaje falte en `listTrips` no basta para borrarlo de la copia: se confirma con `getTrip` y solo se borra con `TRIP_NOT_FOUND`.
 
+### Cómo lo hace la app (`TV2-011`)
+
+**Los adaptadores están escritos y probados, pero apagados.** Cada feature se compone con `provideXFeature(withXAccount)`, que hoy no se usa. Sin eso no hay código de la cuenta en la app publicada ni sale ninguna petición.
+
+- **Quién elige:** el puerto `AccountTrips` dice qué viajes viven en la cuenta. Un viaje está en la cuenta o en el dispositivo, nunca en los dos a la vez para la app.
+- **Se escribe por caso de uso, no por repositorio.** «Marcar como pagada» es una petición, no un «guardar viaje». Las lecturas sí se eligen en el repositorio, y por eso las pantallas y las consultas no cambian.
+- **Nunca se guarda por error en el dispositivo.** Si algo de un viaje de la cuenta no tiene adaptador, falla. Una prueba obliga a decidirlo en cada pieza nueva.
+- **Lo que la API aún no ofrece** (portadas, recibos, fotos y duplicar) responde `ACCOUNT_FEATURE_UNAVAILABLE`.
+- **Reintentos:** se repiten una vez las lecturas y las altas con clave si falla la red. Un cambio sin clave no se repite. Si la persona repite un alta que se quedó sin respuesta, se envía la petición original, con la misma clave, durante 10 minutos. Vale también si entre medias se recargó la pantalla.
+- **Pagos:** se envía la `balanceRevision` del balance que vio la persona. Si no lo ha visto, responde `ACCOUNT_BALANCE_NOT_SEEN`. No se vuelve a leer al enviar, y ver el fondo no cuenta como haber visto los saldos.
+- **Datos personales:** si la ficha no los leyó, lo escrito se suma a lo que había. Así una ficha vacía no los borra.
+- **Copia de seguridad, importación y copia entre viajes** usan siempre los repositorios del dispositivo.
+- **Conflictos y permisos:** un `409` por versión se muestra como «cambió en otra pestaña». Los demás códigos comunes están en `account-errors.ts`.
+
+**No es atómico**, porque la API lo reparte en varias operaciones: editar el viaje y su meta; la ficha, el estado y los datos personales de un integrante; y convertir una parada en origen. Se envía solo lo que cambia. Si la segunda petición falla, la primera queda guardada y la persona ve el error.
+
+**Para la historia de acceso:**
+
+- «Datos personales leídos» se recuerda por integrante, no por formulario. Toda ficha debe cargarlos antes de poder guardar.
+- Ante un `BALANCE_CHANGED`, la pantalla de Balance debe recargarse sola, como ya hace la del fondo.
+
+**Para la historia de subida:** un viaje subido conserva su copia local (`D-94`). La copia de seguridad lee algunas partes con consultas que ya eligen sitio, así que podría leer de la cuenta dentro de una transacción de IndexedDB. Hay que resolverlo allí.
+
 ### Subida única
 
 `importTrip` recibe `TripBundle v1`. El recorrido está en [03, §5](03-mapping-y-subida-unica.md#5-subida-única-01x--100).
@@ -437,10 +460,10 @@ Todas las tasas y `amountEur` se copian tal cual. El paquete no admite `v6`: ese
 
 `app/` obtiene los tipos del YAML con una herramienta aislada y **guarda el resultado en el repositorio** (`D-88`, `D-105`). No se añade como dependencia: `openapi-typescript` 7 pide TypeScript 5 y `app/` usa 6.
 
-Orden orientativo para S10, desde la raíz:
+Desde `app/` (`TV2-011`):
 
 ```powershell
-npx --yes --package typescript@5 --package openapi-typescript@7.13.0 openapi-typescript api/openapi/traveler-v1.yaml -o app/src/app/shared/infrastructure/http/traveler-v1.ts
+npm run api:types
 ```
 
 - La CI lo regenera y falla si hay diferencias.
@@ -509,14 +532,15 @@ La PWA puede tardar en actualizarse, así que la API debe aceptar al menos **la 
 - **Los esquemas de respuesta llevan `additionalProperties: false`** para que las pruebas de `api/` detecten un dato que no debería salir, por ejemplo PII. **No obliga al cliente**, que ignora lo que no conoce.
 - `TripBundle` lleva su propio `formatVersion`.
 - **Retirar algo:** se marca `deprecated` y se mantiene mientras lo use la versión anterior del cliente. `X-Traveler-Client` permite medirlo.
-- **Pendiente:** que la CI compare el YAML con el de `main` y avise de las rupturas. Hace falta cuando haya un cliente publicado, así que llega con `TV2-011`.
+- **Tipos de la app:** `traveler-v1.ts` se genera del YAML con `npm run api:types`. La CI lo repite y falla si no coincide, así que un cambio del contrato que rompa la app no compila.
+- **Pendiente:** que la CI compare el YAML con el de `main` y avise de las rupturas. Hace falta cuando haya un cliente publicado. `TV2-011` deja los adaptadores apagados, así que pasa a la historia que los active (`D-131`).
 
 ## 8. Para S09 y S10
 
 - **Prueba de contrato:** cada operación con cada rol, según [08, §4](08-matriz-de-permisos.md#4-pruebas), y comparada con el YAML.
 - **Reintento:** repetir un aporte ya guardado con la misma clave responde bien aunque la versión haya cambiado.
 - **Carreras:** dos pagos con la misma `balanceRevision`; dos primeros aportes con `If-None-Match: *`; aceptar dos veces la misma invitación.
-- **Tasa al cambiar de estado (`D-128`).** Una partida prevista y sin tasa, como las que salen de la ruta, toma la tasa vigente del viaje cuando pasa a gasto real. La que ya era gasto real sin tasa conserva `legacy-2026-11`, para no mover saldos. **La Beta le pone `legacy-2026-11` en los dos casos** si no cambia el coste (`stampAppliedRate`) y hay que corregirla antes de conectar la app (`TV2-011`).
+- **Tasa al cambiar de estado (`D-128`).** Una partida prevista y sin tasa, como las que salen de la ruta, toma la tasa vigente del viaje cuando pasa a gasto real. La que ya era gasto real sin tasa conserva `legacy-2026-11`, para no mover saldos. La app hace lo mismo desde `TV2-011`.
 - **Un archivo en dos entidades:** el segundo enlace responde `422`, también con dos peticiones a la vez.
 - **Invitación de un `owner` expulsado:** deja de valer en el acto.
 - **Duplicar con Garage caído a mitad:** no queda viaje, y la limpieza borra lo copiado.

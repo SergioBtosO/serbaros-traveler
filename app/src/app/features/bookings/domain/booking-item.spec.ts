@@ -184,6 +184,28 @@ describe('D-48: la partida guarda la tasa con que se convierte a EUR', () => {
     ).toBe('viaje-v1');
   });
 
+  it('D-128: una prevista sin tasa toma la del viaje al pasar a gasto real', () => {
+    const planned = created({ status: 'pending', cost: { amountMinor: 1100, currency: 'USD' } });
+    const booked = stampAppliedRate(cycleBookingStatus(planned), planned, table);
+    expect(booked.appliedRate).toEqual({
+      tableVersion: 'viaje-v1',
+      from: 'USD',
+      to: 'EUR',
+      rate: '10/11',
+    });
+    // Reservada sin pagador sigue siendo prevista: la recibe al ponerle quien paga.
+    const unpaid = created({ payer: { kind: 'none' } });
+    expect(stampAppliedRate(created(), unpaid, table).appliedRate?.tableVersion).toBe('viaje-v1');
+  });
+
+  it('D-129: una prevista sin tasa y con el mismo coste sigue sin tasa', () => {
+    const planned = created({ status: 'pending' });
+    const renamed = { ...planned, title: 'Otro' };
+    expect(stampAppliedRate(renamed, planned, table)).toBe(renamed);
+    const dearer = { ...planned, cost: { amountMinor: 1, currency: 'USD' as const } };
+    expect(stampAppliedRate(dearer, planned, table).appliedRate?.tableVersion).toBe('viaje-v1');
+  });
+
   it('lo anterior a S06 (sin tasa) la recibe al volver a guardarse', () => {
     const legacy = created();
     expect(legacy.appliedRate).toBeUndefined();

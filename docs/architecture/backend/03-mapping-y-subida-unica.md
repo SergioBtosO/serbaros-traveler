@@ -44,7 +44,7 @@ En la Beta, el caso de uso incrementa `version` y el repositorio comprueba que l
 2. Envía el comando con `If-Match: "7"`.
 3. El servidor guarda y devuelve `8`, o responde `409` con la versión actual.
 
-El adaptador HTTP traduce entre las dos formas: envía `meta.version − 1` y **adopta la versión que devuelve el servidor**. El detalle es de `TV2-011`.
+La app no traduce guardados, sino casos de uso: el adaptador envía la versión que vio la persona y **adopta la que devuelve el servidor** ([09, §5](09-convenciones-api-y-transicion.md#cómo-lo-hace-la-app-tv2-011)).
 
 Los agregados que pueden no existir (`common_fund`, `trip_exchange_rates`, `experience`) se crean con `If-None-Match: *`, para que dos altas a la vez no se pisen.
 

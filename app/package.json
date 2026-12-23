@@ -14,6 +14,7 @@
     "arch": "depcruise src --config .dependency-cruiser.cjs",
     "arch:selftest": "node tools/arch-selftest/run.mjs",
     "check:cases": "node tools/check-financial-cases.mjs",
+    "api:types": "npx --yes --package typescript@5.9.3 --package openapi-typescript@7.13.0 openapi-typescript ../api/openapi/traveler-v1.yaml --immutable -o src/app/shared/infrastructure/http/traveler-v1.ts",
     "audit:impeccable": "npx --yes impeccable@4.13.14 detect src/",
     "audit:impeccable:live": "node tools/audit-impeccable-live.mjs",
     "audit:ux": "playwright test e2e/ui-ux-audit.spec.ts --project=escritorio",

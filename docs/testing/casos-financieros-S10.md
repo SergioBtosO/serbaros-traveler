@@ -16,7 +16,9 @@ De los 18 casos de S00, `api/` comprueba 14:
 
 `PRE-01` a `PRE-04` son del presupuesto estimado, que calcula la app: la API no lo ofrece. El coste por persona que sí usa `api/` lo cubren los casos de reservas.
 
-**La tasa al cambiar de estado (`P-18`, `D-128`) no está en estos archivos**, porque ahí `api/` se aparta de la Beta a propósito. La cubren `BookingItemTest` y `FinanceHttpTest`.
+En `app/` los ejecutan `settlement-shared-cases.spec.ts` y `s10-casos-reservas.integration.spec.ts` (`TV2-011`).
+
+**La tasa al cambiar de estado (`P-18`, `D-128`) no está en estos archivos.** La cubren `BookingItemTest` y `FinanceHttpTest` en `api/`, y `booking-item.spec.ts` en `app/`.
 
 ## Casos financieros
 

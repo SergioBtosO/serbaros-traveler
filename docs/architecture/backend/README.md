@@ -101,13 +101,15 @@ El PO las aprobó el 23-dic-2026. El texto completo está en [S10-decisiones-po.
 | `D-127`  | Límite general de peticiones, bloqueo por viaje, auditoría y endpoints aplazados (`TV2-009`)       |
 | `D-128`  | Al pasar a gasto real una partida sin tasa, toma la del viaje (`P-18`)                             |
 | `D-129`  | Recibos y fotos a `TV2-016`, tasa de lo previsto, bloqueo por viaje y ruta sin aprobar (`TV2-010`) |
+| `D-130`  | Adaptadores HTTP de la app, probados y apagados (`TV2-011`)                                        |
+| `D-131`  | Historias nuevas de S10 para usar la cuenta en la web, y límites de los adaptadores (`TV2-011`)    |
 
 ### Pueden esperar a S09–S12
 
-| ID     | Pregunta                                         | Propuesta                                                                                | Antes de  |
-| ------ | ------------------------------------------------ | ---------------------------------------------------------------------------------------- | --------- |
-| `P-6`  | ¿Qué casillas vienen marcadas al subir un viaje? | Localizadores y adjuntos, sí. Datos personales, no                                       | `TV2-011` |
-| `P-10` | ¿Dónde se guarda el backup externo, sin tarjeta? | Un equipo del PO por SFTP, o un proveedor con plan gratuito. **Sin él no se abre la V1** | `TV2-018` |
+| ID     | Pregunta                                         | Propuesta                                                                                | Antes de                 |
+| ------ | ------------------------------------------------ | ---------------------------------------------------------------------------------------- | ------------------------ |
+| `P-6`  | ¿Qué casillas vienen marcadas al subir un viaje? | Localizadores y adjuntos, sí. Datos personales, no                                       | Historia de subida única |
+| `P-10` | ¿Dónde se guarda el backup externo, sin tarjeta? | Un equipo del PO por SFTP, o un proveedor con plan gratuito. **Sin él no se abre la V1** | `TV2-018`                |
 
 ## Datos que faltan
 

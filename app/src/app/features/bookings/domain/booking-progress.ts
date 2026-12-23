@@ -1,7 +1,7 @@
 import type { Currency } from '@/shared/kernel/domain/currency';
 import { convertMoney } from '@/shared/kernel/domain/exchange-rates';
 import { roundHalfEven, type Money } from '@/shared/kernel/domain/money';
-import type { BookingItem } from './booking-item';
+import { isActualExpense, type BookingItem } from './booking-item';
 import type { BookingCategory } from './booking-vocabulary';
 
 /** Áreas con pestaña y fila de «Estado de organización por área» (RN-45: sin comida ni otros). */
@@ -33,9 +33,7 @@ export interface BookingStats {
   readonly areas: readonly AreaProgress[];
 }
 
-/** Gasto real (D-03, D-14): reservada o pagada y con pagador (integrante o fondo). */
-export const isActualExpense = (item: BookingItem): boolean =>
-  item.status !== 'pending' && item.payer.kind !== 'none';
+export { isActualExpense };
 
 const isDone = (item: BookingItem): boolean => item.status !== 'pending';
 const pct = (done: number, total: number): number => (total ? Math.round((done / total) * 100) : 0);

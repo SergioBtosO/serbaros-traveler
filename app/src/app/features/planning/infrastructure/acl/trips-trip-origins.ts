@@ -26,7 +26,8 @@ class OriginWriteError extends Error {
   }
 }
 
-function toSnapshot(trip: Trip): TripOriginsSnapshot {
+/** También la usan los viajes de la cuenta. */
+export function toOriginsSnapshot(trip: Trip): TripOriginsSnapshot {
   return {
     origins: trip.origins.map((o) => ({
       id: o.id,
@@ -52,7 +53,7 @@ function toSnapshot(trip: Trip): TripOriginsSnapshot {
 }
 
 const asSnapshot = <E>(result: Result<Trip, E>): Result<TripOriginsSnapshot, E> =>
-  result.ok ? ok(toSnapshot(result.value)) : result;
+  result.ok ? ok(toOriginsSnapshot(result.value)) : result;
 
 /** Adaptador ACL de planning sobre la public-api de trips (DR-07): orígenes y residentes. */
 @Injectable()
@@ -66,12 +67,12 @@ export class TripsTripOrigins extends TripOrigins {
 
   async snapshot(tripId: TripId): Promise<TripOriginsSnapshot | null> {
     const trip = await this.getTrip.execute(tripId);
-    return trip ? toSnapshot(trip) : null;
+    return trip ? toOriginsSnapshot(trip) : null;
   }
 
   async add(tripId: TripId, place: OriginPlace): Promise<Result<TripOriginsSnapshot, DomainError>> {
     const result = await this.addOrigin.execute({ tripId, ...place });
-    return result.ok ? ok(toSnapshot(result.value.trip)) : result;
+    return result.ok ? ok(toOriginsSnapshot(result.value.trip)) : result;
   }
 
   async update(
@@ -99,7 +100,7 @@ export class TripsTripOrigins extends TripOrigins {
         if (!saved.ok) throw new OriginWriteError(saved.error);
         return saved.value;
       });
-      return ok(toSnapshot(trip));
+      return ok(toOriginsSnapshot(trip));
     } catch (cause) {
       if (cause instanceof OriginWriteError) return err(cause.error);
       throw cause;

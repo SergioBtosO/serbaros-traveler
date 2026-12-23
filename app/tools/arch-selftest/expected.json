@@ -37,6 +37,7 @@
       "dc:DR-06-infrastructure-sin-presentation"
     ],
     "src/app/features/alpha/infrastructure/bad-dr13b.ts": ["dc:DR-13b-dexie-solo-en-su-sitio"],
+    "src/app/features/alpha/infrastructure/bad-dr17.ts": ["dc:DR-17-api-solo-en-adaptadores-http"],
     "src/app/features/alpha/infrastructure/bad-dr13c-infra.ts": [
       "dc:DR-13c-dexie-solo-tabla-de-su-feature"
     ],
