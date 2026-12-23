@@ -19,7 +19,6 @@ import com.serbaros.traveler.shared.application.port.TransactionRunner;
 import com.serbaros.traveler.shared.application.port.TripAccess;
 import com.serbaros.traveler.shared.application.port.TripLock;
 import com.serbaros.traveler.trips.application.TripTitles;
-import com.serbaros.traveler.trips.infrastructure.persistence.JooqTrips;
 import java.time.InstantSource;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -27,7 +26,7 @@ import org.springframework.context.annotation.Import;
 
 /** Los repositorios van en {@code @Import}: véase {@link IdentityConfiguration}. */
 @Configuration(proxyBeanMethods = false)
-@Import({JooqInvitations.class, JooqMemberships.class, JooqTrips.class})
+@Import({JooqInvitations.class, JooqMemberships.class})
 class AccessConfiguration {
 
   @Bean

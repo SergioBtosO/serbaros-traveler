@@ -26,4 +26,7 @@ public interface InvitationStore {
 
   /** Las pendientes que creó una cuenta que deja de ser {@code owner} ({@code D-115}). */
   void revokePendingCreatedBy(UUID tripId, UUID creator, UUID revokedBy, Instant now);
+
+  /** Dejan de citar a un integrante. Siguen valiendo, sin ficha. */
+  void clearMember(UUID tripId, UUID memberId, UUID changedBy, Instant now);
 }

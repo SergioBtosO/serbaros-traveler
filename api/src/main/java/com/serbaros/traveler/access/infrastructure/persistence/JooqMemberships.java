@@ -32,6 +32,12 @@ public class JooqMemberships implements MembershipStore {
   }
 
   @Override
+  public List<Membership> listOf(UUID userId) {
+    return database.selectFrom(TRIP_MEMBERSHIP).where(TRIP_MEMBERSHIP.USER_ID.eq(userId))
+        .fetch(JooqMemberships::toDomain);
+  }
+
+  @Override
   public List<Membership> list(UUID tripId, Page.Position after, int max) {
     return database.selectFrom(TRIP_MEMBERSHIP)
         .where(TRIP_MEMBERSHIP.TRIP_ID.eq(tripId), after == null ? noCondition()
@@ -103,6 +109,17 @@ public class JooqMemberships implements MembershipStore {
         .set(TRIP_MEMBERSHIP.UPDATED_BY, changedBy)
         .where(TRIP_MEMBERSHIP.TRIP_ID.eq(tripId), TRIP_MEMBERSHIP.PROPOSED_MEMBER_ID.eq(memberId))
         .execute();
+  }
+
+  @Override
+  public Optional<UUID> clearLink(UUID tripId, UUID memberId, UUID changedBy, Instant now) {
+    return database.update(TRIP_MEMBERSHIP)
+        .setNull(TRIP_MEMBERSHIP.MEMBER_ID)
+        .set(TRIP_MEMBERSHIP.VERSION, TRIP_MEMBERSHIP.VERSION.plus(1))
+        .set(TRIP_MEMBERSHIP.UPDATED_AT, now.atOffset(UTC))
+        .set(TRIP_MEMBERSHIP.UPDATED_BY, changedBy)
+        .where(TRIP_MEMBERSHIP.TRIP_ID.eq(tripId), TRIP_MEMBERSHIP.MEMBER_ID.eq(memberId))
+        .returning(TRIP_MEMBERSHIP.USER_ID).fetchOptional(TRIP_MEMBERSHIP.USER_ID);
   }
 
   private ProblemException conflict(Membership membership) {

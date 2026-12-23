@@ -7,6 +7,7 @@ import com.serbaros.traveler.shared.presentation.EntityVersion;
 import com.serbaros.traveler.shared.presentation.Text;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
@@ -36,7 +37,7 @@ public class MeController {
       @JsonProperty(required = true) @NotNull @Text(max = 60) String displayName) {}
 
   public record SeenNotificationsRequest(@JsonProperty(required = true) @NotNull @Size(min = 1, max = 200)
-      @UniqueElements List<@NotNull @Text(max = 200, blank = true) String> keys) {}
+      @UniqueElements List<@NotEmpty @Text(max = 200, blank = true) String> keys) {}
 
   private final Profile profile;
 

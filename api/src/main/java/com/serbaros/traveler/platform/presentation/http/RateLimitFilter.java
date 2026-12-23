@@ -22,7 +22,7 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Límites propios de algunas rutas, por IP o por cuenta. Vive en memoria: hay un solo proceso, y
+ * Límites de peticiones, de una ruta o de todas, por IP o por cuenta. Vive en memoria: hay un solo proceso, y
  * reiniciarlo solo pone los contadores a cero. La IP no se registra ni se guarda.
  */
 public final class RateLimitFilter extends OncePerRequestFilter {

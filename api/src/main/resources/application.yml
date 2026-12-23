@@ -90,6 +90,13 @@ traveler:
   invitation-limit:
     requests: 30
     window: 10m
+  # Todas las peticiones. Varias personas pueden compartir una IP.
+  account-limit:
+    requests: 300
+    window: 1m
+  address-limit:
+    requests: 900
+    window: 1m
 
 logging:
   charset:

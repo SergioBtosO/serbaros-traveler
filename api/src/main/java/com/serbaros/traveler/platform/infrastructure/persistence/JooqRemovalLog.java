@@ -32,6 +32,16 @@ public class JooqRemovalLog implements RemovalLog {
     add("member_unlinked", tripId, userId, memberId, null, now);
   }
 
+  @Override
+  public void tripDeleted(UUID tripId, Instant now) {
+    add("trip_deleted", tripId, null, null, null, now);
+  }
+
+  @Override
+  public void personalDataDeleted(UUID tripId, UUID memberId, Instant now) {
+    add("personal_data_deleted", tripId, null, memberId, null, now);
+  }
+
   private void add(String kind, UUID tripId, UUID userId, UUID memberId, String resultingRole, Instant now) {
     database.insertInto(REMOVAL_LOG)
         .set(REMOVAL_LOG.KIND, kind)

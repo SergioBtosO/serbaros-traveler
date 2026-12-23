@@ -1,5 +1,7 @@
 package com.serbaros.traveler.shared.presentation;
 
+import jakarta.validation.valueextraction.ExtractedValue;
+import jakarta.validation.valueextraction.ValueExtractor;
 import tools.jackson.core.JsonParser;
 import tools.jackson.databind.BeanProperty;
 import tools.jackson.databind.DeserializationContext;
@@ -8,7 +10,8 @@ import tools.jackson.databind.ValueDeserializer;
 import tools.jackson.databind.annotation.JsonDeserialize;
 
 /**
- * Campo de un {@code PATCH}: distingue «no llega» (no se cambia) de «llega {@code null}» (se vacía).
+ * Campo que puede faltar. Distingue «no llega» de «llega {@code null}», que en un {@code PATCH} lo vacía y en
+ * un campo opcional no se admite: {@code PatchField<@NotNull String>}.
  *
  * <p>En los demás cuerpos, un campo obligatorio se marca con {@code @JsonProperty(required = true)}:
  * si falta, es un 400; si llega {@code null}, decide la validación.
@@ -20,6 +23,22 @@ public sealed interface PatchField<T> {
 
   /** {@code value} es {@code null} si el cliente envió {@code null}. */
   record Present<T>(T value) implements PatchField<T> {}
+
+  /** @param fallback el valor si no llega */
+  default T orElse(T fallback) {
+    return this instanceof Present<T>(var value) ? value : fallback;
+  }
+
+  /** Las restricciones son del valor, y solo si llega. Está en {@code META-INF/services}. */
+  final class Extractor implements ValueExtractor<PatchField<@ExtractedValue ?>> {
+
+    @Override
+    public void extractValues(PatchField<?> field, ValueReceiver receiver) {
+      if (field instanceof Present<?>(var value)) {
+        receiver.value(null, value);
+      }
+    }
+  }
 
   final class Deserializer extends ValueDeserializer<PatchField<?>> {
 

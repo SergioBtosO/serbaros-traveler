@@ -9,6 +9,9 @@ import java.util.EnumSet;
 import java.util.Set;
 import org.apache.catalina.core.StandardHost;
 import org.springframework.boot.actuate.autoconfigure.web.server.ManagementPortType;
+import com.fasterxml.jackson.annotation.JsonFormat;
+import java.time.LocalDate;
+import tools.jackson.databind.cfg.EnumFeature;
 import org.springframework.boot.jackson.autoconfigure.JsonMapperBuilderCustomizer;
 import org.springframework.boot.tomcat.servlet.TomcatServletWebServerFactory;
 import org.springframework.boot.web.server.WebServerFactoryCustomizer;
@@ -34,13 +37,20 @@ class HttpConfiguration {
     }
   }
 
-  /** {@code allow-coercion-of-scalars} no cubre los textos: sin esto, un 7 valdría como nombre. */
+  /**
+   * {@code allow-coercion-of-scalars} no lo cubre todo: sin esto, un 7 valdría como nombre, un 0 como la
+   * primera moneda y un número o una hora como fecha.
+   */
   @Bean
   JsonMapperBuilderCustomizer textsAreOnlyTexts() {
-    return json -> json.withCoercionConfig(LogicalType.Textual, texts -> texts
-        .setCoercion(CoercionInputShape.Integer, CoercionAction.Fail)
-        .setCoercion(CoercionInputShape.Float, CoercionAction.Fail)
-        .setCoercion(CoercionInputShape.Boolean, CoercionAction.Fail));
+    return json -> {
+      json.withCoercionConfig(LogicalType.Textual, texts -> texts
+          .setCoercion(CoercionInputShape.Integer, CoercionAction.Fail)
+          .setCoercion(CoercionInputShape.Float, CoercionAction.Fail)
+          .setCoercion(CoercionInputShape.Boolean, CoercionAction.Fail));
+      json.enable(EnumFeature.FAIL_ON_NUMBERS_FOR_ENUMS);
+      json.withConfigOverride(LocalDate.class, dates -> dates.setFormat(JsonFormat.Value.forLeniency(false)));
+    };
   }
 
   @Bean

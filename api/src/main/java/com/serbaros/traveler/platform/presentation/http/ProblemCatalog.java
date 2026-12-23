@@ -16,9 +16,11 @@ public final class ProblemCatalog {
       case CSRF_REJECTED, PERMISSION_DENIED -> 403;
       case TRIP_NOT_FOUND, RESOURCE_NOT_FOUND, INVITATION_NOT_VALID -> 404;
       case VERSION_CONFLICT, ID_ALREADY_EXISTS, IDEMPOTENT_RESULT_GONE, LAST_OWNER_REQUIRED,
-          MEMBER_LINK_CHANGED -> 409;
+          MEMBER_LINK_CHANGED, MEMBER_HAS_REFERENCES, TRIP_MEMBERS_LIMIT, COLLECTION_LIMIT_REACHED,
+          ORIGIN_DUPLICATED, ROUTE_LIMIT_REACHED, ROUTE_LAST_CANNOT_BE_DELETED -> 409;
       case PAYLOAD_TOO_LARGE -> 413;
-      case IDEMPOTENCY_KEY_REUSED, REFERENCE_INVALID -> 422;
+      case IDEMPOTENCY_KEY_REUSED, REFERENCE_INVALID, TRIP_DEFINITION_INVALID, MEMBER_FIELD_REQUIRED,
+          STOP_HAS_NO_LEG, STOP_INDEX_OUT_OF_RANGE -> 422;
       case RATE_LIMITED -> 429;
       case INTERNAL_ERROR -> 500;
       case SERVICE_UNAVAILABLE -> 503;
@@ -43,9 +45,19 @@ public final class ProblemCatalog {
       case IDEMPOTENT_RESULT_GONE -> "Se creó, pero ya no existe";
       case LAST_OWNER_REQUIRED -> "El viaje necesita un propietario";
       case MEMBER_LINK_CHANGED -> "El vínculo ha cambiado";
+      case MEMBER_HAS_REFERENCES -> "Tiene gastos, pagos o aportes";
+      case TRIP_MEMBERS_LIMIT -> "No caben más integrantes";
+      case COLLECTION_LIMIT_REACHED -> "Se ha llegado al máximo";
+      case ORIGIN_DUPLICATED -> "Ese origen ya existe";
+      case ROUTE_LIMIT_REACHED -> "El viaje ya tiene tres rutas";
+      case ROUTE_LAST_CANNOT_BE_DELETED -> "El viaje necesita una ruta";
       case PAYLOAD_TOO_LARGE -> "Demasiados datos";
       case IDEMPOTENCY_KEY_REUSED -> "La clave ya se usó con otra petición";
       case REFERENCE_INVALID -> "Cita algo que no está en el viaje";
+      case TRIP_DEFINITION_INVALID -> "Revisa las fechas y el número de personas";
+      case MEMBER_FIELD_REQUIRED -> "Falta un dato que pide el viaje";
+      case STOP_HAS_NO_LEG -> "La primera parada no tiene trayecto";
+      case STOP_INDEX_OUT_OF_RANGE -> "Esa posición no existe en la ruta";
       case RATE_LIMITED -> "Demasiadas peticiones";
       case INTERNAL_ERROR -> "Algo ha fallado";
       case SERVICE_UNAVAILABLE -> "Servicio no disponible";
