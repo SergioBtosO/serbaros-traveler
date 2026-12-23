@@ -1,0 +1,10 @@
+# Pruebas automáticas: puertos libres al azar.
+server:
+  port: 0
+
+management:
+  server:
+    port: 0
+
+traveler:
+  environment: test
