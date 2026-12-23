@@ -1,3 +1,19 @@
+import { DOCUMENT } from '@angular/common';
+import { AccountMarksTables } from '@/shared/infrastructure/db/profile-tables';
+import { TravelerApi } from '@/shared/infrastructure/http/traveler-api';
+import { AccountTrips } from '@/shared/kernel/application/account-trips';
+import {
+  AccountGateway,
+  AccountMarkStore,
+  AccountNavigator,
+  AccountSwitch,
+} from './application/account-ports';
+import { AccountSession } from './application/account-session';
+import { BrowserAccountNavigator } from './infrastructure/account/browser-account-navigator';
+import { FetchAccountSwitch } from './infrastructure/account/fetch-account-switch';
+import { DexieAccountMarkStore } from './infrastructure/dexie/dexie-account-mark-store';
+import { HttpAccountGateway } from './infrastructure/http/http-account-gateway';
+import { AccountStore } from './presentation/account.store';
 import { type EnvironmentProviders, makeEnvironmentProviders } from '@angular/core';
 import { Clock } from '@/shared/kernel/application/clock';
 import { IdGenerator } from '@/shared/kernel/application/id-generator';
@@ -70,5 +86,30 @@ export function provideProfileFeature(): EnvironmentProviders {
       deps: [TravelerProfileRepository],
     },
     ProfileStore,
+    // Sesión con cuenta (TV2-020). En la raíz: los guards la necesitan antes de cargar el shell.
+    { provide: AccountGateway, useFactory: () => new HttpAccountGateway(new TravelerApi()) },
+    {
+      provide: AccountMarkStore,
+      useFactory: (tables: AccountMarksTables) => new DexieAccountMarkStore(tables),
+      deps: [AccountMarksTables],
+    },
+    { provide: AccountSwitch, useFactory: () => new FetchAccountSwitch() },
+    {
+      provide: AccountNavigator,
+      useFactory: (document: Document) => new BrowserAccountNavigator(document.defaultView!),
+      deps: [DOCUMENT],
+    },
+    {
+      provide: AccountSession,
+      useFactory: (
+        gateway: AccountGateway,
+        marks: AccountMarkStore,
+        accountSwitch: AccountSwitch,
+        navigator: AccountNavigator,
+      ) => new AccountSession(gateway, marks, accountSwitch, navigator),
+      deps: [AccountGateway, AccountMarkStore, AccountSwitch, AccountNavigator],
+    },
+    { provide: AccountTrips, useExisting: AccountSession },
+    AccountStore,
   ]);
 }

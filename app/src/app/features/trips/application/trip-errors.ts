@@ -11,6 +11,8 @@ export const TRIP_ERRORS = {
   notPersisted: (cause: unknown) =>
     domainError('TRIP_NOT_PERSISTED', `No se pudo guardar el viaje: ${causeName(cause)}`),
   /** Otra pestaña guardó antes una versión más nueva (O2). No se pisa. */
+  noAccount: () =>
+    domainError('ACCOUNT_SESSION_ENDED', 'Entra en tu cuenta para guardar el viaje en ella.'),
   conflict: () =>
     domainError('TRIP_CHANGED_ELSEWHERE', 'El viaje cambió en otra pestaña mientras lo editabas'),
 };

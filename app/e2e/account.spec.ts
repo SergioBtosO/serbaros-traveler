@@ -1,0 +1,230 @@
+import { expect, test, type Page, type Route } from '@playwright/test';
+
+/**
+ * Acceso con cuenta (TV2-020) contra una API simulada: comprueba qué hace la app, no la API. El acceso
+ * real con Logto se prueba a mano (docs/architecture/backend/07, §2).
+ */
+const TRIP = '00000000-0000-4000-8000-00000000a001';
+const ROUTE = '00000000-0000-4000-8000-00000000c001';
+const now = '2026-12-01T10:00:00.000Z';
+const page = { items: [], nextCursor: null };
+
+function api() {
+  const state = {
+    session: 'none' as 'none' | 'open' | 'expired' | 'offline',
+    name: 'Ana' as string | null,
+    trips: [] as { id: string; definition: { title: string }; [key: string]: unknown }[],
+    calls: [] as string[],
+  };
+  const trip = (id: string, definition: { title: string }, member: string) => ({
+    id,
+    version: 1,
+    definition,
+    budgetGoal: null,
+    cover: null,
+    fieldsConfig: {},
+    members: [
+      {
+        id: member,
+        name: 'Ana',
+        alias: '',
+        role: 'leader',
+        status: 'confirmed',
+        color: '#10b981',
+        livesIn: { kind: 'none' },
+        itinerary: {
+          startPoint: { kind: 'none' },
+          joinPoint: { kind: 'none' },
+          leavePoint: { kind: 'none' },
+          returnTo: '',
+        },
+      },
+    ],
+    origins: [],
+    groups: [],
+    myAccess: { role: 'owner', memberId: member },
+    createdAt: now,
+    updatedAt: now,
+  });
+  const reads: Record<string, unknown> = {
+    plan: {
+      tripId: TRIP,
+      version: 1,
+      agendaRouteId: ROUTE,
+      routes: [{ id: ROUTE, name: 'Ruta', createdAt: now, stops: [] }],
+      paintedCountries: [],
+      budget: { tier: 'mid', displayCurrency: 'EUR' },
+      routeStyle: {},
+    },
+    'my-state': { editingRouteId: ROUTE, source: 'agenda-fallback' },
+    'booking-gate': { version: 1, checklist: [] },
+    'booking-items': page,
+    payments: page,
+    'common-fund': { version: null, closed: false, contributions: [] },
+    'exchange-rates': { version: null, overrides: {} },
+    'agenda-entries': page,
+    experiences: page,
+  };
+  const problem = (route: Route, status: number, code: string) =>
+    route.fulfill({
+      status,
+      contentType: 'application/problem+json',
+      body: JSON.stringify({ code }),
+    });
+
+  const handle = async (route: Route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname.replace('/api/v1', '');
+    state.calls.push(`${request.method()} ${path}`);
+    if (path === '/api/auth/login') {
+      state.session = 'open';
+      return route.fulfill({
+        status: 302,
+        headers: { location: url.searchParams.get('returnTo')! },
+      });
+    }
+    if (state.session === 'offline') return route.abort();
+    if (path === '/api/auth/logout') {
+      state.session = 'none';
+      return route.fulfill({ json: { logoutUrl: url.origin + '/' } });
+    }
+    if (state.session !== 'open') return problem(route, 401, 'SESSION_EXPIRED');
+    if (path === '/me') {
+      if (request.method() === 'PATCH') state.name = request.postDataJSON().displayName;
+      return route.fulfill({
+        json: {
+          id: '00000000-0000-4000-8000-00000000b001',
+          version: 1,
+          displayName: state.name,
+          email: 'ana@example.com',
+          createdAt: now,
+        },
+      });
+    }
+    if (path === '/trips' && request.method() === 'POST') {
+      const body = request.postDataJSON();
+      const created = trip(body.id, body.definition, body.organizer?.memberId ?? body.id);
+      state.trips.push(created);
+      return route.fulfill({ status: 201, json: created });
+    }
+    if (path === '/trips') {
+      return route.fulfill({ json: { items: state.trips, nextCursor: null } });
+    }
+    const [, , id, part] = path.split('/');
+    const found = state.trips.find((t) => t.id === id);
+    if (!found) return problem(route, 404, 'RESOURCE_NOT_FOUND');
+    if (!part) return route.fulfill({ json: found });
+    if (part in reads) return route.fulfill({ json: reads[part] });
+    return problem(route, 404, 'RESOURCE_NOT_FOUND');
+  };
+  return { state, handle, trip };
+}
+
+async function open(page: Page, accountEnabled: boolean) {
+  const { state, handle, trip } = api();
+  await page.route('**/config/environment.json', (route) =>
+    route.fulfill({ json: { environment: 'production', accountEnabled } }),
+  );
+  await page.route(/\/api\//, handle);
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/bienvenida$/);
+  return { state, trip };
+}
+const enter = (page: Page) =>
+  page.getByRole('button', { name: 'Entrar o crear una cuenta' }).click();
+const home = (page: Page) => page.getByRole('heading', { level: 1, name: 'Mis viajes' });
+
+test('con las cuentas apagadas la app es la de siempre y no llama a la API', async ({ page }) => {
+  const { state } = await open(page, false);
+  await expect(page.getByRole('button', { name: 'Entrar o crear una cuenta' })).toHaveCount(0);
+  await page.getByPlaceholder('¿Cómo te llamas?').first().fill('Luis');
+  await page.getByRole('button', { name: 'Comienza a planificar' }).first().click();
+  await expect(home(page)).toBeAttached();
+  await page.goto('/perfil');
+  await expect(page.locator('#profile-name, input').first()).toHaveValue('Luis');
+  await expect(page.getByRole('button', { name: 'Entrar o crear una cuenta' })).toHaveCount(0);
+  expect(state.calls).toEqual([]);
+});
+
+test('entrar, crear en la cuenta, recargar el viaje y salir', async ({ page }) => {
+  const { state } = await open(page, true);
+  state.name = null;
+  await enter(page);
+  await page.getByRole('heading', { name: /¿Cómo te llamas\?/ }).waitFor();
+  await page.getByPlaceholder('¿Cómo te llamas?').fill('Ana');
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await expect(home(page)).toBeAttached();
+
+  await page.goto('/viajes/nuevo');
+  await expect(page.getByRole('radio', { name: /En mi cuenta/ })).toBeChecked();
+  await page.locator('#trip-title').fill('Lisboa');
+  const next = page.getByRole('button', { name: 'Siguiente' });
+  if (await next.isVisible()) await next.click();
+  await page.getByRole('button', { name: 'Iniciar viaje' }).click();
+  await expect(page).toHaveURL(/\/viajes\/[0-9a-f-]{36}/);
+  await page.reload();
+  await expect(page.getByText('Lisboa').first()).toBeVisible();
+  await page.goto('/viajes');
+  await expect(page.getByText('En tu cuenta', { exact: true })).toBeVisible();
+
+  await page.goto('/perfil');
+  await expect(page.getByTestId('account-status')).toContainText('ana@example.com');
+  await page.getByRole('main').getByRole('button', { name: 'Cerrar sesión' }).click();
+  await page.getByTestId('confirm-dialog-ok').click();
+  await expect(page).toHaveURL(/\/bienvenida$/);
+  expect(state.calls).toContain('POST /api/auth/logout');
+
+  const calls = state.calls.length;
+  await page.getByPlaceholder('¿Cómo te llamas?').first().fill('Luis');
+  await page.getByRole('button', { name: 'Comienza a planificar' }).first().click();
+  await expect(home(page)).toBeAttached();
+  await expect(page.getByText('Lisboa')).toHaveCount(0);
+  expect(state.calls.slice(calls)).toEqual([]);
+});
+
+test('un viaje de otro dispositivo se abre por su dirección; caducada o sin red, lo dice', async ({
+  page,
+}) => {
+  const { state, trip } = await open(page, true);
+  await enter(page);
+  await expect(home(page)).toBeAttached();
+  state.trips.push(
+    trip(TRIP, { title: 'Oporto', ...dates }, '00000000-0000-4000-8000-00000000d001'),
+  );
+  await page.goto(`/viajes/${TRIP}/planificador`);
+  await expect(page.getByText('Oporto').first()).toBeVisible();
+
+  state.session = 'expired';
+  await page.reload();
+  const banner = page.getByTestId('account-banner');
+  await expect(banner).toContainText('Tu sesión ha caducado');
+  await expect(page.getByText('Ahora no se puede abrir este viaje')).toBeVisible();
+  await banner.getByRole('button', { name: 'Entrar' }).click();
+  await expect(page.getByText('Oporto').first()).toBeVisible();
+
+  state.session = 'offline';
+  await page.reload();
+  await expect(banner).toContainText('Sin conexión con tu cuenta');
+  state.session = 'open';
+  await banner.getByRole('button', { name: 'Reintentar' }).click();
+  await expect(page.getByText('Oporto').first()).toBeVisible();
+  await expect(banner).toHaveCount(0);
+});
+
+test('un fallo de la pantalla de acceso se cuenta una vez', async ({ page }) => {
+  await open(page, true);
+  await page.goto('/viajes?authError=PROVIDER_UNAVAILABLE');
+  await expect(page.getByTestId('account-banner')).toContainText('no responde ahora');
+  await expect(page).toHaveURL(/\/bienvenida$/);
+  await page.reload();
+  await expect(page.getByTestId('account-banner')).toHaveCount(0);
+});
+
+const dates = {
+  startDate: null,
+  endDate: null,
+  membersMin: 1,
+  membersMax: 4,
+  baseCurrency: 'EUR',
+};

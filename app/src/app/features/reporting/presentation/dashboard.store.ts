@@ -1,3 +1,4 @@
+import { accountErrorMessage } from '@/shared/kernel/application/account-trips';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import {
   GetDashboardSummaryQuery,
@@ -16,12 +17,14 @@ export type LoadState = 'loading' | 'ready' | 'error';
 const EMPTY: DashboardView = { travelerName: null, summary: summarizeDashboard([]), trips: [] };
 
 /** Textos de error de las acciones de la tarjeta (los códigos los fija trips). */
-function actionError(code: string): string {
+function actionError({ code, message = '' }: { code: string; message?: string }): string {
+  const account = accountErrorMessage({ code, message });
+  if (account) return account;
   switch (code) {
     case 'TRIP_NOT_FOUND':
-      return 'Ese viaje ya no existe en el dispositivo.';
+      return 'Ese viaje ya no existe.';
     case 'TRIP_CHANGED_ELSEWHERE':
-      return 'El viaje cambió en otra pestaña. Vuelve a intentarlo.';
+      return 'El viaje cambió en otra pestaña o dispositivo. Vuelve a intentarlo.';
     default:
       return 'No se pudo guardar en este dispositivo. Revisa el espacio disponible o el modo privado del navegador.';
   }
@@ -84,7 +87,7 @@ export class DashboardStore {
     this._notice.set(
       outcome.ok
         ? { text: success(outcome.title), error: false }
-        : { text: actionError(outcome.code), error: true },
+        : { text: actionError(outcome), error: true },
     );
     await this.refresh();
   }

@@ -1,3 +1,4 @@
+import { AccountTrips } from '@/shared/kernel/application/account-trips';
 import { DOCUMENT } from '@angular/common';
 import {
   afterNextRender,
@@ -35,7 +36,11 @@ import { ContextualActionService } from '@/shared/ui/contextual-action.service';
 import { ConnectivityService } from '../shell/connectivity.service';
 import { TRIP_PHASES } from '../shell/nav-items';
 
-type TripHeader = { kind: 'loading' } | { kind: 'missing' } | { kind: 'ready'; title: string };
+type TripHeader =
+  | { kind: 'loading' }
+  | { kind: 'missing' }
+  | { kind: 'unreadable' }
+  | { kind: 'ready'; title: string };
 
 /**
  * Espacio de un viaje con su selector de fases (Planificador, Reservas, Agenda, Balance). Es el destino
@@ -82,6 +87,7 @@ export default class TripWorkspaceComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
   private readonly getTrip = inject(GetTripQuery);
+  private readonly accounts = inject(AccountTrips, { optional: true });
   private readonly getCover = inject(GetTripCoverQuery);
   protected readonly header = signal<TripHeader>({ kind: 'loading' });
   protected readonly cover = signal<Blob | null>(null);
@@ -171,7 +177,7 @@ export default class TripWorkspaceComponent {
       if (attempt === this.loads) this.cover.set(blob);
     } catch {
       if (attempt !== this.loads) return;
-      this.header.set({ kind: 'missing' });
+      this.header.set({ kind: this.accounts?.has(id) ? 'unreadable' : 'missing' });
       this.coverFileId = null;
       this.cover.set(null);
     }

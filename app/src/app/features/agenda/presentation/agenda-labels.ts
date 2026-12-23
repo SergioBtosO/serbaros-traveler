@@ -1,3 +1,4 @@
+import { accountErrorMessage } from '@/shared/kernel/application/account-trips';
 import {
   FILE_STORAGE_ERROR_CODES,
   fileStorageErrorMessage,
@@ -115,7 +116,8 @@ const ERRORS: Record<string, string> = {
   AGENDA_ENTRY_TIME_INVALID: 'Escribe la hora como HH:MM.',
   AGENDA_ENTRY_TYPE_INVALID: 'Elige un tipo.',
   AGENDA_ENTRY_NOT_FOUND: 'La entrada ya no existe.',
-  AGENDA_CHANGED_ELSEWHERE: 'La agenda cambió en otra pestaña. Recarga para ver lo último.',
+  AGENDA_CHANGED_ELSEWHERE:
+    'La agenda cambió en otra pestaña o dispositivo. Recarga para ver lo último.',
   AGENDA_NOT_PERSISTED: 'No se pudo guardar en el dispositivo.',
   EXPERIENCE_RATING_INVALID: 'La nota va de 1 a 5 estrellas.',
   PHOTO_NOT_STORED: 'No se pudo guardar la foto en el dispositivo. No se ha borrado nada.',
@@ -126,4 +128,4 @@ const ERRORS: Record<string, string> = {
 };
 
 export const agendaErrorMessage = (error: DomainError): string =>
-  ERRORS[error.code] ?? 'No se pudo completar la acción.';
+  ERRORS[error.code] ?? accountErrorMessage(error) ?? 'No se pudo completar la acción.';

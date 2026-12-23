@@ -1,3 +1,4 @@
+import { accountErrorMessage } from '@/shared/kernel/application/account-trips';
 import type { DomainError } from '@/shared/kernel/domain/domain-error';
 
 /** Traduce los códigos de error de profile a textos para el Viajero (hexagonal-architecture §11). */
@@ -17,7 +18,9 @@ export function profileErrorMessage(error: DomainError): string {
       return 'No se pudo guardar en este dispositivo. Revisa el espacio disponible o el modo privado del navegador.';
     case 'TRIP_CHANGED_ELSEWHERE':
       return 'Uno de tus viajes cambió en otra pestaña mientras se guardaba tu nombre. Vuelve a intentarlo.';
+    case 'PROFILE_CHANGED_ELSEWHERE':
+      return 'Tu nombre cambió en otro dispositivo. Vuelve a intentarlo.';
     default:
-      return 'No se pudo completar la acción.';
+      return accountErrorMessage(error) ?? 'No se pudo completar la acción.';
   }
 }

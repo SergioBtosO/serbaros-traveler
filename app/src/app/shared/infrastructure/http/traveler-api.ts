@@ -94,9 +94,18 @@ export class TravelerApi {
     return items;
   }
 
+  /** Cierra la sesión de Traveler (07, §4). Está fuera de `/api/v1` y se puede repetir. */
+  signOut(): Promise<Schemas['LogoutResponse']> {
+    return this.request('post', '/api/auth/logout', {}) as Promise<Schemas['LogoutResponse']>;
+  }
+
   /** Sin tipos: solo para `AccountApi`, que ya los comprueba en su firma. */
-  async raw(method: Method, template: string, options: AnyOptions): Promise<unknown> {
-    const url = this.baseUrl + '/api/v1' + resolvePath(template, options);
+  raw(method: Method, template: string, options: AnyOptions): Promise<unknown> {
+    return this.request(method, '/api/v1' + resolvePath(template, options), options);
+  }
+
+  private async request(method: Method, path: string, options: AnyOptions): Promise<unknown> {
+    const url = this.baseUrl + path;
     const init: RequestInit = {
       method: method.toUpperCase(),
       headers: headersOf(method, options),

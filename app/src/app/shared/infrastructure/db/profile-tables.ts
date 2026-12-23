@@ -19,3 +19,20 @@ export interface ProfileRecord {
 export abstract class ProfileDbTables {
   abstract readonly profile: Table<ProfileRecord, 'current'>;
 }
+
+/** Marcas de la cuenta (TV2-020), en su propia base: `AccountMarksDb`. */
+export interface AccountMarksRecord {
+  readonly key: 'current';
+  readonly entering: boolean;
+  readonly account: {
+    readonly id: string;
+    readonly ended: boolean;
+    readonly tripIds: readonly string[];
+  } | null;
+  readonly leaving: 'traveler' | 'provider' | null;
+}
+
+/** Tabla accesible desde `profile` (m11). */
+export abstract class AccountMarksTables {
+  abstract readonly marks: Table<AccountMarksRecord, 'current'>;
+}

@@ -29,7 +29,10 @@ COPY deploy/coolify/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=builder /workspace/app/dist/serbaros-traveler/browser /usr/share/nginx/html
 # Entorno que lee la app para la franja de color (verde en development, naranja en staging).
 # En /config/: sin precaché del Service Worker y servido sin caché por nginx.
-RUN printf '{"environment":"%s"}\n' "$APP_ENV" > /usr/share/nginx/html/config/environment.json
+# ACCOUNT_ENABLED=true ofrece «Entrar» (TV2-020): solo donde /api llegue de verdad a la API.
+ARG ACCOUNT_ENABLED=false
+RUN case "$ACCOUNT_ENABLED" in true|false) ;; *) echo "ACCOUNT_ENABLED debe ser true o false" >&2; exit 1 ;; esac; \
+    printf '{"environment":"%s","accountEnabled":%s}\n' "$APP_ENV" "$ACCOUNT_ENABLED" > /usr/share/nginx/html/config/environment.json
 
 EXPOSE 80
 

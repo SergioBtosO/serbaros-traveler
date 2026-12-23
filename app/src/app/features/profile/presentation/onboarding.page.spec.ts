@@ -7,6 +7,7 @@ import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-gen
 import { TravelerProfileRepository } from '../application/traveler-profile-repository';
 import { provideProfileFeature } from '../profile.providers';
 import { InMemoryTravelerProfileRepository } from '../testing/in-memory-traveler-profile-repository';
+import { provideNoAccountDoubles } from '../testing/account-doubles';
 import { SAMPLE_PROFILE } from '../testing/traveler-profile-repository.contract';
 import { OnboardingPage } from './onboarding.page';
 import { ProfileStore } from './profile.store';
@@ -19,6 +20,7 @@ async function render(repository: InMemoryTravelerProfileRepository) {
     providers: [
       provideRouter([]),
       provideProfileFeature(),
+      provideNoAccountDoubles(),
       { provide: TravelerProfileRepository, useValue: repository },
       { provide: Clock, useClass: FixedClock },
       { provide: IdGenerator, useClass: SequentialIdGenerator },

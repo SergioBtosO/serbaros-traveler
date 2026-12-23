@@ -80,21 +80,23 @@
           <ng-icon name="lucidePencil" aria-hidden="true" />
           Editar viaje
         </z-dropdown-menu-item>
-        <z-dropdown-menu-item
-          [attr.aria-label]="'Duplicar viaje ' + t.title"
-          (click)="duplicate.emit(t)"
-        >
-          <ng-icon name="lucideCopy" aria-hidden="true" />
-          Duplicar viaje
-        </z-dropdown-menu-item>
-        <z-dropdown-menu-item
-          routerLink="/respaldo"
-          [queryParams]="{ viaje: t.id }"
-          [attr.aria-label]="'Exportar viaje ' + t.title"
-        >
-          <ng-icon name="lucideDownload" aria-hidden="true" />
-          Exportar viaje
-        </z-dropdown-menu-item>
+        @if (!inAccount()) {
+          <z-dropdown-menu-item
+            [attr.aria-label]="'Duplicar viaje ' + t.title"
+            (click)="duplicate.emit(t)"
+          >
+            <ng-icon name="lucideCopy" aria-hidden="true" />
+            Duplicar viaje
+          </z-dropdown-menu-item>
+          <z-dropdown-menu-item
+            routerLink="/respaldo"
+            [queryParams]="{ viaje: t.id }"
+            [attr.aria-label]="'Exportar viaje ' + t.title"
+          >
+            <ng-icon name="lucideDownload" aria-hidden="true" />
+            Exportar viaje
+          </z-dropdown-menu-item>
+        }
         <z-dropdown-menu-separator />
         <z-dropdown-menu-item
           class="text-destructive focus:text-destructive"
@@ -110,6 +112,12 @@
     <div class="pointer-events-none relative z-10 flex items-end justify-between gap-2">
       <div class="min-w-0 flex-1">
         <h3 class="truncate text-base font-extrabold">{{ t.title || 'Viaje sin título' }}</h3>
+        @if (inAccount()) {
+          <p class="text-muted-foreground flex items-center gap-1 text-[11px]">
+            <ng-icon name="lucideCloud" class="size-3!" aria-hidden="true" />
+            En tu cuenta
+          </p>
+        }
         <p
           class="truncate text-[11px]"
           [class]="cover() ? 'text-white/85' : 'text-muted-foreground'"

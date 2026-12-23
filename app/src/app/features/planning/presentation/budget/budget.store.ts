@@ -1,3 +1,4 @@
+import { ACCOUNT_TRIP_UNREADABLE, AccountTrips } from '@/shared/kernel/application/account-trips';
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import type { Currency } from '@/shared/kernel/domain/currency';
 import { domainError, type DomainError } from '@/shared/kernel/domain/domain-error';
@@ -30,6 +31,7 @@ import { planErrorMessage } from '../planning-messages';
  */
 @Injectable()
 export class BudgetStore {
+  private readonly accounts = inject(AccountTrips, { optional: true });
   private readonly getPlan = inject(GetTripPlanQuery);
   private readonly getContext = inject(GetBudgetContextQuery);
   private readonly catalog = inject(TravelRateCatalog);
@@ -109,7 +111,11 @@ export class BudgetStore {
       }
     } catch {
       if (this.tripId === tripId)
-        this.error.set(planErrorMessage(domainError('PLAN_UNAVAILABLE', '')));
+        this.error.set(
+          this.accounts?.has(tripId)
+            ? ACCOUNT_TRIP_UNREADABLE
+            : planErrorMessage(domainError('PLAN_UNAVAILABLE', '')),
+        );
     } finally {
       if (this.tripId === tripId) this.loading.set(false);
     }

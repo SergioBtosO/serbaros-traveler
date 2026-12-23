@@ -1,3 +1,9 @@
+import { provideTripsFeature } from '@/features/trips/trips.providers';
+import { providePlanningFeature } from '@/features/planning/planning.providers';
+import { provideBookingsFeature } from '@/features/bookings/bookings.providers';
+import { provideAgendaFeature } from '@/features/agenda/agenda.providers';
+import { provideFinanceFeature } from '@/features/finance/finance.providers';
+import { provideNoAccountDoubles } from '@/features/profile/testing/account-doubles';
 import { TestBed } from '@angular/core/testing';
 import { DomainEventPublisher } from '@/shared/kernel/application/domain-event-publisher';
 import { RecordingEventPublisher } from '@/shared/kernel/testing/recording-event-publisher';
@@ -86,6 +92,13 @@ function withTestShell(
           loadChildren: () =>
             shellRoutes([
               ...SHELL_FEATURE_PROVIDERS,
+              // Sin el reparto con la cuenta, que toma los repositorios del dispositivo por su cuenta y no
+              // vería estos dobles (lo cubren account-adapters.integration.spec.ts y e2e/account.spec.ts).
+              provideTripsFeature(),
+              providePlanningFeature(),
+              provideBookingsFeature(),
+              provideAgendaFeature(),
+              provideFinanceFeature(),
               { provide: TripRepository, useValue: trips },
               { provide: TripPlanRepository, useValue: new InMemoryTripPlanRepository() },
               // Reservas (S05): partidas y puerta en memoria, sin payload legacy pendiente.
@@ -132,6 +145,7 @@ async function boot(
       provideRouter(withTestShell(routes, trips, gates), withComponentInputBinding()),
       provideZard(),
       provideProfileFeature(),
+      provideNoAccountDoubles(),
       { provide: TravelerProfileRepository, useValue: repository },
       { provide: Clock, useClass: FixedClock },
       { provide: IdGenerator, useClass: SequentialIdGenerator },

@@ -52,6 +52,10 @@ export const FIELD_INPUTS: Readonly<
 export const PERSONAL_DATA_NOTICE =
   'Estos datos se guardan solo en este dispositivo. No entran en el respaldo salvo que marques «Incluir datos personales de los integrantes» al exportarlo.';
 
+/** En un viaje de la cuenta (`D-84`): quién los ve, y que ya no son solo de este dispositivo. */
+export const ACCOUNT_PERSONAL_DATA_NOTICE =
+  'Estos datos se guardan en tu cuenta. Los ve quien organiza el viaje y, si tiene cuenta vinculada, cada persona los suyos. Ábrelos con «Editar».';
+
 /** Dos iniciales para el avatar (legacy `getInitials`). */
 export function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);

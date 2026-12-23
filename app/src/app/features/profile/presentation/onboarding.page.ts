@@ -3,6 +3,9 @@ import { ChangeDetectionStrategy, Component, inject, signal, viewChild } from '@
 import { Router } from '@angular/router';
 import { BrandLogoComponent } from '@/shared/ui/brand-logo.component';
 import { SerbarosLogoComponent } from '@/shared/ui/serbaros-logo.component';
+import { ZardButtonComponent } from '@/shared/components/button';
+import { AccountBannerComponent } from './account-banner.component';
+import { AccountStore } from './account.store';
 import { ThemeToggleComponent } from './theme-toggle.component';
 import { ProfileStore } from './profile.store';
 import { profileErrorMessage } from './profile-messages';
@@ -24,15 +27,18 @@ interface Feature {
     ThemeToggleComponent,
     BrandLogoComponent,
     SerbarosLogoComponent,
+    AccountBannerComponent,
+    ZardButtonComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './onboarding.page.html',
 })
 export class OnboardingPage {
-  private readonly store = inject(ProfileStore);
+  protected readonly store = inject(ProfileStore);
+  protected readonly account = inject(AccountStore);
   private readonly router = inject(Router);
   private readonly document = inject(DOCUMENT);
-  private readonly bottomForm = viewChild.required<TravelerNameFormComponent>('bottomForm');
+  private readonly bottomForm = viewChild<TravelerNameFormComponent>('bottomForm');
 
   protected readonly error = signal<string | null>(null);
   protected readonly busy = signal(false);
@@ -76,6 +82,20 @@ export class OnboardingPage {
     },
   ];
 
+  /** Primera vez con la cuenta: el nombre se guarda en ella y, si hace falta, crea el Viajero. */
+  protected async nameAccount(name: string): Promise<void> {
+    this.busy.set(true);
+    try {
+      const renamed = await this.account.rename(name);
+      if (!renamed.ok) return this.error.set(profileErrorMessage(renamed.error));
+      this.error.set(null);
+      // El guard crea el Viajero si este dispositivo no lo tiene.
+      await this.router.navigateByUrl('/', { state: { welcomed: true } });
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
   protected async start(name: string): Promise<void> {
     this.busy.set(true);
     let result: Awaited<ReturnType<ProfileStore['start']>>;
@@ -110,7 +130,7 @@ export class OnboardingPage {
 
   protected goToStart(event: Event): void {
     event.preventDefault();
-    this.bottomForm().focus();
+    this.bottomForm()?.focus();
   }
 
   /**

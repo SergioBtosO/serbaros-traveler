@@ -74,7 +74,7 @@
           class="hidden items-center rounded-full border border-amber-500/40 bg-amber-500/15 px-2.5 py-1 text-[11px] font-medium text-amber-800 dark:text-amber-200 lg:inline-flex"
           data-testid="global-offline-badge"
         >
-          Sin conexión · Guardado local
+          {{ account.hasAccount() ? 'Sin conexión' : 'Sin conexión · Guardado local' }}
         </span>
       }
       <a
@@ -132,6 +132,12 @@
         <z-dropdown-menu-item routerLink="/viajes">Mis viajes</z-dropdown-menu-item>
         <z-dropdown-menu-item routerLink="/notificaciones">Notificaciones</z-dropdown-menu-item>
         <z-dropdown-menu-separator />
+        @if (account.offered() && !account.signedIn()) {
+          <z-dropdown-menu-item (click)="account.enter()">
+            <ng-icon name="lucideLogIn" aria-hidden="true" />
+            Entrar con tu cuenta
+          </z-dropdown-menu-item>
+        }
         <z-dropdown-menu-item (click)="signOut.open()">
           <ng-icon name="lucideLogOut" aria-hidden="true" />
           Cerrar sesión
@@ -148,6 +154,7 @@
   >
     <tr-app-update-banner />
     <tr-local-store-banner />
+    <tr-account-banner />
     <h1 #headingEl tabindex="-1" class="sr-only outline-none">
       {{ heading() }}
     </h1>

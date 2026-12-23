@@ -68,6 +68,28 @@
         }
       </div>
 
+      @switch (personal()) {
+        @case ('loading') {
+          <p role="status" class="text-muted-foreground text-xs">Cargando los datos personales…</p>
+        }
+        @case ('hidden') {
+          <p class="text-muted-foreground text-xs">
+            Los datos personales solo los ven quien organiza el viaje y su titular.
+          </p>
+        }
+        @case ('failed') {
+          <div role="alert" class="flex flex-col items-start gap-2 text-xs">
+            <p>
+              No se han podido leer los datos personales. Puedes guardar lo demás: esos datos no
+              cambiarán.
+            </p>
+            <button z-button zType="outline" type="button" (click)="retryPersonalData()">
+              Reintentar
+            </button>
+          </div>
+        }
+      }
+
       @if (requiredFields().length > 0) {
         <div class="grid gap-3 min-[600px]:grid-cols-2">
           @for (field of requiredFields(); track field) {
@@ -478,7 +500,7 @@
           type="submit"
           form="member-form"
           class="flex-1 bg-[#10D9B5] text-[#080D1A] hover:bg-[#0EC4A3]"
-          [disabled]="busy()"
+          [disabled]="busy() || personal() === 'loading'"
         >
           Guardar integrante
         </button>
@@ -496,7 +518,7 @@
         type="submit"
         form="member-form"
         class="bg-[#10D9B5] text-[#080D1A] hover:bg-[#0EC4A3]"
-        [disabled]="busy()"
+        [disabled]="busy() || personal() === 'loading'"
       >
         Guardar integrante
       </button>

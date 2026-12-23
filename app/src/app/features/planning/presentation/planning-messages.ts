@@ -1,12 +1,13 @@
+import { accountErrorMessage } from '@/shared/kernel/application/account-trips';
 import type { DomainError } from '@/shared/kernel/domain/domain-error';
 
 /** Traduce los códigos de error de planning a textos para el Viajero (hexagonal-architecture §11). */
 export function planErrorMessage(error: DomainError): string {
   switch (error.code) {
     case 'TRIP_NOT_FOUND':
-      return 'Este viaje ya no existe en el dispositivo.';
+      return 'Este viaje ya no existe.';
     case 'PLAN_CHANGED_ELSEWHERE':
-      return 'El plan cambió en otra pestaña. Recarga la página para ver los últimos cambios.';
+      return 'El plan cambió en otra pestaña o dispositivo. Recarga la página para ver los últimos cambios.';
     case 'PLAN_UNAVAILABLE':
       return 'Este navegador no deja leer los datos del dispositivo (por ejemplo, en modo privado). Prueba en una ventana normal.';
     case 'PLAN_NOT_PERSISTED':
@@ -28,6 +29,6 @@ export function planErrorMessage(error: DomainError): string {
     case 'MEMBER_NOT_FOUND':
       return 'Algún integrante ya no está en el viaje. Recarga la página para ver los últimos cambios.';
     default:
-      return 'No se pudo completar la acción.';
+      return accountErrorMessage(error) ?? 'No se pudo completar la acción.';
   }
 }

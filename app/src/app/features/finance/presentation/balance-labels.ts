@@ -20,8 +20,8 @@ export const EXPENSE_CATEGORY_COPY: Readonly<Record<ExpenseCategory, CategoryCop
 };
 
 const ERROR_MESSAGES: Readonly<Record<string, string>> = {
-  FINANCE_TRIP_NOT_FOUND: 'Este viaje ya no existe en el dispositivo.',
-  TRIP_NOT_FOUND: 'Este viaje ya no existe en el dispositivo.',
+  FINANCE_TRIP_NOT_FOUND: 'Este viaje ya no existe.',
+  TRIP_NOT_FOUND: 'Este viaje ya no existe.',
   PAYMENT_NEEDS_TWO_MEMBERS: 'Necesitas al menos 2 integrantes para registrar pagos.',
   PAYMENT_UNKNOWN_MEMBER: 'Quien paga o quien recibe debe pertenecer al viaje.',
   PAYMENT_SAME_MEMBER: 'Quien paga y quien recibe deben ser personas distintas.',
@@ -49,8 +49,10 @@ const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   FILE_STORAGE_UNAVAILABLE:
     'No se pudo guardar el recibo en este navegador. No se ha borrado nada.',
   RATES_INVALID: 'Cada tasa debe ser un número mayor que 0 con hasta 6 decimales.',
-  FINANCE_CONFLICT: 'Otra pestaña cambió estos datos. Se han recargado.',
-  BOOKINGS_CHANGED_ELSEWHERE: 'Otra pestaña cambió estos datos. Se han recargado.',
+  FINANCE_CONFLICT:
+    'Estos datos cambiaron en otra pestaña o dispositivo. Se han recargado: revísalos antes de repetir el cambio.',
+  BOOKINGS_CHANGED_ELSEWHERE:
+    'Estos datos cambiaron en otra pestaña o dispositivo. Se han recargado: revísalos antes de repetir el cambio.',
   FINANCE_NOT_SAVED: 'No se pudieron guardar los cambios en el dispositivo.',
   BOOKINGS_NOT_PERSISTED: 'No se pudieron guardar los cambios en el dispositivo.',
   RECEIPT_NOT_STORED: 'No se pudo guardar el comprobante en este navegador.',

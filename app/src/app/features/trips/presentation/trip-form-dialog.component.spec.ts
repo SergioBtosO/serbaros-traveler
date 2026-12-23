@@ -3,6 +3,7 @@ import { ActivatedRoute, provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 import { Clock } from '@/shared/kernel/application/clock';
 import type { TripId } from '@/shared/kernel/domain/ids';
+import { AccountTrips, NoAccountTrips } from '@/shared/kernel/application/account-trips';
 import { ImageCompressor } from '@/shared/kernel/application/image-compressor';
 import { FixedClock } from '@/shared/kernel/testing/fixed-clock';
 import { ImmediateTransactionRunner } from '@/shared/kernel/testing/immediate-transaction-runner';
@@ -22,7 +23,11 @@ class FakeCompressor extends ImageCompressor {
   }
 }
 
-async function setup(tripId?: TripId) {
+class SignedIn extends NoAccountTrips {
+  override signedIn = () => true;
+}
+
+async function setup(tripId?: TripId, accounts = new NoAccountTrips()) {
   const trips = new InMemoryTripRepository();
   const files = new InMemoryFileStorage();
   const clock = new FixedClock('2026-12-01T10:00:00.000Z');
@@ -41,6 +46,7 @@ async function setup(tripId?: TripId) {
     imports: [TripFormDialogComponent],
     providers: [
       provideRouter([]),
+      { provide: AccountTrips, useValue: accounts },
       { provide: Clock, useValue: clock },
       { provide: CreateTrip, useValue: createTrip },
       { provide: UpdateTripDefinition, useValue: updateDefinition },
@@ -83,6 +89,36 @@ describe('TripFormDialogComponent (M02)', () => {
     expect(
       document.body.querySelectorAll('[aria-label="Portadas por defecto"] button'),
     ).toHaveLength(14);
+  });
+
+  it('con la sesión abierta se elige dónde guardar; por defecto, en la cuenta y sin portada', async () => {
+    const { fixture, createTrip } = await setup(undefined, new SignedIn());
+    const execute = vi.spyOn(createTrip, 'execute');
+    const cover = () => document.body.querySelector('[data-testid="trip-cover"]');
+    expect(cover()).toBeNull();
+    const title = document.body.querySelector('#trip-title') as HTMLInputElement;
+    title.value = 'Lisboa';
+    title.dispatchEvent(new Event('input'));
+    const submit = async () => {
+      document.body
+        .querySelector('#trip-form')!
+        .dispatchEvent(new Event('submit', { cancelable: true }));
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    await submit();
+    expect(execute).toHaveBeenLastCalledWith(expect.anything(), 'account');
+    const device = document.body.querySelector('input[value="device"]') as HTMLInputElement;
+    device.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(cover()).not.toBeNull();
+    await submit();
+    expect(execute).toHaveBeenLastCalledWith(expect.anything(), 'device');
+  });
+
+  it('sin cuenta no se pregunta dónde guardar', async () => {
+    await setup();
+    expect(document.body.querySelector('[data-testid="trip-place"]')).toBeNull();
   });
 
   it('bloquea el envío si falta el título y permite guardar sin meta cambiando la moneda', async () => {

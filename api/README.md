@@ -43,7 +43,19 @@ Diseño en [07](../docs/architecture/backend/07-identidad-y-sesiones.md). Las pr
 
 1. Una aplicación **Traditional web** en un tenant de desarrollo de Logto, con la vuelta `http://localhost:4200/api/auth/callback` y la salida `http://localhost:4200/`.
 2. Sus tres datos en `.env`: `TRAVELER_OIDC_ISSUER`, `TRAVELER_OIDC_CLIENT_ID` y `TRAVELER_OIDC_CLIENT_SECRET`.
-3. Que el servidor de `app/` envíe `/api` a `localhost:8080`: llega con la historia de acceso con cuenta (`D-131`). Hasta entonces se prueba solo la API, con `TRAVELER_PUBLIC_URL=http://localhost:8080` y esa misma dirección en Logto.
+3. La API con la dirección de la web, desde `api/`:
+
+   ```powershell
+   $env:TRAVELER_PUBLIC_URL = 'http://localhost:4200'; docker compose --profile api up -d --build --wait
+   ```
+
+4. La app con las cuentas activadas, desde `app/`. Envía `/api` a `localhost:8080`; con `npm start` no hay cuentas:
+
+   ```powershell
+   npm run start:account
+   ```
+
+Usa Chrome, Edge o Firefox: la cookie de sesión exige `Secure`, y Safari no la acepta en `http://localhost`. Si el puerto 4200 está ocupado, usa otro en los tres sitios: `-- --port`, `TRAVELER_PUBLIC_URL` y Logto.
 
 - **Escrituras a mano:** toda petición que cambia algo necesita `Origin` (el valor de `TRAVELER_PUBLIC_URL`) y `X-Traveler-Client`, por ejemplo `web/1.0.0`. Si no, `403 CSRF_REJECTED`.
 - **Quién pide:** un controlador recibe `@AuthenticationPrincipal CurrentUser`. Los casos de uso no conocen cookies ni Logto.

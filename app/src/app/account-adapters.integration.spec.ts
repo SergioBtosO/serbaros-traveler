@@ -1,3 +1,5 @@
+import { GetMemberPersonalDataQuery } from '@/features/trips/application/get-member-personal-data.query';
+import { LocateTrip } from '@/features/trips/application/locate-trip.use-case';
 import type { EnvironmentProviders, Provider, ProviderToken } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
@@ -191,7 +193,6 @@ const sevilla = {
 /** Todo lo que se provee sin ruta: lecturas sobre repositorios ya enrutados, piezas y tareas locales. */
 const WITHOUT_ROUTE: Record<string, readonly string[]> = {
   trips: [
-    'CreateTrip', // Lo decide la historia de acceso.
     'CurrentTravelerReader',
     'TripDependents',
     'LegacyPayloadCopier',
@@ -355,6 +356,37 @@ describe('Adaptadores de la cuenta (TV2-011)', () => {
     expect(accounts.problems).toEqual(['offline']);
   });
 
+  it('un viaje nuevo va a donde diga la persona', async () => {
+    const accounts = new OneAccount();
+    const { get, writes, answers } = setup(accounts);
+    answers.set('POST /trips', ({ body }) =>
+      json({ ...trip(1, 'Nuevo'), id: (body as { id: string }).id }, 201),
+    );
+    const local = await get(CreateTrip).execute(definition);
+    expect(writes()).toEqual([]);
+    const remote = await get(CreateTrip).execute({ ...definition, title: 'Nuevo' }, 'account');
+    expect(writes()).toHaveLength(1);
+    expect(local.ok && accounts.has(local.value.id)).toBe(false);
+    expect(remote.ok && accounts.has(remote.value.id)).toBe(true);
+    expect(await get(ListTripsQuery).execute()).toHaveLength(1);
+  });
+
+  it('un viaje abierto por su dirección se busca en la cuenta solo si no está aquí', async () => {
+    const accounts = new OneAccount();
+    accounts.listed([]);
+    const { get, sent, answers } = setup(accounts);
+    const local = await get(CreateTrip).execute(definition);
+    if (!local.ok) throw new Error('No se creó');
+    await get(LocateTrip).execute(local.value.id);
+    expect(sent).toEqual([]);
+    await get(LocateTrip).execute(T);
+    expect(accounts.has(T)).toBe(true);
+    const other = '00000000-0000-4000-8000-00000000ffff' as typeof T;
+    answers.set(`GET /trips/${other}`, () => json({ code: 'RESOURCE_NOT_FOUND' }, 404));
+    await get(LocateTrip).execute(other);
+    expect(accounts.has(other)).toBe(false);
+  });
+
   describe('viaje', () => {
     const change = { ...definition, title: 'Otro título' };
 
@@ -417,6 +449,18 @@ describe('Adaptadores de la cuenta (TV2-011)', () => {
       phone: null,
       email: null,
     };
+
+    it('se leen al abrir la ficha, y distingue no poder verlos de no poder leerlos', async () => {
+      const { get, answers } = setup();
+      const read = () => get(GetMemberPersonalDataQuery).execute(T, BEA);
+      answers.set(`GET ${url}`, () => json({ code: 'PERMISSION_DENIED' }, 403));
+      expect(await read()).toEqual({ kind: 'hidden' });
+      answers.set(`GET ${url}`, noNetwork);
+      expect(await read()).toEqual({ kind: 'failed' });
+      const data = { ...empty, document: 'X0000001T' };
+      answers.set(`GET ${url}`, () => json({ memberId: BEA, version: 3, data }));
+      expect(await read()).toMatchObject({ kind: 'read', data: { document: 'X0000001T' } });
+    });
 
     it('una ficha que no los leyó no los borra', async () => {
       const { get, sent } = setup();

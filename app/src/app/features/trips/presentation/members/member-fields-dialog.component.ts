@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, effect, inject, model, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  effect,
+  computed,
+  inject,
+  model,
+  signal,
+} from '@angular/core';
 import { ZardButtonComponent } from '@/shared/components/button';
 import { ZardDialogImports } from '@/shared/components/dialog/dialog.imports';
 import {
@@ -8,7 +16,7 @@ import {
   type MemberFieldsConfig,
   type PersonalField,
 } from '../../domain/member';
-import { FIELD_LABELS, PERSONAL_DATA_NOTICE } from './member-labels';
+import { FIELD_LABELS, ACCOUNT_PERSONAL_DATA_NOTICE, PERSONAL_DATA_NOTICE } from './member-labels';
 import { MembersStore } from './members.store';
 
 /**
@@ -27,7 +35,9 @@ export class MemberFieldsDialogComponent {
   readonly visible = model(false);
   protected readonly fields = PERSONAL_FIELDS;
   protected readonly labels = FIELD_LABELS;
-  protected readonly notice = PERSONAL_DATA_NOTICE;
+  protected readonly notice = computed(() =>
+    this.store.inAccount() ? ACCOUNT_PERSONAL_DATA_NOTICE : PERSONAL_DATA_NOTICE,
+  );
   protected readonly config = signal<MemberFieldsConfig>(DEFAULT_MEMBER_FIELDS_CONFIG);
 
   constructor() {

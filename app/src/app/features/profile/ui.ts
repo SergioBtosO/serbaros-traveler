@@ -2,6 +2,8 @@
  * Punto de entrada de UI de profile para el shell (DR-15). Solo exporta piezas de su presentation:
  * el shell no importa el interior de la feature.
  */
+export { AccountBannerComponent } from './presentation/account-banner.component';
+export { AccountStore } from './presentation/account.store';
 export { ProfileStore } from './presentation/profile.store';
 export { SignOutDialogComponent } from './presentation/sign-out-dialog.component';
 export { ThemeStore } from './presentation/theme.store';

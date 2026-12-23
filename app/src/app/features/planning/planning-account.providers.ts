@@ -42,8 +42,7 @@ import {
 } from './infrastructure/http/account-origins';
 
 /**
- * Planes de los viajes de la cuenta (TV2-011). **No se compone todavía**: lo activa la historia de acceso
- * con `providePlanningFeature(withPlanningAccount)`.
+ * Planes de los viajes de la cuenta (TV2-011). Se componen en `core/shell/shell-features.providers.ts`.
  */
 export const PLANNING_ACCOUNT: FeatureAccount = {
   providers: [

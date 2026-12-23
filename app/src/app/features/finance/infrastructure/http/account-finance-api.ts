@@ -149,7 +149,7 @@ export class AccountFinanceApi {
     const { balanceRevision } = await this.api.query(tripId, () =>
       this.api.read('/trips/{tripId}/balance', { path: { tripId } }),
     );
-    this.api.readAfresh();
+    this.api.readAfresh(tripId);
     const value = await view();
     if (value) this.revisions.set(`${screen} ${tripId}`, balanceRevision);
     return value;

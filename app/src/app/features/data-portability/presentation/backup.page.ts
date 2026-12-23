@@ -1,3 +1,4 @@
+import { AccountTrips } from '@/shared/kernel/application/account-trips';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
@@ -42,6 +43,7 @@ const REASON_TEXT: Readonly<Record<BackupReason, string>> = {
 })
 export class BackupPage {
   protected readonly store = inject(PortabilityStore);
+  protected readonly accounts = inject(AccountTrips, { optional: true });
   private readonly route = inject(ActivatedRoute, { optional: true });
   protected readonly exportScope = signal<'all' | 'selected'>('all');
   protected readonly selectedTripIds = signal<ReadonlySet<string>>(new Set());

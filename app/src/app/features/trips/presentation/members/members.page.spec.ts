@@ -1,3 +1,9 @@
+import type { Provider } from '@angular/core';
+import { AccountTrips, NoAccountTrips } from '@/shared/kernel/application/account-trips';
+import {
+  GetMemberPersonalDataQuery,
+  type MemberPersonalData,
+} from '../../application/get-member-personal-data.query';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
@@ -51,7 +57,7 @@ class FakeCitySearch extends TripCitySearch {
   }
 }
 
-async function setup(trip: Trip = sampleTrip(1)) {
+async function setup(trip: Trip = sampleTrip(1), extra: Provider[] = []) {
   const trips = new InMemoryTripRepository([trip]);
   const editor = new TripEditor(trips, new FixedClock());
   const id = tripId(1);
@@ -75,6 +81,7 @@ async function setup(trip: Trip = sampleTrip(1)) {
       { provide: RemoveMember, useValue: new RemoveMember(editor, new NoReferences()) },
       { provide: ConfigureMemberFields, useValue: new ConfigureMemberFields(editor) },
       { provide: RouteStopsReader, useValue: new FixedStops() },
+      ...extra,
       { provide: ActivatedRoute, useValue: { ...self, pathFromRoot: [parent, self] } },
     ],
   });
@@ -383,5 +390,33 @@ describe('MembersPage (TV1-029, P11)', () => {
     const marco = trip.members.find((m) => m.name === 'Marco');
     expect(trip.origins.map((o) => o.name)).toEqual(['Madrid']);
     expect(marco?.livesIn).toBe(trip.origins[0]!.id);
+  });
+
+  it('en la cuenta, una ficha cuyos datos personales no se leen se guarda sin tocarlos', async () => {
+    class InAccount extends NoAccountTrips {
+      override has = () => true;
+    }
+    const answers: MemberPersonalData[] = [
+      { kind: 'failed' },
+      { kind: 'read', data: { city: 'Lima' } },
+    ];
+    const { settle, byLabel, button } = await setup(sampleTrip(1), [
+      { provide: AccountTrips, useValue: new InAccount() },
+      { provide: GetMemberPersonalDataQuery, useValue: { execute: async () => answers.shift() } },
+    ]);
+    const update = vi.spyOn(TestBed.inject(UpdateMember), 'execute');
+    byLabel('Editar a Integrante de prueba').click();
+    await settle();
+    expect(document.querySelector('#member-city')).toBeNull();
+    button('Guardar integrante').click();
+    await settle();
+    expect(update.mock.lastCall![0].member).not.toHaveProperty('personalData');
+
+    byLabel('Editar a Integrante de prueba').click();
+    await settle();
+    expect(document.querySelector<HTMLInputElement>('#member-city')!.value).toBe('Lima');
+    button('Guardar integrante').click();
+    await settle();
+    expect(update.mock.lastCall![0].member.personalData).toMatchObject({ city: 'Lima' });
   });
 });

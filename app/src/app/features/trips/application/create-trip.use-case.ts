@@ -11,6 +11,9 @@ import { writeError } from './save-guard';
 import { TRIP_ERRORS } from './trip-errors';
 import type { TripRepository } from './trip-repository';
 
+/** Dónde se guarda un viaje nuevo. Lo elige la persona; sin cuenta, siempre en el dispositivo. */
+export type TripPlace = 'device' | 'account';
+
 /**
  * Comando CreateTrip (M02 «Define tu viaje», RN-01 a RN-06). Como el legacy
  * (`getViajeroAsTraveler`), el Viajero del dispositivo entra como primer integrante: organizador,
@@ -24,7 +27,13 @@ export class CreateTrip {
     private readonly clock: Clock,
   ) {}
 
-  async execute(definition: TripDefinitionInput): Promise<Result<Trip, DomainError>> {
+  /** `place` lo atiende la composición (`TRIPS_ACCOUNT`): aquí solo se guarda en el dispositivo. */
+  async execute(
+    definition: TripDefinitionInput,
+    place: TripPlace = 'device',
+  ): Promise<Result<Trip, DomainError>> {
+    if (place !== 'device') return err(TRIP_ERRORS.noAccount());
+
     const created = createTrip({
       id: this.ids.next() as TripId,
       definition,

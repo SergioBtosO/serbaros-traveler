@@ -1,3 +1,4 @@
+import { ACCOUNT_TRIP_UNREADABLE, AccountTrips } from '@/shared/kernel/application/account-trips';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -32,7 +33,7 @@ import { formatAmount } from '@/shared/kernel/domain/money-format';
 import { DateRangePickerComponent } from '@/shared/ui/date-range-picker/date-range-picker.component';
 import { LightboxComponent, type LightboxImage } from '@/shared/ui/lightbox/lightbox.component';
 import { ObjectUrls } from '@/shared/ui/lightbox/object-urls';
-import { CreateTrip } from '../application/create-trip.use-case';
+import { CreateTrip, type TripPlace } from '../application/create-trip.use-case';
 import { GetTripQuery } from '../application/get-trip.query';
 import { GetTripCoverQuery, SetTripCover } from '../application/set-trip-cover.use-case';
 import { UpdateTripDefinition } from '../application/update-trip-definition.use-case';
@@ -143,6 +144,19 @@ export class TripFormDialogComponent implements OnInit {
   private readonly objectUrls = inject(ObjectUrls);
 
   private readonly clock = inject(Clock);
+  private readonly accounts = inject(AccountTrips, { optional: true });
+  /** Al crear con la sesión abierta se elige dónde. Por defecto, en la cuenta. */
+  protected readonly canChoosePlace = this.accounts?.signedIn() ?? false;
+  protected readonly place = signal<TripPlace>(this.canChoosePlace ? 'account' : 'device');
+  protected readonly places: readonly { value: TripPlace; label: string; hint: string }[] = [
+    { value: 'account', label: 'En mi cuenta', hint: 'Lo verás donde entres. Necesita conexión.' },
+    { value: 'device', label: 'Solo en este dispositivo', hint: 'Funciona también sin conexión.' },
+  ];
+  /** La cuenta todavía no guarda portadas: ni se piden ni se tocan. */
+  protected readonly inAccount = computed(() => {
+    const id = this.tripId();
+    return id === undefined ? this.place() === 'account' : (this.accounts?.has(id) ?? false);
+  });
   protected readonly currencies = CURRENCY_OPTIONS;
   protected readonly currencyInputStep = currencyInputStep;
   protected readonly defaultCovers = DEFAULT_COVERS;
@@ -195,7 +209,9 @@ export class TripFormDialogComponent implements OnInit {
     return url ? [{ url, alt: this.coverAlt() }] : [];
   });
 
-  protected readonly fieldErrors = computed(() => validateTripForm(this.form(), this.hasCover()));
+  protected readonly fieldErrors = computed(() =>
+    validateTripForm(this.form(), this.inAccount() || this.hasCover()),
+  );
 
   private readonly titleInput = viewChild<ElementRef<HTMLInputElement>>('titleInput');
   private readonly dateRangePicker = viewChild(DateRangePickerComponent);
@@ -253,7 +269,11 @@ export class TripFormDialogComponent implements OnInit {
         this.showCustomCover(cover);
       }
     } catch {
-      this.loadError.set(tripErrorMessage({ code: 'TRIPS_UNAVAILABLE', message: '' }));
+      this.loadError.set(
+        this.inAccount()
+          ? ACCOUNT_TRIP_UNREADABLE
+          : tripErrorMessage({ code: 'TRIPS_UNAVAILABLE', message: '' }),
+      );
     }
   }
 
@@ -459,7 +479,7 @@ export class TripFormDialogComponent implements OnInit {
           );
         } else this.close();
       } else {
-        const result = await this.createTrip.execute(input.value);
+        const result = await this.createTrip.execute(input.value, this.place());
         if (!result.ok) return this.fail(result.error);
         this.nextPage = ['viajes', result.value.id];
         this.editing.set(result.value);
@@ -507,7 +527,7 @@ export class TripFormDialogComponent implements OnInit {
 
   private async saveCover(trip: Trip, prefix = ''): Promise<boolean> {
     const draft = this.coverDraft;
-    if (draft.kind === 'keep') return true;
+    if (draft.kind === 'keep' || this.inAccount()) return true;
 
     let blobToSave: Blob;
     if (draft.kind === 'preset') {

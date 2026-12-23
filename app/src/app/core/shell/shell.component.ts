@@ -26,6 +26,7 @@ import {
   lucideChartColumn,
   lucideChevronDown,
   lucideHouse,
+  lucideLogIn,
   lucideLogOut,
   lucidePlane,
   lucidePlus,
@@ -40,7 +41,13 @@ import { ZardDropdownImports } from '@/shared/components/dropdown';
 import { BrandLogoComponent } from '@/shared/ui/brand-logo.component';
 import { SerbarosLogoComponent } from '@/shared/ui/serbaros-logo.component';
 import { NotificationBellComponent, NotificationsStore } from '@/features/notifications/ui';
-import { ProfileStore, SignOutDialogComponent, ThemeToggleComponent } from '@/features/profile/ui';
+import {
+  AccountBannerComponent,
+  AccountStore,
+  ProfileStore,
+  SignOutDialogComponent,
+  ThemeToggleComponent,
+} from '@/features/profile/ui';
 import { AppUpdateBannerComponent } from '../app-update/app-update-banner.component';
 import { LocalStoreBannerComponent } from '../local-store/local-store-banner.component';
 import { ConnectivityService } from './connectivity.service';
@@ -69,6 +76,7 @@ import { DASHBOARD_NAV, MOBILE_NAV } from './nav-items';
     BrandLogoComponent,
     AppUpdateBannerComponent,
     LocalStoreBannerComponent,
+    AccountBannerComponent,
   ],
   viewProviders: [
     provideIcons({
@@ -82,6 +90,7 @@ import { DASHBOARD_NAV, MOBILE_NAV } from './nav-items';
       lucidePlus,
       lucideSettings,
       lucideChevronDown,
+      lucideLogIn,
       lucideLogOut,
     }),
   ],
@@ -92,6 +101,7 @@ export default class ShellComponent implements OnInit {
   protected readonly nav = DASHBOARD_NAV;
   protected readonly mobileNav = MOBILE_NAV;
   protected readonly profile = inject(ProfileStore);
+  protected readonly account = inject(AccountStore);
   protected readonly heading = signal('');
   protected readonly inTripWorkspace = signal(false);
   protected readonly headerHidden = signal(false);

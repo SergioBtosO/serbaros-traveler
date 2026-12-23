@@ -1,3 +1,5 @@
+import { GetMemberPersonalDataQuery } from './application/get-member-personal-data.query';
+import { DeviceLocateTrip, LocateTrip } from './application/locate-trip.use-case';
 import { deviceOnly, type ProviderDecorator } from '@/shared/infrastructure/provider-decorator';
 import { type EnvironmentProviders, makeEnvironmentProviders } from '@angular/core';
 import { Clock } from '@/shared/kernel/application/clock';
@@ -183,6 +185,12 @@ export function provideTripsFeature(
       {
         provide: ImportTrip,
         useFactory: (r: TripRepository) => new ImportTrip(r),
+        deps: [TripRepository],
+      },
+      { provide: LocateTrip, useFactory: () => new DeviceLocateTrip() },
+      {
+        provide: GetMemberPersonalDataQuery,
+        useFactory: (r: TripRepository) => new GetMemberPersonalDataQuery(r),
         deps: [TripRepository],
       },
       {

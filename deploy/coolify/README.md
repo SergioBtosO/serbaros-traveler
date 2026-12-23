@@ -2,18 +2,20 @@
 
 Configuración para desplegar la aplicación Angular (V1) en Coolify en tres entornos independientes sobre el mismo VPS:
 
-| Entorno | Rama Git | Compose en Coolify | Build Angular |
-|---|---|---|---|
-| **Production** | `main` | `deploy/coolify/docker-compose.production.yml` | `--configuration=production` |
-| **Staging** | `staging` | `deploy/coolify/docker-compose.staging.yml` | `--configuration=production` |
+| Entorno         | Rama Git      | Compose en Coolify                              | Build Angular                 |
+| --------------- | ------------- | ----------------------------------------------- | ----------------------------- |
+| **Production**  | `main`        | `deploy/coolify/docker-compose.production.yml`  | `--configuration=production`  |
+| **Staging**     | `staging`     | `deploy/coolify/docker-compose.staging.yml`     | `--configuration=production`  |
 | **Development** | `development` | `deploy/coolify/docker-compose.development.yml` | `--configuration=development` |
 
 ## Qué incluye esta configuración
+
 - [Dockerfile](Dockerfile): build multi-stage (Node 24, como `app/.nvmrc`, + `npm ci` + `ng build`) servido por `nginx:1.27-alpine` en el puerto `80`.
 - [nginx.conf](nginx.conf) y [security-headers.conf](security-headers.conf): replican las cabeceras de seguridad (CSP, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`), las políticas `Cache-Control` para PWA (`index.html`, `ngsw.json`, `ngsw-worker.js`, `manifest.webmanifest`, `config/features.json` sin caché; bundles con hash `immutable`), el fallback SPA (`try_files $uri $uri/ /index.html`) y el endpoint `GET /healthz`.
 - `.dockerignore`: evita enviar `node_modules`, `dist`, `docs`, `legacy`, `planning` y artefactos de test al contexto de build.
 
 ## Pasos en Coolify (por cada entorno)
+
 1. Crea un recurso **Docker Compose** (o **Dockerfile** si prefieres pasar `ANGULAR_CONFIGURATION` y `APP_ENV` como build args) conectado al repositorio `SergioBtosO/serbaros-traveler`.
 2. Selecciona la rama correspondiente (`main`, `staging` o `development`) y activa **Auto Deploy** (Webhook de GitHub).
 3. Indica el **Docker Compose Location** del entorno (`deploy/coolify/docker-compose.<entorno>.yml`) y **Base Directory** `/` (o en modo Dockerfile: `deploy/coolify/Dockerfile` con `Build Context` `/`).
@@ -27,6 +29,10 @@ El build arg `APP_ENV` (`production`, `staging` o `development`) decide la cabec
 ### Franja de entorno
 
 El Dockerfile genera `/config/environment.json` con el valor de `APP_ENV`. La app lo lee al arrancar y muestra una franja superior **verde con «DEV»** en `development` y **naranja con «STAGING»** en `staging`. En `production`, o si el archivo no existe (en local, en los E2E o en otro hosting), no muestra nada.
+
+### Entrar con cuenta
+
+El build arg `ACCOUNT_ENABLED` (`false` si no se indica) decide si la app ofrece «Entrar o crear una cuenta» (`TV2-020`). Se escribe en el mismo `/config/environment.json`. Ponlo en `true` solo cuando `/api` ya llegue a la API de ese entorno, y vuelve a desplegar la web. Con `docker-compose.<entorno>.yml` es una variable del recurso, marcada como **Build Variable**; con la imagen de GitHub Actions, la variable del repositorio `ACCOUNT_ENABLED_<ENTORNO>`.
 
 ## API
 

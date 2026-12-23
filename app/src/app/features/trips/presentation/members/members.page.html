@@ -33,7 +33,7 @@
       <p class="text-muted-foreground text-sm">Cargando integrantes…</p>
     }
     @case ('missing') {
-      <p role="alert" class="text-sm">Este viaje ya no existe en el dispositivo.</p>
+      <p role="alert" class="text-sm">Este viaje ya no existe.</p>
     }
     @case ('error') {
       <p role="alert" class="text-sm">No se pudieron leer los integrantes de este viaje.</p>
@@ -202,7 +202,7 @@
     }
   }
 
-  <p class="text-muted-foreground rounded-lg border border-dashed p-2.5 text-xs">{{ notice }}</p>
+  <p class="text-muted-foreground rounded-lg border border-dashed p-2.5 text-xs">{{ notice() }}</p>
 </section>
 
 <tr-member-form-dialog [(visible)]="formOpen" [(member)]="editing" />

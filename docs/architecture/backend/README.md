@@ -101,8 +101,12 @@ El PO las aprobó el 23-dic-2026. El texto completo está en [S10-decisiones-po.
 | `D-127`  | Límite general de peticiones, bloqueo por viaje, auditoría y endpoints aplazados (`TV2-009`)       |
 | `D-128`  | Al pasar a gasto real una partida sin tasa, toma la del viaje (`P-18`)                             |
 | `D-129`  | Recibos y fotos a `TV2-016`, tasa de lo previsto, bloqueo por viaje y ruta sin aprobar (`TV2-010`) |
-| `D-130`  | Adaptadores HTTP de la app, probados y apagados (`TV2-011`)                                        |
+| `D-130`  | Adaptadores HTTP de la app, sin activar hasta `TV2-020` (`TV2-011`)                                |
 | `D-131`  | Historias nuevas de S10 para usar la cuenta en la web, y límites de los adaptadores (`TV2-011`)    |
+| `D-132`  | Con sesión, un viaje nuevo va a la cuenta salvo que se elija el dispositivo (`TV2-020`)            |
+| `D-133`  | «Cerrar sesión» cierra la cuenta y borra el Viajero del dispositivo (`TV2-020`)                    |
+| `D-134`  | «Entrar» se activa por entorno con `ACCOUNT_ENABLED` (`TV2-020`)                                   |
+| `D-135`  | Límite práctico de viajes por cuenta hasta que haya una operación de resumen (`TV2-020`)           |
 
 ### Pueden esperar a S09–S12
 

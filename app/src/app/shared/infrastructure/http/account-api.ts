@@ -19,6 +19,21 @@ type Change = Exclude<Method, 'get'>;
 /** Pasado este tiempo, repetir la misma alta ya es otra alta a propósito. */
 const ATTEMPT_TTL_MS = 10 * 60_000;
 
+/**
+ * Una lectura vale para todas las pantallas durante este tiempo. El inicio lee varios datos de cada viaje
+ * y la campana los vuelve a pedir en cada navegación: sin esto se agota el límite de la API (09, §1).
+ */
+const READ_TTL_MS = 60_000;
+
+interface Reading {
+  /** `null`: no es de un solo viaje. */
+  readonly tripId: string | null;
+  readonly result: Promise<unknown>;
+  readonly at: number;
+}
+
+const tripIdOf = (options: AnyOptions): string | null => options.path?.['tripId'] ?? null;
+
 interface Attempt {
   readonly options: AnyOptions;
   readonly ids: readonly string[];
@@ -27,13 +42,13 @@ interface Attempt {
 
 /**
  * Coordina las peticiones de los viajes de la cuenta:
- * - junta las lecturas iguales que se piden a la vez;
+ * - comparte un minuto las lecturas iguales; un cambio en el viaje, aunque falle, las descarta;
  * - pone en fila los cambios de un mismo viaje, para que cada uno salga con la versión del anterior;
  * - si un alta se queda sin respuesta, repetir la misma acción reutiliza su clave y sus ids. Así pulsar
  *   otra vez «Guardar» no crea un segundo gasto.
  */
 export class AccountApi {
-  private readonly reading = new Map<string, Promise<unknown>>();
+  private readonly readings = new Map<string, Reading>();
   private readonly queues = new Map<string, Promise<unknown>>();
   private readonly attempts = new Map<string, Attempt>();
 
@@ -47,7 +62,7 @@ export class AccountApi {
     path: P,
     options: SendOptions<'get', P>,
   ): Promise<ResultOf<'get', P>> {
-    return this.joined(`${path} ${JSON.stringify(options)}`, () =>
+    return this.shared(path, options as AnyOptions, () =>
       this.http.raw('get', path, options as AnyOptions),
     ) as Promise<ResultOf<'get', P>>;
   }
@@ -56,7 +71,7 @@ export class AccountApi {
     path: P,
     options: SendOptions<'get', P>,
   ): Promise<ItemsOf<P>> {
-    return this.joined(`* ${path} ${JSON.stringify(options)}`, () =>
+    return this.shared(`* ${path}`, options as AnyOptions, () =>
       this.http.rawAll(path, options as AnyOptions),
     ) as Promise<ItemsOf<P>>;
   }
@@ -66,9 +81,9 @@ export class AccountApi {
     path: P,
     options: SendOptions<M, P>,
   ): Promise<ResultOf<M, P>> {
-    return this.write(() => this.http.raw(method, path, options as AnyOptions)) as Promise<
-      ResultOf<M, P>
-    >;
+    return this.write(tripIdOf(options as AnyOptions), () =>
+      this.http.raw(method, path, options as AnyOptions),
+    ) as Promise<ResultOf<M, P>>;
   }
 
   /**
@@ -90,7 +105,7 @@ export class AccountApi {
     const alive = pending && Date.now() - pending.at < ATTEMPT_TTL_MS ? pending : null;
     const attempt = alive ?? this.newAttempt(ids, build as (ids: readonly string[]) => AnyOptions);
     try {
-      const data = (await this.write(() =>
+      const data = (await this.write(tripIdOf(attempt.options), () =>
         this.http.raw('post', path, attempt.options),
       )) as ResultOf<'post', P>;
       this.attempts.delete(signature);
@@ -125,9 +140,9 @@ export class AccountApi {
     return work();
   }
 
-  /** Las lecturas que se pidan desde ahora no aprovechan otra que ya estuviera en marcha. */
-  readAfresh(): void {
-    this.reading.clear();
+  /** Lo que se lea del viaje desde ahora no aprovecha ninguna lectura anterior, ni en marcha. */
+  readAfresh(tripId: string): void {
+    this.discard(tripId);
   }
 
   private newAttempt(count: number, build: (ids: readonly string[]) => AnyOptions): Attempt {
@@ -136,25 +151,38 @@ export class AccountApi {
     return { ids, options: { ...build(ids), key }, at: Date.now() };
   }
 
-  private async joined<T>(key: string, work: () => Promise<T>): Promise<T> {
-    const running = this.reading.get(key) as Promise<T> | undefined;
-    if (running) return running;
-    const started = this.watched(work);
-    this.reading.set(key, started);
+  private async shared<T>(path: string, options: AnyOptions, work: () => Promise<T>): Promise<T> {
+    // Los datos personales se piden siempre: el servidor anota quién los ve.
+    if (path.endsWith('/personal-data')) return this.watched(work);
+    const key = `${path} ${JSON.stringify(options)}`;
+    const known = this.readings.get(key);
+    if (known && this.accounts.signedIn() && Date.now() - known.at < READ_TTL_MS)
+      return known.result as Promise<T>;
+    const result = this.watched(work);
+    const reading: Reading = { tripId: tripIdOf(options), result, at: Date.now() };
+    this.readings.set(key, reading);
     try {
-      return await started;
-    } finally {
-      if (this.reading.get(key) === started) this.reading.delete(key);
+      return await result;
+    } catch (cause) {
+      if (this.readings.get(key) === reading) this.readings.delete(key);
+      throw cause;
     }
   }
 
   /** Una lectura pedida después de un cambio no puede aprovechar otra que empezó antes. */
-  private async write<T>(work: () => Promise<T>): Promise<T> {
-    this.reading.clear();
+  private async write<T>(tripId: string | null, work: () => Promise<T>): Promise<T> {
+    this.discard(tripId);
     try {
       return await this.watched(work);
     } finally {
-      this.reading.clear();
+      this.discard(tripId);
+    }
+  }
+
+  /** Olvida lo leído de un viaje y las listas. Sin viaje, todo. */
+  private discard(tripId: string | null): void {
+    for (const [key, reading] of this.readings) {
+      if (!tripId || !reading.tripId || reading.tripId === tripId) this.readings.delete(key);
     }
   }
 
@@ -173,7 +201,12 @@ export class AccountApi {
     if (error.code === 'NETWORK_FAILED') this.accounts.failed('offline');
     else if (error.code === 'SESSION_EXPIRED') this.accounts.failed('session-expired');
     else if (error.code === 'SESSION_REVOKED') this.accounts.failed('session-revoked');
-    else if (error.code === 'SERVICE_UNAVAILABLE' || error.code === 'RESPONSE_INVALID') {
+    // Al inicio, el límite de peticiones dejaría la lista sin los viajes de la cuenta y sin decir por qué.
+    else if (
+      error.code === 'RATE_LIMITED' ||
+      error.code === 'SERVICE_UNAVAILABLE' ||
+      error.code === 'RESPONSE_INVALID'
+    ) {
       this.accounts.failed('unavailable');
     }
   }

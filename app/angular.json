@@ -67,6 +67,30 @@
               "optimization": false,
               "extractLicenses": false,
               "sourceMap": true
+            },
+            "account": {
+              "assets": [
+                {
+                  "glob": "**/*",
+                  "input": "public",
+                  "ignore": ["config/environment.json"]
+                },
+                {
+                  "glob": "countries-110m.json",
+                  "input": "node_modules/world-atlas",
+                  "output": "/atlas"
+                },
+                {
+                  "glob": "theme-boot.js",
+                  "input": "src/app/features/profile/infrastructure/theme",
+                  "output": "/"
+                },
+                {
+                  "glob": "environment.json",
+                  "input": "tools/account-dev",
+                  "output": "/config"
+                }
+              ]
             }
           },
           "defaultConfiguration": "production"
@@ -79,6 +103,10 @@
             },
             "development": {
               "buildTarget": "serbaros-traveler:build:development"
+            },
+            "account": {
+              "buildTarget": "serbaros-traveler:build:development,account",
+              "proxyConfig": "proxy.conf.json"
             }
           },
           "defaultConfiguration": "development"

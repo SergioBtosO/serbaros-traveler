@@ -10,6 +10,7 @@ import { LocalStoreStatus } from '../kernel/application/local-store-status';
 import { TransactionRunner } from '../kernel/application/transaction-runner';
 import { TripScopedDataEraser } from '../kernel/application/trip-scoped-data-eraser';
 import { CryptoIdGenerator } from './crypto-id-generator';
+import { AccountMarksDb } from './db/account-marks-db';
 import { AgendaDbTables } from './db/agenda-tables';
 import { BookingsDbTables } from './db/bookings-tables';
 import { FinanceDbTables } from './db/finance-tables';
@@ -21,7 +22,7 @@ import { DexieTransactionRunner } from './db/dexie-transaction-runner';
 import { DexieTripScopedDataEraser } from './db/dexie-trip-scoped-data-eraser';
 import { FilesDbTables } from './db/files-tables';
 import { PlanningDbTables } from './db/planning-tables';
-import { ProfileDbTables } from './db/profile-tables';
+import { AccountMarksTables, ProfileDbTables } from './db/profile-tables';
 import { TravelerDb } from './db/traveler-db';
 import { TripsDbTables } from './db/trips-tables';
 import { CanvasImageCompressor } from './files/canvas-image-compressor';
@@ -44,6 +45,7 @@ export function provideSharedInfrastructure(): EnvironmentProviders {
     { provide: AgendaDbTables, useExisting: TravelerDb },
     { provide: FinanceDbTables, useExisting: TravelerDb },
     { provide: FilesDbTables, useExisting: TravelerDb },
+    { provide: AccountMarksTables, useFactory: () => new AccountMarksDb() },
     // Una sola instancia en la raíz: los suscriptores de cualquier inyector oyen lo que publica planning.
     { provide: DomainEventPublisher, useClass: InProcessEventPublisher },
     // Adjuntos (ADR-017, TV1-034): binarios en la tabla `files`; compresión con canvas en el navegador.

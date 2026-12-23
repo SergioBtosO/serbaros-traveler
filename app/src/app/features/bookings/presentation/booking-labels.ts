@@ -1,3 +1,4 @@
+import { accountErrorMessage } from '@/shared/kernel/application/account-trips';
 import type { DomainError } from '@/shared/kernel/domain/domain-error';
 import type { GateCheck } from '../domain/booking-gate';
 import type { BookingArea } from '../domain/booking-progress';
@@ -98,7 +99,7 @@ export const CHECK_COPY: Readonly<Record<GateCheck, CheckCopy>> = {
 };
 
 const MESSAGES: Readonly<Record<string, string>> = {
-  TRIP_NOT_FOUND: 'Este viaje ya no existe en el dispositivo.',
+  TRIP_NOT_FOUND: 'Este viaje ya no existe.',
   BOOKING_ITEM_NOT_FOUND: 'Esa reserva ya no existe: se ha recargado la lista.',
   BOOKING_PAYER_INACTIVE: 'Un integrante dado de baja no puede ser el nuevo pagador.',
   BOOKING_PARTICIPANT_INACTIVE: 'Un integrante dado de baja no puede entrar en un reparto nuevo.',
@@ -107,7 +108,7 @@ const MESSAGES: Readonly<Record<string, string>> = {
     'Indica las fechas de inicio y regreso del viaje antes de aprobar para reservas.',
   BOOKINGS_NOT_PERSISTED: 'No se pudieron guardar los cambios en este dispositivo.',
   BOOKINGS_CHANGED_ELSEWHERE:
-    'Las reservas cambiaron en otra pestaña. Se han recargado: repite el cambio.',
+    'Las reservas cambiaron en otra pestaña o dispositivo. Se han recargado: repite el cambio.',
   BOOKING_TITLE_REQUIRED: 'El nombre o proveedor es obligatorio.',
   BOOKING_TITLE_TOO_LONG: 'El nombre es demasiado largo (máximo 120 caracteres).',
   BOOKING_TEXT_TOO_LONG: 'Algún texto es demasiado largo (máximo 2000 caracteres).',
@@ -135,4 +136,4 @@ const MESSAGES: Readonly<Record<string, string>> = {
 };
 
 export const bookingErrorMessage = (error: DomainError): string =>
-  MESSAGES[error.code] ?? 'No se pudo completar la acción.';
+  MESSAGES[error.code] ?? accountErrorMessage(error) ?? 'No se pudo completar la acción.';

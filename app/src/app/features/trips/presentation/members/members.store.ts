@@ -1,3 +1,8 @@
+import { AccountTrips } from '@/shared/kernel/application/account-trips';
+import {
+  GetMemberPersonalDataQuery,
+  type MemberPersonalData,
+} from '../../application/get-member-personal-data.query';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import type { DomainError } from '@/shared/kernel/domain/domain-error';
 import type { MemberId, OriginId, TripId } from '@/shared/kernel/domain/ids';
@@ -84,6 +89,9 @@ export class MembersStore {
   private readonly addOrigin = inject(AddOrigin, { optional: true });
   private readonly citySearch = inject(TripCitySearch, { optional: true });
 
+  private readonly personalData = inject(GetMemberPersonalDataQuery, { optional: true });
+  private readonly accounts = inject(AccountTrips, { optional: true });
+
   private tripId: TripId | null = null;
   private queue: Promise<unknown> = Promise.resolve();
 
@@ -131,6 +139,17 @@ export class MembersStore {
     } catch {
       if (this.tripId === tripId) this.state.set('error');
     }
+  }
+
+  /** El viaje está en la cuenta: los datos personales no vienen con él. */
+  inAccount(): boolean {
+    return this.trip() !== null && (this.accounts?.has(this.trip()!.id) ?? false);
+  }
+
+  /** Datos personales de una ficha. Solo tras leerlos un campo vacío significa «bórralo». */
+  async readPersonalData(memberId: MemberId): Promise<MemberPersonalData> {
+    if (!this.tripId || !this.personalData) return { kind: 'failed' };
+    return this.personalData.execute(this.tripId, memberId);
   }
 
   /** Añade o edita. Devuelve el error traducido para el formulario, o `null` si se guardó. */

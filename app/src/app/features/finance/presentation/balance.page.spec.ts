@@ -321,6 +321,24 @@ describe('BalancePage (P25, P26, M05, D-48, D-50)', () => {
     expect(el.querySelector('[data-testid="settled-banner"]')).toBeNull();
   });
 
+  it('si los saldos cambiaron en otro sitio, se recargan solos y lo dice (TV2-020)', async () => {
+    const { fixture, settle } = await renderBalance();
+    const el = fixture.nativeElement as HTMLElement;
+    (el.querySelector('[data-tab="settle"]') as HTMLButtonElement).click();
+    await settle();
+    vi.spyOn(TestBed.inject(RegisterPayment), 'execute').mockResolvedValue({
+      ok: false,
+      error: { code: 'FINANCE_CONFLICT', message: '' },
+    });
+    const read = vi.spyOn(TestBed.inject(GetTripBalanceQuery), 'execute');
+    (el.querySelector('[data-testid="transfer-register-payment"]') as HTMLButtonElement).click();
+    await settle();
+    (document.querySelector('[data-testid="payment-submit"]') as HTMLButtonElement).click();
+    await settle();
+    expect(read).toHaveBeenCalled();
+    expect(document.body.textContent).toContain('recargado');
+  });
+
   it('muestra Control de gastos (P26) con real vs previsto y filtro por categoría', async () => {
     const { fixture, settle } = await renderBalance();
     const el = fixture.nativeElement as HTMLElement;

@@ -117,7 +117,7 @@ export class AccountTripsApi {
 
   // ------------------------------------------------------------ viaje
 
-  /** Lo crea la cuenta con su primera ruta. No se enruta: quien elige dónde crear es la historia de acceso. */
+  /** Lo crea la cuenta con su primera ruta. */
   async create(
     definition: TripDefinitionInput,
     organizer: string | null,
@@ -349,6 +349,7 @@ export class AccountTripsApi {
   // ------------------------------------------------------------ apoyo
 
   private note(value: Schemas['Trip']): Trip {
+    this.accounts.listed([value.id]);
     return this.trips.note(value.id, value.version, toTrip(value));
   }
 

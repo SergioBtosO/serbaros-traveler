@@ -3,12 +3,13 @@ import { AGENDA_ROUTES } from '@/features/agenda/agenda.routes';
 import { BOOKINGS_ROUTES } from '@/features/bookings/bookings.routes';
 import { FINANCE_ROUTES } from '@/features/finance/finance.routes';
 import { PLANNER_ROUTES } from '@/features/planning/planning.routes';
-import { TRIP_PLANNER_ROUTES } from '@/features/trips/trips.routes';
+import { locateTrip, TRIP_PLANNER_ROUTES } from '@/features/trips/trips.routes';
 
 /** Espacio del viaje con sus fases: Planificador (S04), Reservas y Agenda (S05) y Balance (S06). */
 export const TRIP_WORKSPACE_ROUTES: Routes = [
   {
     path: 'viajes/:tripId',
+    canActivate: [locateTrip],
     loadComponent: () => import('./trip-workspace.component'),
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'planificador' },

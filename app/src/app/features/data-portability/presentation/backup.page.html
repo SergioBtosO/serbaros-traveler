@@ -1,6 +1,13 @@
 <section class="flex w-full flex-col gap-6 p-4 md:p-6" aria-labelledby="backup-title">
   <h2 id="backup-title" class="font-display text-2xl font-bold">Respaldo y datos</h2>
 
+  @if (accounts?.signedIn()) {
+    <p class="text-muted-foreground text-sm" data-testid="backup-account-note">
+      Esta página trata los viajes de este dispositivo. Los de tu cuenta no entran en el respaldo ni
+      se borran desde aquí.
+    </p>
+  }
+
   @if (store.error(); as error) {
     <p class="text-destructive text-sm" role="alert">{{ error }}</p>
   }
