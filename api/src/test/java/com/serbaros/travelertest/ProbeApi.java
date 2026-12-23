@@ -1,6 +1,7 @@
 package com.serbaros.travelertest;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.serbaros.traveler.shared.application.TransactionRunner;
 import com.serbaros.traveler.shared.presentation.PatchField;
 import jakarta.servlet.Filter;
 import jakarta.servlet.http.HttpServletRequest;
@@ -65,6 +66,17 @@ public class ProbeApi {
   @RestController
   @RequestMapping("/api/v1")
   public static class ProbeController {
+
+    private final TransactionRunner transactions;
+
+    ProbeController(TransactionRunner transactions) {
+      this.transactions = transactions;
+    }
+
+    @GetMapping("/transaction")
+    String transaction() {
+      return transactions.inTransaction(() -> "ok");
+    }
 
     @GetMapping("/probe/{id}")
     Map<String, Object> get(@PathVariable String id) {

@@ -147,7 +147,7 @@ El ensayo de `production` contiene datos reales: se hace en un entorno aislado y
 
 1. La CI genera el código de jOOQ, ejecuta las pruebas y crea el JAR **en el runner**, donde Testcontainers tiene Docker. Después construye la imagen multi-stage a partir de ese JAR (`-Djarmode=tools`) y la publica, etiquetada con el SHA del commit.
 2. Copia previa de la base de datos.
-3. La migración de Flyway se ejecuta una vez, **antes** de arrancar la versión nueva, con la misma imagen y con un usuario distinto del de la API. **En la API, Flyway va desactivado** (`spring.flyway.enabled=false`): por defecto migraría al arrancar.
+3. La migración de Flyway se ejecuta una vez, **antes** de arrancar la versión nueva, con la misma imagen y con un usuario distinto del de la API. **En la API, Flyway va desactivado** (`spring.flyway.enabled=false`): por defecto migraría al arrancar. El comando es `java -jar traveler-api.jar migrate`, con `TRAVELER_DB_MIGRATOR_PASSWORD`; los dos usuarios los crea antes `api/db/01-roles.sh` (`TV2-005`). Si falla, PostgreSQL deshace la migración entera y termina con error.
 4. La API arranca y responde en su comprobación de estado. Si no, se mantiene la anterior.
 
 - **Al desplegar `production` se apagan antes los backends de prueba** ([§3](#contingencia)).

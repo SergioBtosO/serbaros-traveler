@@ -1,0 +1,20 @@
+#!/bin/sh
+# Crea los dos usuarios de Traveler en una instancia vacía de PostgreSQL. Se ejecuta una vez, como
+# administrador, antes de la primera migración. En la imagen oficial basta con montarlo en
+# /docker-entrypoint-initdb.d/.
+#
+#   traveler_migrator  dueño de la base de datos; solo lo usa la migración.
+#   traveler_api       el de la API; sus permisos los da la migración V8.
+set -eu
+: "${TRAVELER_MIGRATOR_PASSWORD:?falta}" "${TRAVELER_API_PASSWORD:?falta}"
+
+psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<'SQL'
+\getenv migrator_password TRAVELER_MIGRATOR_PASSWORD
+\getenv api_password TRAVELER_API_PASSWORD
+CREATE ROLE traveler_migrator LOGIN PASSWORD :'migrator_password';
+CREATE ROLE traveler_api LOGIN PASSWORD :'api_password';
+SELECT current_database() AS db \gset
+ALTER DATABASE :"db" OWNER TO traveler_migrator;
+REVOKE ALL ON DATABASE :"db" FROM PUBLIC;
+GRANT CONNECT ON DATABASE :"db" TO traveler_api;
+SQL

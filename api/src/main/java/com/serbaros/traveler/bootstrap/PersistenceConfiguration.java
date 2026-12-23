@@ -1,0 +1,34 @@
+package com.serbaros.traveler.bootstrap;
+
+import com.serbaros.traveler.platform.infrastructure.persistence.SpringTransactionRunner;
+import com.serbaros.traveler.shared.application.TransactionRunner;
+import java.util.List;
+import org.springframework.beans.factory.config.BeanFactoryPostProcessor;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.util.Assert;
+import org.springframework.util.StringUtils;
+
+@Configuration(proxyBeanMethods = false)
+class PersistenceConfiguration {
+
+  /**
+   * Se comprueba antes de crear nada: si falta la variable, Spring Boot no falla, sino que usa como
+   * contraseña el texto «${TRAVELER_DB_PASSWORD}».
+   */
+  @Bean
+  static BeanFactoryPostProcessor requiredDatabaseSettings(Environment environment) {
+    return factory -> {
+      for (String name : List.of("TRAVELER_DB_URL", "TRAVELER_DB_PASSWORD")) {
+        Assert.state(StringUtils.hasText(environment.getProperty(name)), () -> "Falta " + name);
+      }
+    };
+  }
+
+  @Bean
+  TransactionRunner transactionRunner(PlatformTransactionManager transactions) {
+    return new SpringTransactionRunner(transactions);
+  }
+}

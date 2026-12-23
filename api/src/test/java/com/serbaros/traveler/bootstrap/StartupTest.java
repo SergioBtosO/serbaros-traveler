@@ -4,17 +4,25 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.serbaros.traveler.TravelerApplication;
+import java.util.stream.Stream;
+import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
 
 /** Una configuración incompleta o peligrosa impide arrancar. */
 class StartupTest {
 
+  /** Nadie escucha en ese puerto: la API arranca sin conectar con PostgreSQL. */
+  private static final String[] DATABASE =
+      {"--TRAVELER_DB_URL=jdbc:postgresql://localhost:1/traveler", "--TRAVELER_DB_PASSWORD=x"};
+
   private static ConfigurableApplicationContext start(String... arguments) {
-    return new SpringApplicationBuilder(TravelerApplication.class).run(arguments);
+    return new SpringApplicationBuilder(TravelerApplication.class)
+        .run(Stream.concat(Stream.of(DATABASE), Stream.of(arguments)).toArray(String[]::new));
   }
 
   @ParameterizedTest(name = "{0}")
@@ -31,6 +39,22 @@ class StartupTest {
     String[] arguments = (first + " " + rest).split(" ");
     assertThatThrownBy(() -> start(arguments).close())
         .satisfies(failure -> assertThat(messages(failure)).containsIgnoringCase(expected));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"TRAVELER_DB_URL", "TRAVELER_DB_PASSWORD"})
+  void databaseSettingsAreRequired(String missing) {
+    String[] arguments = Stream.concat(Stream.of("--spring.profiles.active=test"),
+        Stream.of(DATABASE).filter(argument -> !argument.contains(missing))).toArray(String[]::new);
+    assertThatThrownBy(() -> new SpringApplicationBuilder(TravelerApplication.class).run(arguments).close())
+        .satisfies(failure -> assertThat(messages(failure)).contains(missing));
+  }
+
+  @Test
+  void apiNeverMigrates() {
+    try (var context = start("--spring.profiles.active=test")) {
+      assertThat(context.getBeanNamesForType(Flyway.class)).isEmpty();
+    }
   }
 
   @Test

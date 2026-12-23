@@ -6,5 +6,8 @@ management:
   server:
     address: 127.0.0.1
 
+# El PostgreSQL del README.
+TRAVELER_DB_URL: jdbc:postgresql://localhost:5434/traveler
+
 traveler:
   environment: local

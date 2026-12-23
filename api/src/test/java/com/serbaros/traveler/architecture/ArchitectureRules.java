@@ -12,14 +12,17 @@ import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 /**
- * Reglas BR-1 a BR-5 de {@code 01-modulos-y-ownership.md}, para un paquete raíz.
+ * Reglas BR-1 a BR-5 de {@code 01-modulos-y-ownership.md}, para un paquete raíz, las clases que genera jOOQ y
+ * el módulo dueño de cada tabla.
  *
  * <p>{@code allowEmptyShould}: hay módulos que todavía no tienen clases. Que cada regla detecta lo que
  * debe lo prueba {@link ArchitectureRulesTest}.
  */
-record ArchitectureRules(String root) {
+record ArchitectureRules(String root, String schema, Map<String, String> tableOwners) {
 
   private static final String[] CORE = {"..domain..", "..application.."};
   private static final String[] OUTER = {"..infrastructure..", "..presentation..", "..bootstrap.."};
@@ -72,8 +75,13 @@ record ArchitectureRules(String root) {
 
   ArchRule jooqOnlyInPersistence() {
     return noClasses().that().resideOutsideOfPackage("..infrastructure.persistence..")
-        .should().dependOnClassesThat().resideInAPackage("org.jooq..")
+        .should().dependOnClassesThat().resideInAnyPackage("org.jooq..", schema + "..")
         .allowEmptyShould(true).as("BR-2: jOOQ solo en infrastructure/persistence");
+  }
+
+  ArchRule tablesOnlyByTheirOwner() {
+    return classes().that().resideInAPackage(root + "..").should(useOnlyOwnTables())
+        .as("BR-2 y BR-3: cada módulo usa solo sus tablas");
   }
 
   ArchRule modulesUseEachOtherThroughApplication() {
@@ -106,6 +114,30 @@ record ArchitectureRules(String root) {
         }
       }
     };
+  }
+
+  private ArchCondition<JavaClass> useOnlyOwnTables() {
+    return new ArchCondition<>("usar solo las tablas de su módulo") {
+      @Override
+      public void check(JavaClass origin, ConditionEvents events) {
+        for (Dependency dependency : origin.getDirectDependenciesFromSelf()) {
+          JavaClass target = dependency.getTargetClass().getBaseComponentType();
+          if (target.getPackageName().startsWith(schema)
+              && !location(origin).getFirst().equals(tableOwners.get(table(target)))) {
+            events.add(SimpleConditionEvent.violated(origin, dependency.getDescription()));
+          }
+        }
+      }
+    };
+  }
+
+  /** {@code TripMember} y {@code TripMemberRecord} son {@code trip_member}. Las clases globales no son de nadie. */
+  private String table(JavaClass type) {
+    if (!type.getPackageName().startsWith(schema + ".tables")) {
+      return "";
+    }
+    return type.getSimpleName().replaceFirst("Record$", "")
+        .replaceAll("(?<=.)([A-Z])", "_$1").toLowerCase(Locale.ROOT);
   }
 
   private boolean isAllowed(JavaClass origin, JavaClass target) {

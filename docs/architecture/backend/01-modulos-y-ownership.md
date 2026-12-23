@@ -20,25 +20,27 @@ Un solo proceso Spring Boot. Cada módulo es un paquete Java de `api/`, bajo el 
 
 ### Soporte
 
-| Módulo        | Responsabilidad                                                                                            |
-| ------------- | ---------------------------------------------------------------------------------------------------------- |
-| `files`       | Metadatos de adjuntos, puerto `FileStorage`, verificación y cola de borrado                                |
-| `geocoding`   | Adaptador de `Geocoder` hacia Nominatim: caché, límite global e interruptor                                |
-| `trip-import` | Subida única de viajes locales                                                                             |
-| `activity`    | Bitácora visible del viaje (RN-10, 50 entradas)                                                            |
-| `audit`       | Registro de seguridad, solo de inserción. No es la bitácora                                                |
-| `platform`    | Configuración, salud, logs, `correlationId`, transacciones, bloqueo por viaje, idempotencia, `Clock` e IDs |
+| Módulo        | Responsabilidad                                                                                                                                                                 |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `files`       | Metadatos de adjuntos, puerto `FileStorage`, verificación y cola de borrado                                                                                                     |
+| `geocoding`   | Adaptador de `Geocoder` hacia Nominatim: caché, límite global e interruptor                                                                                                     |
+| `trip-import` | Subida única de viajes locales                                                                                                                                                  |
+| `activity`    | Bitácora visible del viaje (RN-10, 50 entradas)                                                                                                                                 |
+| `audit`       | Registro de seguridad, solo de inserción. No es la bitácora                                                                                                                     |
+| `platform`    | Configuración, salud, logs, `correlationId`, transacciones, bloqueo por viaje, idempotencia, `Clock` e IDs. Los puertos que usan los casos de uso están en `shared` (`TV2-005`) |
 
 **Lo que no existe en el servidor:** Reporting y Notifications siguen siendo consultas del cliente sobre los datos que ya tiene. No hay `NotificationGateway` hasta Mobile (C6), ni un módulo «Settlement»: la liquidación es un cálculo.
 
 ### Paquetes que no son módulos
 
-| Paquete     | Contenido                                                                                                                         |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `shared`    | Kernel pequeño: `ProblemCode` y, en `presentation`, `PatchField`. Lo pueden usar todos y no depende de ninguno                    |
-| `bootstrap` | Raíz de composición: clases `@Configuration` y configuración tipada. Conecta puertos y adaptadores; ningún módulo depende de ella |
+| Paquete     | Contenido                                                                                                                                                                        |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `shared`    | Kernel pequeño: `ProblemCode`; en `application`, los puertos comunes, como `TransactionRunner`; y, en `presentation`, `PatchField`. Lo pueden usar todos y no depende de ninguno |
+| `bootstrap` | Raíz de composición: clases `@Configuration` y configuración tipada. Conecta puertos y adaptadores; ningún módulo depende de ella                                                |
 
 En Java, `trip-import` es el paquete `tripimport`.
+
+Las clases que genera jOOQ están en `com.serbaros.travelerdb`, fuera del paquete raíz: no son un módulo ni se guardan en Git. ArchUnit comprueba que cada módulo use solo las de sus tablas y que toda tabla tenga dueño (§3).
 
 ### Por qué `access` es un módulo propio
 
@@ -47,7 +49,7 @@ En Java, `trip-import` es el paquete `tripimport`.
 ## 2. Dependencias permitidas
 
 ```
- platform  ◄── todos (solo puertos del kernel)
+ shared    ◄── todos; platform implementa sus puertos
 
  identity ◄── access ◄── trips ◄── planning ◄── bookings ◄── finance
                                        ▲            ▲
@@ -101,7 +103,7 @@ Las claves foráneas sí cruzan módulos: por ejemplo, el pagador de una partida
 
 ## 4. Transacciones y concurrencia
 
-- **Puerto `TransactionRunner`**, como en la Beta. El adaptador abre la transacción de Spring y los repositorios jOOQ la usan sin que `application` la conozca. Los casos de uso no llevan `@Transactional` ni `@Service`: se crean en clases `@Configuration`.
+- **Puerto `TransactionRunner`** (`shared/application`), como en la Beta. El adaptador abre la transacción de Spring y los repositorios jOOQ la usan sin que `application` la conozca. Los casos de uso no llevan `@Transactional` ni `@Service`: se crean en clases `@Configuration`.
 - **Eventos in-process** dentro de la misma transacción (ADR-020). El único sigue siendo `AgendaRouteChanged`.
 - **Bloqueo por viaje.** El puerto `TripLock` (`SELECT … FOR UPDATE` sobre `trip`) serializa, durante la transacción, las pocas operaciones cuya regla depende de varias filas. Las demás solo usan `version`.
 - **Sin llamadas externas con la transacción abierta.** Los virtual threads no amplían el pool: con 10 conexiones, esperar a S3, Logto o Nominatim dentro de una transacción dejaría sin base de datos al resto.
