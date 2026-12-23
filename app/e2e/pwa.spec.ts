@@ -138,3 +138,80 @@ test('TV1-038a: Service Worker controla la página y funciona offline tras prime
   await context.setOffline(false);
   expect(problems).toEqual([]);
 });
+
+test('Service Worker no intercepta navegaciones a /api y mantiene rutas de la app offline', async ({
+  page,
+  context,
+}) => {
+  const problems = await watch(page);
+
+  await page.goto('/bienvenida');
+  await waitForSwPrecache(page);
+  await page.reload();
+
+  const hasController = await page.evaluate(() => navigator.serviceWorker.controller !== null);
+  expect(hasController).toBe(true);
+
+  const ngswRes = await page.request.get('/ngsw.json');
+  expect(ngswRes.status()).toBe(200);
+  const ngsw = (await ngswRes.json()) as {
+    navigationUrls: { positive: boolean; regex: string }[];
+  };
+
+  const include = ngsw.navigationUrls
+    .filter((entry) => entry.positive)
+    .map((entry) => new RegExp(entry.regex));
+  const exclude = ngsw.navigationUrls
+    .filter((entry) => !entry.positive)
+    .map((entry) => new RegExp(entry.regex));
+  const isSwNavigation = (path: string): boolean =>
+    include.some((re) => re.test(path)) && !exclude.some((re) => re.test(path));
+
+  for (const appPath of ['/', '/bienvenida', '/viajes']) {
+    expect(isSwNavigation(appPath), `${appPath} debe seguir siendo navegación SPA`).toBe(true);
+  }
+  for (const apiPath of ['/api', '/api/auth/login', '/api/auth/callback', '/api/v1/auth/login']) {
+    expect(isSwNavigation(apiPath), `${apiPath} debe excluirse de navigationUrls`).toBe(false);
+  }
+
+  let networkHits = 0;
+  const apiHandler = async (route: Parameters<Parameters<typeof context.route>[1]>[0]) => {
+    const url = new URL(route.request().url());
+    networkHits += 1;
+    await route.fulfill({
+      status: 200,
+      contentType: 'text/plain; charset=utf-8',
+      body: `API_NETWORK_REACHED:${url.pathname}`,
+    });
+  };
+  await context.route(/\/api(\/|$)/, apiHandler);
+
+  const apiPaths = [
+    '/api/auth/login',
+    '/api/auth/callback?code=test&state=xyz',
+    '/api/v1/auth/login',
+    '/api',
+  ];
+  for (const target of apiPaths) {
+    const expectedPath = target.split('?')[0];
+    const response = await page.goto(target);
+    expect(response?.status()).toBe(200);
+    await expect(page.locator('body')).toHaveText(`API_NETWORK_REACHED:${expectedPath}`);
+  }
+  expect(networkHits).toBe(apiPaths.length);
+  expect(problems).toEqual([]);
+
+  await context.unroute(/\/api(\/|$)/, apiHandler);
+  await context.setOffline(true);
+
+  const offlineApiRes = await page.goto('/api/auth/login');
+  expect(offlineApiRes?.status()).toBe(504);
+
+  await page.goto('/bienvenida');
+  await expect(page.getByPlaceholder('¿Cómo te llamas?').first()).toBeVisible();
+
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/bienvenida$/);
+
+  await context.setOffline(false);
+});
