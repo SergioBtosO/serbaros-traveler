@@ -31,20 +31,29 @@ import tools.jackson.databind.json.JsonMapper;
 @SpringBootTest(classes = TravelerApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
 @Import(ProbeApi.class)
-abstract class HttpTestBase {
+public abstract class HttpTestBase {
 
   private static final HttpClient CLIENT =
       HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
+
+  /** El de {@code application-test.yml}. */
+  protected static final String ORIGIN = "https://traveler.test";
 
   @DynamicPropertySource
   static void database(DynamicPropertyRegistry registry) {
     TestDatabase.register(registry);
   }
 
-  @LocalServerPort int port;
+  @LocalServerPort protected int port;
   @LocalManagementPort int managementPort;
 
-  HttpRequest.Builder anonymous(String path) {
+  /** Con lo que añaden el navegador y la app a toda petición. */
+  protected HttpRequest.Builder anonymous(String path) {
+    return bare(path).header("Origin", ORIGIN).header("Sec-Fetch-Site", "same-origin")
+        .header("X-Traveler-Client", "web/1.0.0");
+  }
+
+  protected HttpRequest.Builder bare(String path) {
     return request(port, path);
   }
 
@@ -56,11 +65,11 @@ abstract class HttpTestBase {
     return HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).timeout(Duration.ofSeconds(20));
   }
 
-  static HttpResponse<String> send(HttpRequest.Builder request) throws IOException, InterruptedException {
+  protected static HttpResponse<String> send(HttpRequest.Builder request) throws IOException, InterruptedException {
     return CLIENT.send(request.build(), BodyHandlers.ofString());
   }
 
-  static HttpRequest.Builder json(HttpRequest.Builder request, String method, String body) {
+  protected static HttpRequest.Builder json(HttpRequest.Builder request, String method, String body) {
     return request.header("Content-Type", "application/json").method(method, BodyPublishers.ofString(body));
   }
 
@@ -69,7 +78,7 @@ abstract class HttpTestBase {
   }
 
   /** Comprueba todo lo que el contrato exige a un error y devuelve su cuerpo. */
-  static JsonNode assertProblem(HttpResponse<String> response, int status, String code) {
+  protected static JsonNode assertProblem(HttpResponse<String> response, int status, String code) {
     assertThat(response.statusCode()).as(response.body()).isEqualTo(status);
     assertThat(response.headers().firstValue("Content-Type")).hasValue("application/problem+json");
     assertCommonHeaders(response);
@@ -81,11 +90,11 @@ abstract class HttpTestBase {
     assertThat(problem.get("correlationId").asString())
         .isEqualTo(response.headers().firstValue("X-Correlation-Id").orElseThrow());
     assertThat(problem.propertyNames())
-        .isSubsetOf("type", "title", "status", "code", "correlationId", "errors");
+        .isSubsetOf("type", "title", "status", "code", "correlationId", "errors", "aggregate");
     return problem;
   }
 
-  static void assertCommonHeaders(HttpResponse<?> response) {
+  protected static void assertCommonHeaders(HttpResponse<?> response) {
     assertThat(response.headers().allValues("Cache-Control")).containsExactly("no-store");
     assertThat(response.headers().allValues("X-Correlation-Id")).singleElement()
         .satisfies(id -> assertThat(UUID.fromString(id)).hasToString(id));

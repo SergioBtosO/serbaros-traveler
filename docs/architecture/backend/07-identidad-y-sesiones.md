@@ -1,6 +1,6 @@
 # Backend V1: identidad y sesiones
 
-> **Aceptado** por el PO el 22-dic-2026 con ADR-026 (`TV2-003`, `D-101`). Desarrolla [ADR-026](../decisions/ADR-026-identidad-sesiones-y-permisos.md). El login se implementa en S10.
+> **Aceptado** por el PO el 22-dic-2026 con ADR-026 (`TV2-003`, `D-101`). Desarrolla [ADR-026](../decisions/ADR-026-identidad-sesiones-y-permisos.md). El login, las sesiones y el perfil están en `api/` desde `TV2-007`, probados con un proveedor falso; falta un tenant real (§9). El borrado de cuenta (§6) llega después de los viajes.
 
 ## 1. Quién hace qué
 
@@ -176,7 +176,7 @@ Si alguien entra con esa identidad antes del paso 5, no se crea una cuenta nueva
 
 ## 8. Módulos y puertos
 
-- `identity` contiene el puerto `IdentityVerifier` (ya en ADR-010), que devuelve `{issuer, subject}` y, además, el correo verificado o `NULL` y `auth_time`; y dos nuevos: `SessionStore` e `IdentityEraser`.
+- `identity` contiene el puerto `IdentityVerifier` (ya en ADR-010), que devuelve `{issuer, subject}` y, además, el correo verificado o `NULL` y `auth_time`; y otros propios: `SessionStore`, `LoginAttempts`, `UserAccounts`, `SecurityEvents` e `IdentityEraser` (con el borrado de cuenta).
 - Un filtro de Spring Security convierte la cookie en un `userId`. Los casos de uso reciben ese dato y no conocen cookies, OIDC ni Logto.
 - **Mobile** entrará con el navegador del sistema y PKCE, sin cookie. Será otro adaptador de entrada; se diseña en su fase.
 
@@ -200,13 +200,22 @@ La comprobación de `auth_time` al identificarse otra vez (§6) también es prop
 
 **Condición para abrir a usuarios:** que el bloqueo por intentos funcione en el plan gratuito y que se puedan bajar a 3 los intentos por código. Si no, cambia el proveedor ([ADR-026](../decisions/ADR-026-identidad-sesiones-y-permisos.md#condición-antes-de-abrir-a-usuarios-reales)).
 
+**Lectura de la documentación y el código de Logto (`TV2-007`, 23-dic-2026).** Falta confirmarlo en un tenant:
+
+| Punto                                  | Lo que se ha encontrado                                                                                                                                                                                             |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bloqueo por intentos                   | **Figura como función de pago** (_Advanced security_). Con el plan gratuito, la condición de apertura no se cumple                                                                                                  |
+| Intentos por código                    | No se ha encontrado cómo bajarlos                                                                                                                                                                                   |
+| `prompt=login`, `max_age`, `auth_time` | Los admite y devuelve `auth_time`. Si faltara, la API no marca la nueva identificación                                                                                                                              |
+| `email` y `email_verified`             | Vienen en el ID token. En su código, `email_verified` equivale a «tiene correo principal»: la garantía depende de que toda vía de alta lo verifique. **No crear usuarios a mano ni importar correos sin verificar** |
+| Aviso de cierre                        | Está en el plan gratuito. Solo trae `sid` si se activa _Is session required_                                                                                                                                        |
+| Cerrar la sesión de Logto              | La API envía `client_id` y `post_logout_redirect_uri`, sin ID token. Falta ver si Logto lo acepta sin pedir confirmación                                                                                            |
+
 La documentación leída tampoco aclara estos puntos:
 
 - Qué emisor aparece en los tokens con dominio propio.
-- Si Logto admite `prompt=login` y `max_age`, y si devuelve `auth_time`. Sin `auth_time` u otra prueba equivalente **no se marca** `reauthenticated_at`, y hay que rediseñar este paso antes de ofrecer el borrado de cuenta.
 - Si, al identificarse otra vez con Google, Google pide algo o reutiliza su propia sesión abierta. En ese caso la prueba es más débil.
-- Si el ID token trae `email` y `email_verified`, también en el acceso con código, o hay que leerlos de `userinfo`.
-- Si se puede cerrar la sesión de Logto sin enviarle el ID token. Si lo exige, habrá que guardarlo cifrado en `auth_session`, algo que hoy el modelo descarta.
+- Si Logto exige el ID token al cerrar su sesión. En ese caso, habrá que guardarlo cifrado en `auth_session`, algo que hoy el modelo descarta.
 - Qué ocurre al superar la cuota gratuita, y si hay un tope total de correos de acceso.
 - Si la unión automática y la gestión de la cuenta conservan el `subject` en todos los casos de §2.
 - Si la política de contraseñas del plan gratuito rechaza claves filtradas.

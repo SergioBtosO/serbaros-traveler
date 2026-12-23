@@ -1,9 +1,13 @@
 package com.serbaros.traveler.platform.presentation.http;
 
 import com.serbaros.traveler.shared.domain.ProblemCode;
+import com.serbaros.traveler.shared.domain.ProblemException;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.List;
+import java.util.Map;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.apache.tomcat.util.http.InvalidParameterException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -41,6 +45,13 @@ public class ProblemExceptionHandler extends ResponseEntityExceptionHandler {
     throw exception;
   }
 
+  /** Un caso de uso no puede seguir: trae el código del contrato. */
+  @ExceptionHandler(ProblemException.class)
+  public void problem(ProblemException exception, HttpServletRequest request, HttpServletResponse response)
+      throws IOException {
+    problems.write(request, response, exception.code(), List.of(), exception.details());
+  }
+
   /** Formulario que Tomcat no sabe interpretar: trae su propio {@code status}. */
   @ExceptionHandler(InvalidParameterException.class)
   public ResponseEntity<Object> invalidForm(InvalidParameterException exception, WebRequest request) {
@@ -74,7 +85,7 @@ public class ProblemExceptionHandler extends ResponseEntityExceptionHandler {
     ServletWebRequest web = (ServletWebRequest) request;
     try {
       problems.write(web.getRequest(), web.getResponse(), code,
-          code == ProblemCode.REQUEST_INVALID ? fields(exception) : List.of());
+          code == ProblemCode.REQUEST_INVALID ? fields(exception) : List.of(), Map.of());
     } catch (IOException failure) {
       throw new UncheckedIOException(failure);
     }

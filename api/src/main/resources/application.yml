@@ -45,6 +45,8 @@ spring:
 
 server:
   port: 8080
+  # La IP del cliente llega en X-Forwarded-For. Tomcat solo la acepta de una red privada: la del proxy.
+  forward-headers-strategy: native
   tomcat:
     max-http-form-post-size: ${traveler.http.max-body}
     # Tomcat descarta hasta aquí el resto de un cuerpo rechazado. Con menos, corta la conexión y el
@@ -77,6 +79,14 @@ traveler:
   http:
     max-body: 256KB
     max-import-body: 5MB
+  public-url: ${TRAVELER_PUBLIC_URL}
+  oidc:
+    issuer: ${TRAVELER_OIDC_ISSUER}
+    client-id: ${TRAVELER_OIDC_CLIENT_ID}
+    client-secret: ${TRAVELER_OIDC_CLIENT_SECRET}
+  login-limit:
+    requests: 30
+    window: 10m
 
 logging:
   charset:

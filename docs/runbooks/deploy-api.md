@@ -26,17 +26,29 @@ Los paquetes de GHCR son privados. En GitHub, crea un token **classic** con el �
 5. **Límite de memoria:** 256 MB; en `production`, 512 MB.
 6. Arranca y programa la copia diaria. El destino externo es de `TV2-018` (`P-10`).
 
-### 3. API
+### 3. Logto
+
+Usa **un tenant de Logto por entorno**, en la región de Europa.
+
+1. **Applications → Create → Traditional web**.
+2. **Redirect URI:** `https://<dominio>/api/auth/callback`. **Post sign-out redirect URI:** `https://<dominio>/`, con la barra final.
+3. **Backchannel logout URI:** `https://<dominio>/api/auth/backchannel-logout`, con **Is session required** activado.
+4. **Sign-in experience:** solo código por correo y Google, sin contraseña (`D-96`). No crees usuarios a mano: su correo figuraría como verificado sin estarlo.
+5. Copia _App ID_, _App secret_ y el emisor (_Issuer endpoint_, acabado en `/oidc`) para el paso siguiente.
+
+**No abras el acceso a usuarios reales** hasta resolver el bloqueo por intentos ([07, §9](../architecture/backend/07-identidad-y-sesiones.md#9-por-comprobar-en-s10)).
+
+### 4. API
 
 1. **+ New**, con el repositorio y la rama del entorno. Build strategy **Compose**, Base Directory `/deploy/coolify` y Docker Compose Location `/docker-compose.api.yml`.
 2. **Desactiva Auto Deploy.** Si no, Coolify desplegaría al recibir el push, antes de que exista la imagen.
 3. **Advanced → Connect to predefined network**, para que llegue a PostgreSQL.
-4. **Environment Variables:** las de [`env.api.example`](../../deploy/coolify/env.api.example). Las contraseñas son las del paso 2.
+4. **Environment Variables:** las de [`env.api.example`](../../deploy/coolify/env.api.example). Las contraseñas son las del paso 2, y los datos de Logto, los del paso 3. `TRAVELER_PUBLIC_URL` es el dominio de la web, sin barra final.
 5. **Domains:** servicio `api`, puerto `8080` y ruta `/api`, en el **mismo dominio que la web**. Por ejemplo, `https://traveler-dev.apps.serbaros.com:8080/api`; el puerto es el interno.
 6. **Path prefixes:** sin _Strip prefixes_. La API espera recibir `/api` en la ruta.
 7. Despliega.
 
-### 4. Aviso automático (`development` y `staging`)
+### 5. Aviso automático (`development` y `staging`)
 
 En Coolify, crea un token de API con el único permiso `deploy`. En GitHub, **Settings → Secrets and variables → Actions**:
 
@@ -52,6 +64,7 @@ Sin ellos, el workflow publica la imagen y avisa de que no ha desplegado.
 
 - `migrate` ha terminado con código 0 y la API figura como _healthy_.
 - `curl -i https://<dominio>/api/v1/me` responde `401` con un JSON que incluye `SESSION_EXPIRED`. Usa `curl`: en un navegador, la PWA instalada puede responder con la web. Si `curl` recibe el HTML de la web, la ruta `/api` no llega a la API. Con _Strip prefixes_ activo también saldría `401`, porque sin sesión toda ruta responde eso: revisa el ajuste en Coolify.
+- `curl -i https://<dominio>/api/auth/login` responde `302` hacia Logto. En un navegador, entra y comprueba que vuelves a la app.
 - `https://<dominio>/actuator/health` **no** devuelve el estado de la API.
 - La web sigue cargando.
 - En la terminal del servicio `api`, `tr '\0' '\n' < /proc/1/environ | grep -c MIGRATOR` da `0`: la API no tiene la contraseña de la migración.
@@ -73,6 +86,8 @@ Pon en `TRAVELER_API_TAG` el SHA completo de la versión anterior y despliega. E
 ## Cambiar los secretos
 
 Hazlo si sospechas que uno se ha filtrado o si alguien deja de tener acceso. Cada entorno tiene los suyos: cambia solo los afectados.
+
+**Secreto de Logto.** Crea uno nuevo en la aplicación, cambia `TRAVELER_OIDC_CLIENT_SECRET`, despliega, comprueba que puedes entrar y borra el antiguo. Las sesiones abiertas no se cierran.
 
 **Contraseñas de la API y de la migración.** Cambiar la variable en Coolify no basta: `01-roles.sh` solo se ejecuta al crear la base de datos.
 

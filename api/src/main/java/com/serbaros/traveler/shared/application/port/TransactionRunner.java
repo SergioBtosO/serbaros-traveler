@@ -1,4 +1,4 @@
-package com.serbaros.traveler.shared.application;
+package com.serbaros.traveler.shared.application.port;
 
 import java.util.function.Supplier;
 

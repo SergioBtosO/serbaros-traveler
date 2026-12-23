@@ -6,5 +6,11 @@ management:
   server:
     port: 0
 
+# Nadie escucha ahí: las pruebas del acceso ponen su propio proveedor.
+TRAVELER_PUBLIC_URL: https://traveler.test
+TRAVELER_OIDC_ISSUER: http://localhost:1/oidc
+TRAVELER_OIDC_CLIENT_ID: traveler-test
+TRAVELER_OIDC_CLIENT_SECRET: only-for-tests
+
 traveler:
   environment: test

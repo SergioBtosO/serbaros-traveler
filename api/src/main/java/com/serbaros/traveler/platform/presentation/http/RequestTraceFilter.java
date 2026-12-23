@@ -15,6 +15,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.slf4j.spi.LoggingEventBuilder;
+import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.web.servlet.HandlerMapping;
 
 /**
@@ -59,16 +61,24 @@ public final class RequestTraceFilter implements Filter {
 
   private void recover(HttpServletRequest request, HttpServletResponse response, Exception exception)
       throws IOException {
-    boolean tooLarge = PayloadTooLargeException.isCauseOf(exception);
-    if (!tooLarge) {
+    ProblemCode code = PayloadTooLargeException.isCauseOf(exception) ? ProblemCode.PAYLOAD_TOO_LARGE
+        : isDatabaseDown(exception) ? ProblemCode.SERVICE_UNAVAILABLE : ProblemCode.INTERNAL_ERROR;
+    if (code == ProblemCode.SERVICE_UNAVAILABLE) {
+      LOG.warn("Base de datos no disponible", exception);
+    } else if (code == ProblemCode.INTERNAL_ERROR) {
       LOG.error("Error inesperado", exception);
     }
     if (response.isCommitted()) {
       // Corta la respuesta a medias. Sin causa: Tomcat escribiría su mensaje en el log.
       throw new IOException("Respuesta interrumpida");
     }
-    problems.write(request, response,
-        tooLarge ? ProblemCode.PAYLOAD_TOO_LARGE : ProblemCode.INTERNAL_ERROR);
+    problems.write(request, response, code);
+  }
+
+  /** El filtro que comprueba la sesión también la consulta. */
+  private static boolean isDatabaseDown(Exception exception) {
+    return exception instanceof DataAccessResourceFailureException
+        || exception instanceof CannotCreateTransactionException;
   }
 
   private static void log(HttpServletRequest request, HttpServletResponse response, long nanos) {

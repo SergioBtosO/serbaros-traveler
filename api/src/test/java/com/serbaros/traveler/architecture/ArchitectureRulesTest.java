@@ -32,6 +32,7 @@ class ArchitectureRulesTest {
         Arguments.of(RULES.coreDoesNotKnowOuterLayers(), "UseCaseWithAdapter"),
         Arguments.of(RULES.domainDoesNotKnowApplication(), "DomainUsingApplication"),
         Arguments.of(RULES.adaptersDoNotKnowEachOther(), "Controller"),
+        Arguments.of(RULES.controllersUseUseCases(), "alpha.application.port.Store"),
         Arguments.of(RULES.infrastructureDoesNotKnowPresentation(), "Adapter"),
         Arguments.of(RULES.jooqOnlyInPersistence(), "org.jooq.DSLContext"),
         Arguments.of(RULES.jooqOnlyInPersistence(), "archfixturedb.tables.BigThing"),
@@ -40,6 +41,7 @@ class ArchitectureRulesTest {
         Arguments.of(RULES.tablesOnlyByTheirOwner(), "archfixturedb.tables.records.BigThingRecord"),
         Arguments.of(RULES.tablesOnlyByTheirOwner(), "archfixturedb.Keys"),
         Arguments.of(RULES.modulesUseEachOtherThroughApplication(), "beta.domain.Entity"),
+        Arguments.of(RULES.modulesUseEachOtherThroughApplication(), "alpha.application.port.Store"),
         Arguments.of(RULES.noModuleCycles(), "Cycle detected"),
         Arguments.of(RULES.noPackageCycles(), "Cycle detected"),
         Arguments.of(RULES.noHttpSession(), "HttpSession"));

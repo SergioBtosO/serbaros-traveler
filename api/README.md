@@ -2,7 +2,7 @@
 
 Monolito modular hexagonal con Java 25 y Spring Boot 4.2 ([ADR-027](../docs/architecture/decisions/ADR-027-stack-backend-spring-boot.md)). El contrato, [`openapi/traveler-v1.yaml`](openapi/traveler-v1.yaml), es la fuente de verdad de la API y no se genera desde el código. El diseño está en [`docs/architecture/backend/`](../docs/architecture/backend/README.md).
 
-**Estado (`TV2-006`):** la base, el esquema de PostgreSQL, la imagen y la CI. Todavía no hay login ni endpoints de negocio (S10). Toda petición a `/api/v1` responde `401`.
+**Estado (`TV2-007`):** acceso con Logto, sesiones y perfil (`/api/auth/*` y `/api/v1/me`). Faltan el borrado de cuenta y los endpoints de viajes (resto de S10).
 
 ## Comandos
 
@@ -37,6 +37,17 @@ docker compose up -d --wait
 - **Tabla nueva:** añade su dueño en [01, §3](../docs/architecture/backend/01-modulos-y-ownership.md#3-dueño-de-cada-dato) y en `ArchitectureTest`.
 - **Imagen de las pruebas:** `src/test/resources/postgres-image.txt`, fijada por digest.
 
+## Acceso
+
+Diseño en [07](../docs/architecture/backend/07-identidad-y-sesiones.md). Las pruebas usan un proveedor falso (`FakeLogto`), así que no necesitan Logto. Para entrar de verdad en local hace falta:
+
+1. Una aplicación **Traditional web** en un tenant de desarrollo de Logto, con la vuelta `http://localhost:4200/api/auth/callback` y la salida `http://localhost:4200/`.
+2. Sus tres datos en `.env`: `TRAVELER_OIDC_ISSUER`, `TRAVELER_OIDC_CLIENT_ID` y `TRAVELER_OIDC_CLIENT_SECRET`.
+3. Que el servidor de `app/` envíe `/api` a `localhost:8080`: llega con `TV2-011`.
+
+- **Escrituras a mano:** toda petición que cambia algo necesita `Origin` (el valor de `TRAVELER_PUBLIC_URL`) y `X-Traveler-Client`, por ejemplo `web/1.0.0`. Si no, `403 CSRF_REJECTED`.
+- **Quién pide:** un controlador recibe `@AuthenticationPrincipal CurrentUser`. Los casos de uso no conocen cookies ni Logto.
+
 ## Imagen y despliegue
 
 El [`Dockerfile`](Dockerfile) no compila: usa el JAR que crea `./mvnw verify`. Para probar la imagen en local, con la migración incluida y los mismos límites que en `development`:
@@ -57,6 +68,10 @@ docker compose --profile api up -d --build --wait
 | `TRAVELER_DB_URL`               | API y `migrate` | `jdbc:postgresql://…`. En `local`, por defecto, `localhost:5434/traveler`             |
 | `TRAVELER_DB_PASSWORD`          | API             | Contraseña de `traveler_api`                                                          |
 | `TRAVELER_DB_MIGRATOR_PASSWORD` | `migrate`       | Contraseña de `traveler_migrator`. En un entorno desplegado, la API no debe recibirla |
+| `TRAVELER_PUBLIC_URL`           | API             | Dirección de la web, sin barra final. HTTPS, salvo en `localhost`                     |
+| `TRAVELER_OIDC_ISSUER`          | API             | Emisor de Logto, sin barra final: `https://<tenant>.logto.app/oidc`                   |
+| `TRAVELER_OIDC_CLIENT_ID`       | API             | _App ID_ de la aplicación de Logto                                                    |
+| `TRAVELER_OIDC_CLIENT_SECRET`   | API             | Su secreto                                                                            |
 
 | Perfil  | Uso                                                                                                  |
 | ------- | ---------------------------------------------------------------------------------------------------- |
@@ -69,6 +84,10 @@ Sin perfil, o con un valor no válido, la API no arranca. El puerto `8081` es in
 ## Estructura
 
 `com.serbaros.traveler` tiene un paquete por módulo ([01](../docs/architecture/backend/01-modulos-y-ownership.md)), con `domain`, `application`, `infrastructure` y `presentation`, además de `shared` (kernel) y `bootstrap` (composición). ArchUnit comprueba las reglas `BR-1` a `BR-5` en cada `verify`.
+
+En cada módulo, los puertos de salida van en `application/port`: no los usan ni los controladores ni otros módulos. El resto de `application` es la API pública del módulo.
+
+Un caso de uso que no puede seguir lanza `ProblemException` con su `ProblemCode`. Para los textos de una petición, usa `@Text`, no `@Size`: cuenta caracteres Unicode y rechaza lo que PostgreSQL no puede guardar.
 
 Al añadir un código de error: `ProblemCode`, y su `status` y título en `ProblemCatalog`. En un `PATCH`, usa `PatchField` para distinguir un campo ausente de uno `null`.
 

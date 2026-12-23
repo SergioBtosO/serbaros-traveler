@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.net.URI;
 import java.util.List;
+import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
@@ -25,11 +26,12 @@ public final class ProblemWriter {
 
   public void write(HttpServletRequest request, HttpServletResponse response, ProblemCode code)
       throws IOException {
-    write(request, response, code, List.of());
+    write(request, response, code, List.of(), Map.of());
   }
 
+  /** {@code details} son los campos que el contrato añade a ese código, como {@code aggregate}. */
   public void write(HttpServletRequest request, HttpServletResponse response, ProblemCode code,
-      List<FieldProblem> errors) throws IOException {
+      List<FieldProblem> errors, Map<String, Object> details) throws IOException {
     if (response.isCommitted()) {
       // La respuesta ya está a medias: hay que cortarla, no darla por buena.
       throw new IllegalStateException("La respuesta ya se había enviado");
@@ -42,6 +44,7 @@ public final class ProblemWriter {
     if (!errors.isEmpty()) {
       problem.setProperty("errors", errors);
     }
+    details.forEach(problem::setProperty);
     byte[] body = json.writeValueAsBytes(problem);
 
     RequestTrace.problem(request, code);

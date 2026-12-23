@@ -1,7 +1,7 @@
 package com.serbaros.travelertest;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.serbaros.traveler.shared.application.TransactionRunner;
+import com.serbaros.traveler.shared.application.port.TransactionRunner;
 import com.serbaros.traveler.shared.presentation.PatchField;
 import jakarta.servlet.Filter;
 import jakarta.servlet.http.HttpServletRequest;

@@ -26,6 +26,7 @@ class ArchitectureTest {
   @ArchTest static final ArchRule coreDoesNotKnowOuterLayers = RULES.coreDoesNotKnowOuterLayers();
   @ArchTest static final ArchRule domainDoesNotKnowApplication = RULES.domainDoesNotKnowApplication();
   @ArchTest static final ArchRule adaptersDoNotKnowEachOther = RULES.adaptersDoNotKnowEachOther();
+  @ArchTest static final ArchRule controllersUseUseCases = RULES.controllersUseUseCases();
   @ArchTest static final ArchRule infraDoesNotKnowPresentation = RULES.infrastructureDoesNotKnowPresentation();
   @ArchTest static final ArchRule jooqOnlyInPersistence = RULES.jooqOnlyInPersistence();
   @ArchTest static final ArchRule sqlOnlyInPersistence = RULES.sqlOnlyInPersistence();

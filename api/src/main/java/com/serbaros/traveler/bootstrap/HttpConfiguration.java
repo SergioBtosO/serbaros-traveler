@@ -9,6 +9,7 @@ import java.util.EnumSet;
 import java.util.Set;
 import org.apache.catalina.core.StandardHost;
 import org.springframework.boot.actuate.autoconfigure.web.server.ManagementPortType;
+import org.springframework.boot.jackson.autoconfigure.JsonMapperBuilderCustomizer;
 import org.springframework.boot.tomcat.servlet.TomcatServletWebServerFactory;
 import org.springframework.boot.web.server.WebServerFactoryCustomizer;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
@@ -17,7 +18,10 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
 import org.springframework.core.env.Environment;
+import tools.jackson.databind.cfg.CoercionAction;
+import tools.jackson.databind.cfg.CoercionInputShape;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.type.LogicalType;
 
 /** Transversales HTTP. Orden: seguimiento, límite de cuerpo y, después, Spring Security. */
 @Configuration(proxyBeanMethods = false)
@@ -28,6 +32,15 @@ class HttpConfiguration {
     if (ManagementPortType.get(environment) == ManagementPortType.SAME) {
       throw new IllegalStateException("management.server.port debe ser distinto de server.port");
     }
+  }
+
+  /** {@code allow-coercion-of-scalars} no cubre los textos: sin esto, un 7 valdría como nombre. */
+  @Bean
+  JsonMapperBuilderCustomizer textsAreOnlyTexts() {
+    return json -> json.withCoercionConfig(LogicalType.Textual, texts -> texts
+        .setCoercion(CoercionInputShape.Integer, CoercionAction.Fail)
+        .setCoercion(CoercionInputShape.Float, CoercionAction.Fail)
+        .setCoercion(CoercionInputShape.Boolean, CoercionAction.Fail));
   }
 
   @Bean

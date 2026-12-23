@@ -6,7 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
 import com.serbaros.traveler.TravelerApplication;
-import com.serbaros.traveler.shared.application.TransactionRunner;
+import com.serbaros.traveler.shared.application.port.TransactionRunner;
 import com.serbaros.travelerdb.tables.records.TripRecord;
 import com.serbaros.travelertest.TestDatabase;
 import java.sql.Connection;
@@ -22,8 +22,8 @@ import org.jooq.SQLDialect;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.dao.DataIntegrityViolationException;
