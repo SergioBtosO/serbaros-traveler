@@ -19,6 +19,7 @@ import { OriginsCardComponent } from './stops/origins-card.component';
 import { RouteBarComponent } from './stops/route-bar.component';
 import { RoutePreviewComponent } from './stops/route-preview.component';
 import { RouteStopsComponent } from './stops/route-stops.component';
+import { TripPermissions } from '@/shared/ui/trip-permissions.service';
 
 /**
  * Pestaña «Rutas» del Planificador: barra de rutas, paradas, tramos y orígenes del viaje.
@@ -39,6 +40,7 @@ import { RouteStopsComponent } from './stops/route-stops.component';
   templateUrl: './planner.page.html',
 })
 export class PlannerPage {
+  protected readonly access = inject(TripPermissions);
   protected readonly store = inject(PlannerStore);
   /** Confirmación de «Limpiar paradas» (M01, D-21). */
   protected readonly confirmClear = signal(false);

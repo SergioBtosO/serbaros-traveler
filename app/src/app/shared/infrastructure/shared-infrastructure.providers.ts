@@ -8,6 +8,7 @@ import { ImageCompressor } from '../kernel/application/image-compressor';
 import { LocalDataEraser } from '../kernel/application/local-data-eraser';
 import { LocalStoreStatus } from '../kernel/application/local-store-status';
 import { TransactionRunner } from '../kernel/application/transaction-runner';
+import { TripAccesses } from '../kernel/application/trip-accesses';
 import { TripScopedDataEraser } from '../kernel/application/trip-scoped-data-eraser';
 import { CryptoIdGenerator } from './crypto-id-generator';
 import { AccountMarksDb } from './db/account-marks-db';
@@ -35,6 +36,7 @@ export function provideSharedInfrastructure(): EnvironmentProviders {
   return makeEnvironmentProviders([
     { provide: Clock, useClass: SystemClock },
     { provide: IdGenerator, useClass: CryptoIdGenerator },
+    { provide: TripAccesses, useFactory: () => new TripAccesses() },
     // Una sola conexión IndexedDB para toda la app (ADR-009); cada feature recibe solo sus tablas (m11).
     { provide: TravelerDb, useFactory: () => new TravelerDb() },
     { provide: ProfileDbTables, useExisting: TravelerDb },

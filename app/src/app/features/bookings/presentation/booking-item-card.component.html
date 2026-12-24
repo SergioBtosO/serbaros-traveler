@@ -21,11 +21,16 @@
       type="button"
       zType="outline"
       zSize="xs"
-      [class]="'shrink-0 text-[11px] font-bold ' + statusClasses[it.status]"
-      title="Cambiar estado"
+      [class]="'shrink-0 text-[11px] font-bold disabled:opacity-100 ' + statusClasses[it.status]"
+      [title]="access.can('bookings.edit') ? 'Cambiar estado' : ''"
       data-testid="booking-status"
-      [attr.aria-label]="it.title + ': ' + statuses[it.status] + '. Cambiar a ' + nextStatus()"
-      [disabled]="store.busy()"
+      [attr.aria-label]="
+        it.title +
+        ': ' +
+        statuses[it.status] +
+        (access.can('bookings.edit') ? '. Cambiar a ' + nextStatus() : '')
+      "
+      [zDisabled]="store.busy() || !access.can('bookings.edit')"
       (click)="store.cycle(it)"
     >
       {{ statuses[it.status] }}
@@ -89,26 +94,30 @@
         <ng-icon name="lucidePaperclip" aria-hidden="true" /> Comprobante
       </button>
     }
-    <button
-      z-button
-      type="button"
-      zType="outline"
-      zSize="sm"
-      [attr.aria-label]="'Editar ' + it.title"
-      (click)="edit.emit(it)"
-    >
-      <ng-icon name="lucidePencil" aria-hidden="true" /> Editar
-    </button>
-    <button
-      z-button
-      type="button"
-      zType="destructive"
-      zSize="sm"
-      class="ms-0.5"
-      [attr.aria-label]="'Eliminar ' + it.title"
-      (click)="remove.emit(it)"
-    >
-      <ng-icon name="lucideTrash2" aria-hidden="true" /> Eliminar
-    </button>
+    @if (access.can('bookings.edit')) {
+      <button
+        z-button
+        type="button"
+        zType="outline"
+        zSize="sm"
+        [attr.aria-label]="'Editar ' + it.title"
+        (click)="edit.emit(it)"
+      >
+        <ng-icon name="lucidePencil" aria-hidden="true" /> Editar
+      </button>
+    }
+    @if (access.can('bookings.edit')) {
+      <button
+        z-button
+        type="button"
+        zType="destructive"
+        zSize="sm"
+        class="ms-0.5"
+        [attr.aria-label]="'Eliminar ' + it.title"
+        (click)="remove.emit(it)"
+      >
+        <ng-icon name="lucideTrash2" aria-hidden="true" /> Eliminar
+      </button>
+    }
   </div>
 </article>

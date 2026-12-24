@@ -21,7 +21,12 @@ import {
   SetMemberStatus,
   UpdateMember,
 } from '../../application/member.use-cases';
-import type { AttendanceStatus, Member, MemberFieldsConfig } from '../../domain/member';
+import type {
+  AttendanceStatus,
+  Member,
+  MemberFieldsConfig,
+  PersonalData,
+} from '../../domain/member';
 import { LIVES_AT_DESTINATION } from '../../domain/member';
 import type { Origin } from '../../domain/origin';
 import type { MemberInput, Trip } from '../../domain/trip';
@@ -162,6 +167,25 @@ export class MembersStore {
               .execute({ tripId, member })
               .then((r) => (r.ok ? { ok: true as const, value: r.value.trip } : r)),
       () => `${member.name.trim()} ${memberId ? 'actualizado' : 'añadido al viaje'}`,
+    );
+  }
+
+  /** Cambia solo los datos personales: la ficha va igual, así que no se envía. */
+  savePersonalData(member: Member, personalData: PersonalData): Promise<string | null> {
+    return this.run(
+      (tripId) =>
+        this.updateMember.execute({
+          tripId,
+          memberId: member.id,
+          member: {
+            name: member.name,
+            role: member.role,
+            livesIn: member.livesIn,
+            itinerary: member.itinerary,
+            personalData,
+          },
+        }),
+      () => 'Tus datos se han guardado',
     );
   }
 

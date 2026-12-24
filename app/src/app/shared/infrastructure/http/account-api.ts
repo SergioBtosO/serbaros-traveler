@@ -152,8 +152,9 @@ export class AccountApi {
   }
 
   private async shared<T>(path: string, options: AnyOptions, work: () => Promise<T>): Promise<T> {
-    // Los datos personales se piden siempre: el servidor anota quién los ve.
-    if (path.endsWith('/personal-data')) return this.watched(work);
+    // Los datos personales se piden siempre: el servidor anota quién los ve. Los accesos, también: los
+    // cambia otra persona y traen un correo que deja de poder verse.
+    if (/\/(?:personal-data|memberships|invitations)$/.test(path)) return this.watched(work);
     const key = `${path} ${JSON.stringify(options)}`;
     const known = this.readings.get(key);
     if (known && this.accounts.signedIn() && Date.now() - known.at < READ_TTL_MS)

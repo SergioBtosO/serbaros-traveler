@@ -94,16 +94,18 @@
             }
           </select>
 
-          <button
-            z-button
-            type="button"
-            zSize="sm"
-            data-testid="control-add-expense-btn"
-            [zDisabled]="!store.canAddExpense()"
-            (click)="addExpense.emit()"
-          >
-            <ng-icon name="lucidePlus" aria-hidden="true" /> Añadir gasto
-          </button>
+          @if (access.can('bookings.edit')) {
+            <button
+              z-button
+              type="button"
+              zSize="sm"
+              data-testid="control-add-expense-btn"
+              [zDisabled]="!store.canAddExpense()"
+              (click)="addExpense.emit()"
+            >
+              <ng-icon name="lucidePlus" aria-hidden="true" /> Añadir gasto
+            </button>
+          }
 
           <a
             [routerLink]="['..', 'reservas']"

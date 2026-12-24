@@ -1,0 +1,58 @@
+import { TestBed } from '@angular/core/testing';
+import { AccountTrips, NoAccountTrips } from '@/shared/kernel/application/account-trips';
+import { TripAccesses } from '@/shared/kernel/application/trip-accesses';
+import { TripPermissions } from './trip-permissions.service';
+
+class Account extends NoAccountTrips {
+  override has(tripId = ''): boolean {
+    return tripId === 'cuenta';
+  }
+}
+
+function setup() {
+  const accesses = new TripAccesses();
+  TestBed.configureTestingModule({
+    providers: [
+      { provide: AccountTrips, useValue: new Account() },
+      { provide: TripAccesses, useValue: accesses },
+    ],
+  });
+  return { accesses, permissions: TestBed.inject(TripPermissions) };
+}
+
+describe('TripPermissions', () => {
+  it('en un viaje del dispositivo se puede todo y no hay rol', () => {
+    const { permissions } = setup();
+    permissions.enter('local');
+    expect(permissions.can('trip.delete')).toBe(true);
+    expect(permissions.role()).toBeNull();
+    expect(permissions.myMemberId()).toBeNull();
+  });
+
+  it('en uno de la cuenta, mientras no se sabe el rol, solo se lee', () => {
+    const { permissions } = setup();
+    permissions.enter('cuenta');
+    expect(permissions.can('trip.read')).toBe(true);
+    expect(permissions.can('plan.edit')).toBe(false);
+  });
+
+  it('un cambio de rol se nota al momento y la lista de viajes no borra la ficha', () => {
+    const { permissions, accesses } = setup();
+    permissions.enter('cuenta');
+    accesses.note('cuenta', 'editor', 'ana');
+    expect(permissions.can('plan.edit')).toBe(true);
+    expect(permissions.can('bookings.gate')).toBe(false);
+    accesses.note('cuenta', 'owner');
+    expect(permissions.can('bookings.gate')).toBe(true);
+    expect(permissions.myMemberId()).toBe('ana');
+    accesses.note('cuenta', 'owner', null);
+    expect(permissions.myMemberId()).toBeNull();
+  });
+
+  it('un editor solo borra los pagos que registró', () => {
+    const { permissions, accesses } = setup();
+    accesses.note('cuenta', 'editor');
+    expect(permissions.canIn('cuenta', 'money.delete', true)).toBe(true);
+    expect(permissions.canIn('cuenta', 'money.delete', false)).toBe(false);
+  });
+});

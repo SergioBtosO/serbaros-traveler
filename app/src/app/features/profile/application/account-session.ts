@@ -109,6 +109,11 @@ export class AccountSession extends AccountTrips {
     return (await this.accountSwitch.enabled()) === true;
   }
 
+  /** Si este despliegue tiene cuentas; `null` si ahora no se puede saber. */
+  availability(): Promise<boolean | null> {
+    return this.accountSwitch.enabled();
+  }
+
   dismiss(): void {
     this.tell(null);
   }

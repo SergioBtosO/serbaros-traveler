@@ -47,6 +47,8 @@ export interface Contribution {
   readonly origin: ContributionOrigin;
   /** Id `fc_…` del legacy (solo traza, ADR-019). */
   readonly legacyId: string | null;
+  /** Solo en la cuenta: un `editor` borra únicamente los suyos (`D-90`). */
+  readonly recordedByMe?: boolean;
 }
 
 export interface ContributionInput {

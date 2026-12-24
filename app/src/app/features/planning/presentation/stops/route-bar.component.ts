@@ -18,6 +18,7 @@ import { ConfirmDialogComponent } from '@/shared/ui/confirm-dialog.component';
 import { PlannerStore, type RouteCard } from '../planner.store';
 import type { RouteId } from '@/shared/kernel/domain/ids';
 import { RoutePickerComponent, type PickerRoute } from './route-picker.component';
+import { TripPermissions } from '@/shared/ui/trip-permissions.service';
 
 /**
  * Selector de rutas alternativas del viaje (hasta 3): tarjeta de altura fija con el selector y las
@@ -50,6 +51,7 @@ import { RoutePickerComponent, type PickerRoute } from './route-picker.component
   templateUrl: './route-bar.component.html',
 })
 export class RouteBarComponent {
+  protected readonly access = inject(TripPermissions);
   /** Dentro del panel del mapa: sin tarjeta propia. */
   readonly embedded = input(false);
   protected readonly store = inject(PlannerStore);

@@ -1,0 +1,65 @@
+<div class="bg-background text-foreground min-h-dvh">
+  <header class="mx-auto flex max-w-md px-4 pt-6">
+    <tr-brand-logo variant="compact" [height]="null" svgClass="h-[64px]" />
+  </header>
+  <tr-account-banner />
+  <main class="mx-auto flex max-w-md flex-col gap-4 px-4 py-8" data-testid="invitation">
+    @switch (step()) {
+      @case ('card') {
+        @for (visit of arrivals(); track visit) {
+          <tr-invitation-card
+            class="flex flex-col gap-4"
+            (entered)="open($event)"
+            (dismissed)="dismiss()"
+          />
+        }
+      }
+      @case ('enter') {
+        <h1 class="font-display text-2xl font-bold text-balance">Te han invitado a un viaje</h1>
+        <p class="text-sm">
+          Entra con tu cuenta, o créala, para ver de qué viaje se trata. No se acepta nada hasta que
+          lo confirmes.
+        </p>
+        <div class="flex flex-wrap gap-2">
+          <button
+            z-button
+            type="button"
+            class="min-h-11"
+            [zDisabled]="account.busy()"
+            (click)="account.enter()"
+          >
+            Entrar o crear una cuenta
+          </button>
+          <button z-button zType="outline" type="button" class="min-h-11" (click)="dismiss()">
+            Ahora no
+          </button>
+        </div>
+      }
+      @case ('checking') {
+        <p role="status" class="text-muted-foreground text-sm">Abriendo la invitación…</p>
+      }
+      @case ('no-accounts') {
+        <h1 class="font-display text-2xl font-bold text-balance">Aquí no hay cuentas</h1>
+        <p class="text-sm">
+          Esta versión de Traveler solo guarda viajes en el dispositivo y no puede abrir
+          invitaciones. Comprueba que el enlace sea el que te enviaron.
+        </p>
+        <button z-button type="button" class="min-h-11 self-start" (click)="dismiss()">
+          Ir a mis viajes
+        </button>
+      }
+      @default {
+        <h1 class="font-display text-2xl font-bold text-balance">
+          No hay ninguna invitación abierta
+        </h1>
+        <p class="text-sm">
+          Abre otra vez el enlace completo que te enviaron. Si lo copiaste, comprueba que no le
+          falte el final.
+        </p>
+        <button z-button type="button" class="min-h-11 self-start" (click)="dismiss()">
+          Ir a mis viajes
+        </button>
+      }
+    }
+  </main>
+</div>

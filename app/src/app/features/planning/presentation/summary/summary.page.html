@@ -81,13 +81,15 @@
       >
         <div class="flex items-center justify-between gap-2">
           <h3 id="summary-definition-title" class="text-sm font-semibold">Definición y reglas</h3>
-          <a
-            z-button
-            zType="outline"
-            zSize="sm"
-            [routerLink]="['/', { outlets: { modal: ['editar-viaje', tripId()] } }]"
-            >Configurar</a
-          >
+          @if (access.can('trip.define')) {
+            <a
+              z-button
+              zType="outline"
+              zSize="sm"
+              [routerLink]="['/', { outlets: { modal: ['editar-viaje', tripId()] } }]"
+              >Configurar</a
+            >
+          }
         </div>
         <dl class="grid grid-cols-2 gap-2 text-xs" data-testid="summary-definition">
           @for (card of definitionCards(v); track card.label) {
@@ -105,16 +107,18 @@
       >
         <div class="flex items-center justify-between gap-2">
           <h3 id="summary-history-title" class="text-sm font-semibold">Historial de cambios</h3>
-          <button
-            z-button
-            type="button"
-            zType="destructive"
-            zSize="sm"
-            [zDisabled]="activity().length === 0"
-            (click)="confirmClear.set(true)"
-          >
-            Borrar historial
-          </button>
+          @if (access.can('activity.clear')) {
+            <button
+              z-button
+              type="button"
+              zType="destructive"
+              zSize="sm"
+              [zDisabled]="activity().length === 0"
+              (click)="confirmClear.set(true)"
+            >
+              Borrar historial
+            </button>
+          }
         </div>
         @if (activity().length === 0) {
           <p class="text-muted-foreground text-xs" data-testid="summary-history-empty">

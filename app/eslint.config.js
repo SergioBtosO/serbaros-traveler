@@ -57,12 +57,13 @@ const UNSAFE_HTML = [
 
 /**
  * DR-13: almacenamiento del navegador solo en los adaptadores autorizados, separado por global
- * (segunda opinión S01, M3). sessionStorage no se usa en ningún sitio.
+ * (segunda opinión S01, M3). sessionStorage solo guarda el token de una invitación (TV2-021; 07, §5).
  */
 const STORAGE_MESSAGE = {
   localStorage:
     'DR-13: localStorage solo en profile/infrastructure/theme y data-portability/infrastructure/legacy-storage.',
-  sessionStorage: 'DR-13: sessionStorage no se usa en Traveler.',
+  sessionStorage:
+    'DR-13: sessionStorage solo en access/infrastructure/session-invitation-token-store.ts.',
   indexedDB: 'DR-13: indexedDB solo en shared/infrastructure.',
 };
 const STORAGE_NAMES = Object.keys(STORAGE_MESSAGE);
@@ -91,6 +92,7 @@ const STORAGE_ALLOWED = {
     'src/app/features/data-portability/infrastructure/legacy-storage/**',
   ],
   indexedDB: ['src/app/shared/infrastructure/**'],
+  sessionStorage: ['src/app/features/access/infrastructure/session-invitation-token-store.ts'],
 };
 
 /**
@@ -229,6 +231,7 @@ module.exports = defineConfig([
   // DR-13: cada adaptador autorizado solo libera su propia global.
   { files: STORAGE_ALLOWED.localStorage, rules: storageRules(['localStorage']) },
   { files: STORAGE_ALLOWED.indexedDB, rules: storageRules(['indexedDB']) },
+  { files: STORAGE_ALLOWED.sessionStorage, rules: storageRules(['sessionStorage']) },
   // Los tests (jsdom y E2E) pueden preparar el almacenamiento para probar los adaptadores.
   { files: ['src/app/**/*.spec.ts', 'e2e/**/*.ts'], rules: storageRules(STORAGE_NAMES) },
   // DR-16 no aplica a los componentes de prueba de los tests.

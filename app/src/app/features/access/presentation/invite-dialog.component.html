@@ -1,0 +1,57 @@
+<z-dialog
+  zWidth="min(32rem, calc(100vw - 2rem))"
+  [zVisible]="visible()"
+  (zVisibleChange)="visible.set($event)"
+>
+  <z-dialog-header>
+    <z-dialog-title zTitle="Invitar al viaje" />
+    <z-dialog-description
+      zDescription="Crea un enlace para una sola persona. Vale 7 días y lo envías tú por donde prefieras."
+    />
+  </z-dialog-header>
+  <form id="invite-form" class="flex flex-col gap-4 text-sm" (submit)="submit($event)">
+    <div class="flex flex-col gap-1.5">
+      <label for="invite-role" class="font-medium">Gestión del viaje</label>
+      <select
+        id="invite-role"
+        class="border-input bg-background min-h-11 rounded-md border px-2"
+        aria-describedby="invite-role-hint"
+        (change)="role.set($any($event.target).value)"
+      >
+        @for (option of roles; track option) {
+          <option [value]="option" [selected]="option === role()">{{ labels[option] }}</option>
+        }
+      </select>
+      <p id="invite-role-hint" class="text-muted-foreground text-xs">{{ hint() }}</p>
+    </div>
+    <div class="flex flex-col gap-1.5">
+      <label for="invite-member" class="font-medium">Qué integrante es (opcional)</label>
+      <select
+        id="invite-member"
+        class="border-input bg-background min-h-11 rounded-md border px-2"
+        aria-describedby="invite-member-hint"
+        (change)="memberId.set($any($event.target).value)"
+      >
+        <option value="" [selected]="memberId() === ''">Lo decidiré después</option>
+        @for (member of store.view()?.freeMembers ?? []; track member.id) {
+          <option [value]="member.id" [selected]="member.id === memberId()">
+            {{ member.name }}
+          </option>
+        }
+      </select>
+      <p id="invite-member-hint" class="text-muted-foreground text-xs">
+        Cuando entre, verás su correo y confirmarás que es quien esperabas. Hasta entonces no verá
+        los datos personales de esa ficha.
+      </p>
+    </div>
+    @if (error(); as message) {
+      <p role="alert" class="text-destructive">{{ message }}</p>
+    }
+  </form>
+  <z-dialog-footer>
+    <button z-button zType="outline" type="button" (click)="visible.set(false)">Cancelar</button>
+    <button z-button type="submit" form="invite-form" [zDisabled]="store.busy()">
+      Crear enlace
+    </button>
+  </z-dialog-footer>
+</z-dialog>

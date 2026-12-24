@@ -5,6 +5,10 @@ import { ProfileStore } from './profile.store';
 
 /** Ruta de la portada (P01) cuando no hay Viajero. */
 export const WELCOME_PATH = '/bienvenida';
+/** La portada pide el nombre de una cuenta nueva y vuelve a la invitación (lista cerrada, TV2-021). */
+export const ONBOARDING_FOR_INVITATION = `${WELCOME_PATH}?volver=invitacion`;
+export const afterWelcome = (volver: string | null) =>
+  volver === 'invitacion' ? '/invitacion' : '/';
 /** Con él vuelve la API cuando no se pudo entrar (07, §2). */
 const LOGIN_ERROR_PARAM = 'authError';
 
@@ -43,9 +47,11 @@ export const requireTraveler: CanActivateFn = async (route, state) => {
 };
 
 /** La portada solo tiene sentido sin perfil: con perfil, se va al dashboard. */
-export const requireNoTraveler: CanActivateFn = async () => {
+export const requireNoTraveler: CanActivateFn = async (route) => {
   const account = inject(AccountStore);
   const profile = inject(ProfileStore);
   const router = inject(Router);
-  return (await hasTraveler(account, profile)) ? router.parseUrl('/') : true;
+  return (await hasTraveler(account, profile))
+    ? router.parseUrl(afterWelcome(route.queryParamMap.get('volver')))
+    : true;
 };

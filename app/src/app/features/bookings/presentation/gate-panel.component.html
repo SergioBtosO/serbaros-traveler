@@ -23,7 +23,7 @@
           type="button"
           class="focus-visible:ring-ring/50 flex items-center gap-2 rounded-md text-start text-sm font-semibold outline-none focus-visible:ring-3"
           [attr.aria-pressed]="done"
-          [disabled]="store.busy()"
+          [disabled]="store.busy() || !access.can('bookings.gate')"
           (click)="store.toggleCheck(check)"
         >
           <ng-icon
@@ -54,22 +54,30 @@
         Este viaje está pendiente de fechas. Indica la fecha de inicio y regreso antes de aprobar
         para reservas.
       </span>
-      <a
-        class="text-primary font-semibold underline"
-        [routerLink]="['/', { outlets: { modal: ['definir-fechas', tripId()] } }]"
-      >
-        Definir fechas
-      </a>
+      @if (access.can('trip.define')) {
+        <a
+          class="text-primary font-semibold underline"
+          [routerLink]="['/', { outlets: { modal: ['definir-fechas', tripId()] } }]"
+        >
+          Definir fechas
+        </a>
+      }
     </div>
   }
 
   <div class="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
     <p class="text-muted-foreground text-xs">
-      Marca los 3 requisitos o pulsa aprobar para comenzar a organizar las reservas.
+      {{
+        access.can('bookings.gate')
+          ? 'Marca los 3 requisitos o pulsa aprobar para comenzar a organizar las reservas.'
+          : 'Solo quien administra el viaje puede aprobarlo.'
+      }}
     </p>
-    <button z-button type="button" [zDisabled]="store.busy()" (click)="approve()">
-      <ng-icon name="lucideRocket" aria-hidden="true" /> Aprobar y empezar a reservar
-    </button>
+    @if (access.can('bookings.gate')) {
+      <button z-button type="button" [zDisabled]="store.busy()" (click)="approve()">
+        <ng-icon name="lucideRocket" aria-hidden="true" /> Aprobar y empezar a reservar
+      </button>
+    }
   </div>
 </section>
 

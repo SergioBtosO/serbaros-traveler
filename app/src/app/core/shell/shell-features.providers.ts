@@ -1,4 +1,5 @@
 import type { EnvironmentProviders, Provider } from '@angular/core';
+import { provideTripAccess } from '@/features/access/access.providers';
 import { withAgendaAccount } from '@/features/agenda/agenda-account.providers';
 import { provideAgendaFeature } from '@/features/agenda/agenda.providers';
 import { withBookingsAccount } from '@/features/bookings/bookings-account.providers';
@@ -27,6 +28,7 @@ export const SHELL_FEATURE_PROVIDERS: RouteProviders = [
   // Viajes de la cuenta (TV2-020): cada viaje se atiende donde vive. Sin sesión, todo es del dispositivo.
   provideAccountApi(),
   provideTripsFeature(withTripsAccount),
+  provideTripAccess(),
   provideProfileShellIntegration(),
   providePlanningFeature(withPlanningAccount),
   provideBookingsFeature(withBookingsAccount),

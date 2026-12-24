@@ -40,6 +40,10 @@ export class AccountStore {
     return this.session.start();
   }
 
+  availability(): Promise<boolean | null> {
+    return this.session.availability();
+  }
+
   loginFailed(code: string): void {
     this.session.loginFailed(code);
   }

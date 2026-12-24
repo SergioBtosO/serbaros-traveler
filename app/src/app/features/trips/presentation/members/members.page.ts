@@ -34,8 +34,10 @@ import {
 import { MemberFieldsDialogComponent } from './member-fields-dialog.component';
 import { MemberFormDialogComponent } from './member-form-dialog.component';
 import { MembersStore } from './members.store';
+import { MyDataDialogComponent } from './my-data-dialog.component';
 import { tripIdFrom } from '../trip-route-param';
 import { describeSpan, travelerSpan } from '../../domain/traveler-span';
+import { TripPermissions } from '@/shared/ui/trip-permissions.service';
 
 /**
  * Integrantes del viaje (TV1-029, P11, legacy `#panel-members`, l. 2572): alta, edición, confirmado o
@@ -49,6 +51,7 @@ import { describeSpan, travelerSpan } from '../../domain/traveler-span';
     DatePipe,
     MemberFieldsDialogComponent,
     MemberFormDialogComponent,
+    MyDataDialogComponent,
     NgIcon,
     ZardButtonComponent,
   ],
@@ -67,6 +70,7 @@ import { describeSpan, travelerSpan } from '../../domain/traveler-span';
   templateUrl: './members.page.html',
 })
 export class MembersPage {
+  protected readonly access = inject(TripPermissions);
   protected readonly store = inject(MembersStore);
   protected readonly roles = ROLE_LABELS;
   protected readonly statuses = STATUS_LABELS;
@@ -78,6 +82,11 @@ export class MembersPage {
   protected readonly formOpen = signal(false);
   protected readonly editing = signal<Member | null>(null);
   protected readonly fieldsOpen = signal(false);
+  /** Su propia ficha, para quien no administra el viaje: solo puede cambiar sus datos personales. */
+  protected readonly mine = computed(
+    () => this.store.members().find((m) => m.id === this.access.myMemberId()) ?? null,
+  );
+  protected readonly myDataOpen = signal(false);
   /** Integrante a borrar. Se conserva al cerrar el diálogo: `confirmed` llega después de cerrarse. */
   protected readonly toDelete = signal<Member | null>(null);
   protected readonly deleteOpen = signal(false);
@@ -91,6 +100,7 @@ export class MembersPage {
       if (id) void this.store.open(id as TripId);
     });
     effect((onCleanup) => {
+      if (!this.access.can('trip.people')) return;
       const cleanup = this.contextualAction.register({
         scope: 'planner-members',
         label: 'Integrante',

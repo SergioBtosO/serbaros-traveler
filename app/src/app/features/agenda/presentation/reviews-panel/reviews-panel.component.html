@@ -46,16 +46,18 @@
             <p class="text-sm italic">«{{ rated.experience.review }}»</p>
           }
           <div class="flex items-center gap-2">
-            <button
-              z-button
-              type="button"
-              zType="outline"
-              zSize="sm"
-              class="h-9 rounded-xl px-3 md:h-9 lg:h-8"
-              (click)="rate.emit(rated.item)"
-            >
-              Editar calificación
-            </button>
+            @if (access.can('agenda.edit')) {
+              <button
+                z-button
+                type="button"
+                zType="outline"
+                zSize="sm"
+                class="h-9 rounded-xl px-3 md:h-9 lg:h-8"
+                (click)="rate.emit(rated.item)"
+              >
+                Editar calificación
+              </button>
+            }
             @if (rated.experience.photo) {
               <button
                 z-button

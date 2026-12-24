@@ -2,6 +2,7 @@ import { computed, inject, Injectable, signal, type Signal } from '@angular/core
 import { NavigationEnd, Router } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map, startWith } from 'rxjs';
+import { TripPermissions } from './trip-permissions.service';
 
 export interface ContextualAction {
   /** Etiqueta corta para el FAB y el botón primario (ej. 'Parada', 'Nuevo viaje'). */
@@ -40,6 +41,7 @@ export type ContextualScope =
   | 'planner-members'
   | 'planner-groups'
   | 'planner-budget'
+  | 'planner-access'
   | 'bookings'
   | 'agenda'
   | 'balance'
@@ -59,6 +61,7 @@ interface SubtabRegistration {
 @Injectable({ providedIn: 'root' })
 export class ContextualActionService {
   private readonly router = inject(Router);
+  private readonly permissions = inject(TripPermissions);
 
   private readonly currentUrl = toSignal(
     this.router.events.pipe(
@@ -84,6 +87,7 @@ export class ContextualActionService {
     if (/^\/viajes\/[^/]+\/planificador\/integrantes$/.test(path)) return 'planner-members';
     if (/^\/viajes\/[^/]+\/planificador\/grupos$/.test(path)) return 'planner-groups';
     if (/^\/viajes\/[^/]+\/planificador\/presupuesto$/.test(path)) return 'planner-budget';
+    if (/^\/viajes\/[^/]+\/planificador\/accesos$/.test(path)) return 'planner-access';
     if (/^\/viajes\/[^/]+\/planificador\/mapa$/.test(path)) return 'planner-routes';
     if (/^\/viajes\/[^/]+\/planificador\/?$/.test(path)) return 'planner-routes';
     if (/^\/viajes\/[^/]+\/reservas/.test(path)) return 'bookings';
@@ -117,6 +121,7 @@ export class ContextualActionService {
           action: reg.action,
         };
       }
+      if (!this.permissions.can('plan.edit')) return null;
       return {
         label: 'Parada',
         icon: 'lucidePlus',

@@ -68,6 +68,7 @@ const toPayment = (tripId: TripId, value: Schemas['Payment']): Payment => ({
   notes: value.notes,
   receipt: toFileRef(value.receipt),
   receiptName: value.receiptName,
+  recordedByMe: value.recordedByMe,
   meta: apiMetadata(value.version, value.createdAt),
 });
 
@@ -83,6 +84,7 @@ const toContribution = (value: Schemas['Contribution']): Contribution => ({
   status: known(CONTRIBUTION_STATUSES, value.status, 'pending'),
   origin: known(CONTRIBUTION_ORIGINS, value.origin, 'manual'),
   legacyId: null,
+  recordedByMe: value.recordedByMe,
 });
 
 const toFund = (tripId: TripId, value: Schemas['CommonFund']): CommonFund => ({

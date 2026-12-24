@@ -93,6 +93,7 @@
                 class="accent-primary size-5 rounded-md"
                 [id]="'task-' + task.id"
                 [checked]="task.done"
+                [disabled]="!access.can('bookings.checklist')"
                 (change)="store.updateChecklist({ kind: 'toggle', taskId: task.id })"
               />
             </span>
@@ -100,37 +101,47 @@
               task.text
             }}</span>
           </label>
-          <button
-            z-button
-            type="button"
-            zType="destructive"
-            zSize="icon"
-            title="Quitar tarea"
-            [attr.aria-label]="'Quitar tarea: ' + task.text"
-            (click)="store.updateChecklist({ kind: 'remove', taskId: task.id })"
-          >
-            <ng-icon name="lucideX" aria-hidden="true" />
-          </button>
+          @if (access.can('bookings.checklist')) {
+            <button
+              z-button
+              type="button"
+              zType="destructive"
+              zSize="icon"
+              title="Quitar tarea"
+              [attr.aria-label]="'Quitar tarea: ' + task.text"
+              (click)="store.updateChecklist({ kind: 'remove', taskId: task.id })"
+            >
+              <ng-icon name="lucideX" aria-hidden="true" />
+            </button>
+          }
         </li>
       }
     </ul>
-    <form class="flex gap-2" (submit)="$event.preventDefault(); addTask()">
-      <label for="new-task" class="sr-only">Nueva tarea</label>
-      <input
-        z-input
-        id="new-task"
-        type="text"
-        autocomplete="off"
-        maxlength="120"
-        class="min-w-0 flex-1"
-        placeholder="Añadir tarea (ej. Seguro médico, eSIM, pasaportes)..."
-        [value]="newTask()"
-        (input)="newTask.set($any($event.target).value)"
-      />
-      <button z-button type="submit" zType="outline" title="Añadir tarea" aria-label="Añadir tarea">
-        <ng-icon name="lucidePlus" aria-hidden="true" />
-      </button>
-    </form>
+    @if (access.can('bookings.checklist')) {
+      <form class="flex gap-2" (submit)="$event.preventDefault(); addTask()">
+        <label for="new-task" class="sr-only">Nueva tarea</label>
+        <input
+          z-input
+          id="new-task"
+          type="text"
+          autocomplete="off"
+          maxlength="120"
+          class="min-w-0 flex-1"
+          placeholder="Añadir tarea (ej. Seguro médico, eSIM, pasaportes)..."
+          [value]="newTask()"
+          (input)="newTask.set($any($event.target).value)"
+        />
+        <button
+          z-button
+          type="submit"
+          zType="outline"
+          title="Añadir tarea"
+          aria-label="Añadir tarea"
+        >
+          <ng-icon name="lucidePlus" aria-hidden="true" />
+        </button>
+      </form>
+    }
   </section>
 </div>
 

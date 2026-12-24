@@ -5,9 +5,11 @@
       <h3 class="text-base font-bold" [id]="'area-title-' + area()">{{ copy.title }}</h3>
       <p class="text-muted-foreground text-sm">{{ copy.description }}</p>
     </div>
-    <button z-button type="button" zType="outline" zSize="sm" (click)="add.emit()">
-      <ng-icon name="lucidePlus" aria-hidden="true" /> {{ copy.add }}
-    </button>
+    @if (access.can('bookings.edit')) {
+      <button z-button type="button" zType="outline" zSize="sm" (click)="add.emit()">
+        <ng-icon name="lucidePlus" aria-hidden="true" /> {{ copy.add }}
+      </button>
+    }
   </div>
   @if (items().length) {
     <div class="grid gap-3 md:grid-cols-2">
@@ -22,7 +24,10 @@
     </div>
   } @else {
     <p class="text-muted-foreground rounded-xl border border-dashed p-6 text-center text-sm">
-      No hay reservas en esta sección todavía. Pulsa «Añadir» o usa «Sincronizar ruta».
+      No hay reservas en esta sección todavía.
+      @if (access.can('bookings.edit')) {
+        Pulsa «Añadir» o usa «Sincronizar ruta».
+      }
     </p>
   }
 </section>

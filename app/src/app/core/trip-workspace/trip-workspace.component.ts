@@ -4,6 +4,7 @@ import {
   afterNextRender,
   ChangeDetectionStrategy,
   Component,
+  computed,
   DestroyRef,
   effect,
   type ElementRef,
@@ -33,6 +34,7 @@ import { GetTripCoverQuery, GetTripQuery } from '@/features/trips/public-api';
 import { BlobImageComponent } from '@/shared/ui/lightbox/blob-image.component';
 import type { TripId } from '@/shared/kernel/domain/ids';
 import { ContextualActionService } from '@/shared/ui/contextual-action.service';
+import { TripPermissions } from '@/shared/ui/trip-permissions.service';
 import { ConnectivityService } from '../shell/connectivity.service';
 import { TRIP_PHASES } from '../shell/nav-items';
 
@@ -83,6 +85,7 @@ export default class TripWorkspaceComponent {
   protected readonly phases = TRIP_PHASES;
   protected readonly contextualAction = inject(ContextualActionService);
   protected readonly connectivity = inject(ConnectivityService);
+  protected readonly permissions = inject(TripPermissions);
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
@@ -99,6 +102,12 @@ export default class TripWorkspaceComponent {
   private readonly heroSentinel = viewChild<ElementRef<HTMLElement>>('heroSentinel');
   private coverFileId: string | null = null;
   private loads = 0;
+  /** Modal «Editar viaje»; `null` si su rol no lo permite. */
+  protected readonly editLink = computed(() =>
+    this.permissions.can('trip.define')
+      ? ['/', { outlets: { modal: ['editar-viaje', this.tripId()] } }]
+      : null,
+  );
   protected readonly title = () => {
     const h = this.header();
     return h.kind === 'ready' ? h.title : '';
@@ -106,7 +115,11 @@ export default class TripWorkspaceComponent {
 
   constructor() {
     // Recarga al cambiar de viaje y tras cada navegación (p. ej. al cerrar el modal de edición M02).
-    effect(() => void this.load(this.tripId()));
+    effect(() => {
+      this.permissions.enter(this.tripId());
+      void this.load(this.tripId());
+    });
+    this.destroyRef.onDestroy(() => this.permissions.enter(null));
     this.router.events
       .pipe(
         filter((event) => event instanceof NavigationEnd),

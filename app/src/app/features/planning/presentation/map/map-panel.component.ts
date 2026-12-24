@@ -21,6 +21,7 @@ import { stopPinColor } from '../map-stops';
 import { PlannerStore } from '../planner.store';
 import { RouteBarComponent } from '../stops/route-bar.component';
 import { RouteStyleComponent } from '../stops/route-style.component';
+import { TripPermissions } from '@/shared/ui/trip-permissions.service';
 
 /** Tamaño del panel: solo la cabecera (mapa completo), media pantalla o completo (legacy l. 135–143). */
 export type MapPanelSize = 'map' | 'half' | 'full';
@@ -75,6 +76,7 @@ const NEXT_SIZE: Readonly<Record<MapPanelSize, MapPanelSize>> = {
   host: { '[attr.data-size]': 'size()', 'data-testid': 'map-panel' },
 })
 export class MapPanelComponent {
+  protected readonly access = inject(TripPermissions);
   protected readonly store = inject(PlannerStore);
   readonly size = model<MapPanelSize>('half');
   readonly tab = model<MapPanelTab>('stops');

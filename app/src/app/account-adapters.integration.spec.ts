@@ -1,3 +1,7 @@
+import { provideTripAccess } from '@/features/access/access.providers';
+import { InvitationGateway, TripAccessGateway } from '@/features/access/application/access-ports';
+import { GetTripAccessQuery } from '@/features/access/application/trip-access';
+import { provideReceivedInvitation } from '@/features/access/received-invitation.providers';
 import { GetMemberPersonalDataQuery } from '@/features/trips/application/get-member-personal-data.query';
 import { LocateTrip } from '@/features/trips/application/locate-trip.use-case';
 import type { EnvironmentProviders, Provider, ProviderToken } from '@angular/core';
@@ -47,6 +51,7 @@ import {
   NoAccountTrips,
   type AccountProblem,
 } from '@/shared/kernel/application/account-trips';
+import { TripAccesses } from '@/shared/kernel/application/trip-accesses';
 import type { MemberId, TripId } from '@/shared/kernel/domain/ids';
 import type { LocalDate } from '@/shared/kernel/domain/time';
 
@@ -89,7 +94,7 @@ const trip = (version: number, title = 'De la cuenta') => ({
 const page = { items: [], nextCursor: null };
 const routeId = 'ruta';
 const READS: Record<string, unknown> = {
-  '/trips': { items: [{ id: T, version: 1 }], nextCursor: null },
+  '/trips': { items: [{ id: T, version: 1, myRole: 'owner' }], nextCursor: null },
   [`/trips/${T}`]: trip(1),
   [`/trips/${T}/plan`]: {
     tripId: T,
@@ -161,6 +166,8 @@ function setup(accounts: AccountTrips = new OneAccount()) {
       provideAgendaFeature(withAgendaAccount),
       provideFinanceFeature(withFinanceAccount),
       providePendingTripPayloads(),
+      provideTripAccess(),
+      provideReceivedInvitation(),
       provideAccountApi(),
       { provide: TravelerApi, useValue: new TravelerApi(fetchFn) },
       { provide: AccountTrips, useValue: accounts },
@@ -578,6 +585,116 @@ describe('Adaptadores de la cuenta (TV2-011)', () => {
       expect(sent).toHaveLength(3);
       expect(new Set(sent).size).toBe(1);
       expect(await get(PaymentRepository).listByTrip('otro' as TripId)).toEqual([]);
+    });
+  });
+
+  describe('accesos e invitaciones (TV2-021)', () => {
+    const LUIS = {
+      userId: 'luis',
+      version: 3,
+      displayName: 'Luis',
+      role: 'viewer',
+      memberId: null,
+      pendingLink: { memberId: BEA, verifiedEmail: 'luis@example.com' },
+      isMe: false,
+      joinedAt: '2026-12-01T10:00:00.000Z',
+    };
+    const me = (role: string) => ({
+      ...LUIS,
+      userId: 'yo',
+      role,
+      memberId: ANA,
+      pendingLink: undefined,
+      isMe: true,
+    });
+    const list = (...items: unknown[]) => json({ items, nextCursor: null });
+
+    it('la lista se pide siempre, y una ficha propuesta ya no está libre', async () => {
+      const { get, sent, answers } = setup();
+      answers.set(`GET /trips/${T}/memberships`, () => list(me('owner'), LUIS));
+      answers.set(`GET /trips/${T}/invitations`, () =>
+        list({ id: 'i', status: 'pending' }, { id: 'j', status: 'revoked' }),
+      );
+      const view = await get(GetTripAccessQuery).execute(T, true);
+      expect(view?.people.map((p) => p.role)).toEqual(['owner', 'viewer']);
+      expect(view?.invitations.map((i) => i.id)).toEqual(['i']);
+      expect(view?.freeMembers).toEqual([]);
+      await get(GetTripAccessQuery).execute(T, false);
+      const asked = (part: string) => sent.filter((r) => r.path.endsWith(part)).length;
+      expect([asked('/memberships'), asked('/invitations')]).toEqual([2, 1]);
+    });
+
+    it('confirma la ficha que se estaba viendo, y si cambió lo dice', async () => {
+      const { get, writes, answers } = setup();
+      answers.set(`GET /trips/${T}/memberships`, () => list(me('owner'), LUIS));
+      const [, luis] = await get(TripAccessGateway).people(T);
+      answers.set(`POST /trips/${T}/memberships/luis/link-proposal/confirm`, () =>
+        json({ code: 'MEMBER_LINK_CHANGED' }, 409),
+      );
+      expect(await get(TripAccessGateway).answerLink(T, luis, BEA, 'confirm')).toMatchObject({
+        ok: false,
+        error: { code: 'ACCESS_LINK_CHANGED' },
+      });
+      expect(writes()).toMatchObject([{ body: { memberId: BEA }, headers: { 'If-Match': '"3"' } }]);
+    });
+
+    it('el rol propio se actualiza al leer los accesos y al cambiarlo', async () => {
+      const { get, answers } = setup();
+      answers.set(`GET /trips/${T}/memberships`, () => list(me('owner')));
+      const [mine] = await get(TripAccessGateway).people(T);
+      expect(get(TripAccesses).of(T)?.role).toBe('owner');
+      answers.set(`PUT /trips/${T}/memberships/yo/role`, () => json(me('editor')));
+      await get(TripAccessGateway).changeRole(T, mine, 'editor');
+      expect(get(TripAccesses).of(T)?.role).toBe('editor');
+      answers.set(`POST /trips/${T}/leave`, () => json({ code: 'LAST_OWNER_REQUIRED' }, 409));
+      expect(await get(TripAccessGateway).leave(T)).toMatchObject({
+        error: { code: 'ACCESS_LAST_OWNER' },
+      });
+    });
+
+    it('un rol nuevo no lo deshace una lectura del viaje de hace un momento', async () => {
+      const { get, answers } = setup();
+      await get(TripRepository).get(T);
+      expect(get(TripAccesses).of(T)?.role).toBe('owner');
+      answers.set(`GET /trips/${T}/memberships`, () => list(me('viewer')));
+      answers.set(`GET /trips/${T}`, () =>
+        json({ ...trip(1), myAccess: { role: 'viewer', memberId: ANA } }),
+      );
+      await get(TripAccessGateway).people(T);
+      await get(TripRepository).get(T);
+      expect(get(TripAccesses).of(T)?.role).toBe('viewer');
+    });
+
+    it('sin red, repetir una invitación usa la misma; si su enlace se perdió, lo dice', async () => {
+      const { get, writes, answers } = setup();
+      const url = `POST /trips/${T}/invitations`;
+      answers.set(url, noNetwork);
+      expect((await get(TripAccessGateway).invite(T, 'viewer', null)).ok).toBe(false);
+      answers.set(url, () => json({ invitation: {}, token: null }, 201));
+      expect(await get(TripAccessGateway).invite(T, 'viewer', null)).toEqual({
+        ok: true,
+        value: null,
+      });
+      expect(new Set(writes().map((r) => r.headers['Idempotency-Key'])).size).toBe(1);
+      answers.set(url, () => json({ code: 'IDEMPOTENT_RESULT_GONE' }, 409));
+      expect(await get(TripAccessGateway).invite(T, 'editor', null)).toMatchObject({
+        error: { code: 'ACCESS_LINK_LOST' },
+      });
+    });
+
+    it('al aceptar, el viaje pasa a ser de la cuenta con su rol; el token va en el cuerpo', async () => {
+      const accounts = new OneAccount();
+      accounts.listed([]);
+      const { get, writes, answers } = setup(accounts);
+      answers.set('POST /invitations/accept', () =>
+        json({ tripId: T, role: 'viewer', linkPending: false }),
+      );
+      expect((await get(InvitationGateway).accept('ficticio')).ok).toBe(true);
+      expect(accounts.has(T)).toBe(true);
+      expect(get(TripAccesses).of(T)?.role).toBe('viewer');
+      expect(writes()).toMatchObject([
+        { path: '/invitations/accept', body: { token: 'ficticio' } },
+      ]);
     });
   });
 

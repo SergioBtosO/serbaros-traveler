@@ -1,6 +1,6 @@
 import type { MemberRole, MemberStatus, PersonalField } from '../../domain/member';
 
-/** Rol (legacy `#mf-role`, l. 4425). Sin efecto funcional en V1 (D-23). */
+/** «Tipo de integrante» (`D-136`; rol en el legacy, `#mf-role`, l. 4425). Sin efecto funcional en V1 (D-23). */
 export const ROLE_LABELS: Readonly<Record<MemberRole, string>> = {
   organizer: 'Organizador',
   traveler: 'Viajero',
@@ -54,7 +54,7 @@ export const PERSONAL_DATA_NOTICE =
 
 /** En un viaje de la cuenta (`D-84`): quién los ve, y que ya no son solo de este dispositivo. */
 export const ACCOUNT_PERSONAL_DATA_NOTICE =
-  'Estos datos se guardan en tu cuenta. Los ve quien organiza el viaje y, si tiene cuenta vinculada, cada persona los suyos. Ábrelos con «Editar».';
+  'Estos datos se guardan en tu cuenta. Los ve quien administra el viaje y, si tiene cuenta vinculada, cada persona los suyos, con «Editar» o «Mis datos».';
 
 /** Dos iniciales para el avatar (legacy `getInitials`). */
 export function initials(name: string): string {

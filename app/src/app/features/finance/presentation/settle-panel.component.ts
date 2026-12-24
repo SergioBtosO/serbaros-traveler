@@ -19,6 +19,7 @@ import {
 import { formatEurInDisplay, memberInitials } from './balance-labels';
 import { BalanceStore } from './balance.store';
 import type { PaymentDraft } from './payment-dialog.component';
+import { TripPermissions } from '@/shared/ui/trip-permissions.service';
 
 /**
  * Pestaña «Liquidar» de Balance (P25, RN-57..RN-60, D-13..D-16, D-50): saldos por integrante,
@@ -34,6 +35,7 @@ import type { PaymentDraft } from './payment-dialog.component';
   templateUrl: './settle-panel.component.html',
 })
 export class SettlePanelComponent {
+  protected readonly access = inject(TripPermissions);
   protected readonly store = inject(BalanceStore);
 
   readonly registerPayment = output<PaymentDraft>();

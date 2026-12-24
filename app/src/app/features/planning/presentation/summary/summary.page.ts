@@ -25,6 +25,7 @@ import {
   GetTripReadinessQuery,
   type TripSummaryView,
 } from '../../application/trip-readiness.query';
+import { TripPermissions } from '@/shared/ui/trip-permissions.service';
 
 /** «Faltan N días», «Viaje en curso», «Viaje finalizado» o «Fechas por definir» (RN-08). */
 export function timeLabel(time: TripTimeStatus): string {
@@ -153,6 +154,7 @@ function tripIdFrom(route: ActivatedRoute) {
   templateUrl: './summary.page.html',
 })
 export class SummaryPage {
+  protected readonly access = inject(TripPermissions);
   private readonly query = inject(GetTripReadinessQuery);
   private readonly getActivity = inject(GetSummaryActivityQuery);
   private readonly clearActivity = inject(ClearSummaryActivity);

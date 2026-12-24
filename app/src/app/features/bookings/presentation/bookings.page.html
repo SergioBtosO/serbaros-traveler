@@ -57,37 +57,41 @@
               data-testid="bookings-pill"
               >Reservas en curso · {{ store.stats().progressPct }}% reservado</span
             >
-            <button
-              z-button
-              type="button"
-              zType="outline"
-              zSize="default"
-              [zDisabled]="store.busy()"
-              data-testid="sync-route-btn"
-              (click)="store.sync()"
-            >
-              <ng-icon name="lucideRefreshCw" aria-hidden="true" />
-              Sincronizar ruta
-              @if (store.missingSyncCount(); as missing) {
-                <span
-                  class="bg-primary text-primary-foreground inline-flex min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold"
-                  data-testid="sync-missing-badge"
-                  [attr.aria-label]="
-                    missing + (missing === 1 ? ' pendiente de añadir' : ' pendientes de añadir')
-                  "
-                  >{{ missing }}</span
-                >
-              }
-            </button>
-            <button
-              z-button
-              type="button"
-              zSize="default"
-              class="hidden lg:inline-flex"
-              (click)="add()"
-            >
-              <ng-icon name="lucidePlus" aria-hidden="true" /> Nueva reserva
-            </button>
+            @if (access.can('bookings.edit')) {
+              <button
+                z-button
+                type="button"
+                zType="outline"
+                zSize="default"
+                [zDisabled]="store.busy()"
+                data-testid="sync-route-btn"
+                (click)="store.sync()"
+              >
+                <ng-icon name="lucideRefreshCw" aria-hidden="true" />
+                Sincronizar ruta
+                @if (store.missingSyncCount(); as missing) {
+                  <span
+                    class="bg-primary text-primary-foreground inline-flex min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold"
+                    data-testid="sync-missing-badge"
+                    [attr.aria-label]="
+                      missing + (missing === 1 ? ' pendiente de añadir' : ' pendientes de añadir')
+                    "
+                    >{{ missing }}</span
+                  >
+                }
+              </button>
+            }
+            @if (access.can('bookings.edit')) {
+              <button
+                z-button
+                type="button"
+                zSize="default"
+                class="hidden lg:inline-flex"
+                (click)="add()"
+              >
+                <ng-icon name="lucidePlus" aria-hidden="true" /> Nueva reserva
+              </button>
+            }
           </div>
         } @else {
           <span
@@ -153,9 +157,11 @@
         </div>
 
         <div class="flex justify-end">
-          <button z-button type="button" zType="outline" zSize="sm" (click)="store.reopen()">
-            <ng-icon name="lucideClipboardCheck" aria-hidden="true" /> Ver estado de aprobación
-          </button>
+          @if (access.can('bookings.gate')) {
+            <button z-button type="button" zType="outline" zSize="sm" (click)="store.reopen()">
+              <ng-icon name="lucideClipboardCheck" aria-hidden="true" /> Ver estado de aprobación
+            </button>
+          }
         </div>
       }
     }

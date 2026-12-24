@@ -103,9 +103,11 @@
           </span>
           Ver paradas en el mapa
         </label>
-        <div class="shrink-0 px-1" data-testid="map-route-style">
-          <tr-route-style />
-        </div>
+        @if (access.can('plan.edit')) {
+          <div class="shrink-0 px-1" data-testid="map-route-style">
+            <tr-route-style />
+          </div>
+        }
         @if (stops().length) {
           <ol class="flex flex-col gap-0.5" data-testid="map-stop-list">
             @for (stop of stops(); track stop.id) {
@@ -150,15 +152,17 @@
             class="text-muted-foreground flex flex-col items-center gap-2 px-1 py-4 text-center text-sm"
           >
             <span>Esta ruta no tiene paradas.</span>
-            <button
-              z-button
-              type="button"
-              zType="outline"
-              zSize="sm"
-              (click)="editStopsClicked.emit()"
-            >
-              Añádelas en Rutas
-            </button>
+            @if (access.can('plan.edit')) {
+              <button
+                z-button
+                type="button"
+                zType="outline"
+                zSize="sm"
+                (click)="editStopsClicked.emit()"
+              >
+                Añádelas en Rutas
+              </button>
+            }
           </p>
         }
       } @else {
@@ -210,16 +214,18 @@
             Nadie del viaje vive fuera de la ruta.
           </p>
         }
-        <button
-          z-button
-          type="button"
-          zType="outline"
-          zSize="sm"
-          class="shrink-0 self-start"
-          (click)="editMembersClicked.emit()"
-        >
-          Editar en Integrantes →
-        </button>
+        @if (access.can('trip.people')) {
+          <button
+            z-button
+            type="button"
+            zType="outline"
+            zSize="sm"
+            class="shrink-0 self-start"
+            (click)="editMembersClicked.emit()"
+          >
+            Editar en Integrantes →
+          </button>
+        }
       }
     </div>
     @if (listScrolled()) {

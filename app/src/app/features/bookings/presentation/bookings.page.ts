@@ -23,6 +23,7 @@ import { BookingSummaryComponent } from './booking-summary.component';
 import { BookingsStore } from './bookings.store';
 import { GatePanelComponent } from './gate-panel.component';
 import { ScrollFadeDirective } from '@/shared/ui/scroll-fade.directive';
+import { TripPermissions } from '@/shared/ui/trip-permissions.service';
 
 type Tab = 'overview' | BookingArea | 'itinerary';
 
@@ -51,6 +52,7 @@ type Tab = 'overview' | BookingArea | 'itinerary';
   templateUrl: './bookings.page.html',
 })
 export class BookingsPage {
+  protected readonly access = inject(TripPermissions);
   protected readonly store = inject(BookingsStore);
   protected readonly tab = signal<Tab>('overview');
   protected readonly tabs: readonly { id: Tab; label: string; area: BookingArea | null }[] = [
@@ -101,6 +103,7 @@ export class BookingsPage {
       });
     effect((onCleanup) => {
       if (this.store.state() !== 'ready' || !this.store.approved()) return;
+      if (!this.access.can('bookings.edit')) return;
       const tab = this.tab();
       const labels: Record<Tab, string> = {
         overview: 'Reserva',

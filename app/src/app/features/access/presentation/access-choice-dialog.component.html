@@ -1,0 +1,44 @@
+<z-dialog
+  zWidth="min(32rem, calc(100vw - 2rem))"
+  [zVisible]="visible()"
+  (zVisibleChange)="visible.set($event)"
+>
+  <z-dialog-header>
+    <z-dialog-title [zTitle]="title()" />
+    <z-dialog-description [zDescription]="description()" />
+  </z-dialog-header>
+  <form id="access-choice-form" (submit)="submit($event)">
+    <fieldset class="flex flex-col gap-2">
+      <legend class="sr-only">{{ title() }}</legend>
+      @for (option of options(); track option.value) {
+        <label class="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm">
+          <input
+            type="radio"
+            name="access-choice"
+            class="mt-0.5 size-4"
+            [value]="option.value"
+            [checked]="value() === option.value"
+            (change)="value.set(option.value)"
+          />
+          <span class="flex flex-col">
+            <span class="font-medium">{{ option.label }}</span>
+            @if (option.hint) {
+              <span class="text-muted-foreground text-xs">{{ option.hint }}</span>
+            }
+          </span>
+        </label>
+      }
+    </fieldset>
+  </form>
+  <z-dialog-footer>
+    <button z-button zType="outline" type="button" (click)="visible.set(false)">Cancelar</button>
+    <button
+      z-button
+      type="submit"
+      form="access-choice-form"
+      [zDisabled]="value() === null || value() === current()"
+    >
+      {{ confirmLabel() }}
+    </button>
+  </z-dialog-footer>
+</z-dialog>

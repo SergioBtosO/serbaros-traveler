@@ -53,6 +53,7 @@ import {
   type TripFormValue,
 } from './trip-form';
 import { tripErrorMessage } from './trip-messages';
+import { TripPermissions } from '@/shared/ui/trip-permissions.service';
 
 /** Portada elegida en el formulario: se mantiene, se usa una predefinida o se sube una propia. */
 type CoverDraft =
@@ -139,6 +140,7 @@ export class TripFormDialogComponent implements OnInit {
   private readonly createTrip = inject(CreateTrip);
   private readonly updateDefinition = inject(UpdateTripDefinition);
   private readonly getTrip = inject(GetTripQuery);
+  private readonly permissions = inject(TripPermissions);
   private readonly setTripCover = inject(SetTripCover);
   private readonly getTripCover = inject(GetTripCoverQuery);
   private readonly objectUrls = inject(ObjectUrls);
@@ -246,6 +248,11 @@ export class TripFormDialogComponent implements OnInit {
       const trip = await this.getTrip.execute(id as TripId);
       if (!trip) {
         this.loadError.set(tripErrorMessage({ code: 'TRIP_NOT_FOUND', message: '' }));
+        return;
+      }
+      // El modal también se abre por su dirección, sin pasar por ningún botón.
+      if (!this.permissions.canIn(id, 'trip.define')) {
+        this.loadError.set('Solo quien administra el viaje puede cambiar su definición.');
         return;
       }
       this.editing.set(trip);

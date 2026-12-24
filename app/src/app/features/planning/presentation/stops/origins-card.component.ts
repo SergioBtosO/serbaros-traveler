@@ -7,6 +7,7 @@ import type { OriginView } from '../../application/trip-origins';
 import { PlannerStore } from '../planner.store';
 import { TRANSPORT_LABELS } from '../transport-modes';
 import { OriginDialogComponent, type OriginTarget } from './origin-dialog.component';
+import { TripPermissions } from '@/shared/ui/trip-permissions.service';
 
 const people = (n: number) => `${n} ${n === 1 ? 'persona' : 'personas'}`;
 
@@ -22,6 +23,7 @@ const people = (n: number) => `${n} ${n === 1 ? 'persona' : 'personas'}`;
   templateUrl: './origins-card.component.html',
 })
 export class OriginsCardComponent {
+  protected readonly access = inject(TripPermissions);
   protected readonly store = inject(PlannerStore);
   protected readonly dialogOpen = signal(false);
   protected readonly editing = signal<OriginTarget | null>(null);

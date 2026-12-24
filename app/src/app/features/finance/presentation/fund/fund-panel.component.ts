@@ -27,6 +27,7 @@ import { FundContributionDialogComponent } from './fund-contribution-dialog.comp
 import { FundDeficitDialogComponent } from './fund-deficit-dialog.component';
 import { CONTRIBUTION_ORIGIN_LABELS, formatFundMoney, FUND_CATEGORY_LABELS } from './fund-labels';
 import { FundStore } from './fund.store';
+import { TripPermissions } from '@/shared/ui/trip-permissions.service';
 
 /**
  * Pestaña «Fondo común» de Balance (P27, M06, RN-61..RN-63, D-04, D-15, D-51, D-53).
@@ -55,6 +56,7 @@ import { FundStore } from './fund.store';
   templateUrl: './fund-panel.component.html',
 })
 export class FundPanelComponent {
+  protected readonly access = inject(TripPermissions);
   protected readonly store = inject(FundStore);
   private readonly contextualAction = inject(ContextualActionService);
   protected readonly categoryLabels = FUND_CATEGORY_LABELS;
@@ -86,7 +88,7 @@ export class FundPanelComponent {
     });
     effect((onCleanup) => {
       const view = this.store.overview();
-      if (this.store.state() !== 'ready' || !view) return;
+      if (this.store.state() !== 'ready' || !view || !this.access.can('money.record')) return;
       const cleanup = this.contextualAction.register({
         scope: 'balance',
         label: 'Aporte',

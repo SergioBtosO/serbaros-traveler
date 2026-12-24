@@ -1,0 +1,266 @@
+<section aria-labelledby="access-title" class="flex flex-col gap-4">
+  <div class="flex flex-wrap items-start justify-between gap-3">
+    <div>
+      <h2 id="access-title" class="font-display text-lg font-bold">Accesos al viaje</h2>
+      <p class="text-muted-foreground text-sm">Quién puede abrir este viaje con su cuenta.</p>
+    </div>
+    @if (inAccount() && access.can('membership.manage')) {
+      <button
+        z-button
+        type="button"
+        class="hidden lg:inline-flex"
+        data-testid="access-invite"
+        (click)="inviteOpen.set(true)"
+      >
+        <ng-icon name="lucideUserPlus" aria-hidden="true" /> Invitar
+      </button>
+    }
+  </div>
+
+  <p role="status" class="text-muted-foreground min-h-5 text-sm" data-testid="access-status">
+    {{ store.announcement() }}
+  </p>
+  @if (store.error(); as error) {
+    <p role="alert" class="text-destructive text-sm">{{ error }}</p>
+  }
+
+  @if (link(); as url) {
+    <div
+      class="bg-card flex flex-col gap-2 rounded-xl border border-teal-600/50 p-3 text-sm"
+      data-testid="access-link"
+    >
+      <label for="access-link-url" class="font-semibold">Enlace de la invitación</label>
+      <p class="text-muted-foreground text-xs">
+        Cópialo ahora: no se puede volver a ver. Vale 7 días y para una sola persona. Quien lo tenga
+        puede entrar, así que envíalo solo a quien quieras invitar.
+      </p>
+      <div class="flex flex-wrap items-center gap-2">
+        <input
+          id="access-link-url"
+          class="border-input bg-background min-h-11 min-w-60 flex-1 rounded-md border px-2 text-xs"
+          readonly
+          [value]="url"
+          (focus)="$any($event.target).select()"
+        />
+        <button z-button type="button" class="min-h-11" (click)="copy(url)">
+          <ng-icon name="lucideCopy" aria-hidden="true" /> {{ copied() ? 'Copiado' : 'Copiar' }}
+        </button>
+        <button z-button zType="ghost" type="button" class="min-h-11" (click)="closeLink()">
+          Hecho
+        </button>
+      </div>
+    </div>
+  }
+
+  @if (!inAccount()) {
+    <p class="text-muted-foreground rounded-xl border border-dashed p-3 text-sm">
+      Este viaje está solo en este dispositivo. Los accesos son de los viajes de tu cuenta.
+    </p>
+  } @else {
+    @switch (store.state()) {
+      @case ('loading') {
+        <p class="text-muted-foreground text-sm">Cargando accesos…</p>
+      }
+      @case ('error') {
+        <div role="alert" class="flex flex-col items-start gap-2 text-sm">
+          <p>No se han podido leer los accesos de este viaje.</p>
+          <button z-button zType="outline" type="button" (click)="store.reload()">
+            Reintentar
+          </button>
+        </div>
+      }
+      @default {
+        <ul class="grid gap-3 md:grid-cols-2" data-testid="access-people">
+          @for (person of store.view()?.people; track person.userId) {
+            <li class="bg-card flex flex-col gap-2 rounded-xl border p-3 text-sm">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="truncate font-bold">
+                  {{ nameOf(person) }}
+                  @if (person.isMe) {
+                    <span class="text-muted-foreground font-normal">(tú)</span>
+                  }
+                </h3>
+                <span class="rounded-md border px-1.5 py-0.5 text-[11px] font-bold">
+                  <span class="sr-only">Gestión del viaje: </span>{{ labels[person.role] }}
+                </span>
+              </div>
+              @if (person.memberId) {
+                <p class="text-muted-foreground text-xs">
+                  Integrante: {{ memberName(person.memberId) }}
+                </p>
+              } @else if (!person.pendingLink) {
+                <p class="text-muted-foreground text-xs">Sin integrante vinculado</p>
+              }
+              @if (person.pendingLink; as pending) {
+                <div
+                  class="flex flex-col gap-2 rounded-lg border border-amber-500/50 p-2 text-xs"
+                  data-testid="access-pending"
+                >
+                  <p>
+                    ¿Es <strong>{{ memberName(pending.memberId) }}</strong>? Correo:
+                    <strong class="break-all">{{
+                      pending.verifiedEmail ?? 'sin correo verificado'
+                    }}</strong>
+                  </p>
+                  <div class="flex flex-wrap gap-2">
+                    <button
+                      z-button
+                      zSize="sm"
+                      type="button"
+                      [zDisabled]="store.busy()"
+                      (click)="askConfirmLink(person)"
+                    >
+                      Confirmar
+                    </button>
+                    <button
+                      z-button
+                      zSize="sm"
+                      zType="outline"
+                      type="button"
+                      [zDisabled]="store.busy()"
+                      (click)="rejectLink(person)"
+                    >
+                      No es esa persona
+                    </button>
+                  </div>
+                </div>
+              }
+              <div class="mt-auto flex flex-wrap justify-end gap-2">
+                @if (access.can('membership.link') && !person.pendingLink) {
+                  @if (person.memberId) {
+                    <button
+                      z-button
+                      zSize="sm"
+                      zType="outline"
+                      type="button"
+                      [zDisabled]="store.busy()"
+                      [attr.aria-label]="'Desvincular el integrante de ' + nameOf(person)"
+                      (click)="askUnlink(person)"
+                    >
+                      Desvincular
+                    </button>
+                  } @else if (memberOptions().length) {
+                    <button
+                      z-button
+                      zSize="sm"
+                      zType="outline"
+                      type="button"
+                      [zDisabled]="store.busy()"
+                      [attr.aria-label]="'Elegir qué integrante es ' + nameOf(person)"
+                      (click)="askMember(person)"
+                    >
+                      Elegir integrante
+                    </button>
+                  }
+                }
+                @if (access.can('membership.manage')) {
+                  <button
+                    z-button
+                    zSize="sm"
+                    zType="outline"
+                    type="button"
+                    [zDisabled]="store.busy()"
+                    [attr.aria-label]="'Cambiar la gestión del viaje de ' + nameOf(person)"
+                    (click)="askRole(person)"
+                  >
+                    Cambiar gestión
+                  </button>
+                }
+                @if (person.isMe) {
+                  <button
+                    z-button
+                    zSize="sm"
+                    zType="destructive"
+                    type="button"
+                    [zDisabled]="store.busy()"
+                    (click)="askLeave()"
+                  >
+                    Salir del viaje
+                  </button>
+                } @else if (access.can('membership.manage')) {
+                  <button
+                    z-button
+                    zSize="sm"
+                    zType="destructive"
+                    type="button"
+                    [zDisabled]="store.busy()"
+                    [attr.aria-label]="'Quitar el acceso a ' + nameOf(person)"
+                    (click)="askExpel(person)"
+                  >
+                    Quitar acceso
+                  </button>
+                }
+              </div>
+            </li>
+          }
+        </ul>
+
+        @if (access.can('membership.manage')) {
+          <section aria-labelledby="access-invitations" class="flex flex-col gap-2">
+            <h3 id="access-invitations" class="text-sm font-semibold">Invitaciones pendientes</h3>
+            <ul class="flex flex-col gap-2" data-testid="access-invitations">
+              @for (invitation of store.view()?.invitations; track invitation.id) {
+                <li
+                  class="bg-card flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-sm"
+                >
+                  <span>
+                    {{ labels[invitation.role] }}
+                    @if (invitation.memberId) {
+                      · para {{ memberName(invitation.memberId) }}
+                    }
+                    <span class="text-muted-foreground text-xs">
+                      · caduca el {{ invitation.expiresAt | date: 'd MMM, HH:mm' }}
+                    </span>
+                  </span>
+                  <button
+                    z-button
+                    zSize="sm"
+                    zType="outline"
+                    type="button"
+                    [zDisabled]="store.busy()"
+                    (click)="askRevoke(invitation)"
+                  >
+                    Revocar
+                  </button>
+                </li>
+              } @empty {
+                <li class="text-muted-foreground text-xs">No hay ninguna.</li>
+              }
+            </ul>
+          </section>
+        }
+      }
+    }
+  }
+</section>
+
+<tr-invite-dialog [(visible)]="inviteOpen" />
+<tr-access-choice-dialog
+  [(visible)]="roleOpen"
+  [title]="'Gestión del viaje: ' + (subject() ? nameOf(subject()!) : '')"
+  description="El cambio se aplica al momento."
+  [options]="roleOptions"
+  [current]="subject()?.role ?? null"
+  confirmLabel="Cambiar gestión"
+  (chosen)="setRole($event)"
+/>
+<tr-access-choice-dialog
+  [(visible)]="memberOpen"
+  [title]="subject()?.isMe ? '¿Qué integrante eres?' : '¿Qué integrante es?'"
+  [description]="
+    subject()?.isMe
+      ? 'Tu cuenta quedará unida a esa ficha.'
+      : 'Después verás su correo y tendrás que confirmarlo.'
+  "
+  [options]="memberOptions()"
+  confirmLabel="Elegir"
+  (chosen)="setMember($event)"
+/>
+<tr-confirm-dialog
+  [(visible)]="confirmOpen"
+  [title]="question()?.title ?? ''"
+  [description]="question()?.description ?? ''"
+  [confirmLabel]="question()?.confirmLabel ?? 'Aceptar'"
+  [destructive]="question()?.destructive ?? true"
+  (confirmed)="answer()"
+/>

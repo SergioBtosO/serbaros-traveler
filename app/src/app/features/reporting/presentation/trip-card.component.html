@@ -73,14 +73,24 @@
         <ng-icon name="lucideMoreVertical" class="size-4!" aria-hidden="true" />
       </button>
       <z-dropdown-menu-content #tripActionsMenu="zDropdownMenuContent" zAlign="end">
-        <z-dropdown-menu-item
-          [routerLink]="['/', { outlets: { modal: ['editar-viaje', t.id] } }]"
-          [attr.aria-label]="'Editar viaje ' + t.title"
-        >
-          <ng-icon name="lucidePencil" aria-hidden="true" />
-          Editar viaje
-        </z-dropdown-menu-item>
-        @if (!inAccount()) {
+        @if (access.canIn(t.id, 'trip.define')) {
+          <z-dropdown-menu-item
+            [routerLink]="['/', { outlets: { modal: ['editar-viaje', t.id] } }]"
+            [attr.aria-label]="'Editar viaje ' + t.title"
+          >
+            <ng-icon name="lucidePencil" aria-hidden="true" />
+            Editar viaje
+          </z-dropdown-menu-item>
+        }
+        @if (inAccount()) {
+          <z-dropdown-menu-item
+            [routerLink]="['/viajes', t.id, 'planificador', 'accesos']"
+            [attr.aria-label]="'Quién puede ver ' + t.title"
+          >
+            <ng-icon name="lucideUsers" aria-hidden="true" />
+            Accesos
+          </z-dropdown-menu-item>
+        } @else {
           <z-dropdown-menu-item
             [attr.aria-label]="'Duplicar viaje ' + t.title"
             (click)="duplicate.emit(t)"
@@ -97,15 +107,17 @@
             Exportar viaje
           </z-dropdown-menu-item>
         }
-        <z-dropdown-menu-separator />
-        <z-dropdown-menu-item
-          class="text-destructive focus:text-destructive"
-          [attr.aria-label]="'Eliminar viaje ' + t.title"
-          (click)="remove.emit(t)"
-        >
-          <ng-icon name="lucideTrash2" aria-hidden="true" />
-          Eliminar viaje
-        </z-dropdown-menu-item>
+        @if (access.canIn(t.id, 'trip.delete')) {
+          <z-dropdown-menu-separator />
+          <z-dropdown-menu-item
+            class="text-destructive focus:text-destructive"
+            [attr.aria-label]="'Eliminar viaje ' + t.title"
+            (click)="remove.emit(t)"
+          >
+            <ng-icon name="lucideTrash2" aria-hidden="true" />
+            Eliminar viaje
+          </z-dropdown-menu-item>
+        }
       </z-dropdown-menu-content>
     </div>
 

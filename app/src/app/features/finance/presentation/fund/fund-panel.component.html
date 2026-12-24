@@ -34,32 +34,36 @@
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
-            <button
-              z-button
-              type="button"
-              zType="outline"
-              zSize="sm"
-              data-testid="fund-toggle-close-btn"
-              [zDisabled]="locked() || store.busy()"
-              (click)="store.toggleClosed(!view.statement.closed)"
-            >
-              <ng-icon
-                [name]="view.statement.closed ? 'lucideLockOpen' : 'lucideLock'"
-                aria-hidden="true"
-              />
-              {{ view.statement.closed ? 'Reabrir fondo' : 'Cerrar fondo' }}
-            </button>
-            <button
-              z-button
-              type="button"
-              zSize="sm"
-              class="hidden lg:inline-flex"
-              data-testid="fund-contribute-btn"
-              [zDisabled]="locked() || view.contributors.length === 0 || store.busy()"
-              (click)="contributeOpen.set(true)"
-            >
-              <ng-icon name="lucidePlus" aria-hidden="true" /> Aportar al fondo
-            </button>
+            @if (access.can('money.settle-fund')) {
+              <button
+                z-button
+                type="button"
+                zType="outline"
+                zSize="sm"
+                data-testid="fund-toggle-close-btn"
+                [zDisabled]="locked() || store.busy()"
+                (click)="store.toggleClosed(!view.statement.closed)"
+              >
+                <ng-icon
+                  [name]="view.statement.closed ? 'lucideLockOpen' : 'lucideLock'"
+                  aria-hidden="true"
+                />
+                {{ view.statement.closed ? 'Reabrir fondo' : 'Cerrar fondo' }}
+              </button>
+            }
+            @if (access.can('money.record')) {
+              <button
+                z-button
+                type="button"
+                zSize="sm"
+                class="hidden lg:inline-flex"
+                data-testid="fund-contribute-btn"
+                [zDisabled]="locked() || view.contributors.length === 0 || store.busy()"
+                (click)="contributeOpen.set(true)"
+              >
+                <ng-icon name="lucidePlus" aria-hidden="true" /> Aportar al fondo
+              </button>
+            }
           </div>
         </div>
 
@@ -119,17 +123,19 @@
               </div>
             </div>
 
-            <button
-              z-button
-              type="button"
-              zType="outline"
-              zSize="sm"
-              data-testid="fund-settle-deficit-btn"
-              [zDisabled]="locked() || view.members.length === 0 || store.busy()"
-              (click)="deficitOpen.set(true)"
-            >
-              Registrar reintegro
-            </button>
+            @if (access.can('money.settle-fund')) {
+              <button
+                z-button
+                type="button"
+                zType="outline"
+                zSize="sm"
+                data-testid="fund-settle-deficit-btn"
+                [zDisabled]="locked() || view.members.length === 0 || store.busy()"
+                (click)="deficitOpen.set(true)"
+              >
+                Registrar reintegro
+              </button>
+            }
           </div>
         }
 
@@ -267,7 +273,7 @@
                       <span class="font-bold text-cyan-700 dark:text-cyan-300">
                         +{{ format(c.amount) }}
                       </span>
-                      @if (c.status === 'pending') {
+                      @if (c.status === 'pending' && access.can('money.record')) {
                         <button
                           z-button
                           type="button"
@@ -280,19 +286,21 @@
                           <ng-icon name="lucideCheck" aria-hidden="true" /> Confirmar
                         </button>
                       }
-                      <button
-                        z-button
-                        type="button"
-                        zType="destructive"
-                        zSize="icon"
-                        title="Eliminar aporte"
-                        aria-label="Eliminar aporte"
-                        data-testid="fund-delete-contrib-btn"
-                        [zDisabled]="store.busy()"
-                        (click)="askDelete(item)"
-                      >
-                        <ng-icon name="lucideTrash2" aria-hidden="true" />
-                      </button>
+                      @if (access.can('money.delete', c.recordedByMe)) {
+                        <button
+                          z-button
+                          type="button"
+                          zType="destructive"
+                          zSize="icon"
+                          title="Eliminar aporte"
+                          aria-label="Eliminar aporte"
+                          data-testid="fund-delete-contrib-btn"
+                          [zDisabled]="store.busy()"
+                          (click)="askDelete(item)"
+                        >
+                          <ng-icon name="lucideTrash2" aria-hidden="true" />
+                        </button>
+                      }
                     </div>
                   </div>
                 }

@@ -2,20 +2,22 @@
   <!-- El total de paradas ya está en el resumen de la ruta, arriba: aquí solo el título. -->
   <h3 id="route-stops-title" class="text-sm font-semibold">Paradas</h3>
 
-  <tr-city-combobox
-    inputId="city-search"
-    label="Buscar ciudad"
-    placeholder="Buscar ciudad"
-    [maxLength]="queryMax"
-    [(query)]="query"
-    [searchState]="comboboxState()"
-    (queryTyped)="onInput($event)"
-    (worldSearchRequested)="searchWorld($event)"
-    (placeSelected)="addFromCombobox($event)"
-    (cleared)="clear()"
-  />
+  @if (access.can('plan.edit')) {
+    <tr-city-combobox
+      inputId="city-search"
+      label="Buscar ciudad"
+      placeholder="Buscar ciudad"
+      [maxLength]="queryMax"
+      [(query)]="query"
+      [searchState]="comboboxState()"
+      (queryTyped)="onInput($event)"
+      (worldSearchRequested)="searchWorld($event)"
+      (placeSelected)="addFromCombobox($event)"
+      (cleared)="clear()"
+    />
+  }
 
-  @if (store.otherRoutePlaces().length) {
+  @if (store.otherRoutePlaces().length && access.can('plan.edit')) {
     <div
       class="flex flex-wrap items-center gap-1.5"
       aria-label="Ciudades de otras rutas del viaje"
@@ -68,6 +70,7 @@
                     class="hover:bg-muted relative -mx-1 flex min-h-7 items-center gap-1.5 rounded-md px-1 text-start text-xs font-medium transition-colors after:absolute after:-inset-y-2.5 after:content-[''] lg:after:hidden"
                     [attr.aria-expanded]="openLegId() === stop.id"
                     data-testid="leg-pill"
+                    [disabled]="!access.can('plan.edit')"
                     (click)="toggleLeg(stop.id)"
                   >
                     <ng-icon [name]="transportIcon(stop.transportFromPrev)" aria-hidden="true" />
@@ -87,12 +90,14 @@
                       <ng-icon name="lucideClock" class="size-3!" aria-hidden="true" />
                       {{ legDuration(i) }}
                     </span>
-                    <ng-icon
-                      name="lucideChevronDown"
-                      class="size-3.5! shrink-0 transition-transform"
-                      [class.rotate-180]="openLegId() === stop.id"
-                      aria-hidden="true"
-                    />
+                    @if (access.can('plan.edit')) {
+                      <ng-icon
+                        name="lucideChevronDown"
+                        class="size-3.5! shrink-0 transition-transform"
+                        [class.rotate-180]="openLegId() === stop.id"
+                        aria-hidden="true"
+                      />
+                    }
                   </button>
                   <span class="text-muted-foreground ps-5 text-[11px]"
                     >{{ previous.place.name }} → {{ stop.place.name }}</span
@@ -102,16 +107,18 @@
                     <span class="text-amber-700 dark:text-amber-300" data-testid="leg-summary">
                       <ng-icon name="lucideScissors" aria-hidden="true" /> Tramo cortado
                     </span>
-                    <button
-                      z-button
-                      type="button"
-                      zType="outline"
-                      zSize="sm"
-                      [attr.aria-label]="'Reconectar el tramo a ' + stop.place.name"
-                      (click)="store.setConnection(stop, true)"
-                    >
-                      Reconectar
-                    </button>
+                    @if (access.can('plan.edit')) {
+                      <button
+                        z-button
+                        type="button"
+                        zType="outline"
+                        zSize="sm"
+                        [attr.aria-label]="'Reconectar el tramo a ' + stop.place.name"
+                        (click)="store.setConnection(stop, true)"
+                      >
+                        Reconectar
+                      </button>
+                    }
                   </div>
                 }
               </div>
@@ -240,16 +247,18 @@
               </div>
               <div class="flex shrink-0 items-center gap-1" data-testid="stop-nights">
                 <div class="bg-muted/60 flex items-center rounded-lg border p-0.5">
-                  <button
-                    type="button"
-                    class="hover:bg-background relative flex size-8 touch-manipulation items-center justify-center rounded-md transition-all duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400/60 disabled:pointer-events-none disabled:opacity-35 after:absolute after:-inset-2 after:content-[''] lg:size-7 lg:after:hidden"
-                    [attr.title]="'Una noche menos en ' + stop.place.name"
-                    [attr.aria-label]="'Una noche menos en ' + stop.place.name"
-                    [disabled]="stop.nights <= 0"
-                    (click)="stepNights(stop, -1)"
-                  >
-                    <ng-icon name="lucideMinus" aria-hidden="true" />
-                  </button>
+                  @if (access.can('plan.edit')) {
+                    <button
+                      type="button"
+                      class="hover:bg-background relative flex size-8 touch-manipulation items-center justify-center rounded-md transition-all duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400/60 disabled:pointer-events-none disabled:opacity-35 after:absolute after:-inset-2 after:content-[''] lg:size-7 lg:after:hidden"
+                      [attr.title]="'Una noche menos en ' + stop.place.name"
+                      [attr.aria-label]="'Una noche menos en ' + stop.place.name"
+                      [disabled]="stop.nights <= 0"
+                      (click)="stepNights(stop, -1)"
+                    >
+                      <ng-icon name="lucideMinus" aria-hidden="true" />
+                    </button>
+                  }
                   <input
                     type="number"
                     min="0"
@@ -258,17 +267,20 @@
                     class="h-11 w-11 [appearance:textfield] bg-transparent text-center text-sm font-semibold lg:h-7 lg:w-10 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                     [attr.aria-label]="'Noches en ' + stop.place.name"
                     [value]="stop.nights"
+                    [disabled]="!access.can('plan.edit')"
                     (change)="setNights(stop, $any($event.target).value)"
                   />
-                  <button
-                    type="button"
-                    class="hover:bg-background relative flex size-8 touch-manipulation items-center justify-center rounded-md transition-all duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400/60 after:absolute after:-inset-2 after:content-[''] lg:size-7 lg:after:hidden"
-                    [attr.title]="'Una noche más en ' + stop.place.name"
-                    [attr.aria-label]="'Una noche más en ' + stop.place.name"
-                    (click)="stepNights(stop, 1)"
-                  >
-                    <ng-icon name="lucidePlus" aria-hidden="true" />
-                  </button>
+                  @if (access.can('plan.edit')) {
+                    <button
+                      type="button"
+                      class="hover:bg-background relative flex size-8 touch-manipulation items-center justify-center rounded-md transition-all duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400/60 after:absolute after:-inset-2 after:content-[''] lg:size-7 lg:after:hidden"
+                      [attr.title]="'Una noche más en ' + stop.place.name"
+                      [attr.aria-label]="'Una noche más en ' + stop.place.name"
+                      (click)="stepNights(stop, 1)"
+                    >
+                      <ng-icon name="lucidePlus" aria-hidden="true" />
+                    </button>
+                  }
                 </div>
                 <span class="text-muted-foreground text-xs">noches</span>
               </div>
@@ -293,62 +305,64 @@
             }
 
             <!-- Acciones: fila aparte en móvil; desde tablet, tras un divisor vertical -->
-            <div
-              class="flex items-center justify-between gap-2 border-t pt-1.5 md:gap-2 md:border-t-0 md:border-l md:pt-0 md:ps-2.5"
-              data-testid="stop-actions"
-            >
-              <div class="flex items-center gap-2">
-                <button
-                  z-button
-                  type="button"
-                  zType="outline"
-                  zSize="icon"
-                  title="Subir parada"
-                  [attr.aria-label]="'Subir ' + stop.place.name"
-                  [zDisabled]="first"
-                  (click)="store.moveStop(stop, -1)"
-                >
-                  <ng-icon name="lucideArrowUp" aria-hidden="true" />
-                </button>
-                <button
-                  z-button
-                  type="button"
-                  zType="outline"
-                  zSize="icon"
-                  title="Bajar parada"
-                  [attr.aria-label]="'Bajar ' + stop.place.name"
-                  [zDisabled]="last"
-                  (click)="store.moveStop(stop, 1)"
-                >
-                  <ng-icon name="lucideArrowDown" aria-hidden="true" />
-                </button>
+            @if (access.can('plan.edit')) {
+              <div
+                class="flex items-center justify-between gap-2 border-t pt-1.5 md:gap-2 md:border-t-0 md:border-l md:pt-0 md:ps-2.5"
+                data-testid="stop-actions"
+              >
+                <div class="flex items-center gap-2">
+                  <button
+                    z-button
+                    type="button"
+                    zType="outline"
+                    zSize="icon"
+                    title="Subir parada"
+                    [attr.aria-label]="'Subir ' + stop.place.name"
+                    [zDisabled]="first"
+                    (click)="store.moveStop(stop, -1)"
+                  >
+                    <ng-icon name="lucideArrowUp" aria-hidden="true" />
+                  </button>
+                  <button
+                    z-button
+                    type="button"
+                    zType="outline"
+                    zSize="icon"
+                    title="Bajar parada"
+                    [attr.aria-label]="'Bajar ' + stop.place.name"
+                    [zDisabled]="last"
+                    (click)="store.moveStop(stop, 1)"
+                  >
+                    <ng-icon name="lucideArrowDown" aria-hidden="true" />
+                  </button>
+                </div>
+                <div class="flex items-center gap-2.5">
+                  <button
+                    z-button
+                    type="button"
+                    zType="outline"
+                    zSize="icon"
+                    title="Repetir al final de la ruta"
+                    [attr.aria-label]="'Repetir ' + stop.place.name + ' al final de la ruta'"
+                    (click)="store.repeatStop(stop)"
+                  >
+                    <ng-icon name="lucideRepeat" aria-hidden="true" />
+                  </button>
+                  <button
+                    z-button
+                    type="button"
+                    zType="destructive"
+                    zSize="icon"
+                    title="Quitar parada"
+                    [attr.aria-label]="'Quitar ' + stop.place.name"
+                    [zDisabled]="store.isRemovingStop(stop.id)"
+                    (click)="store.removeStop(stop)"
+                  >
+                    <ng-icon name="lucideTrash2" aria-hidden="true" />
+                  </button>
+                </div>
               </div>
-              <div class="flex items-center gap-2.5">
-                <button
-                  z-button
-                  type="button"
-                  zType="outline"
-                  zSize="icon"
-                  title="Repetir al final de la ruta"
-                  [attr.aria-label]="'Repetir ' + stop.place.name + ' al final de la ruta'"
-                  (click)="store.repeatStop(stop)"
-                >
-                  <ng-icon name="lucideRepeat" aria-hidden="true" />
-                </button>
-                <button
-                  z-button
-                  type="button"
-                  zType="destructive"
-                  zSize="icon"
-                  title="Quitar parada"
-                  [attr.aria-label]="'Quitar ' + stop.place.name"
-                  [zDisabled]="store.isRemovingStop(stop.id)"
-                  (click)="store.removeStop(stop)"
-                >
-                  <ng-icon name="lucideTrash2" aria-hidden="true" />
-                </button>
-              </div>
-            </div>
+            }
           </div>
         </li>
       }

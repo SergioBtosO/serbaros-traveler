@@ -444,7 +444,18 @@ El resto de clases de `application` son piezas internas, no casos de uso: `Booki
 - **Balance:** ante `BALANCE_CHANGED` o un cambio ajeno, se recarga solo y muestra el aviso.
 - **Lecturas compartidas:** una lectura vale un minuto para todas las pantallas, y cualquier cambio propio en el viaje la descarta. Lo que cambie otra persona puede tardar ese minuto en verse; al guardar, la versión evita pisarlo. Los datos personales no se comparten: se piden siempre. Hacía falta porque el inicio lee ocho cosas de cada viaje y la campana las repetía en cada navegación. Medido con 10 viajes: 82 peticiones al abrir, 10 más en ocho navegaciones y otras 72 pasado el minuto. **Límite:** desde unos 18 viajes, recargar la página dos veces en un minuto supera las 300 peticiones; desde unos 37, basta con abrirla. Entonces se avisa de que la cuenta no responde. La solución es una operación de resumen en la API.
 
-Aún no están en la app: roles e invitaciones, borrar la cuenta, cerrar todas las sesiones y las notificaciones vistas por cuenta.
+### Roles e invitaciones en la app (`TV2-021`)
+
+- **Rol:** va aparte del viaje (`TripAccesses`), porque puede cambiar sin que suba su versión. Se aprende en cada lista (`myRole`), en cada lectura del viaje (`myAccess`) y al ver los accesos. Mientras no se sabe, solo se lee. Un viaje del dispositivo no tiene rol y permite todo.
+- **Pantallas:** preguntan a `TripPermissions` y no ofrecen lo que el rol no permite ([08](08-matriz-de-permisos.md)). Con un botón Zard se usa `[zDisabled]`: `[disabled]` se pierde si el botón nace desactivado.
+- **Sincronizar al abrir «Reservas»:** no se hace si el rol no puede editar reservas.
+- **«Accesos»:** pestaña del Planificador, solo en viajes de la cuenta. Las listas de accesos e invitaciones se piden siempre, sin la lectura compartida de un minuto: las cambia otra persona y pueden traer un correo.
+- **Conflictos:** se vuelve a leer la lista y decide la persona. Confirmar un vínculo envía la ficha que tenía delante y no se repite solo.
+- **Enlace perdido:** si la invitación se creó pero su enlace no llegó, no se puede recuperar. La app pide revocarla y crear otra.
+- **«Mis datos»:** quien no es `owner` cambia los datos personales de su ficha vinculada, y nada más de ella.
+- **`/invitacion`:** va fuera del shell y no exige Viajero. Con las cuentas apagadas lo dice y no llama a la API.
+
+Aún no están en la app: borrar la cuenta, cerrar todas las sesiones y las notificaciones vistas por cuenta.
 
 **Para la historia de subida:** un viaje subido conserva su copia local (`D-94`). La copia de seguridad lee algunas partes con consultas que ya eligen sitio, así que podría leer de la cuenta dentro de una transacción de IndexedDB. Hay que resolverlo allí.
 

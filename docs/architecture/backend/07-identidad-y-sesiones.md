@@ -121,6 +121,8 @@ Ninguna petición `GET` cambia datos, salvo el inicio y la vuelta del login, que
 
 Una invitación caducada, usada, revocada o inexistente da la misma respuesta. Los intentos se limitan por cuenta e IP ([09, §6](09-convenciones-api-y-transicion.md#6-límites)). Quien ya es miembro no gasta la invitación ni cambia de rol.
 
+**En la app (`TV2-021`):** el token se borra al aceptar, al descartar la invitación, si quien la abre ya es miembro o si la API dice que no vale. Un fallo de red, de límite o de sesión no lo borra. Se quita de la dirección sustituyendo la entrada del historial, así que tampoco aparece con «Atrás». A una cuenta nueva se le pide el nombre antes de aceptar.
+
 ### Estado del vínculo
 
 | Estado      | `member_id` | `proposed_member_id` | ¿Ve el `owner` el correo? |
