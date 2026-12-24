@@ -28,6 +28,7 @@ import {
 } from '../agenda-labels';
 import { AgendaStore } from '../agenda.store';
 import { ScrollFadeDirective } from '@/shared/ui/scroll-fade.directive';
+import { TripPermissions } from '@/shared/ui/trip-permissions.service';
 
 /**
  * Vista «Hoy / Día» (P21, legacy `renderAgendaDayPanel`, l. 12735): tira de días del viaje y línea
@@ -55,6 +56,7 @@ import { ScrollFadeDirective } from '@/shared/ui/scroll-fade.directive';
   templateUrl: './day-timeline.component.html',
 })
 export class DayTimelineComponent {
+  protected readonly access = inject(TripPermissions);
   protected readonly store = inject(AgendaStore);
   readonly addEntry = output<LocalDate>();
   readonly editEntry = output<AgendaEntryId>();

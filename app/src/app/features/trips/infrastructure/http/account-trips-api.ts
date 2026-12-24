@@ -1,4 +1,5 @@
 import type { AccountTrips } from '@/shared/kernel/application/account-trips';
+import type { TripAccesses } from '@/shared/kernel/application/trip-accesses';
 import type { ActivityEntry } from '@/shared/kernel/domain/activity';
 import { domainError, type DomainError } from '@/shared/kernel/domain/domain-error';
 import type { GroupId, MemberId, OriginId, TripId } from '@/shared/kernel/domain/ids';
@@ -64,6 +65,7 @@ export class AccountTripsApi {
   constructor(
     private readonly api: AccountApi,
     private readonly accounts: AccountTrips,
+    private readonly accesses: TripAccesses,
   ) {}
 
   // ------------------------------------------------------------ lecturas
@@ -83,7 +85,9 @@ export class AccountTripsApi {
       const summaries = await this.api.readAll('/trips', {});
       remote = (
         await Promise.all(
-          summaries.map(({ id, version }) => {
+          summaries.map(({ id, version, myRole }) => {
+            // El rol puede cambiar sin que suba la versión del viaje.
+            this.accesses.note(id, myRole);
             const seen = this.trips.get(id);
             return seen && (seen.version ?? 0) >= version ? seen.value : this.get(id as TripId);
           }),
@@ -350,6 +354,7 @@ export class AccountTripsApi {
 
   private note(value: Schemas['Trip']): Trip {
     this.accounts.listed([value.id]);
+    this.accesses.note(value.id, value.myAccess.role, value.myAccess.memberId);
     return this.trips.note(value.id, value.version, toTrip(value));
   }
 

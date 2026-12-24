@@ -21,6 +21,7 @@ import {
   lucidePencil,
   lucideScale,
   lucideTrash2,
+  lucideUsers,
 } from '@ng-icons/lucide';
 import { ZardAvatarComponent } from '@/shared/components/avatar';
 import { ZardBadgeComponent } from '@/shared/components/badge';
@@ -34,6 +35,7 @@ import { BlobImageComponent } from '@/shared/ui/lightbox/blob-image.component';
 import { TripCoverSource } from '../application/trip-cover-source';
 import type { TripMetrics } from '../domain/dashboard-summary';
 import { formatTripAmount, tripDateLabel } from './trip-format';
+import { TripPermissions } from '@/shared/ui/trip-permissions.service';
 
 /**
  * Tarjeta de viaje de Mis viajes (P03, pantalla de inicio tras D-63; legacy `renderDashboard` l. 9160-9305):
@@ -64,6 +66,7 @@ import { formatTripAmount, tripDateLabel } from './trip-format';
       lucideDownload,
       lucideMoreVertical,
       lucideTrash2,
+      lucideUsers,
       lucideMap,
       lucideCalendarCheck,
       lucideCalendarDays,
@@ -74,6 +77,7 @@ import { formatTripAmount, tripDateLabel } from './trip-format';
   templateUrl: './trip-card.component.html',
 })
 export class TripCardComponent {
+  protected readonly access = inject(TripPermissions);
   readonly trip = input.required<TripMetrics>();
   readonly duplicate = output<TripMetrics>();
   readonly remove = output<TripMetrics>();

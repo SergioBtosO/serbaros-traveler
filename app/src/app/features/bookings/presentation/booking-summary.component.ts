@@ -17,6 +17,7 @@ import { isBookingArea, type BookingArea } from '../domain/booking-progress';
 import { AREA_COPY } from './booking-labels';
 import { BookingItemCardComponent } from './booking-item-card.component';
 import { BookingsStore } from './bookings.store';
+import { TripPermissions } from '@/shared/ui/trip-permissions.service';
 
 /**
  * Resumen de Reservas (P16, legacy l. 3154-3200 y 9731-9783): avance (RN-44), coste real (**D-03,
@@ -31,6 +32,7 @@ import { BookingsStore } from './bookings.store';
   templateUrl: './booking-summary.component.html',
 })
 export class BookingSummaryComponent {
+  protected readonly access = inject(TripPermissions);
   protected readonly store = inject(BookingsStore);
   readonly openArea = output<BookingArea>();
   readonly edit = output<BookingItem>();

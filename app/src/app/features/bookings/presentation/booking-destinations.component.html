@@ -63,9 +63,11 @@
                 <p class="text-muted-foreground text-xs">Sin reservas registradas aquí todavía.</p>
               }
               <div>
-                <button z-button type="button" zType="outline" zSize="sm" (click)="addLeg(group)">
-                  <ng-icon name="lucidePlus" aria-hidden="true" /> Añadir transporte
-                </button>
+                @if (access.can('bookings.edit')) {
+                  <button z-button type="button" zType="outline" zSize="sm" (click)="addLeg(group)">
+                    <ng-icon name="lucidePlus" aria-hidden="true" /> Añadir transporte
+                  </button>
+                }
               </div>
             </div>
           }
@@ -117,24 +119,28 @@
               <p class="text-muted-foreground text-xs">Sin reservas registradas aquí todavía.</p>
             }
             <div class="flex flex-wrap gap-2">
-              <button
-                z-button
-                type="button"
-                zType="outline"
-                zSize="sm"
-                (click)="addLodging(group.stop)"
-              >
-                <ng-icon name="lucideBed" aria-hidden="true" /> Alojamiento
-              </button>
-              <button
-                z-button
-                type="button"
-                zType="outline"
-                zSize="sm"
-                (click)="addActivity(group.stop)"
-              >
-                <ng-icon name="lucideTicket" aria-hidden="true" /> Actividad
-              </button>
+              @if (access.can('bookings.edit')) {
+                <button
+                  z-button
+                  type="button"
+                  zType="outline"
+                  zSize="sm"
+                  (click)="addLodging(group.stop)"
+                >
+                  <ng-icon name="lucideBed" aria-hidden="true" /> Alojamiento
+                </button>
+              }
+              @if (access.can('bookings.edit')) {
+                <button
+                  z-button
+                  type="button"
+                  zType="outline"
+                  zSize="sm"
+                  (click)="addActivity(group.stop)"
+                >
+                  <ng-icon name="lucideTicket" aria-hidden="true" /> Actividad
+                </button>
+              }
             </div>
           </div>
         }

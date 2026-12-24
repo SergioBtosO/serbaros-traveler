@@ -34,6 +34,7 @@ import {
 import { ReviewsPanelComponent } from './reviews-panel/reviews-panel.component';
 import { WeekGridComponent } from './week-grid/week-grid.component';
 import { ScrollFadeDirective } from '@/shared/ui/scroll-fade.directive';
+import { TripPermissions } from '@/shared/ui/trip-permissions.service';
 
 const VIEWS: readonly { value: AgendaView; label: string }[] = [
   { value: 'summary', label: 'Resumen' },
@@ -73,6 +74,7 @@ const VIEWS: readonly { value: AgendaView; label: string }[] = [
   templateUrl: './agenda.page.html',
 })
 export class AgendaPage {
+  protected readonly access = inject(TripPermissions);
   protected readonly store = inject(AgendaStore);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -140,7 +142,7 @@ export class AgendaPage {
     });
     effect((onCleanup) => {
       const agenda = this.agenda();
-      if (this.store.state() !== 'ready' || !agenda) return;
+      if (this.store.state() !== 'ready' || !agenda || !this.access.can('agenda.edit')) return;
       const view = this.store.view();
       const cleanup = this.contextualAction.register({
         scope: 'agenda',

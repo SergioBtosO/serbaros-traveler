@@ -2,7 +2,7 @@ import { AccountNavigator } from '../../application/account-ports';
 
 /** Las que admite la API (`ReturnTo`, 07 §2). La portada no está: tras entrar no tiene sentido. */
 const RETURNABLE =
-  /^\/(?:viajes(?:\/[\w-]{1,64}(?:\/[a-z]{1,20}){0,2})?|finanzas|estadisticas|notificaciones|perfil|respaldo)?$/;
+  /^\/(?:viajes(?:\/[\w-]{1,64}(?:\/[a-z]{1,20}){0,2})?|invitacion|finanzas|estadisticas|notificaciones|perfil|respaldo)?$/;
 
 export class BrowserAccountNavigator extends AccountNavigator {
   constructor(private readonly win: Window) {

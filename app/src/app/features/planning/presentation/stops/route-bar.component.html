@@ -65,7 +65,7 @@
 
       <!-- Acciones fijas a la derecha -->
       <div class="ms-auto flex shrink-0 items-center gap-2">
-        @if (current) {
+        @if (current && access.can('plan.edit')) {
           <button
             z-button
             type="button"
@@ -86,7 +86,7 @@
               <ng-icon name="lucidePencil" aria-hidden="true" />
               Renombrar ruta
             </z-dropdown-menu-item>
-            @if (!current.agenda) {
+            @if (!current.agenda && access.can('plan.agenda-route')) {
               <z-dropdown-menu-item (click)="useForAgenda()">
                 <ng-icon name="lucideCalendarCheck" aria-hidden="true" />
                 Usar para la Agenda
@@ -98,7 +98,9 @@
                 Duplicar ruta
               </z-dropdown-menu-item>
             }
-            @if (store.routes().length > 1) {
+            @if (
+              store.routes().length > 1 && (!current.agenda || access.can('plan.agenda-route'))
+            ) {
               <z-dropdown-menu-separator />
               <z-dropdown-menu-item
                 class="text-destructive focus:text-destructive"
@@ -111,7 +113,7 @@
           </z-dropdown-menu-content>
         }
 
-        @if (store.canAddRoute()) {
+        @if (store.canAddRoute() && access.can('plan.edit')) {
           <button
             z-button
             type="button"

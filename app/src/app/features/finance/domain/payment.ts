@@ -40,6 +40,8 @@ export interface Payment {
   readonly receiptName: string;
   readonly legacyId?: LegacyId;
   readonly meta: EntityMetadata;
+  /** Solo en la cuenta: un `editor` borra únicamente los suyos (`D-90`). */
+  readonly recordedByMe?: boolean;
 }
 
 /** Lo que llega del formulario M05 (sin recibo: el caso de uso lo guarda antes en `FileStorage`). */

@@ -7,6 +7,7 @@ import type { BookingArea } from '../domain/booking-progress';
 import { AREA_COPY } from './booking-labels';
 import { BookingItemCardComponent } from './booking-item-card.component';
 import { BookingsStore } from './bookings.store';
+import { TripPermissions } from '@/shared/ui/trip-permissions.service';
 
 /** Pestaña de un área (P17–P19): las partidas de esa categoría exacta (legacy `setBookingTab`). */
 @Component({
@@ -17,6 +18,7 @@ import { BookingsStore } from './bookings.store';
   templateUrl: './booking-item-list.component.html',
 })
 export class BookingItemListComponent {
+  protected readonly access = inject(TripPermissions);
   protected readonly store = inject(BookingsStore);
   readonly area = input.required<BookingArea>();
   readonly add = output<void>();

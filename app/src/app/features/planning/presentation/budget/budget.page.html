@@ -54,6 +54,7 @@
           <select
             class="border-input bg-background h-11 rounded-md border px-2.5 text-sm lg:h-9"
             aria-label="Moneda del presupuesto"
+            [disabled]="!access.can('plan.edit')"
             (change)="store.setCurrency($any($event.target).value)"
           >
             @for (c of currencies; track c.value) {
@@ -143,16 +144,18 @@
                   }}</span>:
                   <span data-testid="budget-goal-values">{{ texts.line }}</span>
                 </p>
-                <button
-                  z-button
-                  type="button"
-                  zType="outline"
-                  zSize="sm"
-                  class="shrink-0"
-                  (click)="editingGoal.set(true)"
-                >
-                  Editar meta
-                </button>
+                @if (access.can('trip.budget-goal')) {
+                  <button
+                    z-button
+                    type="button"
+                    zType="outline"
+                    zSize="sm"
+                    class="shrink-0"
+                    (click)="editingGoal.set(true)"
+                  >
+                    Editar meta
+                  </button>
+                }
               </div>
               <div
                 class="bg-muted h-1.5 overflow-hidden rounded-full"
@@ -178,15 +181,17 @@
                 data-testid="budget-goal-empty"
               >
                 <span class="text-muted-foreground">Sin meta de presupuesto.</span>
-                <button
-                  z-button
-                  type="button"
-                  zType="outline"
-                  zSize="sm"
-                  (click)="editingGoal.set(true)"
-                >
-                  Definir meta
-                </button>
+                @if (access.can('trip.budget-goal')) {
+                  <button
+                    z-button
+                    type="button"
+                    zType="outline"
+                    zSize="sm"
+                    (click)="editingGoal.set(true)"
+                  >
+                    Definir meta
+                  </button>
+                }
               </div>
             }
           </div>
@@ -202,7 +207,7 @@
           >
             Estilo <span class="hidden sm:inline">(tarifas orientativas)</span>
           </span>
-          @if (store.customCount() > 0) {
+          @if (store.customCount() > 0 && access.can('plan.edit')) {
             <button
               z-button
               type="button"
@@ -228,6 +233,7 @@
                   : 'text-muted-foreground hover:text-foreground'
               "
               [attr.aria-pressed]="budget.tier === tier.value"
+              [disabled]="!access.can('plan.edit')"
               (click)="store.setTier(tier.value, tier.label)"
             >
               {{ tier.label }}
@@ -366,14 +372,16 @@
             al cambiar de estilo, se guardan en la moneda en que se escriben y se convierten para
             mostrarlas.
           </p>
-          <p>
-            La meta se cambia aquí o en
-            <a
-              class="underline underline-offset-2"
-              [routerLink]="['/', { outlets: { modal: ['editar-viaje', tripId()] } }]"
-              >«Editar viaje»</a
-            >, donde también eliges si es por persona o del grupo.
-          </p>
+          @if (access.can('trip.define')) {
+            <p>
+              La meta se cambia aquí o en
+              <a
+                class="underline underline-offset-2"
+                [routerLink]="['/', { outlets: { modal: ['editar-viaje', tripId()] } }]"
+                >«Editar viaje»</a
+              >, donde también eliges si es por persona o del grupo.
+            </p>
+          }
         </div>
       </details>
     </section>
@@ -384,96 +392,98 @@
         <h2 id="budget-detail-title" class="text-base font-semibold">Desglose por parada</h2>
         @if (store.stops().length > 0) {
           <div class="flex items-center gap-2">
-            <div class="relative" #freeMenu>
-              <button
-                z-button
-                type="button"
-                zType="outline"
-                zSize="sm"
-                aria-haspopup="true"
-                [attr.aria-expanded]="freeMenuOpen()"
-                aria-controls="budget-free-menu"
-                data-testid="budget-free-toggle"
-                (click)="freeMenuOpen.set(!freeMenuOpen())"
-              >
-                <ng-icon
-                  name="lucideHouse"
-                  size="13"
-                  class="inline-block shrink-0 align-[-2px]"
-                  aria-hidden="true"
-                />
-                Casa 0 € ({{ store.freeCount() }})
-                <ng-icon name="lucideChevronDown" aria-hidden="true" />
-              </button>
-              @if (freeMenuOpen()) {
-                <div
-                  id="budget-free-menu"
-                  role="group"
-                  aria-label="Hospedaje gratuito por parada"
-                  class="bg-popover text-popover-foreground absolute start-0 top-full z-20 mt-1.5 w-72 sm:start-auto sm:end-0 max-w-[calc(100vw-2rem)] rounded-xl border p-2 shadow-lg"
-                  data-testid="budget-free-menu"
-                  (keydown.escape)="closeFreeMenu()"
+            @if (access.can('plan.edit')) {
+              <div class="relative" #freeMenu>
+                <button
+                  z-button
+                  type="button"
+                  zType="outline"
+                  zSize="sm"
+                  aria-haspopup="true"
+                  [attr.aria-expanded]="freeMenuOpen()"
+                  aria-controls="budget-free-menu"
+                  data-testid="budget-free-toggle"
+                  (click)="freeMenuOpen.set(!freeMenuOpen())"
                 >
-                  <p class="text-muted-foreground px-2 pt-1 pb-2 text-xs">
-                    Paradas donde te alojas gratis (casa de un anfitrión).
-                  </p>
-                  <ul class="max-h-72 space-y-0.5 overflow-y-auto">
-                    @for (stop of store.stops(); track stop.id; let i = $index) {
-                      @let line = estimate.stops[i];
-                      <li>
-                        <label
-                          class="hover:bg-accent flex min-h-11 cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm touch-manipulation"
-                        >
-                          <input
-                            type="checkbox"
-                            class="accent-emerald-600 size-5 rounded-md"
-                            [checked]="line.freeStay"
-                            [disabled]="stop.nights === 0"
-                            (change)="store.setFreeStays([stop], $any($event.target).checked)"
-                          />
-                          <span class="min-w-0 flex-1 truncate"
-                            >{{ i + 1 }}. {{ stop.place.name }}</span
+                  <ng-icon
+                    name="lucideHouse"
+                    size="13"
+                    class="inline-block shrink-0 align-[-2px]"
+                    aria-hidden="true"
+                  />
+                  Casa 0 € ({{ store.freeCount() }})
+                  <ng-icon name="lucideChevronDown" aria-hidden="true" />
+                </button>
+                @if (freeMenuOpen()) {
+                  <div
+                    id="budget-free-menu"
+                    role="group"
+                    aria-label="Hospedaje gratuito por parada"
+                    class="bg-popover text-popover-foreground absolute start-0 top-full z-20 mt-1.5 w-72 sm:start-auto sm:end-0 max-w-[calc(100vw-2rem)] rounded-xl border p-2 shadow-lg"
+                    data-testid="budget-free-menu"
+                    (keydown.escape)="closeFreeMenu()"
+                  >
+                    <p class="text-muted-foreground px-2 pt-1 pb-2 text-xs">
+                      Paradas donde te alojas gratis (casa de un anfitrión).
+                    </p>
+                    <ul class="max-h-72 space-y-0.5 overflow-y-auto">
+                      @for (stop of store.stops(); track stop.id; let i = $index) {
+                        @let line = estimate.stops[i];
+                        <li>
+                          <label
+                            class="hover:bg-accent flex min-h-11 cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm touch-manipulation"
                           >
-                          <span
-                            class="text-muted-foreground inline-flex shrink-0 items-center gap-1 text-xs tabular-nums"
-                            [attr.title]="plural(stop.nights, 'noche', 'noches')"
-                            >{{ stop.nights }}
-                            <ng-icon
-                              name="lucideMoon"
-                              size="13"
-                              class="text-muted-foreground shrink-0 opacity-80"
-                              aria-hidden="true"
-                            /><span class="sr-only">{{
-                              stop.nights === 1 ? 'noche' : 'noches'
-                            }}</span></span
-                          >
-                        </label>
-                      </li>
-                    }
-                  </ul>
-                  <div class="mt-1.5 flex justify-between gap-2.5 border-t px-1 pt-2">
-                    <button
-                      z-button
-                      type="button"
-                      zType="outline"
-                      zSize="sm"
-                      (click)="markAllFree(true)"
-                    >
-                      Marcar todas
-                    </button>
-                    <button
-                      z-button
-                      type="button"
-                      zType="destructive"
-                      zSize="sm"
-                      (click)="markAllFree(false)"
-                    >
-                      Quitar todas
-                    </button>
+                            <input
+                              type="checkbox"
+                              class="accent-emerald-600 size-5 rounded-md"
+                              [checked]="line.freeStay"
+                              [disabled]="stop.nights === 0"
+                              (change)="store.setFreeStays([stop], $any($event.target).checked)"
+                            />
+                            <span class="min-w-0 flex-1 truncate"
+                              >{{ i + 1 }}. {{ stop.place.name }}</span
+                            >
+                            <span
+                              class="text-muted-foreground inline-flex shrink-0 items-center gap-1 text-xs tabular-nums"
+                              [attr.title]="plural(stop.nights, 'noche', 'noches')"
+                              >{{ stop.nights }}
+                              <ng-icon
+                                name="lucideMoon"
+                                size="13"
+                                class="text-muted-foreground shrink-0 opacity-80"
+                                aria-hidden="true"
+                              /><span class="sr-only">{{
+                                stop.nights === 1 ? 'noche' : 'noches'
+                              }}</span></span
+                            >
+                          </label>
+                        </li>
+                      }
+                    </ul>
+                    <div class="mt-1.5 flex justify-between gap-2.5 border-t px-1 pt-2">
+                      <button
+                        z-button
+                        type="button"
+                        zType="outline"
+                        zSize="sm"
+                        (click)="markAllFree(true)"
+                      >
+                        Marcar todas
+                      </button>
+                      <button
+                        z-button
+                        type="button"
+                        zType="destructive"
+                        zSize="sm"
+                        (click)="markAllFree(false)"
+                      >
+                        Quitar todas
+                      </button>
+                    </div>
                   </div>
-                </div>
-              }
-            </div>
+                }
+              </div>
+            }
             <button
               z-button
               type="button"
@@ -631,6 +641,7 @@
                           "
                           [attr.aria-pressed]="line.freeStay"
                           [attr.aria-label]="'Casa 0 € en ' + stop.place.name"
+                          [disabled]="!access.can('plan.edit')"
                           (click)="store.toggleFreeStay(stop)"
                         >
                           <ng-icon
@@ -654,23 +665,26 @@
                           [value]="inputValue(line.lodgingRate, line.customLodging)"
                           [placeholder]="shownDecimal(line.lodgingRate)"
                           [attr.aria-label]="'Hospedaje por noche en ' + stop.place.name"
+                          [disabled]="!access.can('plan.edit')"
                           (change)="store.setRate(stop, 'lodging', $any($event.target).value)"
                         />
                         @if (line.customLodging) {
-                          <button
-                            z-button
-                            type="button"
-                            zType="outline"
-                            zSize="icon"
-                            class="shrink-0"
-                            title="Volver a tarifa orientativa"
-                            [attr.aria-label]="
-                              'Tarifa orientativa de hospedaje en ' + stop.place.name
-                            "
-                            (click)="store.setRate(stop, 'lodging', '')"
-                          >
-                            <ng-icon name="lucideRotateCcw" aria-hidden="true" />
-                          </button>
+                          @if (access.can('plan.edit')) {
+                            <button
+                              z-button
+                              type="button"
+                              zType="outline"
+                              zSize="icon"
+                              class="shrink-0"
+                              title="Volver a tarifa orientativa"
+                              [attr.aria-label]="
+                                'Tarifa orientativa de hospedaje en ' + stop.place.name
+                              "
+                              (click)="store.setRate(stop, 'lodging', '')"
+                            >
+                              <ng-icon name="lucideRotateCcw" aria-hidden="true" />
+                            </button>
+                          }
                         }
                       </div>
                       <span class="text-muted-foreground text-[11px]"
@@ -698,21 +712,26 @@
                           [value]="inputValue(line.foodRate, line.customFood)"
                           [placeholder]="shownDecimal(line.foodRate)"
                           [attr.aria-label]="'Comida por día en ' + stop.place.name"
+                          [disabled]="!access.can('plan.edit')"
                           (change)="store.setRate(stop, 'food', $any($event.target).value)"
                         />
                         @if (line.customFood) {
-                          <button
-                            z-button
-                            type="button"
-                            zType="outline"
-                            zSize="icon"
-                            class="shrink-0"
-                            title="Volver a tarifa orientativa"
-                            [attr.aria-label]="'Tarifa orientativa de comida en ' + stop.place.name"
-                            (click)="store.setRate(stop, 'food', '')"
-                          >
-                            <ng-icon name="lucideRotateCcw" aria-hidden="true" />
-                          </button>
+                          @if (access.can('plan.edit')) {
+                            <button
+                              z-button
+                              type="button"
+                              zType="outline"
+                              zSize="icon"
+                              class="shrink-0"
+                              title="Volver a tarifa orientativa"
+                              [attr.aria-label]="
+                                'Tarifa orientativa de comida en ' + stop.place.name
+                              "
+                              (click)="store.setRate(stop, 'food', '')"
+                            >
+                              <ng-icon name="lucideRotateCcw" aria-hidden="true" />
+                            </button>
+                          }
                         }
                       </div>
                       <span class="text-muted-foreground text-[11px]"
@@ -754,23 +773,26 @@
                           [value]="inputValue(leg.rate, leg.custom)"
                           [placeholder]="shownDecimal(leg.rate)"
                           [attr.aria-label]="'Tramo hasta ' + stop.place.name"
+                          [disabled]="!access.can('plan.edit')"
                           (change)="store.setRate(stop, 'leg', $any($event.target).value)"
                         />
                         @if (leg.custom) {
-                          <button
-                            z-button
-                            type="button"
-                            zType="outline"
-                            zSize="icon"
-                            class="shrink-0"
-                            title="Volver a tarifa orientativa"
-                            [attr.aria-label]="
-                              'Tarifa orientativa del tramo hasta ' + stop.place.name
-                            "
-                            (click)="store.setRate(stop, 'leg', '')"
-                          >
-                            <ng-icon name="lucideRotateCcw" aria-hidden="true" />
-                          </button>
+                          @if (access.can('plan.edit')) {
+                            <button
+                              z-button
+                              type="button"
+                              zType="outline"
+                              zSize="icon"
+                              class="shrink-0"
+                              title="Volver a tarifa orientativa"
+                              [attr.aria-label]="
+                                'Tarifa orientativa del tramo hasta ' + stop.place.name
+                              "
+                              (click)="store.setRate(stop, 'leg', '')"
+                            >
+                              <ng-icon name="lucideRotateCcw" aria-hidden="true" />
+                            </button>
+                          }
                         }
                       } @else {
                         <p class="text-muted-foreground">Tramo cortado: no suma transporte.</p>

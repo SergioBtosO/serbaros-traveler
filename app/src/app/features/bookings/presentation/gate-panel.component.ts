@@ -8,6 +8,7 @@ import { ConfirmDialogComponent } from '@/shared/ui/confirm-dialog.component';
 import { GATE_CHECKS, type GateCheck } from '../domain/booking-gate';
 import { CHECK_COPY } from './booking-labels';
 import { BookingsStore } from './bookings.store';
+import { TripPermissions } from '@/shared/ui/trip-permissions.service';
 
 /**
  * Puerta «Aprobación antes de reservar» (P15, legacy l. 3028-3110). Cada requisito se marca a mano.
@@ -21,6 +22,7 @@ import { BookingsStore } from './bookings.store';
   templateUrl: './gate-panel.component.html',
 })
 export class GatePanelComponent {
+  protected readonly access = inject(TripPermissions);
   protected readonly store = inject(BookingsStore);
   readonly tripId = input.required<string>();
   protected readonly checks = GATE_CHECKS;

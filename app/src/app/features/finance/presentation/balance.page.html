@@ -62,38 +62,44 @@
 
       @if (store.balance(); as bal) {
         <div class="flex flex-wrap items-center gap-2">
-          <button
-            z-button
-            type="button"
-            zType="outline"
-            zSize="default"
-            data-testid="balance-rates-btn"
-            (click)="ratesOpen.set(true)"
-          >
-            <ng-icon name="lucideSlidersHorizontal" aria-hidden="true" /> Tasas
-          </button>
-          <button
-            z-button
-            type="button"
-            zType="outline"
-            zSize="default"
-            data-testid="balance-quick-expense-btn"
-            [zDisabled]="!store.canAddExpense()"
-            (click)="openQuickExpense()"
-          >
-            <ng-icon name="lucidePlus" aria-hidden="true" /> Añadir gasto
-          </button>
-          <button
-            z-button
-            type="button"
-            zSize="default"
-            class="hidden lg:inline-flex"
-            data-testid="balance-register-payment-btn"
-            [zDisabled]="!store.canRegisterPayment()"
-            (click)="openPayment()"
-          >
-            <ng-icon name="lucidePlus" aria-hidden="true" /> Registrar pago
-          </button>
+          @if (access.can('money.rates')) {
+            <button
+              z-button
+              type="button"
+              zType="outline"
+              zSize="default"
+              data-testid="balance-rates-btn"
+              (click)="ratesOpen.set(true)"
+            >
+              <ng-icon name="lucideSlidersHorizontal" aria-hidden="true" /> Tasas
+            </button>
+          }
+          @if (access.can('bookings.edit')) {
+            <button
+              z-button
+              type="button"
+              zType="outline"
+              zSize="default"
+              data-testid="balance-quick-expense-btn"
+              [zDisabled]="!store.canAddExpense()"
+              (click)="openQuickExpense()"
+            >
+              <ng-icon name="lucidePlus" aria-hidden="true" /> Añadir gasto
+            </button>
+          }
+          @if (access.can('money.record')) {
+            <button
+              z-button
+              type="button"
+              zSize="default"
+              class="hidden lg:inline-flex"
+              data-testid="balance-register-payment-btn"
+              [zDisabled]="!store.canRegisterPayment()"
+              (click)="openPayment()"
+            >
+              <ng-icon name="lucidePlus" aria-hidden="true" /> Registrar pago
+            </button>
+          }
         </div>
       }
     </div>
@@ -108,17 +114,19 @@
         class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/40 bg-amber-500/[0.06] px-3.5 py-2.5 text-sm dark:border-amber-400/30 dark:bg-amber-400/[0.06]"
       >
         <span> Los cálculos reflejan la ruta actual hasta que se apruebe en Reservas. </span>
-        <button
-          z-button
-          type="button"
-          zType="outline"
-          zSize="sm"
-          data-testid="balance-approve-route-btn"
-          class="ms-auto shrink-0"
-          (click)="openApprovalModal()"
-        >
-          Aprobar en Reservas →
-        </button>
+        @if (access.can('bookings.gate')) {
+          <button
+            z-button
+            type="button"
+            zType="outline"
+            zSize="sm"
+            data-testid="balance-approve-route-btn"
+            class="ms-auto shrink-0"
+            (click)="openApprovalModal()"
+          >
+            Aprobar en Reservas →
+          </button>
+        }
       </div>
     }
     @if (store.error(); as error) {

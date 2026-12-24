@@ -1,0 +1,50 @@
+<z-dialog
+  zWidth="min(32rem, calc(100vw - 2rem))"
+  [zVisible]="visible()"
+  (zVisibleChange)="visible.set($event)"
+>
+  <z-dialog-header>
+    <z-dialog-title zTitle="Mis datos en este viaje" />
+    <z-dialog-description [zDescription]="notice" />
+  </z-dialog-header>
+  @switch (state()) {
+    @case ('loading') {
+      <p role="status" class="text-muted-foreground text-sm">Cargando tus datos…</p>
+    }
+    @case ('failed') {
+      <div role="alert" class="flex flex-col items-start gap-2 text-sm">
+        <p>No se han podido leer tus datos.</p>
+        <button z-button zType="outline" type="button" (click)="load()">Reintentar</button>
+      </div>
+    }
+    @default {
+      <form id="my-data-form" class="grid gap-3 sm:grid-cols-2" (submit)="submit($event)">
+        @for (field of fields; track field) {
+          <div class="flex flex-col gap-1.5">
+            <label [attr.for]="'mine-' + field" class="text-sm font-medium">{{
+              labels[field]
+            }}</label>
+            <input
+              z-input
+              class="min-h-11"
+              [id]="'mine-' + field"
+              [type]="inputs[field].type"
+              [attr.autocomplete]="inputs[field].autocomplete"
+              [value]="data()[field] ?? ''"
+              (input)="set(field, $any($event.target).value)"
+            />
+          </div>
+        }
+      </form>
+    }
+  }
+  @if (error(); as message) {
+    <p role="alert" class="text-destructive text-sm">{{ message }}</p>
+  }
+  <z-dialog-footer>
+    <button z-button zType="outline" type="button" (click)="visible.set(false)">Cancelar</button>
+    <button z-button type="submit" form="my-data-form" [zDisabled]="busy() || state() !== 'ready'">
+      Guardar mis datos
+    </button>
+  </z-dialog-footer>
+</z-dialog>

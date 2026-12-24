@@ -25,6 +25,7 @@ import { bookingStats } from '../domain/booking-progress';
 import { groupByDestination, ungroupedItems } from '../domain/by-destination';
 import { countMissingRouteBookings } from '../domain/route-to-booking-sync';
 import { bookingErrorMessage, STATUS_LABELS } from './booking-labels';
+import { TripPermissions } from '@/shared/ui/trip-permissions.service';
 
 type LoadState = 'loading' | 'ready' | 'missing' | 'error';
 
@@ -41,6 +42,7 @@ export class BookingsStore {
   private readonly reopenGate = inject(ReopenBookingGate);
   private readonly checklist = inject(UpdateChecklist);
   private readonly syncRoute = inject(SyncRouteBookings);
+  private readonly permissions = inject(TripPermissions);
   private readonly saveItem = inject(SaveBookingItem);
   private readonly cycleStatus = inject(CycleBookingStatus);
   private readonly deleteItem = inject(DeleteBookingItem);
@@ -112,7 +114,9 @@ export class BookingsStore {
         this.state.set('missing');
         return;
       }
-      if (view.state.gate.approved && view.plan) {
+      // Quien solo lee no sincroniza: la API lo rechazaría en cada visita.
+      const editable = this.permissions.canIn(tripId, 'bookings.edit');
+      if (view.state.gate.approved && view.plan && editable) {
         // D-45: recalcula pendientes sin editar (personas, noches, título, transporte) y retira
         // las generadas pendientes cuya parada ya no está o pasó a 0 noches.
         const synced = await this.syncRoute.execute({ tripId, addMissing: false });

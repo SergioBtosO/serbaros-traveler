@@ -47,6 +47,7 @@ import type { Stop } from '../../domain/stop';
 import { TRANSPORT_ICONS, TRANSPORT_LABELS } from '../transport-modes';
 import { BudgetStore } from './budget.store';
 import { RoutePickerComponent } from '../stops/route-picker.component';
+import { TripPermissions } from '@/shared/ui/trip-permissions.service';
 
 /** Estilos (legacy `data-tier`, l. 2815): Mochilero, Estándar y Confort. */
 const TIER_LABELS: Readonly<Record<BudgetTier, string>> = {
@@ -163,6 +164,7 @@ function tripIdFrom(route: ActivatedRoute) {
   templateUrl: './budget.page.html',
 })
 export class BudgetPage {
+  protected readonly access = inject(TripPermissions);
   protected readonly store = inject(BudgetStore);
   protected readonly tiers = BUDGET_TIERS.map((value) => ({ value, label: TIER_LABELS[value] }));
   protected readonly currencies = CURRENCIES.map((value) => ({

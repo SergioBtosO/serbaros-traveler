@@ -19,18 +19,20 @@
         <strong>{{ stop.place.name }}</strong> es el destino: punto de encuentro y primera parada.
         <span class="text-muted-foreground">Viven allí: {{ destinationSummary() }}.</span>
       </p>
-      <button
-        z-button
-        type="button"
-        zType="outline"
-        zSize="icon"
-        class="shrink-0"
-        title="Quién vive en el destino"
-        aria-label="Quién vive en el destino"
-        (click)="edit('destination')"
-      >
-        <ng-icon name="lucidePencil" aria-hidden="true" />
-      </button>
+      @if (access.can('trip.origins')) {
+        <button
+          z-button
+          type="button"
+          zType="outline"
+          zSize="icon"
+          class="shrink-0"
+          title="Quién vive en el destino"
+          aria-label="Quién vive en el destino"
+          (click)="edit('destination')"
+        >
+          <ng-icon name="lucidePencil" aria-hidden="true" />
+        </button>
+      }
     </div>
   } @else {
     <p class="text-muted-foreground text-xs">Añade paradas: la primera será el destino.</p>
@@ -51,28 +53,32 @@
             <p class="text-muted-foreground truncate">{{ summary(origin) }}</p>
           </div>
           <div class="flex shrink-0 items-center gap-2.5">
-            <button
-              z-button
-              type="button"
-              zType="outline"
-              zSize="icon"
-              title="Editar origen"
-              [attr.aria-label]="'Editar origen ' + origin.name"
-              (click)="edit(origin)"
-            >
-              <ng-icon name="lucidePencil" aria-hidden="true" />
-            </button>
-            <button
-              z-button
-              type="button"
-              zType="destructive"
-              zSize="icon"
-              title="Quitar origen"
-              [attr.aria-label]="'Quitar origen ' + origin.name"
-              (click)="askRemove(origin)"
-            >
-              <ng-icon name="lucideTrash2" aria-hidden="true" />
-            </button>
+            @if (access.can('trip.origins')) {
+              <button
+                z-button
+                type="button"
+                zType="outline"
+                zSize="icon"
+                title="Editar origen"
+                [attr.aria-label]="'Editar origen ' + origin.name"
+                (click)="edit(origin)"
+              >
+                <ng-icon name="lucidePencil" aria-hidden="true" />
+              </button>
+            }
+            @if (access.can('trip.origins')) {
+              <button
+                z-button
+                type="button"
+                zType="destructive"
+                zSize="icon"
+                title="Quitar origen"
+                [attr.aria-label]="'Quitar origen ' + origin.name"
+                (click)="askRemove(origin)"
+              >
+                <ng-icon name="lucideTrash2" aria-hidden="true" />
+              </button>
+            }
           </div>
         </li>
       }

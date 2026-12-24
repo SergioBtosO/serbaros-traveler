@@ -10,6 +10,7 @@ import type { Expense } from '../domain/expense';
 import { EXPENSE_CATEGORIES, type ExpenseCategory } from '../domain/finance-vocabulary';
 import { EXPENSE_CATEGORY_COPY, formatEurInDisplay } from './balance-labels';
 import { BalanceStore } from './balance.store';
+import { TripPermissions } from '@/shared/ui/trip-permissions.service';
 
 /**
  * Pestaña «Control de gastos» de Balance (P26, D-03, D-13 R5, D-14, RN-55): distribución del
@@ -23,6 +24,7 @@ import { BalanceStore } from './balance.store';
   templateUrl: './expense-control-panel.component.html',
 })
 export class ExpenseControlPanelComponent {
+  protected readonly access = inject(TripPermissions);
   protected readonly store = inject(BalanceStore);
   readonly addExpense = output<void>();
   readonly openReceipt = output<Expense>();

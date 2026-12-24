@@ -8,6 +8,7 @@ import {
   type FeatureAccount,
 } from '@/shared/infrastructure/http/account-routing';
 import { AccountTrips } from '@/shared/kernel/application/account-trips';
+import { TripAccesses } from '@/shared/kernel/application/trip-accesses';
 import { IdGenerator } from '@/shared/kernel/application/id-generator';
 import { renderActivityText } from '@/shared/kernel/domain/activity';
 import { DeleteTrip } from './application/delete-trip.use-case';
@@ -48,8 +49,9 @@ export const TRIPS_ACCOUNT: FeatureAccount = {
   providers: [
     {
       provide: AccountTripsApi,
-      useFactory: (api: AccountApi, accounts: AccountTrips) => new AccountTripsApi(api, accounts),
-      deps: [AccountApi, AccountTrips],
+      useFactory: (api: AccountApi, accounts: AccountTrips, accesses: TripAccesses) =>
+        new AccountTripsApi(api, accounts, accesses),
+      deps: [AccountApi, AccountTrips, TripAccesses],
     },
   ],
   routes: [

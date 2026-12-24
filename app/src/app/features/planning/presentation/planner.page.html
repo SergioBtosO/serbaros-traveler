@@ -16,7 +16,7 @@
     <div class="bg-card flex min-h-0 flex-col gap-3 rounded-xl border p-3">
       <tr-route-stops class="flex flex-col" />
 
-      @if (store.stops().length > 0) {
+      @if (store.stops().length > 0 && access.can('plan.edit')) {
         <button
           z-button
           type="button"

@@ -103,6 +103,12 @@
 - **PII:** ninguna respuesta a un `editor` o `viewer` contiene datos de otra ficha, tampoco al exportar o duplicar.
 - **Dos `owner` se quitan a la vez:** uno de los dos falla.
 
+### En la app (`TV2-021`)
+
+La app llama a estos roles **«Gestión del viaje»**: `owner` «Administra», `editor` «Colabora» y `viewer` «Consulta». `Member.role` se muestra como **«Tipo de integrante»** y no concede nada (`D-136`).
+
+`app/src/app/shared/kernel/domain/trip-permissions.ts` repite la matriz solo para no ofrecer lo que la API va a rechazar; quien decide es la API. `npm run check:cases` la compara con §2 en la CI. En el E2E `shared-trips.spec.ts`, un `viewer` pulsa todo lo que ve en cada pantalla y no debe salir ningún cambio, salvo su ruta en edición (`plan.my-view`).
+
 ## 5. Para `TV2-002`
 
 Hecho: cada operación de [`traveler-v1.yaml`](../../../api/openapi/traveler-v1.yaml) declara su capacidad en `x-traveler-capability` y sus respuestas `401`, `403` y `404`. Así los tests pueden comparar el contrato con esta matriz. `trip.export` no tiene operación: el archivo se genera en la app (`D-108`).

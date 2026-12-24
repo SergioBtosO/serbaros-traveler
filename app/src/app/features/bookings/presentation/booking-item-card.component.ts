@@ -6,6 +6,7 @@ import { formatAmount } from '@/shared/kernel/domain/money-format';
 import type { BookingItem } from '../domain/booking-item';
 import { STATUS_CLASSES, STATUS_LABELS } from './booking-labels';
 import { BookingsStore } from './bookings.store';
+import { TripPermissions } from '@/shared/ui/trip-permissions.service';
 
 /**
  * Tarjeta de una partida (legacy l. 9836-9881): estado que cicla al pulsarlo, ubicación, fechas,
@@ -21,6 +22,7 @@ import { BookingsStore } from './bookings.store';
   templateUrl: './booking-item-card.component.html',
 })
 export class BookingItemCardComponent {
+  protected readonly access = inject(TripPermissions);
   protected readonly store = inject(BookingsStore);
   readonly item = input.required<BookingItem>();
   readonly edit = output<BookingItem>();

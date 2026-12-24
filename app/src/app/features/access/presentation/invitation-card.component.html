@@ -1,0 +1,68 @@
+@let current = answer();
+@if (!current) {
+  <p role="status" class="text-muted-foreground text-sm">Abriendo la invitación…</p>
+} @else {
+  @switch (current.kind) {
+    @case ('open') {
+      <h1 class="font-display text-2xl font-bold text-balance">
+        {{ current.preview.invitedBy ?? 'Alguien' }} te invita a «{{ current.preview.tripTitle }}»
+      </h1>
+      <p class="text-sm">
+        Gestión del viaje: <strong>{{ labels[current.preview.role] }}</strong>.
+        {{ hintOf(current.preview.role) }}
+      </p>
+      <p class="rounded-lg border border-amber-500/50 p-3 text-sm">
+        Si aceptas, quien administra el viaje podrá ver el correo de tu cuenta para comprobar que
+        eres tú.
+      </p>
+      <p class="text-muted-foreground text-xs">
+        La invitación caduca el {{ current.preview.expiresAt | date: "d 'de' MMMM, HH:mm" }}.
+      </p>
+      <div class="flex flex-wrap gap-2">
+        <button z-button type="button" class="min-h-11" [zDisabled]="busy()" (click)="accept()">
+          Aceptar y entrar
+        </button>
+        <button
+          z-button
+          zType="outline"
+          type="button"
+          class="min-h-11"
+          [zDisabled]="busy()"
+          (click)="dismissed.emit()"
+        >
+          Ahora no
+        </button>
+      </div>
+    }
+    @case ('member') {
+      <h1 class="font-display text-2xl font-bold text-balance">Ya estás en el viaje</h1>
+      <p class="text-sm">
+        Quien lo administra tiene que confirmar qué integrante eres. Hasta entonces no verás los
+        datos personales de tu ficha; el resto del viaje, sí.
+      </p>
+      <button z-button type="button" class="min-h-11" (click)="entered.emit(current.tripId)">
+        Abrir el viaje
+      </button>
+    }
+    @case ('failed') {
+      <h1 class="font-display text-2xl font-bold text-balance">No se ha podido abrir</h1>
+      <p role="alert" class="text-sm">{{ current.error.message }}</p>
+      <div class="flex flex-wrap gap-2">
+        <button z-button type="button" class="min-h-11" (click)="load()">Reintentar</button>
+        <button z-button zType="outline" type="button" class="min-h-11" (click)="dismissed.emit()">
+          Ahora no
+        </button>
+      </div>
+    }
+    @default {
+      <h1 class="font-display text-2xl font-bold text-balance">Esta invitación ya no vale</h1>
+      <p role="alert" class="text-sm">
+        Puede que haya caducado, que ya se usara o que la retiraran. Pide otra a quien administra el
+        viaje.
+      </p>
+      <button z-button type="button" class="min-h-11" (click)="dismissed.emit()">
+        Ir a mis viajes
+      </button>
+    }
+  }
+}

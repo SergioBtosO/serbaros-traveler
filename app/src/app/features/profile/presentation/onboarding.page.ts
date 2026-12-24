@@ -1,6 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal, viewChild } from '@angular/core';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { BrandLogoComponent } from '@/shared/ui/brand-logo.component';
 import { SerbarosLogoComponent } from '@/shared/ui/serbaros-logo.component';
 import { ZardButtonComponent } from '@/shared/components/button';
@@ -9,6 +9,7 @@ import { AccountStore } from './account.store';
 import { ThemeToggleComponent } from './theme-toggle.component';
 import { ProfileStore } from './profile.store';
 import { profileErrorMessage } from './profile-messages';
+import { afterWelcome } from './traveler.guards';
 import { TravelerNameFormComponent } from './traveler-name-form.component';
 
 interface Feature {
@@ -37,6 +38,7 @@ export class OnboardingPage {
   protected readonly store = inject(ProfileStore);
   protected readonly account = inject(AccountStore);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly document = inject(DOCUMENT);
   private readonly bottomForm = viewChild<TravelerNameFormComponent>('bottomForm');
 
@@ -90,7 +92,8 @@ export class OnboardingPage {
       if (!renamed.ok) return this.error.set(profileErrorMessage(renamed.error));
       this.error.set(null);
       // El guard crea el Viajero si este dispositivo no lo tiene.
-      await this.router.navigateByUrl('/', { state: { welcomed: true } });
+      const volver = this.route.snapshot.queryParamMap.get('volver');
+      await this.router.navigateByUrl(afterWelcome(volver), { state: { welcomed: true } });
     } finally {
       this.busy.set(false);
     }

@@ -1,6 +1,16 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { ScrollFadeDirective } from '@/shared/ui/scroll-fade.directive';
+import { TripPermissions } from '@/shared/ui/trip-permissions.service';
+
+const TABS = [
+  { path: 'resumen', label: 'Resumen' },
+  { path: './', label: 'Rutas' },
+  { path: 'mapa', label: 'Mapa' },
+  { path: 'integrantes', label: 'Integrantes' },
+  { path: 'grupos', label: 'Grupos' },
+  { path: 'presupuesto', label: 'Presupuesto' },
+];
 
 /**
  * Subpestañas del Planificador (TV1-029, legacy `#workspace-mode-bar`, l. 2386): «Resumen» (P08), «Mapa y rutas»
@@ -19,7 +29,7 @@ import { ScrollFadeDirective } from '@/shared/ui/scroll-fade.directive';
     >
       <!-- En móvil las pestañas se desvanecen a la derecha en vez de cortarse en seco. -->
       <ul trScrollFade class="no-scrollbar flex gap-2 overflow-x-auto max-lg:pe-7 lg:gap-1">
-        @for (tab of tabs; track tab.path) {
+        @for (tab of tabs(); track tab.path) {
           <li>
             <a
               class="text-muted-foreground hover:text-foreground border-border inline-flex min-h-11 items-center rounded-full border px-3.5 text-xs font-medium whitespace-nowrap transition-colors lg:-mb-px lg:min-h-11 lg:rounded-none lg:border-0 lg:border-b-2 lg:border-transparent lg:px-3 lg:text-sm lg:font-normal"
@@ -38,12 +48,9 @@ import { ScrollFadeDirective } from '@/shared/ui/scroll-fade.directive';
   `,
 })
 export default class PlannerLayoutComponent {
-  protected readonly tabs = [
-    { path: 'resumen', label: 'Resumen' },
-    { path: './', label: 'Rutas' },
-    { path: 'mapa', label: 'Mapa' },
-    { path: 'integrantes', label: 'Integrantes' },
-    { path: 'grupos', label: 'Grupos' },
-    { path: 'presupuesto', label: 'Presupuesto' },
-  ];
+  private readonly access = inject(TripPermissions);
+  /** «Accesos» solo existe en los viajes de la cuenta (TV2-021). */
+  protected readonly tabs = computed(() =>
+    this.access.role() === null ? TABS : [...TABS, { path: 'accesos', label: 'Accesos' }],
+  );
 }

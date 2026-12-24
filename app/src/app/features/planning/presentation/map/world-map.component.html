@@ -67,17 +67,19 @@
       @if (pop.origin.connectionSummary) {
         <p class="mt-1 font-medium">{{ pop.origin.connectionSummary }}</p>
       }
-      <button
-        z-button
-        type="button"
-        zType="outline"
-        zSize="sm"
-        class="mt-2"
-        data-testid="origin-popover-edit"
-        (click)="editMembersClicked.emit(); closeOriginPopover()"
-      >
-        Editar en Integrantes →
-      </button>
+      @if (access.can('trip.people')) {
+        <button
+          z-button
+          type="button"
+          zType="outline"
+          zSize="sm"
+          class="mt-2"
+          data-testid="origin-popover-edit"
+          (click)="editMembersClicked.emit(); closeOriginPopover()"
+        >
+          Editar en Integrantes →
+        </button>
+      }
     </div>
   }
 

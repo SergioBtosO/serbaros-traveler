@@ -12,12 +12,16 @@
       </p>
     </div>
     <div class="flex gap-2">
-      <button z-button type="button" zType="outline" (click)="fieldsOpen.set(true)">
-        <ng-icon name="lucideSlidersHorizontal" aria-hidden="true" /> Campos
-      </button>
-      <button z-button type="button" class="hidden lg:inline-flex" (click)="add()">
-        <ng-icon name="lucidePlus" aria-hidden="true" /> Añadir
-      </button>
+      @if (access.can('trip.define')) {
+        <button z-button type="button" zType="outline" (click)="fieldsOpen.set(true)">
+          <ng-icon name="lucideSlidersHorizontal" aria-hidden="true" /> Campos
+        </button>
+      }
+      @if (access.can('trip.people')) {
+        <button z-button type="button" class="hidden lg:inline-flex" (click)="add()">
+          <ng-icon name="lucidePlus" aria-hidden="true" /> Añadir
+        </button>
+      }
     </div>
   </div>
 
@@ -75,6 +79,7 @@
                       '. Cambiar a ' +
                       (member.status === 'confirmed' ? statuses.pending : statuses.confirmed)
                     "
+                    [disabled]="!access.can('trip.people')"
                     (click)="store.toggleStatus(member)"
                   >
                     {{ statuses[member.status] }}
@@ -144,59 +149,76 @@
                 </span>
               </p>
 
-              <div class="flex flex-wrap justify-end gap-3">
-                <button
-                  z-button
-                  type="button"
-                  zType="outline"
-                  zSize="sm"
-                  [attr.aria-label]="'Editar a ' + member.name"
-                  (click)="edit(member)"
-                >
-                  <ng-icon name="lucidePencil" aria-hidden="true" /> Editar
-                </button>
-                @if (inactive) {
+              @if (access.can('trip.people')) {
+                <div class="flex flex-wrap justify-end gap-3">
                   <button
                     z-button
                     type="button"
                     zType="outline"
                     zSize="sm"
-                    [attr.aria-label]="'Reactivar a ' + member.name"
-                    (click)="store.reactivate(member)"
+                    [attr.aria-label]="'Editar a ' + member.name"
+                    (click)="edit(member)"
                   >
-                    <ng-icon name="lucideRotateCcw" aria-hidden="true" /> Reactivar
+                    <ng-icon name="lucidePencil" aria-hidden="true" /> Editar
                   </button>
-                } @else {
+                  @if (inactive) {
+                    <button
+                      z-button
+                      type="button"
+                      zType="outline"
+                      zSize="sm"
+                      [attr.aria-label]="'Reactivar a ' + member.name"
+                      (click)="store.reactivate(member)"
+                    >
+                      <ng-icon name="lucideRotateCcw" aria-hidden="true" /> Reactivar
+                    </button>
+                  } @else {
+                    <button
+                      z-button
+                      type="button"
+                      zType="outline"
+                      zSize="sm"
+                      [attr.aria-label]="'Dar de baja a ' + member.name"
+                      title="Conserva su historial, sus grupos y su saldo"
+                      (click)="store.deactivate(member)"
+                    >
+                      <ng-icon name="lucideUserMinus" aria-hidden="true" /> Dar de baja
+                    </button>
+                  }
+                  <button
+                    z-button
+                    type="button"
+                    zType="destructive"
+                    zSize="sm"
+                    class="ms-0.5"
+                    [attr.aria-label]="'Eliminar a ' + member.name"
+                    (click)="askDelete(member)"
+                  >
+                    <ng-icon name="lucideTrash2" aria-hidden="true" /> Eliminar
+                  </button>
+                </div>
+              } @else if (member.id === access.myMemberId()) {
+                <div class="flex justify-end">
                   <button
                     z-button
                     type="button"
                     zType="outline"
                     zSize="sm"
-                    [attr.aria-label]="'Dar de baja a ' + member.name"
-                    title="Conserva su historial, sus grupos y su saldo"
-                    (click)="store.deactivate(member)"
+                    (click)="myDataOpen.set(true)"
                   >
-                    <ng-icon name="lucideUserMinus" aria-hidden="true" /> Dar de baja
+                    <ng-icon name="lucidePencil" aria-hidden="true" /> Mis datos
                   </button>
-                }
-                <button
-                  z-button
-                  type="button"
-                  zType="destructive"
-                  zSize="sm"
-                  class="ms-0.5"
-                  [attr.aria-label]="'Eliminar a ' + member.name"
-                  (click)="askDelete(member)"
-                >
-                  <ng-icon name="lucideTrash2" aria-hidden="true" /> Eliminar
-                </button>
-              </div>
+                </div>
+              }
             </li>
           }
         </ul>
       } @else {
         <p class="text-muted-foreground rounded-xl border border-dashed p-8 text-center text-sm">
-          No hay integrantes registrados todavía. Pulsa «Añadir» para registrar a cada viajero.
+          No hay integrantes registrados todavía.
+          @if (access.can('trip.people')) {
+            Pulsa «Añadir» para registrar a cada viajero.
+          }
         </p>
       }
     }
@@ -207,6 +229,9 @@
 
 <tr-member-form-dialog [(visible)]="formOpen" [(member)]="editing" />
 <tr-member-fields-dialog [(visible)]="fieldsOpen" />
+@if (mine(); as me) {
+  <tr-my-data-dialog [(visible)]="myDataOpen" [member]="me" />
+}
 <tr-confirm-dialog
   [(visible)]="deleteOpen"
   [title]="'¿Eliminar a ' + (toDelete()?.name ?? '') + '?'"

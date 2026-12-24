@@ -12,6 +12,7 @@ import type { DestinationGroup } from '../domain/by-destination';
 import { BookingItemCardComponent } from './booking-item-card.component';
 import type { BookingDraft } from './booking-item-dialog.component';
 import { BookingsStore } from './bookings.store';
+import { TripPermissions } from '@/shared/ui/trip-permissions.service';
 
 /**
  * «Por destino» (P20, legacy l. 9998-10189): por cada parada de la ruta de agenda, el tramo que llega
@@ -25,6 +26,7 @@ import { BookingsStore } from './bookings.store';
   templateUrl: './booking-destinations.component.html',
 })
 export class BookingDestinationsComponent {
+  protected readonly access = inject(TripPermissions);
   protected readonly store = inject(BookingsStore);
   readonly add = output<BookingDraft>();
   readonly edit = output<BookingItem>();

@@ -8,9 +8,11 @@
         {{ store.custom().length === 1 ? 'grupo personalizado' : 'grupos personalizados' }}
       </p>
     </div>
-    <button z-button type="button" class="hidden lg:inline-flex" (click)="add()">
-      <ng-icon name="lucidePlus" aria-hidden="true" /> Nuevo grupo
-    </button>
+    @if (access.can('trip.people')) {
+      <button z-button type="button" class="hidden lg:inline-flex" (click)="add()">
+        <ng-icon name="lucidePlus" aria-hidden="true" /> Nuevo grupo
+      </button>
+    }
   </div>
 
   <p role="status" class="text-muted-foreground min-h-5 text-sm" data-testid="groups-status">
@@ -107,28 +109,32 @@
                 <div class="flex items-center justify-between gap-2">
                   <h4 class="truncate text-sm font-bold">{{ group.name }}</h4>
                   <div class="flex items-center gap-2.5">
-                    <button
-                      z-button
-                      type="button"
-                      zType="outline"
-                      zSize="icon"
-                      title="Editar grupo"
-                      [attr.aria-label]="'Editar grupo ' + group.name"
-                      (click)="edit(group)"
-                    >
-                      <ng-icon name="lucidePencil" aria-hidden="true" />
-                    </button>
-                    <button
-                      z-button
-                      type="button"
-                      zType="destructive"
-                      zSize="icon"
-                      title="Eliminar grupo"
-                      [attr.aria-label]="'Eliminar grupo ' + group.name"
-                      (click)="askRemove(group)"
-                    >
-                      <ng-icon name="lucideTrash2" aria-hidden="true" />
-                    </button>
+                    @if (access.can('trip.people')) {
+                      <button
+                        z-button
+                        type="button"
+                        zType="outline"
+                        zSize="icon"
+                        title="Editar grupo"
+                        [attr.aria-label]="'Editar grupo ' + group.name"
+                        (click)="edit(group)"
+                      >
+                        <ng-icon name="lucidePencil" aria-hidden="true" />
+                      </button>
+                    }
+                    @if (access.can('trip.people')) {
+                      <button
+                        z-button
+                        type="button"
+                        zType="destructive"
+                        zSize="icon"
+                        title="Eliminar grupo"
+                        [attr.aria-label]="'Eliminar grupo ' + group.name"
+                        (click)="askRemove(group)"
+                      >
+                        <ng-icon name="lucideTrash2" aria-hidden="true" />
+                      </button>
+                    }
                   </div>
                 </div>
                 <div class="flex flex-wrap gap-1">
@@ -162,7 +168,10 @@
           </ul>
         } @else {
           <p class="text-muted-foreground rounded-xl border border-dashed p-3 text-xs">
-            Sin grupos personalizados. Pulsa «Nuevo grupo» para crear uno.
+            Sin grupos personalizados.
+            @if (access.can('trip.people')) {
+              Pulsa «Nuevo grupo» para crear uno.
+            }
           </p>
         }
       </section>

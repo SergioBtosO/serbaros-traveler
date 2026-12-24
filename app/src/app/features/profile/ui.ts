@@ -8,4 +8,8 @@ export { ProfileStore } from './presentation/profile.store';
 export { SignOutDialogComponent } from './presentation/sign-out-dialog.component';
 export { ThemeStore } from './presentation/theme.store';
 export { ThemeToggleComponent } from './presentation/theme-toggle.component';
-export { requireTraveler, WELCOME_PATH } from './presentation/traveler.guards';
+export {
+  ONBOARDING_FOR_INVITATION,
+  requireTraveler,
+  WELCOME_PATH,
+} from './presentation/traveler.guards';

@@ -1,4 +1,5 @@
 import type { Routes } from '@angular/router';
+import { TRIP_ACCESS_ROUTES } from '@/features/access/access.routes';
 import { AGENDA_ROUTES } from '@/features/agenda/agenda.routes';
 import { BOOKINGS_ROUTES } from '@/features/bookings/bookings.routes';
 import { FINANCE_ROUTES } from '@/features/finance/finance.routes';
@@ -17,7 +18,7 @@ export const TRIP_WORKSPACE_ROUTES: Routes = [
         path: 'planificador',
         data: { heading: 'Planificador' },
         loadComponent: () => import('./planner-layout.component'),
-        children: [...PLANNER_ROUTES, ...TRIP_PLANNER_ROUTES],
+        children: [...PLANNER_ROUTES, ...TRIP_PLANNER_ROUTES, ...TRIP_ACCESS_ROUTES],
       },
       { path: 'reservas', data: { heading: 'Reservas' }, children: BOOKINGS_ROUTES },
       { path: 'agenda', data: { heading: 'Agenda' }, children: AGENDA_ROUTES },

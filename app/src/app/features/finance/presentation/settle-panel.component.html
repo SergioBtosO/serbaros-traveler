@@ -222,22 +222,24 @@
                   </p>
                 </div>
 
-                <button
-                  z-button
-                  type="button"
-                  zSize="sm"
-                  [zDisabled]="!store.canRegisterPayment()"
-                  data-testid="transfer-register-payment"
-                  (click)="
-                    registerPayment.emit({
-                      fromId: tr.from,
-                      toId: tr.to,
-                      pendingEur: tr.amount,
-                    })
-                  "
-                >
-                  Registrar pago
-                </button>
+                @if (access.can('money.record')) {
+                  <button
+                    z-button
+                    type="button"
+                    zSize="sm"
+                    [zDisabled]="!store.canRegisterPayment()"
+                    data-testid="transfer-register-payment"
+                    (click)="
+                      registerPayment.emit({
+                        fromId: tr.from,
+                        toId: tr.to,
+                        pendingEur: tr.amount,
+                      })
+                    "
+                  >
+                    Registrar pago
+                  </button>
+                }
               </div>
 
               <div class="grid grid-cols-3 gap-2">
@@ -333,18 +335,20 @@
                 <span class="font-bold text-emerald-700 dark:text-emerald-300">
                   {{ formatOriginal(p.amount) }}
                 </span>
-                <button
-                  z-button
-                  type="button"
-                  zType="destructive"
-                  zSize="icon"
-                  title="Eliminar pago"
-                  aria-label="Eliminar pago"
-                  data-testid="payment-delete-btn"
-                  (click)="deletePayment.emit(p)"
-                >
-                  <ng-icon name="lucideTrash2" aria-hidden="true" />
-                </button>
+                @if (access.can('money.delete', p.recordedByMe)) {
+                  <button
+                    z-button
+                    type="button"
+                    zType="destructive"
+                    zSize="icon"
+                    title="Eliminar pago"
+                    aria-label="Eliminar pago"
+                    data-testid="payment-delete-btn"
+                    (click)="deletePayment.emit(p)"
+                  >
+                    <ng-icon name="lucideTrash2" aria-hidden="true" />
+                  </button>
+                }
               </div>
             </div>
           }

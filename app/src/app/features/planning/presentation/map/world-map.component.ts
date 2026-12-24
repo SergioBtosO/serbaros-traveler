@@ -49,6 +49,7 @@ import {
   type WorldMapRenderer,
   type WorldMapRendererFactory,
 } from './world-map-renderer';
+import { TripPermissions } from '@/shared/ui/trip-permissions.service';
 
 type MapStatus = 'loading' | 'ready' | 'error';
 
@@ -97,6 +98,7 @@ const ZOOM_EPSILON = 1e-3;
   styleUrl: './world-map.component.css',
 })
 export class WorldMapComponent {
+  protected readonly access = inject(TripPermissions);
   /** Clave del país → color (países pintados del plan). */
   /** Con borde y esquinas de tarjeta; sin ellos, el mapa hace de fondo de la pantalla. */
   readonly framed = input(true);

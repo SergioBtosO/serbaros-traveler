@@ -39,6 +39,7 @@ import {
   TRANSPORT_LABELS,
   TRANSPORT_OPTIONS,
 } from '../transport-modes';
+import { TripPermissions } from '@/shared/ui/trip-permissions.service';
 
 const CUT_LEG_COLOR = '#94a3b8';
 
@@ -74,6 +75,7 @@ const CUT_LEG_COLOR = '#94a3b8';
   templateUrl: './route-stops.component.html',
 })
 export class RouteStopsComponent {
+  protected readonly access = inject(TripPermissions);
   protected readonly store = inject(PlannerStore);
   protected readonly query = signal('');
   protected readonly queryMax = PLACE_QUERY_MAX;

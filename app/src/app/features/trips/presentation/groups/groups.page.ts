@@ -15,6 +15,7 @@ import { tripIdFrom } from '../trip-route-param';
 import { GroupDialogComponent } from './group-dialog.component';
 import { GROUP_TYPE_LABELS, people } from './group-labels';
 import { GroupsStore } from './groups.store';
+import { TripPermissions } from '@/shared/ui/trip-permissions.service';
 
 /**
  * Grupos del viaje (TV1-029, P12, legacy `#panel-groups`, l. 2603): «Por origen», que se forman solos
@@ -29,6 +30,7 @@ import { GroupsStore } from './groups.store';
   templateUrl: './groups.page.html',
 })
 export class GroupsPage {
+  protected readonly access = inject(TripPermissions);
   protected readonly store = inject(GroupsStore);
   protected readonly typeLabels = GROUP_TYPE_LABELS;
   protected readonly people = people;
@@ -46,6 +48,7 @@ export class GroupsPage {
       if (id) void this.store.open(id as TripId);
     });
     effect((onCleanup) => {
+      if (!this.access.can('trip.people')) return;
       const cleanup = this.contextualAction.register({
         scope: 'planner-groups',
         label: 'Grupo',

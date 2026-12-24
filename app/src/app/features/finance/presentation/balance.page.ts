@@ -37,6 +37,7 @@ import { PaymentDialogComponent, type PaymentDraft } from './payment-dialog.comp
 import { QuickExpenseDialogComponent } from './quick-expense-dialog.component';
 import { SettlePanelComponent } from './settle-panel.component';
 import { ScrollFadeDirective } from '@/shared/ui/scroll-fade.directive';
+import { TripPermissions } from '@/shared/ui/trip-permissions.service';
 
 /**
  * Fase «Balance» del viaje (`viajes/:tripId/balance`, P25, P26, P27, P28, M05, M06, D-48, D-50, D-51, D-53).
@@ -66,6 +67,7 @@ import { ScrollFadeDirective } from '@/shared/ui/scroll-fade.directive';
   templateUrl: './balance.page.html',
 })
 export class BalancePage {
+  protected readonly access = inject(TripPermissions);
   protected readonly store = inject(BalanceStore);
   private readonly urls = inject(ObjectUrls);
   private readonly route = inject(ActivatedRoute);
@@ -162,6 +164,8 @@ export class BalancePage {
           action: () => this.openQuickExpense(),
         },
       };
+      const expense = tab === 'control' || tab === 'subgroups';
+      if (!this.access.can(expense ? 'bookings.edit' : 'money.record')) return;
       const current = config[tab];
       const cleanup = this.contextualAction.register({
         scope: 'balance',

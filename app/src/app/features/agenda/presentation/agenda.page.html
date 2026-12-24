@@ -82,16 +82,18 @@
                   {{ store.hasToday() ? 'Ir a hoy' : 'Ir al día 1' }}
                 </button>
               }
-              <button
-                z-button
-                type="button"
-                class="hidden lg:inline-flex"
-                data-testid="agenda-add-entry"
-                (click)="onPrimaryAction()"
-              >
-                <ng-icon name="lucidePlus" aria-hidden="true" />
-                {{ store.view() === 'reviews' ? 'Añadir reseña' : 'Añadir actividad' }}
-              </button>
+              @if (access.can('agenda.edit')) {
+                <button
+                  z-button
+                  type="button"
+                  class="hidden lg:inline-flex"
+                  data-testid="agenda-add-entry"
+                  (click)="onPrimaryAction()"
+                >
+                  <ng-icon name="lucidePlus" aria-hidden="true" />
+                  {{ store.view() === 'reviews' ? 'Añadir reseña' : 'Añadir actividad' }}
+                </button>
+              }
             </div>
           </div>
           <p class="text-muted-foreground text-sm" data-testid="agenda-subtitle">
@@ -187,14 +189,16 @@
                     </span>
                   </div>
                   @if (tripId(); as id) {
-                    <a
-                      z-button
-                      zType="outline"
-                      zSize="sm"
-                      [routerLink]="['/', { outlets: { modal: ['definir-fechas', id] } }]"
-                    >
-                      {{ hasDates() ? 'Editar' : 'Definir fechas →' }}
-                    </a>
+                    @if (access.can('trip.define')) {
+                      <a
+                        z-button
+                        zType="outline"
+                        zSize="sm"
+                        [routerLink]="['/', { outlets: { modal: ['definir-fechas', id] } }]"
+                      >
+                        {{ hasDates() ? 'Editar' : 'Definir fechas →' }}
+                      </a>
+                    }
                   }
                 </div>
 
@@ -221,16 +225,18 @@
                       Ver estado
                     </a>
                   } @else {
-                    <button
-                      z-button
-                      type="button"
-                      zType="outline"
-                      zSize="sm"
-                      data-testid="agenda-approve-route-btn"
-                      (click)="openApprovalModal()"
-                    >
-                      Revisar y aprobar →
-                    </button>
+                    @if (access.can('bookings.gate')) {
+                      <button
+                        z-button
+                        type="button"
+                        zType="outline"
+                        zSize="sm"
+                        data-testid="agenda-approve-route-btn"
+                        (click)="openApprovalModal()"
+                      >
+                        Revisar y aprobar →
+                      </button>
+                    }
                   }
                 </div>
 

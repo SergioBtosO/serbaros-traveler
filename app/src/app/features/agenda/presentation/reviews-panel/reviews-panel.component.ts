@@ -14,6 +14,7 @@ import type { ScheduleItem } from '../../domain/schedule-builder';
 import { serializeScheduleItemKey } from '../../domain/schedule-item-key';
 import { CATEGORY_LABELS, itemTitle, shortDate } from '../agenda-labels';
 import { AgendaStore } from '../agenda.store';
+import { TripPermissions } from '@/shared/ui/trip-permissions.service';
 
 type Filter = 'all' | 'transport' | 'lodging' | 'activity';
 
@@ -40,6 +41,7 @@ function groupOf(item: ScheduleItem): Exclude<Filter, 'all'> {
   templateUrl: './reviews-panel.component.html',
 })
 export class ReviewsPanelComponent {
+  protected readonly access = inject(TripPermissions);
   protected readonly store = inject(AgendaStore);
   readonly rate = output<ScheduleItem>();
   readonly viewPhoto = output<ScheduleItem>();
