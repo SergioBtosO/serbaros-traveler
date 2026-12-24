@@ -11,6 +11,7 @@ import com.serbaros.traveler.shared.application.port.ActivityLog;
 import com.serbaros.traveler.shared.domain.ActivityNote;
 import com.serbaros.traveler.shared.domain.Codes;
 import com.serbaros.traveler.shared.domain.Page;
+import com.serbaros.travelerdb.tables.records.ActivityLogRecord;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -42,6 +43,12 @@ public class JooqActivity implements ActivityLog, ActivityStore {
             .from(ACTIVITY_LOG).where(ACTIVITY_LOG.TRIP_ID.eq(tripId))
             .orderBy(ACTIVITY_LOG.AT.desc(), ACTIVITY_LOG.ID.desc()).offset(KEPT)))
         .execute();
+  }
+
+  @Override
+  public void addAll(UUID tripId, List<ActivityEntry> entries) {
+    database.batchInsert(entries.stream().map(entry -> new ActivityLogRecord(tripId, entry.id(),
+        entry.at().atOffset(UTC), entry.category().toString(), entry.text(), entry.actorUserId())).toList()).execute();
   }
 
   @Override

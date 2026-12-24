@@ -1,0 +1,160 @@
+import type { AccountTrips } from '@/shared/kernel/application/account-trips';
+import type { UploadedTrips } from '@/shared/kernel/application/uploaded-trips';
+import type { DomainError } from '@/shared/kernel/domain/domain-error';
+import type { TripId } from '@/shared/kernel/domain/ids';
+import type { UploadBundle } from '../domain/upload-bundle';
+import {
+  applyChoices,
+  checkUpload,
+  utf8Length,
+  type CheckedUpload,
+  type UploadChoices,
+  type UploadProblem,
+} from '../domain/upload-check';
+import type {
+  PreparedUpload,
+  SendResult,
+  UploadGateway,
+  UploadNotice,
+  UploadSnapshot,
+  UploadSource,
+} from './upload-ports';
+
+export interface UploadReview {
+  readonly snapshot: UploadSnapshot;
+  /** La cuenta ya tiene un viaje con el mismo título y fechas. Solo avisa: el título no es una clave. */
+  readonly similar: boolean;
+  /** Ya se subió desde aquí y ya no está en la cuenta. */
+  readonly again: boolean;
+}
+
+export type ReviewResult =
+  | { readonly kind: 'ready'; readonly review: UploadReview }
+  | { readonly kind: 'missing' }
+  | { readonly kind: 'in-account' }
+  /** No se sabe si un envío anterior llegó, y ahora no se puede preguntar. */
+  | { readonly kind: 'unknown' };
+
+const UNREADABLE: UploadProblem = {
+  section: null,
+  text: 'Hay datos guardados de este viaje que la aplicación no puede leer, y no se subirían. El viaje sigue aquí como estaba.',
+};
+
+/** Se revisa solo lo que va a salir: un dato que no se sube no puede impedirlo. */
+export function checkSnapshot(
+  { bundle, netBalances, unreadable }: UploadSnapshot,
+  choices: UploadChoices,
+): CheckedUpload<UploadBundle> {
+  const chosen = applyChoices(bundle, choices);
+  const checked = checkUpload(chosen, utf8Length(JSON.stringify({ bundle: chosen, netBalances })));
+  return unreadable > 0 ? { ...checked, problems: [UNREADABLE, ...checked.problems] } : checked;
+}
+
+/** Qué se subiría de un viaje del dispositivo y qué hay que arreglar antes (03, §5, pasos 1 y 2). */
+export class ReviewUpload {
+  constructor(
+    private readonly source: UploadSource,
+    private readonly gateway: UploadGateway,
+    private readonly uploads: UploadedTrips,
+    private readonly accounts: AccountTrips,
+  ) {}
+
+  async execute(tripId: TripId): Promise<ReviewResult> {
+    if (this.accounts.has(tripId)) return { kind: 'in-account' };
+    if (this.uploads.state(tripId) === 'sending') {
+      const found = await this.gateway.find(tripId);
+      if (found === 'unknown') return { kind: 'unknown' };
+      if (found === 'uploaded') {
+        await this.uploads.note(tripId, 'uploaded');
+        this.accounts.listed([tripId]);
+        return { kind: 'in-account' };
+      }
+      await this.uploads.notSent(tripId);
+    }
+    const snapshot = await this.source.read(tripId);
+    if (!snapshot) return { kind: 'missing' };
+    const similar = await this.gateway.hasSimilar(snapshot.bundle.trip.definition);
+    const again = this.uploads.state(tripId) === 'uploaded';
+    return { kind: 'ready', review: { snapshot, similar, again } };
+  }
+}
+
+export interface UploadRequest {
+  readonly tripId: TripId;
+  readonly choices: UploadChoices;
+  /** Integrante que es quien sube, o `null` si lo deja para después. */
+  readonly memberId: string | null;
+}
+
+export type UploadOutcome =
+  | {
+      readonly kind: 'done';
+      readonly alreadyInAccount: boolean;
+      readonly notices: readonly UploadNotice[];
+      /** El viaje está subido, pero falta decir qué integrante es. */
+      readonly linkFailed: boolean;
+    }
+  /** El viaje cambió mientras se revisaba y ahora hay algo que arreglar. */
+  | { readonly kind: 'changed' }
+  | { readonly kind: 'unknown' }
+  | { readonly kind: 'taken' }
+  | { readonly kind: 'rejected'; readonly error: DomainError };
+
+/**
+ * Sube un viaje del dispositivo (03, §5, pasos 3 a 7). Vuelve a leerlo justo antes: otra pestaña pudo
+ * cambiarlo durante la revisión. Si se queda sin respuesta, repetir envía lo mismo con la misma clave.
+ */
+export class UploadTrip {
+  private pending: { readonly tripId: TripId; readonly upload: PreparedUpload } | null = null;
+
+  constructor(
+    private readonly source: UploadSource,
+    private readonly gateway: UploadGateway,
+    private readonly uploads: UploadedTrips,
+    private readonly accounts: AccountTrips,
+  ) {}
+
+  async execute(request: UploadRequest): Promise<UploadOutcome> {
+    const { tripId, choices } = request;
+    const upload =
+      this.pending?.tripId === tripId ? this.pending.upload : await this.prepare(tripId, choices);
+    if (!upload) return { kind: 'changed' };
+    await this.uploads.note(tripId, 'sending');
+    this.pending = { tripId, upload };
+    const result = await this.gateway.send(upload);
+    if (result.kind === 'unknown') return result;
+    this.pending = null;
+    if (result.kind !== 'stored') {
+      await this.uploads.notSent(tripId);
+      return result;
+    }
+    return this.finish(request, result);
+  }
+
+  /** Al revisar de nuevo ya se sabe si aquel envío llegó: el siguiente se prepara desde cero. */
+  forget(): void {
+    this.pending = null;
+  }
+
+  private async prepare(tripId: TripId, choices: UploadChoices): Promise<PreparedUpload | null> {
+    const snapshot = await this.source.read(tripId);
+    if (!snapshot) return null;
+    const { bundle, problems } = checkSnapshot(snapshot, choices);
+    if (problems.length > 0) return null;
+    return this.gateway.prepare({ bundle, netBalances: snapshot.netBalances });
+  }
+
+  private async finish(
+    { tripId, memberId }: UploadRequest,
+    { alreadyInAccount, notices }: Extract<SendResult, { kind: 'stored' }>,
+  ): Promise<UploadOutcome> {
+    // Si ya estaba porque lo subió otra persona, lo de aquí no es lo que hay en la cuenta.
+    const found = alreadyInAccount ? await this.gateway.find(tripId) : 'uploaded';
+    if (found === 'uploaded') await this.uploads.note(tripId, 'uploaded');
+    else if (found === 'missing') await this.uploads.notSent(tripId);
+    this.accounts.listed([tripId]);
+    const linked =
+      alreadyInAccount || memberId === null || (await this.gateway.linkMe(tripId, memberId));
+    return { kind: 'done', alreadyInAccount, notices, linkFailed: !linked };
+  }
+}

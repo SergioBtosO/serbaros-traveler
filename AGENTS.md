@@ -13,7 +13,7 @@
 ## Estructura del repositorio (ADR-022)
 
 - `app/`: proyecto Angular (Beta 0.x, y base de Mobile). Los comandos se ejecutan dentro (`cd app && npm ci`), y las rutas de código de la documentación (`src/app/...`, `tools/...`, `e2e/...`) son relativas a `app/`. Los viajes pueden vivir en el dispositivo o en la cuenta (`TV2-011`, `TV2-020`): ver `docs/architecture/backend/09-convenciones-api-y-transicion.md`, §5. Entrar con cuenta se ofrece solo si el despliegue lo activa (`accountEnabled`).
-- `api/`: backend Spring Boot de la V1 (`1.0.0`), con Maven (`./mvnw`). Tiene la base (`TV2-004`), el esquema de PostgreSQL (`TV2-005`), la imagen, el Compose local y su CI (`TV2-006`), el acceso, las sesiones y el perfil (`TV2-007`), las membresías, las invitaciones y los permisos por viaje (`TV2-008`), los viajes, integrantes, grupos y rutas (`TV2-009`), las reservas, la agenda y las finanzas (`TV2-010`) y el contrato `openapi/traveler-v1.yaml`; el resto de endpoints llega en S10. Compilar exige Docker.
+- `api/`: backend Spring Boot de la V1 (`1.0.0`), con Maven (`./mvnw`). Tiene la base (`TV2-004`), el esquema de PostgreSQL (`TV2-005`), la imagen, el Compose local y su CI (`TV2-006`), el acceso, las sesiones y el perfil (`TV2-007`), las membresías, las invitaciones y los permisos por viaje (`TV2-008`), los viajes, integrantes, grupos y rutas (`TV2-009`), las reservas, la agenda y las finanzas (`TV2-010`), la subida única de viajes (`TV2-023`) y el contrato `openapi/traveler-v1.yaml`; el resto de endpoints llega en S10. Compilar exige Docker.
 - En la raíz: documentación, `legacy/`, reglas de agentes y configuración común (`.githooks/`, `.github/`, `.editorconfig`, `.gitattributes`).
 
 ## Arquitectura obligatoria

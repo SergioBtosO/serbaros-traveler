@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type Route } from '@playwright/test';
 
 /**
@@ -9,12 +10,23 @@ const ROUTE = '00000000-0000-4000-8000-00000000c001';
 const now = '2026-12-01T10:00:00.000Z';
 const page = { items: [], nextCursor: null };
 
+interface UploadBody {
+  bundle: {
+    trip: { id: string; definition: { title: string }; members: { id: string }[] };
+    personalData: unknown[];
+  };
+  netBalances: unknown[];
+}
+
 function api() {
   const state = {
     session: 'none' as 'none' | 'open' | 'expired' | 'offline',
     name: 'Ana' as string | null,
     trips: [] as { id: string; definition: { title: string }; [key: string]: unknown }[],
     calls: [] as string[],
+    uploads: [] as { key: string; body: UploadBody }[],
+    /** Qué hace la API con las subidas: `lost` las guarda y no responde. */
+    upload: 'store' as 'store' | 'lost' | 'taken',
   };
   const trip = (id: string, definition: { title: string }, member: string) => ({
     id,
@@ -46,6 +58,15 @@ function api() {
     createdAt: now,
     updatedAt: now,
   });
+  const membership = {
+    userId: '00000000-0000-4000-8000-00000000b001',
+    version: 1,
+    displayName: 'Ana',
+    role: 'owner',
+    memberId: null,
+    isMe: true,
+    joinedAt: now,
+  };
   const reads: Record<string, unknown> = {
     plan: {
       tripId: TRIP,
@@ -64,6 +85,7 @@ function api() {
     'exchange-rates': { version: null, overrides: {} },
     'agenda-entries': page,
     experiences: page,
+    memberships: { items: [membership], nextCursor: null },
   };
   const problem = (route: Route, status: number, code: string) =>
     route.fulfill({
@@ -111,9 +133,34 @@ function api() {
     if (path === '/trips') {
       return route.fulfill({ json: { items: state.trips, nextCursor: null } });
     }
+    const received = {
+      alreadyInAccount: false,
+      notices: [],
+      pendingFiles: [],
+      status: 'completed',
+    };
+    if (path === '/trip-imports') {
+      if (state.upload === 'taken') return problem(route, 409, 'IMPORT_NOT_AVAILABLE');
+      const body = request.postDataJSON() as UploadBody;
+      state.uploads.push({ key: request.headers()['idempotency-key'], body });
+      const { id, definition, members } = body.bundle.trip;
+      if (!state.trips.some((t) => t.id === id)) {
+        state.trips.push(trip(id, definition, members[0].id));
+      }
+      if (state.upload === 'lost') return route.abort();
+      return route.fulfill({ status: 201, json: { tripId: id, createdAt: now, ...received } });
+    }
     const [, , id, part] = path.split('/');
     const found = state.trips.find((t) => t.id === id);
-    if (!found) return problem(route, 404, 'RESOURCE_NOT_FOUND');
+    if (!found) return problem(route, 404, 'TRIP_NOT_FOUND');
+    if (path.startsWith('/trip-imports/')) {
+      return route.fulfill({ json: { tripId: id, createdAt: now, ...received } });
+    }
+    if (!part && request.method() === 'DELETE') {
+      state.trips.splice(state.trips.indexOf(found), 1);
+      return route.fulfill({ status: 204 });
+    }
+    if (part === 'my-link') return route.fulfill({ json: membership });
     if (!part) return route.fulfill({ json: found });
     if (part in reads) return route.fulfill({ json: reads[part] });
     return problem(route, 404, 'RESOURCE_NOT_FOUND');
@@ -228,3 +275,161 @@ const dates = {
   membersMax: 4,
   baseCurrency: 'EUR',
 };
+
+/** Un viaje hecho en este dispositivo antes de entrar en la cuenta. */
+async function deviceTrip(page: Page, title: string) {
+  const { state } = await open(page, true);
+  await page.getByPlaceholder('¿Cómo te llamas?').first().fill('Ana');
+  await page.getByRole('button', { name: 'Comienza a planificar' }).first().click();
+  await expect(home(page)).toBeAttached();
+  await page.goto('/viajes/nuevo');
+  await page.locator('#trip-title').fill(title);
+  const next = page.getByRole('button', { name: 'Siguiente' });
+  if (await next.isVisible()) await next.click();
+  await page.getByRole('button', { name: 'Iniciar viaje' }).click();
+  await expect(page).toHaveURL(/\/viajes\/[0-9a-f-]{36}/);
+  const id = /[0-9a-f-]{36}/.exec(page.url())![0];
+  await page.goto('/perfil');
+  await enter(page);
+  await expect(page.getByTestId('account-status')).toContainText('ana@example.com');
+  await page.goto('/viajes');
+  await page.getByRole('button', { name: `Acciones del viaje ${title}` }).click();
+  await page.getByRole('menuitem', { name: `Subir a tu cuenta ${title}` }).click();
+  await expect(page).toHaveURL(`/subir/${id}`);
+  await expect(page.getByTestId('upload-send')).toBeEnabled();
+  return { state, id };
+}
+async function leave(page: Page) {
+  await page.goto('/perfil');
+  await page.getByRole('main').getByRole('button', { name: 'Cerrar sesión' }).click();
+  await page.getByTestId('confirm-dialog-ok').click();
+  await expect(page).toHaveURL(/\/bienvenida$/);
+}
+
+test('subir un viaje: queda en la cuenta y el original, en solo lectura al salir', async ({
+  page,
+}) => {
+  const { state, id } = await deviceTrip(page, 'Lisboa');
+  await page.getByTestId('upload-me').selectOption({ index: 1 });
+  await page.getByTestId('upload-send').click();
+  await expect(page.getByTestId('upload-done')).toContainText('ya está en tu cuenta');
+  expect(state.uploads).toHaveLength(1);
+  expect(state.uploads[0].body.netBalances).toHaveLength(1);
+  expect(state.calls).toContain(`PUT /trips/${id}/my-link`);
+  await page.goto('/viajes');
+  await expect(page.getByText('En tu cuenta', { exact: true })).toHaveCount(1);
+
+  await leave(page);
+  await page.getByPlaceholder('¿Cómo te llamas?').first().fill('Ana');
+  await page.getByRole('button', { name: 'Comienza a planificar' }).first().click();
+  await expect(home(page)).toBeAttached();
+  await page.goto(`/viajes/${id}/planificador`);
+  await expect(page.getByTestId('trip-uploaded-notice')).toBeVisible();
+  await page.goto('/viajes');
+  await expect(page.getByText('Subido · solo lectura')).toBeVisible();
+});
+
+test('una subida sin respuesta se repite con la misma clave y los mismos datos', async ({
+  page,
+}) => {
+  const { state } = await deviceTrip(page, 'Lisboa');
+  state.upload = 'lost';
+  await page.getByTestId('upload-send').click();
+  await expect(page.getByTestId('upload-unanswered')).toBeVisible();
+  state.upload = 'store';
+  await page.getByRole('button', { name: 'Repetir' }).click();
+  await expect(page.getByTestId('upload-done')).toBeVisible();
+  // El cliente ya repite una vez por su cuenta antes de decir que no hay respuesta.
+  expect(state.uploads).toHaveLength(3);
+  for (const again of state.uploads) expect(again).toEqual(state.uploads[0]);
+});
+
+test('borrado en la cuenta, el original reaparece y se puede volver a subir', async ({ page }) => {
+  const { state, id } = await deviceTrip(page, 'Lisboa');
+  await page.getByTestId('upload-send').click();
+  await expect(page.getByTestId('upload-done')).toBeVisible();
+
+  await page.goto('/viajes');
+  await page.getByRole('button', { name: 'Acciones del viaje Lisboa' }).click();
+  await page.getByRole('menuitem', { name: /Eliminar/ }).click();
+  await expect(page.getByRole('alertdialog')).toContainText('se queda aquí');
+  await page.getByTestId('confirm-dialog-ok').click();
+  await expect(page.getByText('Subido · solo lectura')).toBeVisible();
+  expect(state.trips).toEqual([]);
+
+  await page.goto(`/subir/${id}`);
+  await expect(page.getByTestId('upload-again')).toBeVisible();
+  await page.getByRole('button', { name: 'Subir otra vez' }).click();
+  await expect(page.getByTestId('upload-done')).toBeVisible();
+  expect(state.uploads[1].key).not.toBe(state.uploads[0].key);
+});
+
+test('si el viaje es de otra cuenta, se puede subir una copia', async ({ page }) => {
+  const { state, id } = await deviceTrip(page, 'Lisboa');
+  state.upload = 'taken';
+  await page.getByTestId('upload-send').click();
+  await expect(page.getByTestId('upload-taken')).toBeVisible();
+  state.upload = 'store';
+  await page.getByRole('button', { name: 'Preparar una copia' }).click();
+  await expect(page).not.toHaveURL(`/subir/${id}`);
+  await page.getByTestId('upload-send').click();
+  await expect(page.getByTestId('upload-done')).toBeVisible();
+  expect(state.uploads[0].body.bundle.trip.id).not.toBe(id);
+});
+
+test('lo que impide subir un viaje se explica y lleva a arreglarlo', async ({ page }) => {
+  const { state, id } = await deviceTrip(page, 'Lisboa');
+  // Datos antiguos: un título que ya no cabe y un pagador que no está en el viaje.
+  await page.evaluate(async (tripId) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const open = indexedDB.open('serbaros-traveler');
+      open.onsuccess = () => resolve(open.result);
+      open.onerror = () => reject(open.error);
+    });
+    const at = '2026-12-01T10:00:00.000Z';
+    const ghost = '00000000-0000-4000-8000-0000000000ff';
+    const item = (n: number, title: string) => ({
+      id: `00000000-0000-4000-8000-00000000e00${n}`,
+      tripId,
+      schemaVersion: 1,
+      version: 1,
+      createdAt: at,
+      updatedAt: at,
+      data: {
+        category: 'activities',
+        status: 'paid',
+        cost: { amountMinor: 500, currency: 'EUR' },
+        payer: { kind: 'member', memberId: ghost },
+        participants: { mode: 'auto', ids: [] },
+        startDate: null,
+        endDate: null,
+        title,
+        url: null,
+        location: '',
+        code: 'ABC',
+        notes: '',
+        source: null,
+        routeStopRef: null,
+        manuallyEdited: false,
+      },
+    });
+    const tx = db.transaction('bookingItems', 'readwrite');
+    tx.objectStore('bookingItems').put(item(1, 'Museo'));
+    tx.objectStore('bookingItems').put(item(2, 'x'.repeat(130)));
+    await new Promise((resolve) => (tx.oncomplete = resolve));
+    db.close();
+  }, id);
+  await page.reload();
+  const problems = page.getByTestId('upload-problems');
+  await expect(problems).toContainText('130 caracteres. El máximo es 120.');
+  await expect(page.getByTestId('upload-send')).toBeDisabled();
+  await page.getByTestId('upload-corrections').getByText('2 arreglos').click();
+  await expect(page.getByTestId('upload-corrections')).toContainText('queda sin pagador');
+  await expect(page.getByTestId('upload-codes')).toBeChecked();
+  const { violations } = await new AxeBuilder({ page }).include('main').analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+
+  await problems.getByRole('button', { name: 'Ir a arreglarlo' }).click();
+  await expect(page).toHaveURL(new RegExp(`/viajes/${id}/reservas`));
+  expect(state.uploads).toEqual([]);
+});

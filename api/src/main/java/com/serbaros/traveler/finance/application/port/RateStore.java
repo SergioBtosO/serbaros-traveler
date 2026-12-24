@@ -11,4 +11,7 @@ public interface RateStore {
 
   /** Sube la versión, o la crea. Si ya no es la leída, {@code VERSION_CONFLICT}. */
   ExchangeRates save(ExchangeRates rates, UUID changedBy, Instant now);
+
+  /** Las de un viaje que no las tiene, con la versión que traen: ningún {@code trip-<n>} se repite (03, §3.1). */
+  void add(ExchangeRates rates, UUID createdBy, Instant now);
 }

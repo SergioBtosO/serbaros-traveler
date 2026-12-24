@@ -468,8 +468,6 @@ El resto de clases de `application` son piezas internas, no casos de uso: `Booki
 
 Aún no están en la app: borrar la cuenta, cerrar todas las sesiones y las notificaciones vistas por cuenta.
 
-**Para la historia de subida:** un viaje subido conserva su copia local (`D-94`). La copia de seguridad lee algunas partes con consultas que ya eligen sitio, así que podría leer de la cuenta dentro de una transacción de IndexedDB. Hay que resolverlo allí.
-
 ### Subida única
 
 `importTrip` recibe `TripBundle v1`. El recorrido está en [03, §5](03-mapping-y-subida-unica.md#5-subida-única-01x--100).
@@ -477,6 +475,20 @@ Aún no están en la app: borrar la cuenta, cerrar todas las sesiones y las noti
 1. La app prepara el paquete, calcula los saldos netos **de todos los integrantes** y el SHA-256 de los bytes que envía (`Content-Digest`). El servidor guarda esa huella.
 2. Si la respuesta es `awaiting_files`, sube cada archivo de `pendingFiles` con `requestUpload` y `verifyUpload`. Para reanudar, `getTripImport`. Pasa a `completed` cuando no queda ninguno, o cuando los abandonados se purgan a los 7 días.
 3. La persona elige qué integrante es (`linkMyself`).
+
+**Hasta `TV2-016` (`D-144`):** la API rechaza un paquete con `files` o con cualquier `*FileId`. La app los envía vacíos, con `receiptName` también vacío, y dice cuántos adjuntos se quedan en el dispositivo. Esa historia tiene que permitir añadirlos a un viaje ya subido y recuperar `receiptName`.
+
+**En la app (`TV2-023`):**
+
+- **Dónde:** `/subir/:tripId`, desde el menú de cada tarjeta de «Mis viajes», con sesión y conexión. Se sube viaje a viaje.
+- **Quién escribe el paquete:** cada feature aporta su parte (`BUNDLE_PARTS`) con los repositorios del dispositivo; `features/trip-upload` lo revisa, quita lo no marcado y lo envía. Si un registro guardado no se puede leer, el viaje no se sube.
+- **Impedimentos:** lo que no cabe o movería dinero se corrige en el propio viaje antes de subirlo; la pantalla enlaza con el sitio. Lo que no cambia ningún saldo se arregla solo en la copia que se envía, y se enseña.
+- **Subgrupos antiguos:** los que solo estaban en los datos legacy se añaden a los grupos del viaje.
+- **Marca local:** `sending` antes de enviar y `uploaded` al terminar (tabla `meta`, `UploadedTrips`). Sin respuesta, repetir manda los mismos bytes con la misma clave. Si se cerró la app, se pregunta con `getTripImport` al volver a la lista o a la pantalla de subida.
+- **Cambios mientras no hay respuesta:** el viaje se sigue pudiendo editar en el dispositivo. Si el envío había llegado, esos cambios se quedan en el original y no pasan a la cuenta. La pantalla lo advierte. Bloquearlo dejaría el viaje sin poder tocarse a quien no vuelva a entrar.
+- **El original:** intacto. Se puede leer, exportar, duplicar y borrar, no cambiar. Con sesión se ve solo el de la cuenta; el original se ve al salir, o si el viaje ya no está en la cuenta. Desde ahí se puede volver a subir, con aviso.
+- **Respaldo:** usa siempre los datos del dispositivo (`DEVICE_FEATURE_PROVIDERS`), así que guarda el original y no lo que se cambió después en la cuenta.
+- **Misma regla en los dos lados:** `docs/testing/subidas-S10.json` es lo que escribe la app para los viajes sintéticos. Una prueba de la app comprueba que sigue siendo eso, y una de la API lo sube y compara los saldos.
 
 **Avisos (`notices`).** No impiden subir el viaje:
 

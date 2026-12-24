@@ -14,6 +14,7 @@ import { ZardCardComponent } from '@/shared/components/card';
 import { ZardEmptyComponent } from '@/shared/components/empty';
 import { ZardInputComponent } from '@/shared/components/input';
 import { AccountTrips } from '@/shared/kernel/application/account-trips';
+import { UploadedTrips } from '@/shared/kernel/application/uploaded-trips';
 import { Clock } from '@/shared/kernel/application/clock';
 import type { LocalDate } from '@/shared/kernel/domain/time';
 import { ConfirmDialogComponent } from '@/shared/ui/confirm-dialog.component';
@@ -50,6 +51,7 @@ export class TripsPage implements OnInit {
   protected readonly store = inject(DashboardStore);
   private readonly clock = inject(Clock, { optional: true });
   private readonly accounts = inject(AccountTrips, { optional: true });
+  private readonly uploads = inject(UploadedTrips, { optional: true });
   protected readonly welcomeNotice = signal(false);
   protected readonly newTrip = NEW_TRIP_LINK;
   protected readonly query = signal('');
@@ -108,8 +110,10 @@ export class TripsPage implements OnInit {
   protected readonly confirmText = computed(() => {
     const trip = this.pending();
     const title = trip?.title ?? '';
+    // Quien pregunta si queda un original es el dispositivo: puede que se subiera desde otro.
+    const original = trip && this.uploads?.isReadOnly(trip.id);
     return trip && this.accounts?.has(trip.id)
-      ? `Se borrará «${title}» de tu cuenta con todo lo que contiene, también para quienes lo comparten. No se puede deshacer.`
+      ? `Se borrará «${title}» de tu cuenta con todo lo que contiene, también para quienes lo comparten. No se puede deshacer.${original ? ' El original que subiste desde este dispositivo se queda aquí.' : ''}`
       : `Se borrarán «${title}», su plan y sus rutas de este dispositivo. No se puede deshacer. Si quieres conservarlo, exporta antes un respaldo.`;
   });
 

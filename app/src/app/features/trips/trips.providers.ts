@@ -1,13 +1,14 @@
 import { GetMemberPersonalDataQuery } from './application/get-member-personal-data.query';
 import { DeviceLocateTrip, LocateTrip } from './application/locate-trip.use-case';
 import { deviceOnly, type ProviderDecorator } from '@/shared/infrastructure/provider-decorator';
-import { type EnvironmentProviders, makeEnvironmentProviders } from '@angular/core';
+import { type EnvironmentProviders, makeEnvironmentProviders, Optional } from '@angular/core';
 import { Clock } from '@/shared/kernel/application/clock';
 import { FileStorage } from '@/shared/kernel/application/file-storage';
 import { IdGenerator } from '@/shared/kernel/application/id-generator';
 import { ImageCompressor } from '@/shared/kernel/application/image-compressor';
 import { TransactionRunner } from '@/shared/kernel/application/transaction-runner';
 import { ActivityLog } from '@/shared/kernel/application/activity-log';
+import { UploadedTrips } from '@/shared/kernel/application/uploaded-trips';
 import { TripScopedDataEraser } from '@/shared/kernel/application/trip-scoped-data-eraser';
 import { CreateTrip } from './application/create-trip.use-case';
 import { CurrentTravelerReader } from './application/current-traveler-reader';
@@ -227,8 +228,9 @@ export function provideTripsFeature(
       },
       {
         provide: RenameLinkedMembers,
-        useFactory: (r: TripRepository, c: Clock) => new RenameLinkedMembers(r, c),
-        deps: [TripRepository, Clock],
+        useFactory: (r: TripRepository, c: Clock, u: UploadedTrips | null) =>
+          new RenameLinkedMembers(r, c, u),
+        deps: [TripRepository, Clock, [new Optional(), UploadedTrips]],
       },
     ]),
   );

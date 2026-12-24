@@ -66,16 +66,23 @@ public class JooqBookings implements BookingStore {
 
   @Override
   public BookingItem add(UUID tripId, BookingItem item, UUID createdBy) {
-    var row = columns(item);
-    row.setTripId(tripId);
-    row.setId(item.id());
-    row.setCreatedAt(item.createdAt().atOffset(UTC));
-    row.setUpdatedAt(item.createdAt().atOffset(UTC));
-    row.setCreatedBy(createdBy);
-    row.setUpdatedBy(createdBy);
-    database.insertInto(BOOKING_ITEM).set(row).execute();
-    addParticipants(tripId, item);
+    addAll(tripId, List.of(item), createdBy, item.createdAt());
     return find(tripId, item.id()).orElseThrow();
+  }
+
+  @Override
+  public void addAll(UUID tripId, List<BookingItem> items, UUID createdBy, Instant now) {
+    database.batchInsert(items.stream().map(item -> {
+      var row = columns(item);
+      row.setTripId(tripId);
+      row.setId(item.id());
+      row.setCreatedAt(item.createdAt().atOffset(UTC));
+      row.setUpdatedAt(now.atOffset(UTC));
+      row.setCreatedBy(createdBy);
+      row.setUpdatedBy(createdBy);
+      return row;
+    }).toList()).execute();
+    database.batchInsert(items.stream().flatMap(item -> participants(tripId, item).stream()).toList()).execute();
   }
 
   @Override
@@ -95,7 +102,7 @@ public class JooqBookings implements BookingStore {
     }
     database.deleteFrom(BOOKING_ITEM_PARTICIPANT).where(BOOKING_ITEM_PARTICIPANT.TRIP_ID.eq(tripId),
         BOOKING_ITEM_PARTICIPANT.ITEM_ID.eq(item.id())).execute();
-    addParticipants(tripId, item);
+    database.batchInsert(participants(tripId, item)).execute();
     return find(tripId, item.id()).orElseThrow();
   }
 
@@ -104,7 +111,7 @@ public class JooqBookings implements BookingStore {
     database.deleteFrom(BOOKING_ITEM).where(BOOKING_ITEM.TRIP_ID.eq(tripId), BOOKING_ITEM.ID.eq(id)).execute();
   }
 
-  private void addParticipants(UUID tripId, BookingItem item) {
+  private static List<BookingItemParticipantRecord> participants(UUID tripId, BookingItem item) {
     ExpenseSplit split = item.details().split();
     Map<UUID, Long> weights = split.entries().stream()
         .collect(Collectors.toMap(ExpenseSplit.Entry::memberId, ExpenseSplit.Entry::weight));
@@ -115,9 +122,7 @@ public class JooqBookings implements BookingStore {
           split.kind() == ExpenseSplit.Kind.SHARES ? weight.intValue() : null,
           split.kind() == ExpenseSplit.Kind.EXACT ? weight : null));
     }
-    if (!rows.isEmpty()) {
-      database.insertInto(BOOKING_ITEM_PARTICIPANT, BOOKING_ITEM_PARTICIPANT.fields()).valuesOfRecords(rows).execute();
-    }
+    return rows;
   }
 
   private static BookingItemRecord columns(BookingItem item) {

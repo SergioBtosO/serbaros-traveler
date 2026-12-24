@@ -1,0 +1,53 @@
+package com.serbaros.traveler.bookings.infrastructure;
+
+import com.serbaros.traveler.bookings.application.port.BookingStore;
+import com.serbaros.traveler.bookings.application.port.GateStore;
+import com.serbaros.traveler.bookings.domain.BookingCategory;
+import com.serbaros.traveler.bookings.domain.BookingDetails;
+import com.serbaros.traveler.bookings.domain.BookingDirection;
+import com.serbaros.traveler.bookings.domain.BookingGate;
+import com.serbaros.traveler.bookings.domain.BookingItem;
+import com.serbaros.traveler.bookings.domain.BookingStatus;
+import com.serbaros.traveler.bookings.domain.Participants;
+import com.serbaros.traveler.bookings.domain.Payer;
+import com.serbaros.traveler.tripimport.application.BundleCodes;
+import com.serbaros.traveler.tripimport.application.BundlePart;
+import com.serbaros.traveler.tripimport.application.TripBundle;
+import java.time.Instant;
+import java.util.UUID;
+
+/** La puerta y las partidas de un viaje subido, tal como estaban: ni se vuelven a aprobar ni a sellar. */
+public class BundledBookings implements BundlePart {
+
+  private final GateStore gates;
+  private final BookingStore bookings;
+
+  public BundledBookings(GateStore gates, BookingStore bookings) {
+    this.gates = gates;
+    this.bookings = bookings;
+  }
+
+  @Override
+  public void store(TripBundle bundle, UUID userId, Instant now) {
+    var gate = bundle.gate();
+    UUID tripId = bundle.trip().id();
+    gates.add(new BookingGate(tripId, 1, gate.routeApproved(), gate.budgetApproved(), gate.membersConfirmed(),
+        gate.approved(), gate.checklist().stream()
+            .map(task -> new BookingGate.ChecklistTask(task.id(), task.text(), task.done())).toList()), userId, now);
+    bookings.addAll(tripId, bundle.items().stream().map(BundledBookings::toDomain).toList(), userId, now);
+  }
+
+  private static BookingItem toDomain(TripBundle.Item item) {
+    var details = new BookingDetails(BundleCodes.of(BookingCategory.class, item.category()),
+        BundleCodes.of(BookingDirection.class, item.direction()), item.title(),
+        BundleCodes.of(BookingStatus.class, item.status()), item.cost(),
+        new Payer(BundleCodes.of(Payer.Kind.class, item.payerKind()), item.payerId()),
+        new Participants(BundleCodes.of(Participants.Mode.class, item.participantsMode()), item.participants()),
+        item.split(), item.startDate(), item.endDate(), item.location(), item.code(), item.url(), item.notes());
+    var source = item.source() == null ? null
+        : new BookingItem.Source(BundleCodes.of(BookingItem.Source.Kind.class, item.source().kind()),
+            item.source().routeId(), item.source().stopId(), item.source().fromStopId());
+    return new BookingItem(item.id(), 0, details, item.routeStopRef(), item.sourceKey(), source,
+        item.manuallyEdited(), item.appliedRate(), item.receiptFileId(), item.receiptName(), item.createdAt());
+  }
+}

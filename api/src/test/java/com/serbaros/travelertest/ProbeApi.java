@@ -102,7 +102,8 @@ public class ProbeApi {
       return Map.of("bytes", request.getInputStream().transferTo(java.io.OutputStream.nullOutputStream()));
     }
 
-    @PostMapping("/trip-imports")
+    /** Con otro tipo de contenido: el JSON es de la operación real. */
+    @PostMapping(path = "/trip-imports", consumes = "application/octet-stream")
     Map<String, Long> tripImport(HttpServletRequest request) throws IOException {
       return raw(request);
     }

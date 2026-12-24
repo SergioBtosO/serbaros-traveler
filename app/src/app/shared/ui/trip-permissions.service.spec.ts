@@ -1,6 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { AccountTrips, NoAccountTrips } from '@/shared/kernel/application/account-trips';
 import { TripAccesses } from '@/shared/kernel/application/trip-accesses';
+import { UploadedTrips } from '@/shared/kernel/application/uploaded-trips';
+import { MemoryUploadedTrips } from '@/shared/kernel/testing/memory-uploaded-trips';
 import { TripPermissions } from './trip-permissions.service';
 
 class Account extends NoAccountTrips {
@@ -11,13 +13,14 @@ class Account extends NoAccountTrips {
   }
 }
 
-function setup() {
+function setup(uploaded: readonly string[] = []) {
   const accesses = new TripAccesses();
   const account = new Account();
   TestBed.configureTestingModule({
     providers: [
       { provide: AccountTrips, useValue: account },
       { provide: TripAccesses, useValue: accesses },
+      { provide: UploadedTrips, useValue: new MemoryUploadedTrips(uploaded) },
     ],
   });
   return { account, accesses, permissions: TestBed.inject(TripPermissions) };
@@ -72,5 +75,20 @@ describe('TripPermissions', () => {
     accesses.note('cuenta', 'editor');
     expect(permissions.canIn('cuenta', 'money.delete', true)).toBe(true);
     expect(permissions.canIn('cuenta', 'money.delete', false)).toBe(false);
+  });
+
+  it('el original de un viaje subido se lee, se exporta, se duplica y se borra (D-94)', () => {
+    const { permissions } = setup(['original', 'cuenta']);
+    permissions.enter('original');
+    expect(permissions.uploaded()).toBe(true);
+    expect(permissions.role()).toBeNull();
+    for (const c of ['trip.read', 'trip.export', 'trip.duplicate', 'trip.delete'] as const) {
+      expect(permissions.can(c)).toBe(true);
+    }
+    for (const c of ['trip.define', 'plan.edit', 'money.record', 'plan.my-view'] as const) {
+      expect(permissions.can(c)).toBe(false);
+    }
+    // Con sesión, el mismo id es el viaje de la cuenta.
+    expect(permissions.uploadedIn('cuenta')).toBe(false);
   });
 });

@@ -59,15 +59,21 @@ public class JooqPlans implements PlanStore, PlanCatalog {
 
   @Override
   public void create(UUID tripId, UUID firstRouteId, Currency currency, UUID createdBy, Instant now) {
-    TripPlan plan = TripPlan.create(tripId, firstRouteId, currency, now);
+    add(TripPlan.create(tripId, firstRouteId, currency, now), createdBy, now);
+  }
+
+  @Override
+  public void add(TripPlan plan, UUID createdBy, Instant now) {
     var row = columns(plan);
-    row.setTripId(tripId);
+    row.setTripId(plan.tripId());
     row.setCreatedAt(now.atOffset(UTC));
     row.setUpdatedAt(now.atOffset(UTC));
     row.setCreatedBy(createdBy);
     row.setUpdatedBy(createdBy);
     database.insertInto(TRIP_PLAN).set(row).execute();
     upsert(ROUTE, routes(plan));
+    plan.routes().forEach(route -> saveStops(plan.tripId(), route));
+    saveCountries(plan.tripId(), plan.paintedCountries());
   }
 
   @Override

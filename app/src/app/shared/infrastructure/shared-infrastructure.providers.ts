@@ -10,6 +10,7 @@ import { LocalStoreStatus } from '../kernel/application/local-store-status';
 import { TransactionRunner } from '../kernel/application/transaction-runner';
 import { TripAccesses } from '../kernel/application/trip-accesses';
 import { TripScopedDataEraser } from '../kernel/application/trip-scoped-data-eraser';
+import { UploadedTrips } from '../kernel/application/uploaded-trips';
 import { CryptoIdGenerator } from './crypto-id-generator';
 import { AccountCopy } from '../kernel/application/account-copy';
 import { AccountCopyDb } from './db/account-copy-db';
@@ -24,6 +25,7 @@ import { DexieLocalDataEraser } from './db/dexie-local-data-eraser';
 import { DexieLocalStoreStatus } from './db/dexie-local-store-status';
 import { DexieTransactionRunner } from './db/dexie-transaction-runner';
 import { DexieTripScopedDataEraser } from './db/dexie-trip-scoped-data-eraser';
+import { DexieUploadedTrips } from './db/dexie-uploaded-trips';
 import { FilesDbTables } from './db/files-tables';
 import { PlanningDbTables } from './db/planning-tables';
 import { AccountMarksTables, ProfileDbTables } from './db/profile-tables';
@@ -51,6 +53,11 @@ export function provideSharedInfrastructure(): EnvironmentProviders {
     { provide: FinanceDbTables, useExisting: TravelerDb },
     { provide: FilesDbTables, useExisting: TravelerDb },
     { provide: AccountMarksTables, useFactory: () => new AccountMarksDb() },
+    {
+      provide: UploadedTrips,
+      useFactory: (db: TravelerDb, clock: Clock) => new DexieUploadedTrips(db, clock),
+      deps: [TravelerDb, Clock],
+    },
     { provide: AccountCopy, useFactory: () => new DexieAccountCopy(new AccountCopyDb()) },
     // Una sola instancia en la raíz: los suscriptores de cualquier inyector oyen lo que publica planning.
     { provide: DomainEventPublisher, useClass: InProcessEventPublisher },

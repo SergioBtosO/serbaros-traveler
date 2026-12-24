@@ -134,6 +134,16 @@
     }
   </p>
 }
+@if (permissions.uploaded() && header().kind === 'ready') {
+  <p
+    role="status"
+    class="mt-3 rounded-lg border border-amber-500/50 px-3 py-2 text-sm"
+    data-testid="trip-uploaded-notice"
+  >
+    <strong>Solo lectura.</strong> Este es el original de un viaje que subiste a tu cuenta. Entra en
+    tu cuenta para cambiarlo, o duplícalo para seguir en este dispositivo.
+  </p>
+}
 <div #heroSentinel class="h-px w-full" aria-hidden="true" data-testid="hero-sentinel"></div>
 
 <!-- Floating Pill Dock + Contextual Extended FAB (Móvil <768px y Tablet Vertical 768px–1024px) -->

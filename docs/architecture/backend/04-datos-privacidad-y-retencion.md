@@ -1,6 +1,6 @@
 # Backend V1: clasificación de datos, PII, retención y logs
 
-> **Aceptado** por el PO el 22-dic-2026 con ADR-010 (`TV2-001`, `D-95`). Revisado en el cierre de S08 (`D-111` a `D-116`). Siguen abiertas `P-6` y `P-10` ([índice](README.md#pueden-esperar-a-s09s12)). Extiende [ADR-007](../decisions/ADR-007-privacidad-minimizacion-pii.md) al servidor.
+> **Aceptado** por el PO el 22-dic-2026 con ADR-010 (`TV2-001`, `D-95`). Revisado en el cierre de S08 (`D-111` a `D-116`). Sigue abierta `P-10` ([índice](README.md#pueden-esperar-a-s09s12)). Extiende [ADR-007](../decisions/ADR-007-privacidad-minimizacion-pii.md) al servidor.
 > Es un diseño técnico, no un dictamen jurídico. Los plazos y textos legales necesitan validación antes de abrir la V1 a usuarios.
 
 ## 1. Qué cambia respecto a la Beta

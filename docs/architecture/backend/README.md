@@ -1,6 +1,6 @@
 # Arquitectura del backend de la V1 (`1.0.0`)
 
-> **Estado:** Aceptado por el PO el 22-dic-2026 (`TV2-001`, S08, `D-95`). Revisado en el cierre de S08 (`D-111` a `D-116`). Siguen abiertas `P-6` y `P-10`. Los documentos 07 y 08, y lo marcado «ADR-026» en los demás, son de `TV2-003` (`D-101`). El 09 y el contrato [`traveler-v1.yaml`](../../../api/openapi/traveler-v1.yaml) son de `TV2-002` (`D-110`).
+> **Estado:** Aceptado por el PO el 22-dic-2026 (`TV2-001`, S08, `D-95`). Revisado en el cierre de S08 (`D-111` a `D-116`). Sigue abierta `P-10`. Los documentos 07 y 08, y lo marcado «ADR-026» en los demás, son de `TV2-003` (`D-101`). El 09 y el contrato [`traveler-v1.yaml`](../../../api/openapi/traveler-v1.yaml) son de `TV2-002` (`D-110`).
 > Decisión principal: [ADR-010](../decisions/ADR-010-arquitectura-backend-v1.md), con el stack de [ADR-027](../decisions/ADR-027-stack-backend-spring-boot.md) (`D-117`). Decisiones de partida: `D-82` a `D-88` en [S08-decisiones-po.md](../../agent-work/S08-decisiones-po.md).
 
 | Documento                                                                       | Contenido                                                                           |
@@ -114,13 +114,14 @@ El PO las aprobó el 23-dic-2026. El texto completo está en [S10-decisiones-po.
 | `D-140`  | La app descarga en segundo plano todos los viajes de la cuenta (`TV2-022`)                         |
 | `D-141`  | «Borrar todos los datos» también vacía la copia (`TV2-022`)                                        |
 | `D-142`  | Una sola base para la copia, no una por cuenta (`TV2-022`)                                         |
+| `D-143`  | Casillas marcadas al subir: localizadores y adjuntos sí, datos personales no (`TV2-023`)           |
+| `D-144`  | La subida sale sin adjuntos; llegan con `TV2-016` (`TV2-023`)                                      |
 
 ### Pueden esperar a S09–S12
 
-| ID     | Pregunta                                         | Propuesta                                                                                | Antes de                 |
-| ------ | ------------------------------------------------ | ---------------------------------------------------------------------------------------- | ------------------------ |
-| `P-6`  | ¿Qué casillas vienen marcadas al subir un viaje? | Localizadores y adjuntos, sí. Datos personales, no                                       | Historia de subida única |
-| `P-10` | ¿Dónde se guarda el backup externo, sin tarjeta? | Un equipo del PO por SFTP, o un proveedor con plan gratuito. **Sin él no se abre la V1** | `TV2-018`                |
+| ID     | Pregunta                                         | Propuesta                                                                                | Antes de  |
+| ------ | ------------------------------------------------ | ---------------------------------------------------------------------------------------- | --------- |
+| `P-10` | ¿Dónde se guarda el backup externo, sin tarjeta? | Un equipo del PO por SFTP, o un proveedor con plan gratuito. **Sin él no se abre la V1** | `TV2-018` |
 
 ## Datos que faltan
 
