@@ -91,7 +91,7 @@ Ninguna petición `GET` cambia datos, salvo el inicio y la vuelta del login, que
 - **Caducar no es salir.** La API distingue `SESSION_EXPIRED` de `SESSION_REVOKED`. Por eso una sesión revocada se conserva hasta su fecha de caducidad. Una sesión **desconocida**, ya purgada o borrada tras un restore, se trata como caducada: la copia se bloquea, no se borra. Al borrar la cuenta se borran sus sesiones, pero queda una marca en `revoked_session` (hash del token y caducidad, sin datos de la persona): así los demás dispositivos reciben `SESSION_REVOKED` y borran su copia (`D-115`).
 - **Salir sin conexión.** JavaScript no puede borrar una cookie `HttpOnly`. La app deja una marca y termina el cierre al recuperar la red (abajo).
 - **Hay que cerrar también la sesión de Logto.** Si no, en un equipo compartido la siguiente persona entraría sin identificarse. La sesión de Google es de la persona y no se cierra: la app lo recuerda en equipos compartidos.
-- **Si entra otra cuenta** en el mismo navegador, usa otra base de datos local. La copia bloqueada de la anterior se borra a los 30 días sin conexión.
+- **Si entra otra cuenta** en el mismo navegador, su copia va aparte. La de la anterior se queda bloqueada y se borra a los 30 días sin conexión, al abrir la app.
 - **Aviso de Logto** (`/api/auth/backchannel-logout`): se validan firma, emisor, audiencia, tipo de evento y ausencia de `nonce`. Repetirlo no tiene efecto.
 
 ### Cerrar sesión

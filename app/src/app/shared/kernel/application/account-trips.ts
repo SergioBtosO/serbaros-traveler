@@ -2,6 +2,8 @@ import type { DomainError } from '../domain/domain-error';
 
 /** Por qué la cuenta no responde, sin detalles de red. */
 export type AccountProblem = 'offline' | 'unavailable' | 'session-expired' | 'session-revoked';
+/** Por qué se está leyendo de la copia. `copy-blocked`: ni eso, hace más de 30 días sin conexión (`D-92`). */
+export type CopyReason = 'offline' | 'unavailable' | 'copy-blocked';
 
 /**
  * Puerto de salida (TV2-011, `D-82`): qué viajes viven en la cuenta. El resto, y todos si no hay sesión,
@@ -16,6 +18,30 @@ export abstract class AccountTrips {
   abstract listed(tripIds: readonly string[]): void;
   /** Los viajes del dispositivo siguen funcionando: solo hay que avisar y, si toca, pedir entrar. */
   abstract failed(problem: AccountProblem): void;
+
+  /** Cuenta con la sesión abierta. */
+  account(): string | null {
+    return null;
+  }
+  /**
+   * Los viajes de la cuenta se leen de la copia (TV2-022) y no se pueden cambiar. Dura hasta volver a
+   * cargar la app o hasta que un cambio llegue al servidor: así no se mezclan datos de dos momentos.
+   */
+  copying(): boolean {
+    return false;
+  }
+  /** Una lectura no llegó al servidor: desde ahora, de la copia. */
+  startCopying(reason: CopyReason): void {
+    if (reason !== 'copy-blocked') this.failed(reason);
+  }
+  /** Un cambio ha llegado al servidor. */
+  recovered(): void {
+    // Sin copia no hay nada que dejar.
+  }
+  /** Sin cuenta nada cambia. */
+  onChange(listener: () => void): void {
+    void listener;
+  }
 }
 
 /**

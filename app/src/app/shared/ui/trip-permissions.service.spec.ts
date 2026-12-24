@@ -4,6 +4,8 @@ import { TripAccesses } from '@/shared/kernel/application/trip-accesses';
 import { TripPermissions } from './trip-permissions.service';
 
 class Account extends NoAccountTrips {
+  copy = false;
+  override copying = () => this.copy;
   override has(tripId = ''): boolean {
     return tripId === 'cuenta';
   }
@@ -11,13 +13,14 @@ class Account extends NoAccountTrips {
 
 function setup() {
   const accesses = new TripAccesses();
+  const account = new Account();
   TestBed.configureTestingModule({
     providers: [
-      { provide: AccountTrips, useValue: new Account() },
+      { provide: AccountTrips, useValue: account },
       { provide: TripAccesses, useValue: accesses },
     ],
   });
-  return { accesses, permissions: TestBed.inject(TripPermissions) };
+  return { account, accesses, permissions: TestBed.inject(TripPermissions) };
 }
 
 describe('TripPermissions', () => {
@@ -47,6 +50,21 @@ describe('TripPermissions', () => {
     expect(permissions.myMemberId()).toBe('ana');
     accesses.note('cuenta', 'owner', null);
     expect(permissions.myMemberId()).toBeNull();
+  });
+
+  it('leyendo de la copia nadie cambia nada, salvo en los viajes del dispositivo (TV2-022)', () => {
+    const { permissions, accesses, account } = setup();
+    accesses.note('cuenta', 'owner', 'ana');
+    account.copy = true;
+    for (const capability of ['plan.edit', 'personal-data.own', 'membership.leave'] as const) {
+      expect(permissions.canIn('cuenta', capability)).toBe(false);
+      expect(permissions.canIn('local', capability)).toBe(true);
+    }
+    expect(permissions.canIn('cuenta', 'trip.export')).toBe(true);
+    permissions.enter('local');
+    expect(permissions.fromCopy()).toBe(false);
+    permissions.enter('cuenta');
+    expect(permissions.fromCopy()).toBe(true);
   });
 
   it('un editor solo borra los pagos que registró', () => {

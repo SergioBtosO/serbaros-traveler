@@ -1,8 +1,13 @@
-import { AccountTrips, type AccountProblem } from '@/shared/kernel/application/account-trips';
+import { FakeAccountCopy } from '@/shared/kernel/testing/memory-account-copy';
+import {
+  AccountTrips,
+  type AccountProblem,
+  type CopyReason,
+} from '@/shared/kernel/application/account-trips';
 import { IdGenerator } from '@/shared/kernel/application/id-generator';
 import { domainError } from '@/shared/kernel/domain/domain-error';
 import { ok } from '@/shared/kernel/domain/result';
-import { AccountApi } from './account-api';
+import { AccountApi, COPIED_PARTS } from './account-api';
 import { accountError } from './account-errors';
 import { ApiError } from './api-error';
 import { LastSeen } from './last-seen';
@@ -15,6 +20,11 @@ class Signed extends AccountTrips {
   has = () => true;
   listed = () => undefined;
   failed = (problem: AccountProblem) => void this.problems.push(problem);
+  readonly reasons: CopyReason[] = [];
+  override account = () => (this.signed ? 'ana' : null);
+  override copying = () => this.reasons.length > 0;
+  override startCopying = (reason: CopyReason) => void this.reasons.push(reason);
+  override recovered = () => void this.reasons.splice(0);
 }
 class Ids extends IdGenerator {
   private n = 0;
@@ -32,20 +42,25 @@ const done: Answer = async () => ({});
 function setup(...answers: Answer[]) {
   const sent: { path: string; key?: string; version?: unknown; body?: unknown }[] = [];
   const http = {
+    rawAll: (path: string, options: object) => {
+      sent.push({ path: `* ${path}`, ...options });
+      return (answers.shift() ?? done)();
+    },
     raw: (_: string, path: string, options: object) => {
       sent.push({ path, ...options });
       return (answers.shift() ?? done)();
     },
   } as unknown as TravelerApi;
   const accounts = new Signed();
-  const api = new AccountApi(http, accounts, new Ids());
+  const copy = new FakeAccountCopy();
+  const api = new AccountApi(http, accounts, new Ids(), copy);
   const add = (title: string, version = 1) =>
     api.create('/trips/{tripId}/origins', 1, ([id]) => ({
       path: { tripId: 't' },
       version,
       body: { id, name: title, countryName: '', point: null },
     }));
-  return { api, sent, accounts, add };
+  return { api, sent, accounts, add, copy };
 }
 
 describe('AccountApi (TV2-011)', () => {
@@ -70,7 +85,8 @@ describe('AccountApi (TV2-011)', () => {
     await expect(add('Cali')).rejects.toThrow();
     vi.advanceTimersByTime(11 * 60_000);
     await add('Cali');
-    expect(new Set(sent.map((s) => s.key)).size).toBe(5);
+    // Sin clave van las lecturas que ponen la copia al día.
+    expect(new Set(sent.flatMap((s) => s.key ?? [])).size).toBe(5);
   });
 
   it('los cambios de un viaje van en fila y una lectura espera a que acaben', async () => {
@@ -173,5 +189,181 @@ describe('LastSeen', () => {
     seen.note('a', 2, 'nuevo');
     expect(seen.note('a', 1, 'viejo')).toBe('nuevo');
     expect(seen.get('a')).toEqual({ version: 2, value: 'nuevo' });
+  });
+});
+
+describe('AccountApi: copia sin conexión (TV2-022)', () => {
+  afterEach(() => vi.useRealTimers());
+  const path = { path: { tripId: 't' } } as const;
+  const member = { path: { tripId: 't', memberId: 'm' } } as const;
+  const value =
+    (title: string): Answer =>
+    async () => ({ title });
+  const flush = async () => {
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+  };
+
+  it('sin red responde con lo último y no vuelve a intentarlo hasta recuperarse', async () => {
+    const { api, accounts, sent } = setup(value('Lisboa'), value('otro cambio'), down);
+    await api.read('/trips/{tripId}', path);
+    await api.change('post', '/me/seen-notifications', { body: { keys: [] } });
+    expect(await api.read('/trips/{tripId}', path)).toEqual({ title: 'Lisboa' });
+    expect(accounts.reasons).toEqual(['offline']);
+    expect(accounts.problems).toEqual([]);
+    const before = sent.length;
+    expect(await api.read('/trips/{tripId}', path)).toEqual({ title: 'Lisboa' });
+    await expect(api.read('/trips/{tripId}/plan', path)).rejects.toThrow('NETWORK_FAILED');
+    await expect(api.readAll('/trips/{tripId}/memberships', path)).rejects.toThrow();
+    expect(sent).toHaveLength(before);
+    // Un cambio que sí llega demuestra que hay servidor.
+    await api.change('delete', '/trips/{tripId}/activity', path);
+    expect(accounts.copying()).toBe(false);
+  });
+
+  it('solo guarda la lista cerrada: nunca datos personales, accesos ni invitaciones', async () => {
+    const { api, copy } = setup();
+    await api.read('/trips/{tripId}/members/{memberId}/personal-data', member);
+    await api.read('/trips/{tripId}/balance', path);
+    await api.read('/trips/{tripId}/plan', path);
+    await flush();
+    expect(copy.parts()).toEqual(['/trips/{tripId}/plan']);
+  });
+
+  it('que fallen los datos personales no pone toda la cuenta en solo lectura', async () => {
+    const { api, accounts } = setup(down);
+    await expect(
+      api.read('/trips/{tripId}/members/{memberId}/personal-data', member),
+    ).rejects.toThrow();
+    expect([accounts.copying(), accounts.problems]).toEqual([false, ['offline']]);
+  });
+
+  it('una lectura anterior a un cambio no se guarda', async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    const { api, copy } = setup(() => new Promise((resolve) => (answer = resolve)));
+    const old = api.read('/trips/{tripId}/plan', path);
+    await flush();
+    await api.change('delete', '/trips/{tripId}/activity', path);
+    answer({ title: 'viejo' });
+    await old;
+    await flush();
+    expect(copy.parts()).toEqual([]);
+  });
+
+  it('sin permiso para el viaje se borra su copia; con la sesión caducada no se lee', async () => {
+    const gone: Answer = () => Promise.reject(new ApiError('TRIP_NOT_FOUND', 404));
+    const { api, copy, accounts } = setup(done, done, gone);
+    await api.read('/trips/{tripId}/plan', path);
+    await flush();
+    expect(copy.parts()).toHaveLength(1);
+    await api.read('/me', {});
+    await expect(api.read('/trips/{tripId}', path)).rejects.toThrow('TRIP_NOT_FOUND');
+    await flush();
+    expect(copy.parts()).toEqual([]);
+    accounts.signed = false;
+    accounts.reasons.push('offline');
+    await expect(api.read('/trips/{tripId}/plan', path)).rejects.toThrow('SESSION_EXPIRED');
+  });
+
+  it('pasados 30 días lo dice en vez de enseñar la copia', async () => {
+    const { api, copy, accounts } = setup(done, done, down);
+    await api.read('/trips/{tripId}/plan', path);
+    api.readAfresh('t');
+    await api.read('/me', {});
+    copy.blocked = true;
+    await expect(api.read('/trips/{tripId}/plan', path)).rejects.toThrow('NETWORK_FAILED');
+    expect(accounts.reasons).toEqual(['copy-blocked']);
+  });
+
+  it('si la red no responde, enseña la copia a los 8 segundos; sin copia, espera', async () => {
+    vi.useFakeTimers();
+    const hang: Answer = () => new Promise(() => undefined);
+    const { api } = setup(value('Lisboa'), hang, hang);
+    await api.read('/trips/{tripId}', path);
+    await flush();
+    api.readAfresh('t');
+    let shown: unknown = null;
+    void api.read('/trips/{tripId}', path).then((v) => (shown = v));
+    let failed = false;
+    void api.read('/trips/{tripId}/plan', path).catch(() => (failed = true));
+    await vi.advanceTimersByTimeAsync(7000);
+    expect(shown).toBeNull();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(shown).toEqual({ title: 'Lisboa' });
+    expect(failed).toBe(false);
+  });
+
+  it('una red lenta que sigue respondiendo no pone la cuenta en solo lectura', async () => {
+    vi.useFakeTimers();
+    const hang: Answer = () => new Promise(() => undefined);
+    const { api, accounts } = setup(done, hang);
+    await api.read('/trips/{tripId}', path);
+    await flush();
+    api.readAfresh('t');
+    void api.read('/trips/{tripId}', path);
+    for (let i = 0; i < 6; i++) {
+      await vi.advanceTimersByTimeAsync(5000);
+      await api.read('/me', {});
+      api.readAfresh('t');
+    }
+    expect(accounts.copying()).toBe(false);
+    await vi.advanceTimersByTimeAsync(9000);
+    expect(accounts.copying()).toBe(true);
+  });
+
+  it('borrar el viaje o salir de él borra su copia', async () => {
+    for (const leave of [false, true]) {
+      const { api, copy } = setup();
+      await copy.save('ana', 't', '/trips/{tripId}', 1);
+      await copy.save('ana', 'otro', '/trips/{tripId}', 1);
+      if (leave) await api.change('post', '/trips/{tripId}/leave', path);
+      else await api.change('delete', '/trips/{tripId}', { ...path, version: 1 });
+      await flush();
+      expect(await copy.tripIds('ana')).toEqual(['otro']);
+    }
+  });
+
+  it('que no se pueda guardar la copia no estropea la lectura', async () => {
+    const { api, copy } = setup(value('Lisboa'));
+    copy.save = () => Promise.reject(new Error('QuotaExceededError'));
+    expect(await api.read('/trips/{tripId}', path)).toEqual({ title: 'Lisboa' });
+    await flush();
+  });
+
+  it('completa lo que ninguna pantalla leyó, y tras un cambio relee ese viaje', async () => {
+    vi.useFakeTimers();
+    const { api, copy, sent } = setup();
+    api.keepCopies(['t']);
+    await vi.advanceTimersByTimeAsync(9000);
+    expect(sent).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(copy.parts()).toEqual([...COPIED_PARTS].sort());
+    const before = sent.length;
+    await api.change('delete', '/trips/{tripId}/activity', path);
+    await api.change('delete', '/trips/{tripId}/activity', path);
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(sent.length - before).toBe(2 + COPIED_PARTS.length);
+  });
+
+  it('un viaje copiado a medias no entra en las listas', async () => {
+    const { api, copy } = setup();
+    for (const part of COPIED_PARTS) {
+      expect(await api.listableCopies()).toEqual([]);
+      if (part === '* /trips/{tripId}/agenda-entries') break;
+      await copy.save('ana', 't', part, 1);
+      if (part !== '/trips/{tripId}/exchange-rates') continue;
+      await copy.save('ana', 'a-medias', '/trips/{tripId}', 1);
+      expect(await api.listableCopies()).toEqual(['t']);
+      break;
+    }
+  });
+
+  it('que un viaje falte en la lista no lo borra: se pregunta por él', async () => {
+    vi.useFakeTimers();
+    const { api, copy, sent } = setup();
+    await copy.save('ana', 'sigue', '/trips/{tripId}', 1);
+    api.keepCopies([]);
+    await vi.advanceTimersByTimeAsync(11_000);
+    expect(sent).toEqual([{ path: { tripId: 'sigue' } }]);
+    expect(copy.parts()).toHaveLength(1);
   });
 });

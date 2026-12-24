@@ -197,7 +197,7 @@
                     <ng-icon name="lucideTrash2" aria-hidden="true" /> Eliminar
                   </button>
                 </div>
-              } @else if (member.id === access.myMemberId()) {
+              } @else if (member.id === access.myMemberId() && access.can('personal-data.own')) {
                 <div class="flex justify-end">
                   <button
                     z-button

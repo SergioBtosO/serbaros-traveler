@@ -110,6 +110,10 @@ El PO las aprobó el 23-dic-2026. El texto completo está en [S10-decisiones-po.
 | `D-136`  | Nombres de los roles en la app y qué se oculta (`TV2-021`)                                         |
 | `D-137`  | El token de invitación se guarda en `sessionStorage` hasta usarlo (`TV2-021`)                      |
 | `D-138`  | Un cambio ajeno de rol o acceso se nota al volver a leer el viaje (`TV2-021`)                      |
+| `D-139`  | Sin conexión, los viajes de la cuenta son de solo lectura hasta actualizar (`TV2-022`)             |
+| `D-140`  | La app descarga en segundo plano todos los viajes de la cuenta (`TV2-022`)                         |
+| `D-141`  | «Borrar todos los datos» también vacía la copia (`TV2-022`)                                        |
+| `D-142`  | Una sola base para la copia, no una por cuenta (`TV2-022`)                                         |
 
 ### Pueden esperar a S09–S12
 

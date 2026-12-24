@@ -1,6 +1,7 @@
 import { DOCUMENT } from '@angular/common';
 import { AccountMarksTables } from '@/shared/infrastructure/db/profile-tables';
 import { TravelerApi } from '@/shared/infrastructure/http/traveler-api';
+import { AccountCopy } from '@/shared/kernel/application/account-copy';
 import { AccountTrips } from '@/shared/kernel/application/account-trips';
 import {
   AccountGateway,
@@ -106,8 +107,9 @@ export function provideProfileFeature(): EnvironmentProviders {
         marks: AccountMarkStore,
         accountSwitch: AccountSwitch,
         navigator: AccountNavigator,
-      ) => new AccountSession(gateway, marks, accountSwitch, navigator),
-      deps: [AccountGateway, AccountMarkStore, AccountSwitch, AccountNavigator],
+        copy: AccountCopy,
+      ) => new AccountSession(gateway, marks, accountSwitch, navigator, copy),
+      deps: [AccountGateway, AccountMarkStore, AccountSwitch, AccountNavigator, AccountCopy],
     },
     { provide: AccountTrips, useExisting: AccountSession },
     AccountStore,

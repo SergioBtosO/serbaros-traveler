@@ -267,7 +267,8 @@ export class AccountPlansApi {
   selectEditing = ({ tripId, routeId }: { readonly tripId: TripId; readonly routeId: RouteId }) =>
     this.api.command(tripId, ERRORS, async (): Changed<null> => {
       await this.seen(tripId);
-      await this.putEditing(tripId, routeId);
+      // Leyendo de la copia se puede mirar otra ruta; la elección no se guarda (TV2-022).
+      if (!this.api.copying()) await this.putEditing(tripId, routeId);
       this.editing.set(tripId, routeId);
       const plan = await this.seen(tripId);
       this.editor.notify(plan);
@@ -334,7 +335,9 @@ export class AccountPlansApi {
         this.api.read('/trips/{tripId}/plan', { path }),
         this.api.read('/trips/{tripId}/my-state', { path }),
       ]);
-      this.editing.set(tripId, state.editingRouteId);
+      if (!this.api.copying() || !this.editing.has(tripId)) {
+        this.editing.set(tripId, state.editingRouteId);
+      }
       return this.note(plan);
     } catch (cause) {
       if (!(cause instanceof ApiError) || cause.code !== 'TRIP_NOT_FOUND') throw cause;

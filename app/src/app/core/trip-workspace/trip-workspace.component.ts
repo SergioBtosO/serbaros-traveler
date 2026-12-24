@@ -1,5 +1,6 @@
+import { AccountCopy } from '@/shared/kernel/application/account-copy';
 import { AccountTrips } from '@/shared/kernel/application/account-trips';
-import { DOCUMENT } from '@angular/common';
+import { DatePipe, DOCUMENT } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -58,6 +59,7 @@ type TripHeader =
     RouterOutlet,
     RouterLink,
     RouterLinkActive,
+    DatePipe,
     NgIcon,
     BlobImageComponent,
     TripExportMenuComponent,
@@ -91,10 +93,13 @@ export default class TripWorkspaceComponent {
   private readonly router = inject(Router);
   private readonly getTrip = inject(GetTripQuery);
   private readonly accounts = inject(AccountTrips, { optional: true });
+  private readonly copy = inject(AccountCopy, { optional: true });
   private readonly getCover = inject(GetTripCoverQuery);
   protected readonly header = signal<TripHeader>({ kind: 'loading' });
   protected readonly cover = signal<Blob | null>(null);
   protected readonly tripMeta = signal('');
+  /** Fecha de la parte más antigua de la copia que se está viendo (TV2-022). */
+  protected readonly copiedAt = signal<number | null>(null);
   protected readonly isCompactVisible = signal(false);
   protected readonly isScrolled = signal(false);
   /** El ↑ de la cabecera fija aparece pasados 300 px. */
@@ -118,6 +123,19 @@ export default class TripWorkspaceComponent {
     effect(() => {
       this.permissions.enter(this.tripId());
       void this.load(this.tripId());
+    });
+    // La red también se puede perder con el viaje ya abierto.
+    effect((onCleanup) => {
+      const id = this.tripId();
+      const account = this.permissions.fromCopy() ? this.accounts?.account() : null;
+      let current = true;
+      onCleanup(() => (current = false));
+      this.copiedAt.set(null);
+      if (!account) return;
+      void this.copy?.savedAt(account, id).then(
+        (at) => current && this.copiedAt.set(at),
+        () => undefined,
+      );
     });
     this.destroyRef.onDestroy(() => this.permissions.enter(null));
     this.router.events

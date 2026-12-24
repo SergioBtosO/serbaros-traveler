@@ -94,11 +94,27 @@ export class AccountTripsApi {
         )
       ).filter((trip) => trip !== null);
       this.accounts.listed(remote.map((trip) => trip.id));
+      this.api.keepCopies(summaries.map(({ id }) => id));
     } catch (cause) {
       if (!(cause instanceof ApiError)) throw cause;
     }
+    if (this.api.copying()) remote = await this.copied();
     const own = await local();
     return [...own.filter((trip) => !this.accounts.has(trip.id)), ...remote];
+  }
+
+  /** Sin conexión: los que tienen copia para la lista. Uno que falle no esconde los demás. */
+  private async copied(): Promise<readonly Trip[]> {
+    const ids = await this.api.listableCopies();
+    const trips = await Promise.all(
+      ids.map((id) =>
+        this.get(id as TripId).catch((cause: unknown) => {
+          if (!(cause instanceof ApiError)) throw cause;
+          return null;
+        }),
+      ),
+    );
+    return trips.filter((trip) => trip !== null);
   }
 
   async activity(tripId: TripId): Promise<readonly ActivityEntry[]> {

@@ -1,4 +1,9 @@
-import { AccountTrips, type AccountProblem } from '@/shared/kernel/application/account-trips';
+import type { AccountCopy } from '@/shared/kernel/application/account-copy';
+import {
+  AccountTrips,
+  type AccountProblem,
+  type CopyReason,
+} from '@/shared/kernel/application/account-trips';
 import { domainError, type DomainError } from '@/shared/kernel/domain/domain-error';
 import { err, type Result } from '@/shared/kernel/domain/result';
 import {
@@ -14,6 +19,9 @@ import {
 /** Lo que hay que contar a la persona sobre su cuenta. */
 export type AccountNotice =
   | AccountProblem
+  | 'copy-blocked'
+  /** Se veía la copia y el servidor vuelve a responder. */
+  | 'back-online'
   | 'sign-out-pending'
   | 'provider-open'
   | 'login-failed'
@@ -26,6 +34,8 @@ export interface AccountState {
   readonly hasAccount: boolean;
   readonly person: AccountPerson | null;
   readonly notice: AccountNotice | null;
+  /** Los viajes de la cuenta se leen de la copia y no se pueden cambiar (TV2-022). */
+  readonly copying: boolean;
 }
 
 const LOGIN_ERRORS: Readonly<Record<string, AccountNotice>> = {
@@ -45,6 +55,8 @@ export class AccountSession extends AccountTrips {
   private tripIds = new Set<string>();
   private starting: Promise<void> | null = null;
   private saving: Promise<void> = Promise.resolve();
+  private copyMode = false;
+  private reachable = false;
   private readonly listeners = new Set<() => void>();
 
   constructor(
@@ -52,6 +64,7 @@ export class AccountSession extends AccountTrips {
     private readonly store: AccountMarkStore,
     private readonly accountSwitch: AccountSwitch,
     private readonly navigator: AccountNavigator,
+    private readonly copy: AccountCopy,
   ) {
     super();
   }
@@ -71,7 +84,9 @@ export class AccountSession extends AccountTrips {
   listed(tripIds: readonly string[]): void {
     const account = this.marks.account;
     if (!account) return;
-    if (this.notice === 'offline' || this.notice === 'unavailable') this.tell(null);
+    if (!this.copyMode && (this.notice === 'offline' || this.notice === 'unavailable')) {
+      this.tell(null);
+    }
     if (tripIds.every((id) => this.tripIds.has(id))) return;
     for (const id of tripIds) this.tripIds.add(id);
     void this.save({ ...this.marks, account: { ...account, tripIds: [...this.tripIds] } });
@@ -84,9 +99,56 @@ export class AccountSession extends AccountTrips {
       void this.save({ ...this.marks, account: { ...account, ended: true } });
     } else if (problem === 'session-revoked') {
       this.forget();
+      this.eraseCopy(account.id);
       void this.save({ ...this.marks, account: null });
     }
     this.tell(problem);
+  }
+
+  // ------------------------------------------------------------ copia sin conexión (TV2-022)
+
+  override account(): string | null {
+    return this.signedIn() ? this.marks.account!.id : null;
+  }
+
+  override copying(): boolean {
+    return this.copyMode && this.signedIn();
+  }
+
+  override startCopying(reason: CopyReason): void {
+    if (!this.signedIn()) return;
+    if (!this.copyMode) this.reachable = false;
+    this.copyMode = true;
+    this.tell(reason);
+  }
+
+  override recovered(): void {
+    if (!this.copyMode) return;
+    this.copyMode = false;
+    this.tell(null);
+  }
+
+  /**
+   * Leyendo de la copia, pregunta si el servidor ya responde. Solo avisa: volver a cargar es de la persona,
+   * que puede estar leyendo.
+   */
+  async probe(): Promise<void> {
+    const account = this.account();
+    if (!account || !this.copyMode || this.reachable) return;
+    const answer = await this.gateway.me();
+    if (this.account() !== account || !this.copyMode) return;
+    if (answer.kind === 'expired') return this.failed('session-expired');
+    if (answer.kind === 'revoked') return this.failed('session-revoked');
+    if (answer.kind !== 'signed-in') return;
+    if (answer.person.id !== account) return this.navigator.open(HOME);
+    await this.backOnline(answer.person);
+  }
+
+  private async backOnline(person: AccountPerson): Promise<void> {
+    this.person = person;
+    this.reachable = true;
+    this.tell('back-online');
+    await this.copy.open(person.id).catch(() => undefined);
   }
 
   // ------------------------------------------------------------ estado
@@ -97,10 +159,11 @@ export class AccountSession extends AccountTrips {
       hasAccount: this.marks.account !== null,
       person: this.person,
       notice: this.notice,
+      copying: this.copying(),
     };
   }
 
-  onChange(listener: () => void): void {
+  override onChange(listener: () => void): void {
     this.listeners.add(listener);
   }
 
@@ -141,6 +204,8 @@ export class AccountSession extends AccountTrips {
     } catch {
       return;
     }
+    // Aunque ya nadie use cuenta aquí: la copia de quien no volvió a entrar no se queda para siempre.
+    void this.copy.purge(marks.account?.id ?? null).catch(() => undefined);
     if (!marks.entering && !marks.account && !marks.leaving) return;
     if ((await this.accountSwitch.enabled()) === false) return;
     this.marks = marks;
@@ -172,7 +237,16 @@ export class AccountSession extends AccountTrips {
     if (this.marks.account?.id !== accountId) return;
     if (answer.kind === 'expired') return this.failed('session-expired');
     if (answer.kind === 'revoked') return this.failed('session-revoked');
-    if (answer.kind !== 'signed-in') return this.failed(answer.kind);
+    if (answer.kind !== 'signed-in') {
+      if (this.copyMode) return;
+      // «No disponible» es también la respuesta al límite de peticiones: por sí sola no pone la cuenta en
+      // solo lectura.
+      if (answer.kind === 'offline') this.startCopying('offline');
+      else this.failed('unavailable');
+      return;
+    }
+    // Mientras se preguntaba, las pantallas ya se han llenado con la copia: sigue hasta recargar.
+    if (this.copyMode && answer.person.id === accountId) return this.backOnline(answer.person);
     await this.adopt(answer.person);
     // La sesión del navegador es de otra persona: no puede quedar nada de la anterior en memoria.
     if (answer.person.id !== accountId) this.navigator.open(HOME);
@@ -181,12 +255,14 @@ export class AccountSession extends AccountTrips {
   private async adopt(person: AccountPerson): Promise<void> {
     if (this.marks.account?.id !== person.id) this.tripIds = new Set();
     this.person = person;
+    this.copyMode = false;
     this.marks = {
       entering: false,
       leaving: null,
       account: { id: person.id, ended: false, tripIds: [...this.tripIds] },
     };
     this.tell(null);
+    await this.copy.open(person.id).catch(() => undefined);
     await this.save(this.marks);
   }
 
@@ -248,7 +324,9 @@ export class AccountSession extends AccountTrips {
    * comporta sin cuenta y el cierre se termina al volver a abrir la app.
    */
   async leave(): Promise<void> {
+    const account = this.marks.account;
     this.forget();
+    if (account) this.eraseCopy(account.id);
     await this.save({ entering: false, account: null, leaving: 'traveler' });
     const logoutUrl = await this.closeTraveler();
     if (logoutUrl) this.navigator.leave(logoutUrl);
@@ -272,6 +350,12 @@ export class AccountSession extends AccountTrips {
   private forget(): void {
     this.person = null;
     this.tripIds = new Set();
+    this.copyMode = false;
+  }
+
+  /** Antes de guardar las marcas: si la app se cierra a medias, la próxima vez se vuelve a intentar. */
+  private eraseCopy(accountId: string): void {
+    this.saving = this.saving.then(() => this.copy.erase(accountId)).catch(() => undefined);
   }
 
   private tell(notice: AccountNotice | null): void {

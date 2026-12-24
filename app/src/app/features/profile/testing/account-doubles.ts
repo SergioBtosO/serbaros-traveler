@@ -1,3 +1,5 @@
+import { AccountCopy } from '@/shared/kernel/application/account-copy';
+import { FakeAccountCopy } from '@/shared/kernel/testing/memory-account-copy';
 import type { DomainError } from '@/shared/kernel/domain/domain-error';
 import { ok, type Result } from '@/shared/kernel/domain/result';
 import {
@@ -70,4 +72,5 @@ export const provideNoAccountDoubles = () => [
   { provide: AccountSwitch, useValue: new FixedAccountSwitch() },
   { provide: AccountGateway, useValue: new FakeAccountGateway() },
   { provide: AccountNavigator, useValue: new RecordingAccountNavigator() },
+  { provide: AccountCopy, useValue: new FakeAccountCopy() },
 ];
