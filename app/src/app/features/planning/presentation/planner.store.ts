@@ -1,3 +1,4 @@
+import { ACCOUNT_TRIP_UNREADABLE, AccountTrips } from '@/shared/kernel/application/account-trips';
 import { HasAgendaRouteWorkQuery } from '../application/agenda-route-work';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { domainError, type DomainError } from '@/shared/kernel/domain/domain-error';
@@ -102,6 +103,7 @@ export interface StopMemberBadge {
  */
 @Injectable()
 export class PlannerStore {
+  private readonly accounts = inject(AccountTrips, { optional: true });
   private readonly getPlan = inject(GetTripPlanQuery);
   private readonly clearMapCommand = inject(ClearMap);
   private readonly addRouteStop = inject(AddRouteStop);
@@ -396,7 +398,11 @@ export class PlannerStore {
     } catch {
       if (this.tripId === tripId) {
         this.plan.set(null);
-        this.error.set(planErrorMessage(domainError('PLAN_UNAVAILABLE', 'Sin plan legible')));
+        this.error.set(
+          this.accounts?.has(tripId)
+            ? ACCOUNT_TRIP_UNREADABLE
+            : planErrorMessage(domainError('PLAN_UNAVAILABLE', 'Sin plan legible')),
+        );
       }
     }
   }

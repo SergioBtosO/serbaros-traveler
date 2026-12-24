@@ -51,3 +51,14 @@
 2. **Editar en varios pasos no es atómico** en los viajes de la cuenta: viaje y meta; ficha, estado y datos personales; parada a origen. Si falla el segundo paso, el primero queda guardado y se muestra el error ([09, §5](../architecture/backend/09-convenciones-api-y-transicion.md#cómo-lo-hace-la-app-tv2-011)).
 3. **No se puede registrar un pago sin haber visto el balance** de ese viaje. En la práctica solo pasa si no se pudo cargar.
 4. **Comparar el contrato con el de `main` en la CI** pasa a la historia de acceso, cuando haya un cliente publicado.
+
+## Ronda 25: entrega de `TV2-020`, acceso con cuenta en la app (24-dic-2026)
+
+IDs de las cuatro historias de `D-131`: `TV2-020` acceso, `TV2-021` miembros e invitaciones, `TV2-022` copia sin conexión y `TV2-023` subida única.
+
+| ID    | Pregunta                                            | Decisión del PO                                                                                                                                                                                                                 | Afecta a                                                              |
+| ----- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| D-132 | Con sesión, ¿dónde se guarda un viaje nuevo?        | En la cuenta, y se puede elegir «Solo en este dispositivo» al crearlo                                                                                                                                                           | `TV2-020`                                                             |
+| D-133 | ¿Qué hace «Cerrar sesión» con cuenta?               | Cierra la cuenta y borra también el Viajero del dispositivo, como hoy (`D-20`). Los viajes guardados en el dispositivo se quedan                                                                                                | `TV2-020`                                                             |
+| D-134 | ¿Cuándo se ve «Entrar» en cada entorno?             | Apagado en todos hasta que su API responda; se activa por entorno con `ACCOUNT_ENABLED`                                                                                                                                         | [Runbook](../runbooks/deploy-api.md#6-ofrecer-el-acceso-en-la-web)    |
+| D-135 | ¿Se acepta el límite práctico de viajes por cuenta? | Sí por ahora: desde unos 18 viajes, recargar dos veces en un minuto supera las 300 peticiones; desde unos 37, basta con abrir la app. Antes de abrir a usuarios reales, una operación de resumen en la API (historia por crear) | [09, §5](../architecture/backend/09-convenciones-api-y-transicion.md) |

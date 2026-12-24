@@ -1,4 +1,13 @@
-import type { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import type { CanActivateFn, Routes } from '@angular/router';
+import type { TripId } from '@/shared/kernel/domain/ids';
+import { LocateTrip } from './application/locate-trip.use-case';
+
+/** Un viaje de la cuenta puede abrirse por su dirección sin que este dispositivo lo conozca todavía. */
+export const locateTrip: CanActivateFn = async (route) => {
+  await inject(LocateTrip).execute(route.paramMap.get('tripId') as TripId);
+  return true;
+};
 
 const tripForm = () =>
   import('./presentation/trip-form-dialog.component').then((m) => m.TripFormDialogComponent);
@@ -9,8 +18,18 @@ const tripForm = () =>
  */
 export const TRIP_MODAL_ROUTES: Routes = [
   { path: 'nuevo-viaje', outlet: 'modal', loadComponent: tripForm },
-  { path: 'editar-viaje/:tripId', outlet: 'modal', loadComponent: tripForm },
-  { path: 'definir-fechas/:tripId', outlet: 'modal', loadComponent: tripForm },
+  {
+    path: 'editar-viaje/:tripId',
+    canActivate: [locateTrip],
+    outlet: 'modal',
+    loadComponent: tripForm,
+  },
+  {
+    path: 'definir-fechas/:tripId',
+    canActivate: [locateTrip],
+    outlet: 'modal',
+    loadComponent: tripForm,
+  },
 ];
 
 /** `/viajes/nuevo` (enlaces de S02 y del menú) abre el modal sobre Mis viajes. */

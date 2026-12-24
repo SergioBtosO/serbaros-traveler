@@ -1,7 +1,7 @@
 <z-dialog [zVisible]="visible()" (zVisibleChange)="visible.set($event)">
   <z-dialog-header>
     <z-dialog-title zTitle="Datos solicitados a los integrantes" />
-    <z-dialog-description [zDescription]="notice" />
+    <z-dialog-description [zDescription]="notice()" />
   </z-dialog-header>
   <form id="member-fields-form" class="flex flex-col gap-2" (submit)="submit($event)">
     <div class="flex items-center justify-between border-b pb-1 text-sm">

@@ -1,5 +1,12 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  effect,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -17,7 +24,13 @@ import type { TripId } from '@/shared/kernel/domain/ids';
 import { normalizeForComparison } from '@/shared/kernel/domain/text';
 import { ConfirmDialogComponent } from '@/shared/ui/confirm-dialog.component';
 import type { Member } from '../../domain/member';
-import { initials, PERSONAL_DATA_NOTICE, ROLE_LABELS, STATUS_LABELS } from './member-labels';
+import {
+  initials,
+  ACCOUNT_PERSONAL_DATA_NOTICE,
+  PERSONAL_DATA_NOTICE,
+  ROLE_LABELS,
+  STATUS_LABELS,
+} from './member-labels';
 import { MemberFieldsDialogComponent } from './member-fields-dialog.component';
 import { MemberFormDialogComponent } from './member-form-dialog.component';
 import { MembersStore } from './members.store';
@@ -57,7 +70,9 @@ export class MembersPage {
   protected readonly store = inject(MembersStore);
   protected readonly roles = ROLE_LABELS;
   protected readonly statuses = STATUS_LABELS;
-  protected readonly notice = PERSONAL_DATA_NOTICE;
+  protected readonly notice = computed(() =>
+    this.store.inAccount() ? ACCOUNT_PERSONAL_DATA_NOTICE : PERSONAL_DATA_NOTICE,
+  );
   protected readonly initials = initials;
 
   protected readonly formOpen = signal(false);

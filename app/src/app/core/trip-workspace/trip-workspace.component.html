@@ -357,7 +357,15 @@
       <div role="alert" class="rounded-xl border border-dashed p-6 text-center">
         <h2 class="font-display text-lg font-bold">Este viaje no existe</h2>
         <p class="text-muted-foreground text-sm">
-          Puede que se haya eliminado en este dispositivo.
+          Puede que se haya eliminado, o que ya no tengas acceso.
+        </p>
+      </div>
+    }
+    @case ('unreadable') {
+      <div role="alert" class="rounded-xl border border-dashed p-6 text-center">
+        <h2 class="font-display text-lg font-bold">Ahora no se puede abrir este viaje</h2>
+        <p class="text-muted-foreground text-sm">
+          Está en tu cuenta. Comprueba la conexión y que tu sesión siga abierta.
         </p>
       </div>
     }

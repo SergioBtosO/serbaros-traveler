@@ -1,0 +1,24 @@
+@if (view(); as v) {
+  <div
+    role="alert"
+    data-testid="account-banner"
+    class="bg-card m-3 flex flex-wrap items-center gap-3 rounded-lg border border-amber-500/50 px-4 py-3 text-sm"
+  >
+    <p class="min-w-60 flex-1">{{ v.text }}</p>
+    @if (v.action; as action) {
+      <button
+        z-button
+        zType="outline"
+        type="button"
+        class="min-h-11"
+        [disabled]="account.busy()"
+        (click)="act(action.kind)"
+      >
+        {{ action.label }}
+      </button>
+    }
+    <button z-button zType="ghost" type="button" class="min-h-11" (click)="account.dismiss()">
+      Ocultar
+    </button>
+  </div>
+}

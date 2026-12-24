@@ -32,6 +32,8 @@ jobs:
       IMAGE: ghcr.io/sergiobtoso/traveler-web
       DEPLOY_ENV: ${{ github.ref_name == 'main' && 'production' || github.ref_name }}
       ANGULAR_CONFIGURATION: ${{ github.ref_name == 'development' && 'development' || 'production' }}
+      # Variables del repositorio, sin valor por defecto: «true» solo cuando /api llegue a la API (TV2-020).
+      ACCOUNT_ENABLED: ${{ (github.ref_name == 'main' && vars.ACCOUNT_ENABLED_PRODUCTION || github.ref_name == 'staging' && vars.ACCOUNT_ENABLED_STAGING || github.ref_name == 'development' && vars.ACCOUNT_ENABLED_DEVELOPMENT) || 'false' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -42,6 +44,7 @@ jobs:
         run: |
           docker build --file deploy/coolify/Dockerfile --tag "$IMAGE:$DEPLOY_ENV-$GITHUB_SHA" --tag "$IMAGE:$DEPLOY_ENV" \
             --build-arg "APP_ENV=$DEPLOY_ENV" --build-arg "ANGULAR_CONFIGURATION=$ANGULAR_CONFIGURATION" \
+            --build-arg "ACCOUNT_ENABLED=$ACCOUNT_ENABLED" \
             --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" .
 

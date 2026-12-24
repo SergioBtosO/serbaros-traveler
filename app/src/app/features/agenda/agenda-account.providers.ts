@@ -24,8 +24,7 @@ import { AccountAgendaApi } from './infrastructure/http/account-agenda-api';
 import { ok } from '@/shared/kernel/domain/result';
 
 /**
- * Agenda de los viajes de la cuenta (TV2-011). **No se compone todavía**: lo activa la historia de acceso
- * con `provideAgendaFeature(withAgendaAccount)`.
+ * Agenda de los viajes de la cuenta (TV2-011). Se componen en `core/shell/shell-features.providers.ts`.
  */
 export const AGENDA_ACCOUNT: FeatureAccount = {
   providers: [

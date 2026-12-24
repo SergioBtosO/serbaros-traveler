@@ -13,6 +13,7 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideCalendarCheck,
   lucideCalendarDays,
+  lucideCloud,
   lucideCopy,
   lucideDownload,
   lucideMap,
@@ -26,6 +27,7 @@ import { ZardBadgeComponent } from '@/shared/components/badge';
 import { ZardButtonComponent } from '@/shared/components/button';
 import { ZardCardComponent } from '@/shared/components/card';
 import { ZardDropdownImports } from '@/shared/components/dropdown';
+import { AccountTrips } from '@/shared/kernel/application/account-trips';
 import { Clock } from '@/shared/kernel/application/clock';
 import type { LocalDate } from '@/shared/kernel/domain/time';
 import { BlobImageComponent } from '@/shared/ui/lightbox/blob-image.component';
@@ -57,6 +59,7 @@ import { formatTripAmount, tripDateLabel } from './trip-format';
   viewProviders: [
     provideIcons({
       lucidePencil,
+      lucideCloud,
       lucideCopy,
       lucideDownload,
       lucideMoreVertical,
@@ -78,6 +81,9 @@ export class TripCardComponent {
   private readonly covers = inject(TripCoverSource);
   private readonly clock = inject(Clock, { optional: true });
   private readonly router = inject(Router);
+  private readonly accounts = inject(AccountTrips, { optional: true });
+  /** Vive en la cuenta: ni se duplica ni entra en el respaldo de este dispositivo. */
+  protected readonly inAccount = computed(() => this.accounts?.has(this.trip().id) ?? false);
   protected readonly cover = signal<Blob | null>(null);
 
   protected readonly dates = computed(() =>

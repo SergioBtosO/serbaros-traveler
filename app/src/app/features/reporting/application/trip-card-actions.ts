@@ -1,6 +1,7 @@
 /** Resultado de una acción de la tarjeta: el título afectado o un código de error estable. */
 export type TripActionOutcome =
-  { readonly ok: true; readonly title: string } | { readonly ok: false; readonly code: string };
+  | { readonly ok: true; readonly title: string }
+  | { readonly ok: false; readonly code: string; readonly message?: string };
 
 /**
  * Puerto ACL de reporting hacia los comandos de trips (DR-07), para las acciones de la tarjeta de Mis

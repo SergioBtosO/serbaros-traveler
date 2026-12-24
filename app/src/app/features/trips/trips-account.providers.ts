@@ -34,11 +34,15 @@ import { SetTripCover } from './application/set-trip-cover.use-case';
 import { ClearTripActivity, GetTripActivityQuery } from './application/trip-activity.use-cases';
 import { TripRepository } from './application/trip-repository';
 import { UpdateTripDefinition } from './application/update-trip-definition.use-case';
+import { ApiError } from '@/shared/infrastructure/http/api-error';
+import { CreateTrip } from './application/create-trip.use-case';
+import { CurrentTravelerReader } from './application/current-traveler-reader';
+import { GetMemberPersonalDataQuery } from './application/get-member-personal-data.query';
+import { LocateTrip } from './application/locate-trip.use-case';
 import { AccountTripsApi } from './infrastructure/http/account-trips-api';
 
 /**
- * Viajes de la cuenta (TV2-011). **No se compone todavía**: lo activa la historia de acceso con
- * `provideTripsFeature(withTripsAccount)`. `CreateTrip` tampoco se enruta: allí se decide dónde crear.
+ * Viajes de la cuenta (TV2-011, TV2-020). Se compone en `core/shell/shell-features.providers.ts`.
  */
 export const TRIPS_ACCOUNT: FeatureAccount = {
   providers: [
@@ -53,6 +57,42 @@ export const TRIPS_ACCOUNT: FeatureAccount = {
       across: (c) => ({
         list: () => c.get(AccountTripsApi).listWith(() => c.local.list()),
       }),
+    }),
+    // Un viaje nuevo no está en ningún sitio: decide la persona, no el id.
+    portRoute(CreateTrip, () => ({}), {
+      across: (c) => ({
+        execute: async (definition, place) => {
+          if (place !== 'account' || !c.get(AccountTrips).signedIn()) {
+            return c.local.execute(definition, place);
+          }
+          const organizer = await c.get(CurrentTravelerReader).current();
+          return c.get(AccountTripsApi).create(definition, organizer?.name ?? null);
+        },
+      }),
+    }),
+    portRoute(LocateTrip, () => ({}), {
+      across: (c) => ({
+        execute: async (tripId) => {
+          const accounts = c.get(AccountTrips);
+          if (!accounts.signedIn() || accounts.has(tripId)) return;
+          if (await c.get(TripRepository).get(tripId)) return;
+          try {
+            await c.get(AccountTripsApi).get(tripId);
+          } catch (cause) {
+            // `AccountApi` ya ha avisado del fallo.
+            if (!(cause instanceof ApiError)) throw cause;
+          }
+        },
+      }),
+    }),
+    viewRoute(GetMemberPersonalDataQuery, (c) => async (tripId, memberId) => {
+      try {
+        const data = await c.get(AccountTripsApi).personalData(tripId, memberId);
+        return { kind: 'read', data };
+      } catch (cause) {
+        if (!(cause instanceof ApiError)) throw cause;
+        return { kind: cause.code === 'PERMISSION_DENIED' ? 'hidden' : 'failed' };
+      }
     }),
     commandRoute(UpdateTripDefinition, (c) => (i) => c.get(AccountTripsApi).updateDefinition(i)),
     commandRoute(DeleteTrip, (c) => (tripId) => c.get(AccountTripsApi).delete(tripId)),

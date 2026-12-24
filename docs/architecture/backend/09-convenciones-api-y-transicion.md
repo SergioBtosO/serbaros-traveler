@@ -417,7 +417,7 @@ El resto de clases de `application` son piezas internas, no casos de uso: `Booki
 
 ### Cómo lo hace la app (`TV2-011`)
 
-**Los adaptadores están escritos y probados, pero apagados.** Cada feature se compone con `provideXFeature(withXAccount)`, que hoy no se usa. Sin eso no hay código de la cuenta en la app publicada ni sale ninguna petición.
+**Activos desde `TV2-020`.** Cada feature se compone con `provideXFeature(withXAccount)` en `core/shell/shell-features.providers.ts`. Quien no ha entrado no envía ninguna petición a `/api`.
 
 - **Quién elige:** el puerto `AccountTrips` dice qué viajes viven en la cuenta. Un viaje está en la cuenta o en el dispositivo, nunca en los dos a la vez para la app.
 - **Se escribe por caso de uso, no por repositorio.** «Marcar como pagada» es una petición, no un «guardar viaje». Las lecturas sí se eligen en el repositorio, y por eso las pantallas y las consultas no cambian.
@@ -431,10 +431,20 @@ El resto de clases de `application` son piezas internas, no casos de uso: `Booki
 
 **No es atómico**, porque la API lo reparte en varias operaciones: editar el viaje y su meta; la ficha, el estado y los datos personales de un integrante; y convertir una parada en origen. Se envía solo lo que cambia. Si la segunda petición falla, la primera queda guardada y la persona ve el error.
 
-**Para la historia de acceso:**
+### Acceso en la app (`TV2-020`)
 
-- «Datos personales leídos» se recuerda por integrante, no por formulario. Toda ficha debe cargarlos antes de poder guardar.
-- Ante un `BALANCE_CHANGED`, la pantalla de Balance debe recargarse sola, como ya hace la del fondo.
+- **Interruptor:** `accountEnabled` en `/config/environment.json`. Apagado, que es lo normal, no se ofrece entrar. Un `false` apaga también a quien ya había entrado, sin borrar nada. Si no se puede leer, no cambia nada.
+- **Marcas:** `AccountSession` recuerda, en una base aparte (`serbaros-traveler-account`), si va a entrar, el id de la cuenta y de sus viajes, y el cierre pendiente. Sin nombre, correo ni tokens. **Sin marcas no hay peticiones.**
+- **Arranque:** solo espera a la red al volver de la pantalla de acceso. En otro caso parte de lo guardado y lo comprueba después. No poder preguntar no es «sin sesión».
+- **Sesión caducada:** los viajes de la cuenta se siguen reconociendo, para decir por qué no se abren. Si se revocó, se olvidan.
+- **Nombre:** entrar en un dispositivo nuevo crea el Viajero con el nombre de la cuenta. Si ya había uno, se conserva. Cambiarlo en «Perfil» cambia los dos.
+- **Viaje nuevo:** con sesión, la persona elige; por defecto, en su cuenta. Los que ya estaban en el dispositivo siguen en él.
+- **Dirección de un viaje desconocido:** se busca en la cuenta antes de decir que no existe (`LocateTrip`).
+- **Datos personales:** la ficha los lee al abrirse y no deja guardar hasta tenerlos. Si no se pueden leer o no se pueden ver, no se envían.
+- **Balance:** ante `BALANCE_CHANGED` o un cambio ajeno, se recarga solo y muestra el aviso.
+- **Lecturas compartidas:** una lectura vale un minuto para todas las pantallas, y cualquier cambio propio en el viaje la descarta. Lo que cambie otra persona puede tardar ese minuto en verse; al guardar, la versión evita pisarlo. Los datos personales no se comparten: se piden siempre. Hacía falta porque el inicio lee ocho cosas de cada viaje y la campana las repetía en cada navegación. Medido con 10 viajes: 82 peticiones al abrir, 10 más en ocho navegaciones y otras 72 pasado el minuto. **Límite:** desde unos 18 viajes, recargar la página dos veces en un minuto supera las 300 peticiones; desde unos 37, basta con abrirla. Entonces se avisa de que la cuenta no responde. La solución es una operación de resumen en la API.
+
+Aún no están en la app: roles e invitaciones, borrar la cuenta, cerrar todas las sesiones y las notificaciones vistas por cuenta.
 
 **Para la historia de subida:** un viaje subido conserva su copia local (`D-94`). La copia de seguridad lee algunas partes con consultas que ya eligen sitio, así que podría leer de la cuenta dentro de una transacción de IndexedDB. Hay que resolverlo allí.
 
@@ -533,7 +543,7 @@ La PWA puede tardar en actualizarse, así que la API debe aceptar al menos **la 
 - `TripBundle` lleva su propio `formatVersion`.
 - **Retirar algo:** se marca `deprecated` y se mantiene mientras lo use la versión anterior del cliente. `X-Traveler-Client` permite medirlo.
 - **Tipos de la app:** `traveler-v1.ts` se genera del YAML con `npm run api:types`. La CI lo repite y falla si no coincide, así que un cambio del contrato que rompa la app no compila.
-- **Pendiente:** que la CI compare el YAML con el de `main` y avise de las rupturas. Hace falta cuando haya un cliente publicado. `TV2-011` deja los adaptadores apagados, así que pasa a la historia que los active (`D-131`).
+- **Rupturas:** `api.yml` compara el YAML con el de `main` (`oasdiff`) y falla si un cambio rompe al cliente publicado (`TV2-020`). `api/openapi/compatibilidad.txt` permite añadir campos a una respuesta, como dice la tabla.
 
 ## 8. Para S09 y S10
 

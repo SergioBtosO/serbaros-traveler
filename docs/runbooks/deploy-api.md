@@ -61,6 +61,15 @@ En Coolify, crea un token de API con el único permiso `deploy`. En GitHub, **Se
 
 Sin ellos, el workflow publica la imagen y avisa de que no ha desplegado.
 
+### 6. Ofrecer el acceso en la web
+
+Cuando `curl -i https://<dominio>/api/v1/me` responda `401` con JSON:
+
+1. Si la web se compila en Coolify, añade a su recurso `ACCOUNT_ENABLED=true`, marcada como **Build Variable**. Si usa la imagen de GitHub Actions, crea en GitHub (**Settings → Secrets and variables → Actions → Variables**) `ACCOUNT_ENABLED_DEVELOPMENT`, `_STAGING` o `_PRODUCTION`, con el valor `true`.
+2. Vuelve a desplegar la web. En la portada y en «Perfil» aparece «Entrar o crear una cuenta».
+
+Con `false` la cuenta deja de funcionar también para quien ya había entrado: la app sigue con los viajes del dispositivo y no llama a la API. No se borra nada.
+
 ## Comprobar un despliegue
 
 - `migrate` ha terminado con código 0 y la API figura como _healthy_.

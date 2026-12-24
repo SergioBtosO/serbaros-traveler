@@ -9,6 +9,7 @@ import { AppVersionPort, type AppVersionSnapshot } from '@/shared/kernel/applica
 import { RenameTraveler } from '../application/rename-traveler.use-case';
 import { TRAVELER_NAME_MAX } from '../domain/traveler-profile';
 import type { ThemeName } from '../domain/theme';
+import { AccountStore } from './account.store';
 import { ProfileStore } from './profile.store';
 import { profileErrorMessage } from './profile-messages';
 import { SignOutDialogComponent } from './sign-out-dialog.component';
@@ -34,6 +35,7 @@ import { ThemeStore } from './theme.store';
 })
 export class ProfilePage implements OnInit {
   protected readonly store = inject(ProfileStore);
+  protected readonly account = inject(AccountStore);
   protected readonly theme = inject(ThemeStore);
   private readonly renameTraveler = inject(RenameTraveler);
   private readonly versionPort = inject(AppVersionPort, { optional: true });
@@ -76,7 +78,11 @@ export class ProfilePage implements OnInit {
   protected async rename(event: Event): Promise<void> {
     event.preventDefault();
     const name = this.draft() ?? this.store.profile()?.name ?? '';
-    const result = await this.store.rename(name, this.renameTraveler);
+    this.saved.set(false);
+    // Primero la cuenta: si falla, el nombre no queda distinto en cada sitio.
+    const account = this.account.signedIn() ? await this.account.rename(name) : null;
+    const result =
+      account && !account.ok ? account : await this.store.rename(name, this.renameTraveler);
     this.nameError.set(result.ok ? null : profileErrorMessage(result.error));
     this.saved.set(result.ok);
     if (result.ok) this.draft.set(null);

@@ -77,6 +77,21 @@ jobs:
         with:
           persist-credentials: false
 
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          path: publicado
+          sparse-checkout: api/openapi
+          persist-credentials: false
+
+      # Lo publicado está en main: la web puede ir una versión por detrás de la API (09, §7).
+      - name: El contrato no rompe el publicado en main
+        run: |
+          docker run --rm --network none -v "$GITHUB_WORKSPACE/publicado/api/openapi:/main:ro" -v "$PWD/openapi:/rama:ro" \
+            tufin/oasdiff:v1.46.0@sha256:67581554d27e2ea46d16723da327be473d4d5480541f57dabb91fee8a7ae06cf \
+            breaking /main/traveler-v1.yaml /rama/traveler-v1.yaml \
+            --severity-levels /rama/compatibilidad.txt --lang es --fail-on ERR
+
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin

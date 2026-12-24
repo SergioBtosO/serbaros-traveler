@@ -97,7 +97,47 @@ describe('AccountApi (TV2-011)', () => {
     const old = api.read('/me', {});
     const change = api.change('post', '/me/seen-notifications', { body: { keys: [] } });
     await Promise.all([old, change, api.read('/me', {})]);
-    expect(sent.filter((s) => s.path === '/me')).toHaveLength(3);
+    expect(sent.filter((s) => s.path === '/me')).toHaveLength(2);
+  });
+
+  it('una lectura vale un minuto; un cambio en otro viaje no la descarta', async () => {
+    vi.useFakeTimers();
+    const { api, sent } = setup();
+    const read = (tripId: string) => api.read('/trips/{tripId}', { path: { tripId } });
+    await read('a');
+    await read('a');
+    await api.change('delete', '/trips/{tripId}', { path: { tripId: 'b' }, version: 1 });
+    await read('a');
+    expect(sent).toHaveLength(2);
+    api.readAfresh('a');
+    await read('a');
+    vi.advanceTimersByTime(61_000);
+    await read('a');
+    expect(sent).toHaveLength(4);
+  });
+
+  it('lo ya leído no se entrega sin sesión, y los datos personales se piden siempre', async () => {
+    const { api, accounts, sent } = setup();
+    const path = { tripId: 'a', memberId: 'm' };
+    const personal = () => api.read('/trips/{tripId}/members/{memberId}/personal-data', { path });
+    await personal();
+    await personal();
+    expect(sent).toHaveLength(2);
+    await api.read('/me', {});
+    accounts.signed = false;
+    await expect(api.read('/me', {})).rejects.toMatchObject({ code: 'SESSION_EXPIRED' });
+  });
+
+  it('una lectura fallida no se recuerda', async () => {
+    const { api } = setup(down, done);
+    await expect(api.read('/me', {})).rejects.toThrow();
+    await expect(api.read('/me', {})).resolves.toEqual({});
+  });
+
+  it('pasarse de peticiones se avisa: si no, los viajes faltarían sin explicación', async () => {
+    const { api, accounts } = setup(() => Promise.reject(new ApiError('RATE_LIMITED', 429)));
+    await expect(api.read('/me', {})).rejects.toThrow();
+    expect(accounts.problems).toEqual(['unavailable']);
   });
 
   it('sin sesión no sale ninguna petición', async () => {

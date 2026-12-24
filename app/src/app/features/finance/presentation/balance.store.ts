@@ -36,6 +36,9 @@ export const DRAFT_LOCKED_MESSAGE =
   'La ruta está en borrador: apruébala en Reservas para registrar pagos, aportes o liquidaciones.';
 export type BalanceTab = 'summary' | 'settle' | 'control' | 'fund' | 'subgroups';
 
+/** Lo que se veía ya no es lo que hay guardado. */
+const STALE = new Set(['FINANCE_CONFLICT', 'BOOKINGS_CHANGED_ELSEWHERE', 'PAYMENT_NOT_FOUND']);
+
 /**
  * Estado reactivo de la pantalla Balance (P25, P26, M05 y tasas D-48). Solo invoca casos de uso y
  * encadena las escrituras para evitar colisiones de concurrencia optimista (O2).
@@ -270,6 +273,8 @@ export class BalanceStore {
       try {
         const result = await op(tripId);
         if (!result.ok) {
+          // El texto dice que se han recargado: quien paga tiene que ver los saldos de ahora.
+          if (STALE.has(result.error.code)) await this.reload();
           const msg = financeErrorMessage(result.error);
           this.error.set(msg);
           return msg;

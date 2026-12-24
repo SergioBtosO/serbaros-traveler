@@ -3,8 +3,8 @@ import {
   Component,
   ElementRef,
   input,
+  linkedSignal,
   output,
-  signal,
   viewChild,
 } from '@angular/core';
 import { ZardButtonComponent } from '@/shared/components/button';
@@ -47,17 +47,20 @@ let nextId = 0;
           <p [id]="errorId" class="text-destructive text-sm" role="alert">{{ error() }}</p>
         }
       </div>
-      <button z-button type="submit" zSize="lg" [disabled]="busy()">Comienza a planificar</button>
+      <button z-button type="submit" zSize="lg" [disabled]="busy()">{{ submitLabel() }}</button>
     </form>
   `,
 })
 export class TravelerNameFormComponent {
   readonly error = input<string | null>(null);
   readonly busy = input(false);
+  /** Nombre ya escrito, para confirmarlo o cambiarlo. */
+  readonly initial = input('');
+  readonly submitLabel = input('Comienza a planificar');
   readonly submitted = output<string>();
 
   protected readonly max = TRAVELER_NAME_MAX;
-  protected readonly name = signal('');
+  protected readonly name = linkedSignal(() => this.initial());
   protected readonly inputId = `traveler-name-${++nextId}`;
   protected readonly errorId = `${this.inputId}-error`;
   private readonly nameInput = viewChild.required('nameInput', {

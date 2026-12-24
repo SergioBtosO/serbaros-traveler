@@ -5,6 +5,7 @@ services:
       dockerfile: deploy/coolify/Dockerfile
       args:
         APP_ENV: staging
+        ACCOUNT_ENABLED: ${ACCOUNT_ENABLED:-false}
         ANGULAR_CONFIGURATION: production
     environment:
       APP_ENV: staging

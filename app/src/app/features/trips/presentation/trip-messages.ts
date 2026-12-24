@@ -1,3 +1,4 @@
+import { accountErrorMessage } from '@/shared/kernel/application/account-trips';
 import type { DomainError } from '@/shared/kernel/domain/domain-error';
 
 /** Traduce los códigos de error de trips a textos para el Viajero (hexagonal-architecture §11). */
@@ -19,9 +20,9 @@ export function tripErrorMessage(error: DomainError): string {
     case 'MONEY_NOT_INTEGER':
       return 'Escribe un importe válido para el presupuesto estimado.';
     case 'TRIP_NOT_FOUND':
-      return 'Este viaje ya no existe en el dispositivo.';
+      return 'Este viaje ya no existe.';
     case 'TRIP_CHANGED_ELSEWHERE':
-      return 'El viaje cambió en otra pestaña mientras lo editabas. Ciérralo y vuelve a abrirlo para ver los últimos cambios.';
+      return 'El viaje cambió en otra pestaña o dispositivo mientras lo editabas. Ciérralo y vuelve a abrirlo para ver los últimos cambios.';
     case 'TRIPS_UNAVAILABLE':
       return 'Este navegador no deja leer los datos del dispositivo (por ejemplo, en modo privado). Prueba en una ventana normal.';
     case 'TRIP_NOT_PERSISTED':
@@ -42,6 +43,6 @@ export function tripErrorMessage(error: DomainError): string {
     case 'GROUP_NOT_FOUND':
       return 'El grupo o alguna de sus personas ya no está en el viaje. Recarga la página.';
     default:
-      return 'No se pudo completar la acción.';
+      return accountErrorMessage(error) ?? 'No se pudo completar la acción.';
   }
 }

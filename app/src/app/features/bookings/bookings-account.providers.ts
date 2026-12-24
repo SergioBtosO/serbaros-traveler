@@ -23,8 +23,7 @@ import { CopyTripBookings, RemoveTripBookings } from './application/trip-booking
 import { AccountBookingsApi } from './infrastructure/http/account-bookings-api';
 
 /**
- * Reservas de los viajes de la cuenta (TV2-011). **No se compone todavía**: lo activa la historia de
- * acceso con `provideBookingsFeature(withBookingsAccount)`.
+ * Reservas de los viajes de la cuenta (TV2-011). Se componen en `core/shell/shell-features.providers.ts`.
  */
 export const BOOKINGS_ACCOUNT: FeatureAccount = {
   providers: [

@@ -29,8 +29,7 @@ import { CopyTripFinance, GetFinanceSummariesQuery } from './application/trip-fi
 import { AccountFinanceApi } from './infrastructure/http/account-finance-api';
 
 /**
- * Balance, pagos, fondo y tasas de los viajes de la cuenta (TV2-011). **No se compone todavía**: lo
- * activa la historia de acceso con `provideFinanceFeature(withFinanceAccount)`. Los saldos se calculan
+ * Balance, pagos, fondo y tasas de los viajes de la cuenta (TV2-011). Se componen en `core/shell/shell-features.providers.ts`. Los saldos se calculan
  * con el mismo código del dispositivo sobre los datos de la cuenta.
  */
 export const FINANCE_ACCOUNT: FeatureAccount = {

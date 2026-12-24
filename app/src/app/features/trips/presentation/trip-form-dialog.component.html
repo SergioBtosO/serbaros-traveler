@@ -59,6 +59,26 @@
         [class.max-[599px]:hidden]="!datesOnly && mobileStep() !== 1"
       >
         @if (!datesOnly) {
+          @if (canChoosePlace && !isEdit()) {
+            <fieldset class="flex flex-col gap-1.5" data-testid="trip-place">
+              <legend class="mb-1 text-sm font-medium">¿Dónde lo guardas?</legend>
+              @for (option of places; track option.value) {
+                <label class="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+                  <input
+                    type="radio"
+                    name="trip-place"
+                    [value]="option.value"
+                    [checked]="place() === option.value"
+                    (change)="place.set(option.value)"
+                  />
+                  <span>
+                    {{ option.label }}
+                    <span class="text-muted-foreground block text-xs">{{ option.hint }}</span>
+                  </span>
+                </label>
+              }
+            </fieldset>
+          }
           <div class="flex flex-col gap-1.5">
             <label for="trip-title" class="text-sm font-medium">Título del viaje</label>
             <input
@@ -282,142 +302,148 @@
             </div>
           </fieldset>
 
-          <fieldset
-            class="flex min-w-0 flex-col gap-2"
-            data-testid="trip-cover"
-            [attr.aria-busy]="coverBusy()"
-          >
-            <legend class="mb-1 text-sm font-medium">Portada</legend>
-
-            <!-- Zona táctil + Drag & Drop con vista previa inmediata -->
-            <div
-              #coverDropzone
-              tabindex="0"
-              class="border-border bg-background relative overflow-hidden rounded-xl border transition-all duration-150 outline-none focus-visible:ring-2 focus-visible:ring-[#10D9B5]/50"
-              [class]="
-                isDraggingCover()
-                  ? 'border-[#10D9B5] bg-[#10D9B5]/10'
-                  : visibleError('cover')
-                    ? 'border-red-400/75'
-                    : 'border-[#10D9B5]/45'
-              "
-              (dragover)="onCoverDragOver($event)"
-              (dragleave)="onCoverDragLeave($event)"
-              (drop)="onCoverDrop($event)"
+          @if (inAccount()) {
+            <p class="text-muted-foreground rounded-lg border border-dashed p-2.5 text-xs">
+              La portada todavía no está disponible en los viajes de tu cuenta.
+            </p>
+          } @else {
+            <fieldset
+              class="flex min-w-0 flex-col gap-2"
+              data-testid="trip-cover"
+              [attr.aria-busy]="coverBusy()"
             >
-              @if (coverUrl(); as url) {
-                <button
-                  type="button"
-                  class="block w-full overflow-hidden focus-visible:outline-none"
-                  aria-label="Ver la portada a tamaño completo"
-                  data-testid="trip-cover-preview"
-                  (click)="coverViewerOpen.set(true)"
-                >
-                  <img
-                    [src]="url"
-                    [alt]="coverAlt()"
-                    class="aspect-[16/10] w-full object-cover transition-transform duration-200 hover:scale-[1.02]"
-                  />
-                </button>
-              }
+              <legend class="mb-1 text-sm font-medium">Portada</legend>
 
+              <!-- Zona táctil + Drag & Drop con vista previa inmediata -->
               <div
-                class="border-border flex items-center justify-between gap-2 border-t px-2.5 py-1.5"
+                #coverDropzone
+                tabindex="0"
+                class="border-border bg-background relative overflow-hidden rounded-xl border transition-all duration-150 outline-none focus-visible:ring-2 focus-visible:ring-[#10D9B5]/50"
+                [class]="
+                  isDraggingCover()
+                    ? 'border-[#10D9B5] bg-[#10D9B5]/10'
+                    : visibleError('cover')
+                      ? 'border-red-400/75'
+                      : 'border-[#10D9B5]/45'
+                "
+                (dragover)="onCoverDragOver($event)"
+                (dragleave)="onCoverDragLeave($event)"
+                (drop)="onCoverDrop($event)"
               >
-                <button
-                  type="button"
-                  class="text-muted-foreground hover:text-foreground flex min-h-11 flex-1 items-center gap-2 text-left text-xs transition-colors"
-                  [attr.aria-disabled]="coverBusy() || busy() ? true : null"
-                  (click)="triggerCoverPicker()"
-                >
-                  <ng-icon
-                    name="lucideImagePlus"
-                    class="size-4 shrink-0 text-[#10D9B5]"
-                    aria-hidden="true"
-                  />
-                  <span>Sube una foto de portada (máx. 15 MB)</span>
-                </button>
-                @if (hasCustomCover()) {
+                @if (coverUrl(); as url) {
                   <button
                     type="button"
-                    data-testid="trip-cover-remove"
-                    class="text-muted-foreground hover:text-foreground flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg transition-colors"
-                    aria-label="Quitar foto subida y volver a la portada por defecto"
-                    [disabled]="coverBusy() || busy()"
-                    (click)="removeCustomCover()"
+                    class="block w-full overflow-hidden focus-visible:outline-none"
+                    aria-label="Ver la portada a tamaño completo"
+                    data-testid="trip-cover-preview"
+                    (click)="coverViewerOpen.set(true)"
                   >
-                    <ng-icon name="lucideTrash2" class="size-4" aria-hidden="true" />
+                    <img
+                      [src]="url"
+                      [alt]="coverAlt()"
+                      class="aspect-[16/10] w-full object-cover transition-transform duration-200 hover:scale-[1.02]"
+                    />
+                  </button>
+                }
+
+                <div
+                  class="border-border flex items-center justify-between gap-2 border-t px-2.5 py-1.5"
+                >
+                  <button
+                    type="button"
+                    class="text-muted-foreground hover:text-foreground flex min-h-11 flex-1 items-center gap-2 text-left text-xs transition-colors"
+                    [attr.aria-disabled]="coverBusy() || busy() ? true : null"
+                    (click)="triggerCoverPicker()"
+                  >
+                    <ng-icon
+                      name="lucideImagePlus"
+                      class="size-4 shrink-0 text-[#10D9B5]"
+                      aria-hidden="true"
+                    />
+                    <span>Sube una foto de portada (máx. 15 MB)</span>
+                  </button>
+                  @if (hasCustomCover()) {
+                    <button
+                      type="button"
+                      data-testid="trip-cover-remove"
+                      class="text-muted-foreground hover:text-foreground flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg transition-colors"
+                      aria-label="Quitar foto subida y volver a la portada por defecto"
+                      [disabled]="coverBusy() || busy()"
+                      (click)="removeCustomCover()"
+                    >
+                      <ng-icon name="lucideTrash2" class="size-4" aria-hidden="true" />
+                    </button>
+                  }
+                </div>
+
+                <input
+                  #coverFile
+                  id="trip-cover-file"
+                  class="sr-only"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  [attr.aria-invalid]="coverError() ? true : null"
+                  [attr.aria-describedby]="coverError() ? 'trip-cover-error' : null"
+                  [attr.aria-disabled]="coverBusy() || busy() ? true : null"
+                  (click)="guardCoverPicker($event)"
+                  (change)="onCoverSelected($event)"
+                />
+              </div>
+
+              <!-- Portadas por defecto en WebP local (carrusel horizontal panorámico) -->
+              <div
+                class="no-scrollbar flex w-full min-w-0 snap-x snap-mandatory flex-nowrap items-center gap-2.5 overflow-x-auto px-1 pt-1 pb-2 pr-4 [mask-image:linear-gradient(to_right,#000_88%,transparent_100%)]"
+                role="radiogroup"
+                aria-label="Portadas por defecto"
+              >
+                @for (preset of defaultCovers; track preset.id) {
+                  <button
+                    type="button"
+                    role="radio"
+                    class="group relative h-[66px] w-[116px] shrink-0 snap-start overflow-hidden rounded-xl border transition-all duration-150 focus-visible:ring-2 focus-visible:ring-[#10D9B5] focus-visible:outline-none"
+                    [class]="
+                      selectedPreset() === preset.id
+                        ? 'ring-offset-background border-teal-500 ring-2 ring-teal-500 ring-offset-2 dark:border-teal-400 dark:ring-teal-400'
+                        : 'border-border opacity-80 hover:opacity-100'
+                    "
+                    [attr.aria-checked]="selectedPreset() === preset.id"
+                    [attr.aria-label]="'Usar portada ' + preset.label"
+                    (click)="selectPresetCover(preset)"
+                  >
+                    <img [src]="preset.url" [alt]="preset.label" class="size-full object-cover" />
+                    <span
+                      class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent px-1 py-0.5 text-[10px] font-medium text-white"
+                    >
+                      {{ preset.label }}
+                    </span>
+                    @if (selectedPreset() === preset.id) {
+                      <span
+                        class="absolute top-1 right-1 flex size-4 items-center justify-center rounded-full bg-[#10D9B5] text-[#080D1A]"
+                        aria-hidden="true"
+                      >
+                        <ng-icon name="lucideCheck" class="size-3" />
+                      </span>
+                    }
                   </button>
                 }
               </div>
 
-              <input
-                #coverFile
-                id="trip-cover-file"
-                class="sr-only"
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                [attr.aria-invalid]="coverError() ? true : null"
-                [attr.aria-describedby]="coverError() ? 'trip-cover-error' : null"
-                [attr.aria-disabled]="coverBusy() || busy() ? true : null"
-                (click)="guardCoverPicker($event)"
-                (change)="onCoverSelected($event)"
-              />
-            </div>
-
-            <!-- Portadas por defecto en WebP local (carrusel horizontal panorámico) -->
-            <div
-              class="no-scrollbar flex w-full min-w-0 snap-x snap-mandatory flex-nowrap items-center gap-2.5 overflow-x-auto px-1 pt-1 pb-2 pr-4 [mask-image:linear-gradient(to_right,#000_88%,transparent_100%)]"
-              role="radiogroup"
-              aria-label="Portadas por defecto"
-            >
-              @for (preset of defaultCovers; track preset.id) {
-                <button
-                  type="button"
-                  role="radio"
-                  class="group relative h-[66px] w-[116px] shrink-0 snap-start overflow-hidden rounded-xl border transition-all duration-150 focus-visible:ring-2 focus-visible:ring-[#10D9B5] focus-visible:outline-none"
-                  [class]="
-                    selectedPreset() === preset.id
-                      ? 'ring-offset-background border-teal-500 ring-2 ring-teal-500 ring-offset-2 dark:border-teal-400 dark:ring-teal-400'
-                      : 'border-border opacity-80 hover:opacity-100'
-                  "
-                  [attr.aria-checked]="selectedPreset() === preset.id"
-                  [attr.aria-label]="'Usar portada ' + preset.label"
-                  (click)="selectPresetCover(preset)"
-                >
-                  <img [src]="preset.url" [alt]="preset.label" class="size-full object-cover" />
-                  <span
-                    class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent px-1 py-0.5 text-[10px] font-medium text-white"
-                  >
-                    {{ preset.label }}
-                  </span>
-                  @if (selectedPreset() === preset.id) {
-                    <span
-                      class="absolute top-1 right-1 flex size-4 items-center justify-center rounded-full bg-[#10D9B5] text-[#080D1A]"
-                      aria-hidden="true"
-                    >
-                      <ng-icon name="lucideCheck" class="size-3" />
-                    </span>
-                  }
-                </button>
-              }
-            </div>
-
-            <p role="status" class="text-muted-foreground min-h-4 text-xs">
-              {{ coverBusy() ? 'Preparando la imagen…' : '' }}
-            </p>
-            @if (coverError(); as message) {
-              <p
-                id="trip-cover-error"
-                role="alert"
-                class="flex items-center gap-1.5 text-xs text-red-400"
-                data-testid="trip-cover-error"
-              >
-                <ng-icon name="lucideAlertCircle" class="size-3.5 shrink-0" aria-hidden="true" />
-                <span>{{ message }}</span>
+              <p role="status" class="text-muted-foreground min-h-4 text-xs">
+                {{ coverBusy() ? 'Preparando la imagen…' : '' }}
               </p>
-            }
-          </fieldset>
+              @if (coverError(); as message) {
+                <p
+                  id="trip-cover-error"
+                  role="alert"
+                  class="flex items-center gap-1.5 text-xs text-red-400"
+                  data-testid="trip-cover-error"
+                >
+                  <ng-icon name="lucideAlertCircle" class="size-3.5 shrink-0" aria-hidden="true" />
+                  <span>{{ message }}</span>
+                </p>
+              }
+            </fieldset>
+          }
         </div>
       }
     </form>

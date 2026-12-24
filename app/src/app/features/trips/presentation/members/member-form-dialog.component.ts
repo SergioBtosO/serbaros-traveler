@@ -1,3 +1,4 @@
+import type { MemberPersonalData } from '../../application/get-member-personal-data.query';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -26,7 +27,7 @@ import {
   type CitySearchResult,
   type CitySearchState,
 } from '@/shared/ui/city-combobox/city-combobox.component';
-import type { OriginId, StopId } from '@/shared/kernel/domain/ids';
+import type { MemberId, OriginId, StopId } from '@/shared/kernel/domain/ids';
 import { normalizeForComparison } from '@/shared/kernel/domain/text';
 import { TRANSPORT_MODES, type TransportMode } from '@/shared/kernel/domain/transport-mode';
 import {
@@ -129,10 +130,17 @@ export class MemberFormDialogComponent {
   protected readonly touched = signal<ReadonlySet<string>>(new Set());
   protected readonly error = signal<string | null>(null);
   protected readonly busy = signal(false);
+  /** `ready` permite escribirlos y guardarlos. En los demás casos no se envían. */
+  protected readonly personal = signal<'ready' | 'loading' | 'hidden' | 'failed'>('ready');
   private readonly nameInput = viewChild<ElementRef<HTMLInputElement>>('nameInput');
 
-  protected readonly requiredFields = computed(() => this.fields.filter((f) => this.required(f)));
-  protected readonly optionalFields = computed(() => this.fields.filter((f) => !this.required(f)));
+  private readonly editable = computed(() => (this.personal() === 'ready' ? this.fields : []));
+  protected readonly requiredFields = computed(() =>
+    this.editable().filter((f) => this.required(f)),
+  );
+  protected readonly optionalFields = computed(() =>
+    this.editable().filter((f) => !this.required(f)),
+  );
   protected readonly filledOptionalCount = computed(
     () => this.optionalFields().filter((f) => Boolean(this.form().personalData[f]?.trim())).length,
   );
@@ -256,10 +264,34 @@ export class MemberFormDialogComponent {
     this.livesInSearch.set(IDLE_CITY_SEARCH);
     this.departFromSearch.set(IDLE_CITY_SEARCH);
     this.returnToSearch.set(IDLE_CITY_SEARCH);
+    this.personal.set('ready');
+    if (member && this.store.inAccount()) void this.loadPersonalData(member.id);
     this.clearUnneededModes();
     if (!member) {
       setTimeout(() => this.nameInput()?.nativeElement?.focus());
     }
+  }
+
+  protected retryPersonalData(): void {
+    const member = this.member();
+    if (member) void this.loadPersonalData(member.id);
+  }
+
+  /** La cuenta los entrega aparte. Hasta tenerlos no se puede guardar: un campo vacío los borraría. */
+  private async loadPersonalData(memberId: MemberId): Promise<void> {
+    this.personal.set('loading');
+    let read: MemberPersonalData;
+    try {
+      read = await this.store.readPersonalData(memberId);
+    } catch {
+      read = { kind: 'failed' };
+    }
+    if (!this.visible() || this.member()?.id !== memberId) return;
+    if (read.kind === 'read') {
+      const personalData = { ...emptyData(), ...(read.data as Record<PersonalField, string>) };
+      this.form.update((form) => ({ ...form, personalData }));
+    }
+    this.personal.set(read.kind === 'read' ? 'ready' : read.kind);
   }
 
   protected touch(key: string): void {
@@ -520,7 +552,7 @@ export class MemberFormDialogComponent {
 
   protected async submit(event: Event): Promise<void> {
     event.preventDefault();
-    if (this.busy()) return;
+    if (this.busy() || this.personal() === 'loading') return;
     this.busy.set(true);
     this.clearUnneededModes();
     const form = this.form();
@@ -529,7 +561,7 @@ export class MemberFormDialogComponent {
       name: form.name,
       role: form.role,
       ...(this.inactive() ? {} : { status: form.status }),
-      personalData: form.personalData as PersonalData,
+      ...(this.personal() === 'ready' ? { personalData: form.personalData as PersonalData } : {}),
       livesIn: form.livesIn,
       itinerary: { ...form.itinerary, returnTo: form.itinerary.returnTo.trim() },
     });
