@@ -11,7 +11,10 @@ import { TransactionRunner } from '../kernel/application/transaction-runner';
 import { TripAccesses } from '../kernel/application/trip-accesses';
 import { TripScopedDataEraser } from '../kernel/application/trip-scoped-data-eraser';
 import { CryptoIdGenerator } from './crypto-id-generator';
+import { AccountCopy } from '../kernel/application/account-copy';
+import { AccountCopyDb } from './db/account-copy-db';
 import { AccountMarksDb } from './db/account-marks-db';
+import { DexieAccountCopy } from './db/dexie-account-copy';
 import { AgendaDbTables } from './db/agenda-tables';
 import { BookingsDbTables } from './db/bookings-tables';
 import { FinanceDbTables } from './db/finance-tables';
@@ -48,6 +51,7 @@ export function provideSharedInfrastructure(): EnvironmentProviders {
     { provide: FinanceDbTables, useExisting: TravelerDb },
     { provide: FilesDbTables, useExisting: TravelerDb },
     { provide: AccountMarksTables, useFactory: () => new AccountMarksDb() },
+    { provide: AccountCopy, useFactory: () => new DexieAccountCopy(new AccountCopyDb()) },
     // Una sola instancia en la raíz: los suscriptores de cualquier inyector oyen lo que publica planning.
     { provide: DomainEventPublisher, useClass: InProcessEventPublisher },
     // Adjuntos (ADR-017, TV1-034): binarios en la tabla `files`; compresión con canvas en el navegador.

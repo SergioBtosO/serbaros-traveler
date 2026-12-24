@@ -122,6 +122,18 @@
     </ul>
   </nav>
 </header>
+@if (permissions.fromCopy() && header().kind === 'ready') {
+  <p
+    role="status"
+    class="mt-3 rounded-lg border border-amber-500/50 px-3 py-2 text-sm"
+    data-testid="trip-copy-notice"
+  >
+    <strong>Solo lectura.</strong> Ves la copia guardada en este dispositivo
+    @if (copiedAt(); as at) {
+      el {{ at | date: "d 'de' MMMM, HH:mm" }}
+    }
+  </p>
+}
 <div #heroSentinel class="h-px w-full" aria-hidden="true" data-testid="hero-sentinel"></div>
 
 <!-- Floating Pill Dock + Contextual Extended FAB (Móvil <768px y Tablet Vertical 768px–1024px) -->
@@ -256,7 +268,7 @@
           class="inline-flex shrink-0 items-center rounded-full border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-medium text-amber-200"
           data-testid="offline-badge"
         >
-          Sin conexión · Guardado localmente
+          {{ permissions.role() ? 'Sin conexión' : 'Sin conexión · Guardado localmente' }}
         </span>
       }
     </div>

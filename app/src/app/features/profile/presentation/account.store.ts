@@ -6,6 +6,9 @@ import { AccountSession } from '../application/account-session';
 import type { AccountPerson } from '../application/account-ports';
 import { parseTravelerName } from '../domain/traveler-profile';
 
+/** Cada cuánto se pregunta si vuelve a haber servidor. Solo mientras se lee de la copia. */
+const PROBE_EVERY_MS = 60_000;
+
 /** Estado de UI de la cuenta con Signals (TV2-020). Solo invoca `AccountSession`. */
 @Injectable()
 export class AccountStore {
@@ -16,6 +19,7 @@ export class AccountStore {
   readonly hasAccount = computed(() => this.state().hasAccount);
   readonly person = computed(() => this.state().person);
   readonly notice = computed(() => this.state().notice);
+  readonly copying = computed(() => this.state().copying);
   /** Ha entrado por primera vez y la cuenta aún no tiene nombre. */
   readonly needsName = computed(() => {
     const { signedIn, person } = this.state();
@@ -30,10 +34,21 @@ export class AccountStore {
     void this.session.offered().then((offered) => this.offered.set(offered));
     const document = inject(DOCUMENT);
     const recheck = () => {
-      if (document.visibilityState === 'visible') void this.session.recheck();
+      if (document.visibilityState !== 'visible') return;
+      void this.session.recheck();
+      void this.session.probe();
     };
+    const probe = () => void this.session.probe();
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') probe();
+    }, PROBE_EVERY_MS);
     document.addEventListener('visibilitychange', recheck);
-    inject(DestroyRef).onDestroy(() => document.removeEventListener('visibilitychange', recheck));
+    document.defaultView?.addEventListener('online', probe);
+    inject(DestroyRef).onDestroy(() => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', recheck);
+      document.defaultView?.removeEventListener('online', probe);
+    });
   }
 
   start(): Promise<void> {

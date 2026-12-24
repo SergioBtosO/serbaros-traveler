@@ -1,4 +1,4 @@
-import type { Page, Route } from '@playwright/test';
+import { expect, type Page, type Route } from '@playwright/test';
 import type { Schemas } from '../src/app/shared/infrastructure/http/traveler-api';
 
 /**
@@ -105,7 +105,7 @@ const booking = (
   startDate: '2027-04-12',
   endDate: null,
   location: '',
-  code: '',
+  code: category === 'lodging' ? 'LOC-FICTICIO' : '',
   url: null,
   notes: '',
   routeStopRef: STOP,
@@ -205,10 +205,14 @@ export async function sharedApi(
     ...start,
   };
   page.on('request', (request) => api.urls.push(request.url()));
-  await page.route('**/config/environment.json', (route) =>
-    route.fulfill({ json: { environment: 'production', accountEnabled } }),
+  // Del contexto, para ver también lo que pide el Service Worker.
+  const context = page.context();
+  await context.route('**/config/environment.json', (route) =>
+    api.session === 'offline'
+      ? route.abort()
+      : route.fulfill({ json: { environment: 'production', accountEnabled } }),
   );
-  await page.route(/\/api\//, (route) => answer(api, route));
+  await context.route(/\/api\//, (route) => answer(api, route));
   return api;
 }
 
@@ -426,4 +430,80 @@ export async function signIn(page: Page): Promise<void> {
   await page.goto('/');
   await page.getByRole('button', { name: 'Entrar o crear una cuenta' }).click();
   await page.getByRole('heading', { level: 1, name: 'Mis viajes' }).waitFor({ state: 'attached' });
+}
+
+export const TABS = [
+  'planificador/resumen',
+  'planificador',
+  'planificador/mapa',
+  'planificador/integrantes',
+  'planificador/grupos',
+  'planificador/presupuesto',
+  'planificador/accesos',
+  'reservas',
+  'agenda',
+  'balance',
+  'balance › Liquidar',
+  'balance › Control de gastos',
+  'balance › Grupos',
+  'balance › Fondo',
+];
+export const writes = (api: SharedApi) => api.calls.filter((call) => !call.startsWith('GET '));
+
+export async function openTab(page: Page, tab: string) {
+  const [path, inner] = tab.split(' › ');
+  await page.goto(`/viajes/${TRIP}/${path}`);
+  await expect(page.getByText('Andalucía').first()).toBeAttached();
+  if (inner) await page.getByRole('tab', { name: inner }).click();
+  await page.waitForLoadState('networkidle');
+}
+/** Lo que se puede pulsar o cambiar ahora mismo, dentro del viaje o en la barra de acciones, sin repetir. */
+const nextControl = (page: Page) =>
+  page
+    .locator('main')
+    .locator('visible=true')
+    .locator(
+      'xpath=descendant-or-self::*[self::button or self::select or self::textarea or self::input or @role="menuitem"][not(@disabled)][not(@readonly)][not(@data-visto)][not(ancestor-or-self::*[@inert])]',
+    )
+    .filter({ visible: true })
+    .first();
+/**
+ * Pulsa o cambia todo lo que ofrece la pantalla abierta. Devuelve los formularios y confirmaciones que se
+ * abrieron, salvo los permitidos.
+ */
+export async function tryEverything(page: Page, allowed?: RegExp): Promise<readonly string[]> {
+  const opened: string[] = [];
+  let steps = 0;
+  while ((await nextControl(page).count()) > 0) {
+    expect(++steps, 'el recorrido no termina').toBeLessThan(150);
+    const control = nextControl(page);
+    // En un solo paso: la cabecera compacta y el panel del mapa aparecen y tapan otros mientras se recorre.
+    const label = await control.evaluate((element) => {
+      element.setAttribute('data-visto', '');
+      const name = element.getAttribute('aria-label') ?? element.textContent?.trim() ?? '';
+      if (name === 'Salir del viaje' || name === 'Reintentar') return name;
+      const typed = element as HTMLInputElement | HTMLSelectElement;
+      const isTyped =
+        element.tagName !== 'BUTTON' && !/checkbox|radio|file|button/.test(typed.type ?? 'button');
+      if (isTyped) {
+        if (typed instanceof HTMLSelectElement) typed.selectedIndex = typed.options.length - 1;
+        else typed.value = typed.type === 'date' ? '2027-04-12' : '1';
+        typed.dispatchEvent(new Event('input', { bubbles: true }));
+        typed.dispatchEvent(new Event('change', { bubbles: true }));
+      } else if (typed.type !== 'file') {
+        (element as HTMLElement).click();
+      }
+      return name;
+    });
+    const forms = page
+      .locator('[role=dialog]:has(form), [role=alertdialog]')
+      .filter({ visible: true });
+    for (const text of await forms.allInnerTexts()) {
+      if (!allowed?.test(text)) opened.push(`${label}: ${text.slice(0, 60)}`);
+    }
+    await page.keyboard.press('Escape');
+    expect(page.url(), label).toContain(`/viajes/${TRIP}/`);
+  }
+  expect(steps).toBeGreaterThan(0);
+  return opened;
 }

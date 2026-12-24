@@ -410,9 +410,9 @@ El resto de clases de `application` son piezas internas, no casos de uso: `Booki
 | Búsqueda         | Nominatim directo                   | `searchPlaces`                                              |
 
 - El puerto es el mismo; la composición elige el adaptador **por viaje**. Los viajes locales siguen siendo locales aunque haya sesión.
-- La copia offline es otra base por cuenta ([03, §4](03-mapping-y-subida-unica.md#4-dónde-guarda-la-app-los-viajes-con-cuenta)). No guarda PII ni archivos. Se bloquea a los 30 días sin conexión (`D-92`).
+- La copia offline va en otra base ([03, §4](03-mapping-y-subida-unica.md#4-dónde-guarda-la-app-los-viajes-con-cuenta)). No guarda PII ni archivos. Se bloquea a los 30 días sin conexión (`D-92`).
 - **No hay cola de cambios.** Es del Sync Engine (`1.1`). Lo único que se repite al volver la red es el cierre de sesión pendiente.
-- Tras escribir, la app actualiza la copia con la respuesta. Hay dos excepciones: `syncRouteBookings` y `approveBookingGate` obligan a releer las partidas, y cualquier cambio de dinero, el balance.
+- Tras escribir, la app vuelve a leer el viaje y actualiza la copia: un cambio puede afectar a varias partes (partidas, balance, bitácora).
 - Que un viaje falte en `listTrips` no basta para borrarlo de la copia: se confirma con `getTrip` y solo se borra con `TRIP_NOT_FOUND`.
 
 ### Cómo lo hace la app (`TV2-011`)
@@ -454,6 +454,17 @@ El resto de clases de `application` son piezas internas, no casos de uso: `Booki
 - **Enlace perdido:** si la invitación se creó pero su enlace no llegó, no se puede recuperar. La app pide revocarla y crear otra.
 - **«Mis datos»:** quien no es `owner` cambia los datos personales de su ficha vinculada, y nada más de ella.
 - **`/invitacion`:** va fuera del shell y no exige Viajero. Con las cuentas apagadas lo dice y no llama a la API.
+
+### Copia para leer sin conexión (`TV2-022`)
+
+- **Qué se guarda:** la respuesta de la API tal cual, por partes, en `AccountApi`. Mappers, repositorios y pantallas no cambian. Es una **lista cerrada** (`COPIED_PARTS`): viaje, plan, ruta en edición, aprobación, partidas, pagos, fondo, tasas, agenda, experiencias y bitácora. Nunca los datos personales, los accesos, las invitaciones ni los archivos.
+- **Cuándo se guarda:** al leer con conexión. Lo que ninguna pantalla ha abierto se completa después, en segundo plano: empieza a los 10 s, una petición cada 1,5 s, y solo lo que falta o tiene más de 12 h. Tras el último cambio en un viaje, se relee a los 5 s. Estas peticiones cuentan para el límite de `D-135`: hasta 3 más por viaje al abrir y hasta 11 tras editar. Una lectura anterior a un cambio no se guarda.
+- **Modo copia:** empieza cuando una **lectura** no llega al servidor (sin red, `SERVICE_UNAVAILABLE` o respuesta que no es de la API), o tras 8 s sin que el servidor responda a nada, si hay copia. Una red lenta que sigue respondiendo no lo activa, ni tampoco el límite de peticiones. Dura hasta recargar o hasta que un cambio llegue al servidor, para no mezclar datos de dos momentos. Que falle un cambio no lo activa.
+- **Solo lectura:** `TripPermissions` deja leer y exportar, sea cual sea el rol. Un viaje nuevo se crea en el dispositivo. Cambiar la ruta que se mira no se guarda. Pagar exige haber visto el balance en línea.
+- **Al volver la red:** la app pregunta al recuperar la conexión, al volver a la pestaña y cada minuto. Avisa y ofrece «Actualizar»; no recarga sola.
+- **Listas:** un viaje copiado a medias no aparece, porque sus importes serían falsos. El aviso lo dice.
+- **Se borra:** al salir (también sin red), si la sesión se revocó, con «Borrar todos los datos», y cada viaje con `TRIP_NOT_FOUND`, al borrarlo o al salir de él. Una sesión caducada la conserva, bloqueada. Pasados 30 días sin contacto no se enseña, y la de otra cuenta se borra al abrir la app.
+- **Fallos al guardar** (por ejemplo, sin espacio): no afectan a la lectura en línea.
 
 Aún no están en la app: borrar la cuenta, cerrar todas las sesiones y las notificaciones vistas por cuenta.
 

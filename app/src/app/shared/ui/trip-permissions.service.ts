@@ -7,6 +7,13 @@ import {
   type TripRole,
 } from '@/shared/kernel/domain/trip-permissions';
 
+/** Leyendo de la copia no se cambia nada, ni lo que siempre puede cualquier rol (TV2-022). */
+const FROM_COPY: ReadonlySet<TripCapability> = new Set([
+  'trip.read',
+  'trip.export',
+  'membership.read',
+]);
+
 /**
  * Qué puede hacer la persona en cada viaje (TV2-021; 08). En un viaje del dispositivo, todo. En uno de la
  * cuenta, lo que diga su rol; mientras no se sepa, solo leer. Quien decide de verdad es la API.
@@ -19,7 +26,9 @@ export class TripPermissions {
   private readonly current = signal<string | null>(null);
 
   constructor() {
-    this.accesses?.onChange(() => this.changes.update((n) => n + 1));
+    const changed = () => this.changes.update((n) => n + 1);
+    this.accesses?.onChange(changed);
+    this.accounts?.onChange(changed);
   }
 
   /** El viaje abierto (`TripWorkspaceComponent`): las pantallas de dentro preguntan con `can`. */
@@ -36,6 +45,7 @@ export class TripPermissions {
   canIn(tripId: string, capability: TripCapability, own = true): boolean {
     const role = this.roleIn(tripId);
     if (role === null) return true;
+    if (this.accounts?.copying() && !FROM_COPY.has(capability)) return false;
     const scope = permissionScope(role, capability);
     return scope === 'all' || (scope === 'own' && own);
   }
@@ -51,6 +61,11 @@ export class TripPermissions {
   role(): TripRole | null {
     const tripId = this.current();
     return tripId === null ? null : this.roleIn(tripId);
+  }
+
+  /** El viaje abierto es de la cuenta y se está leyendo de la copia. */
+  fromCopy(): boolean {
+    return this.role() !== null && (this.accounts?.copying() ?? false);
   }
 
   /** Ficha de la persona en el viaje abierto. */

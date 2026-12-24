@@ -92,11 +92,12 @@ En todos los casos, el primer cambio posterior usa una versión que nadie ha usa
 
 ## 4. Dónde guarda la app los viajes con cuenta
 
-**Propuesta:** una base IndexedDB aparte por cuenta, además de la actual `serbaros-traveler`.
+Una base IndexedDB aparte, `serbaros-traveler-account-copy`, además de la actual `serbaros-traveler` (`TV2-022`). La propuesta inicial era una base por cuenta. Es una sola, con la cuenta en la clave, para que guardar y comprobar que la copia sigue abierta sean una misma transacción (`D-142`): así una pestaña con una lectura a medias no la recupera después de salir en otra.
 
 - La base local de la Beta no cambia de esquema y el modo sin cuenta sigue igual (`D-85`).
 - Cerrar sesión borra la réplica entera sin tocar los viajes locales. Así `D-20` («cerrar sesión no borra los viajes») sigue siendo cierta para los locales.
-- Dos cuentas en el mismo navegador no mezclan datos.
+- Dos cuentas en el mismo navegador no mezclan datos: cada lectura va por cuenta.
+- «Borrar todos los datos» también vacía la réplica (`D-141`).
 - La réplica es de **solo lectura** sin conexión. Los repositorios de escritura con cuenta son HTTP.
 
 Reglas de la réplica:
@@ -107,7 +108,7 @@ Reglas de la réplica:
 | Se borra al cerrar sesión                     | Dispositivos compartidos                                                     |
 | El viaje se borra al recibir `404`            | La persona perdió el acceso o el viaje ya no existe                          |
 | Se bloquea tras 30 días sin conexión (`D-92`) | Limita la lectura de quien perdió el acceso y no vuelve a conectarse         |
-| Muestra la fecha de la última actualización   | El dato puede estar anticuado                                                |
+| Muestra la fecha de la última actualización   | El dato puede estar anticuado. Es la de la parte más antigua del viaje       |
 
 ## 5. Subida única (`0.1.x` → `1.0.0`)
 

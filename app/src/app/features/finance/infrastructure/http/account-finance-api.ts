@@ -148,9 +148,16 @@ export class AccountFinanceApi {
     tripId: TripId,
     view: () => Promise<T | null>,
   ): Promise<T | null> {
-    const { balanceRevision } = await this.api.query(tripId, () =>
-      this.api.read('/trips/{tripId}/balance', { path: { tripId } }),
-    );
+    let balanceRevision: string;
+    try {
+      ({ balanceRevision } = await this.api.query(tripId, () =>
+        this.api.read('/trips/{tripId}/balance', { path: { tripId } }),
+      ));
+    } catch (cause) {
+      // De la copia se puede ver, pero no cuenta como visto: no se podrá pagar con ello (TV2-022).
+      if (this.api.copying()) return view();
+      throw cause;
+    }
     this.api.readAfresh(tripId);
     const value = await view();
     if (value) this.revisions.set(`${screen} ${tripId}`, balanceRevision);

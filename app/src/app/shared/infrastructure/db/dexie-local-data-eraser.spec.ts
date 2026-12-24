@@ -1,5 +1,7 @@
 import { Injector } from '@angular/core';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
+import { AccountCopy } from '@/shared/kernel/application/account-copy';
+import { FakeAccountCopy } from '@/shared/kernel/testing/memory-account-copy';
 import { DexieLocalDataEraser } from './dexie-local-data-eraser';
 import { TravelerDb } from './traveler-db';
 
@@ -25,14 +27,18 @@ describe('DexieLocalDataEraser (D-26)', () => {
       payload: '{}',
       label: '',
     });
+    const copy = new FakeAccountCopy();
+    await copy.save('ana', 't', 'plan', 1);
     const eraser = Injector.create({
       providers: [
         { provide: TravelerDb, useValue: db },
+        { provide: AccountCopy, useValue: copy },
         { provide: DexieLocalDataEraser, useClass: DexieLocalDataEraser },
       ],
     }).get(DexieLocalDataEraser);
     await eraser.eraseAll();
     for (const table of db.tables) expect(await table.count()).toBe(0);
+    expect(copy.parts()).toEqual([]);
     expect(localStorage.getItem('serbaros_tracker_multitrip_v4')).toBe('{"trips":[]}');
     localStorage.clear();
     db.close();

@@ -14,12 +14,20 @@ const RETRY = { label: 'Reintentar', kind: 'reload' } as const;
 
 const VIEWS: Readonly<Record<AccountNotice, NoticeView>> = {
   offline: {
-    text: 'Sin conexión con tu cuenta. Los viajes de este dispositivo siguen funcionando; los de tu cuenta volverán al recuperar la conexión.',
+    text: 'Sin conexión con tu cuenta. Los viajes de este dispositivo siguen funcionando; para cambiar los de tu cuenta hace falta conexión.',
     action: RETRY,
   },
   unavailable: {
     text: 'Tu cuenta no responde ahora. Los viajes de este dispositivo siguen funcionando.',
     action: RETRY,
+  },
+  'copy-blocked': {
+    text: 'Llevas más de 30 días sin conexión con tu cuenta. Por seguridad, sus viajes no se pueden ver hasta que vuelvas a conectarte.',
+    action: RETRY,
+  },
+  'back-online': {
+    text: 'Tu cuenta vuelve a responder. Actualiza para ver lo último y poder hacer cambios.',
+    action: { label: 'Actualizar', kind: 'reload' },
   },
   'session-expired': {
     text: 'Tu sesión ha caducado. Entra otra vez para ver los viajes de tu cuenta.',
@@ -48,6 +56,18 @@ const VIEWS: Readonly<Record<AccountNotice, NoticeView>> = {
   },
 };
 
+/** Mientras se lee de la copia (TV2-022). */
+const COPY_VIEWS: Partial<Record<AccountNotice, NoticeView>> = {
+  offline: {
+    text: 'Sin conexión. Los viajes de tu cuenta se ven como estaban la última vez y no se pueden cambiar. Si falta alguno, aún no se había guardado aquí. Los de este dispositivo siguen funcionando.',
+    action: RETRY,
+  },
+  unavailable: {
+    text: 'Tu cuenta no responde ahora. Sus viajes se ven como estaban la última vez y no se pueden cambiar. Si falta alguno, aún no se había guardado aquí. Los de este dispositivo siguen funcionando.',
+    action: RETRY,
+  },
+};
+
 /** Aviso del estado de la cuenta (TV2-020), en el shell y en la portada. Sin cuenta no pinta nada. */
 @Component({
   selector: 'tr-account-banner',
@@ -60,7 +80,8 @@ export class AccountBannerComponent {
   private readonly document = inject(DOCUMENT);
   protected readonly view = computed(() => {
     const notice = this.account.notice();
-    return notice ? VIEWS[notice] : null;
+    if (!notice) return null;
+    return (this.account.copying() && COPY_VIEWS[notice]) || VIEWS[notice];
   });
 
   protected act(kind: 'enter' | 'leave' | 'reload'): void {

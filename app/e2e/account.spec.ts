@@ -205,7 +205,7 @@ test('un viaje de otro dispositivo se abre por su dirección; caducada o sin red
 
   state.session = 'offline';
   await page.reload();
-  await expect(banner).toContainText('Sin conexión con tu cuenta');
+  await expect(banner).toContainText('Sin conexión.');
   state.session = 'open';
   await banner.getByRole('button', { name: 'Reintentar' }).click();
   await expect(page.getByText('Oporto').first()).toBeVisible();

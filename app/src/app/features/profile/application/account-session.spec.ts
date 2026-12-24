@@ -1,3 +1,4 @@
+import { FakeAccountCopy } from '@/shared/kernel/testing/memory-account-copy';
 import {
   FakeAccountGateway,
   FixedAccountSwitch,
@@ -23,8 +24,9 @@ function setup(marks: AccountMarks = NO_MARKS, enabled: boolean | null = true) {
   const gateway = new FakeAccountGateway();
   const accountSwitch = new FixedAccountSwitch(enabled);
   const navigator = new RecordingAccountNavigator();
-  const open = () => new AccountSession(gateway, store, accountSwitch, navigator);
-  return { store, gateway, accountSwitch, navigator, open, session: open() };
+  const copy = new FakeAccountCopy();
+  const open = () => new AccountSession(gateway, store, accountSwitch, navigator, copy);
+  return { copy, store, gateway, accountSwitch, navigator, open, session: open() };
 }
 
 describe('AccountSession (TV2-020)', () => {
@@ -41,6 +43,7 @@ describe('AccountSession (TV2-020)', () => {
         hasAccount: false,
         person: null,
         notice: null,
+        copying: false,
       });
       expect(session.has('t1')).toBe(false);
     });
@@ -121,8 +124,10 @@ describe('AccountSession (TV2-020)', () => {
       await settle();
       expect(session.state()).toMatchObject({ signedIn: true, notice: kind });
       expect(store.marks).toEqual(known);
+      // Sin red se lee de la copia. «No disponible» puede ser solo el límite de peticiones.
+      const copying = kind === 'offline';
       session.listed(['t1']);
-      expect(session.state().notice).toBeNull();
+      expect(session.state()).toMatchObject({ copying, notice: copying ? kind : null });
     });
 
     it('caducada: conserva los viajes, para poder decir por qué no se abren', async () => {
@@ -226,5 +231,75 @@ describe('AccountSession (TV2-020)', () => {
     expect(await session.rename('Ana B')).toMatchObject({ ok: false });
     gateway.answer = { kind: 'signed-in', person: ANA };
     expect(await session.rename('Ana B')).toMatchObject({ ok: true, value: { name: 'Ana B' } });
+  });
+
+  describe('copia sin conexión (TV2-022)', () => {
+    const signedIn = async () => {
+      const all = setup(known);
+      all.gateway.answer = { kind: 'signed-in', person: ANA };
+      await all.session.start();
+      await settle();
+      return all;
+    };
+
+    it('se abre cuando el servidor confirma la cuenta; al arrancar se purgan las demás', async () => {
+      const { copy } = await signedIn();
+      expect([...copy.accounts]).toEqual(['ana']);
+      expect(copy.purged).toEqual(['ana']);
+      const nobody = setup();
+      await nobody.session.start();
+      expect(nobody.copy.purged).toEqual([null]);
+    });
+
+    it('si la cuenta se confirma cuando las pantallas ya usan la copia, sigue hasta recargar', async () => {
+      const { session, gateway, copy } = setup(known);
+      let answer!: (value: Awaited<ReturnType<typeof gateway.me>>) => void;
+      gateway.me = () => new Promise((resolve) => (answer = resolve));
+      await session.start();
+      session.startCopying('offline');
+      answer({ kind: 'signed-in', person: ANA });
+      await settle();
+      expect(session.state()).toMatchObject({
+        copying: true,
+        notice: 'back-online',
+        person: ANA,
+      });
+      expect(copy.accounts.has('ana')).toBe(true);
+    });
+
+    it('avisa cuando el servidor vuelve, una vez, y sigue en solo lectura hasta recargar', async () => {
+      const { session, gateway } = await signedIn();
+      session.startCopying('offline');
+      gateway.answer = { kind: 'offline' };
+      await session.probe();
+      expect(session.state()).toMatchObject({ copying: true, notice: 'offline' });
+      gateway.answer = { kind: 'signed-in', person: ANA };
+      await session.probe();
+      expect(session.state()).toMatchObject({ copying: true, notice: 'back-online' });
+      session.dismiss();
+      const calls = gateway.calls;
+      await session.probe();
+      expect([gateway.calls, session.state().notice]).toEqual([calls, null]);
+      session.recovered();
+      expect(session.copying()).toBe(false);
+    });
+
+    it('al salir y al revocarse se borra; al caducar se conserva', async () => {
+      const out = await signedIn();
+      await out.session.leave();
+      expect(out.copy.accounts.size).toBe(0);
+
+      const revoked = await signedIn();
+      revoked.session.failed('session-revoked');
+      await settle();
+      expect(revoked.copy.accounts.size).toBe(0);
+
+      const ended = await signedIn();
+      ended.session.startCopying('offline');
+      ended.session.failed('session-expired');
+      await settle();
+      expect(ended.copy.accounts.size).toBe(1);
+      expect([ended.session.account(), ended.session.copying()]).toEqual([null, false]);
+    });
   });
 });

@@ -147,8 +147,9 @@ export class TripFormDialogComponent implements OnInit {
 
   private readonly clock = inject(Clock);
   private readonly accounts = inject(AccountTrips, { optional: true });
-  /** Al crear con la sesión abierta se elige dónde. Por defecto, en la cuenta. */
-  protected readonly canChoosePlace = this.accounts?.signedIn() ?? false;
+  /** Al crear con la sesión abierta se elige dónde. Por defecto, en la cuenta. Sin conexión, aquí. */
+  protected readonly canChoosePlace =
+    (this.accounts?.signedIn() && !this.accounts.copying()) ?? false;
   protected readonly place = signal<TripPlace>(this.canChoosePlace ? 'account' : 'device');
   protected readonly places: readonly { value: TripPlace; label: string; hint: string }[] = [
     { value: 'account', label: 'En mi cuenta', hint: 'Lo verás donde entres. Necesita conexión.' },

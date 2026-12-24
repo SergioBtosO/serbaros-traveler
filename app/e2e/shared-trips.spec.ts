@@ -1,42 +1,16 @@
-import { expect, test, type Page } from '@playwright/test';
-import { sharedApi, signIn, TOKEN, TRIP, type SharedApi } from './shared-trip';
+import { expect, test } from '@playwright/test';
+import {
+  openTab,
+  sharedApi,
+  signIn,
+  TABS,
+  TOKEN,
+  TRIP,
+  tryEverything,
+  writes,
+} from './shared-trip';
 
 /** Roles e invitaciones (TV2-021) contra una API simulada: comprueba qué ofrece la app, no la API. */
-const TABS = [
-  'planificador/resumen',
-  'planificador',
-  'planificador/mapa',
-  'planificador/integrantes',
-  'planificador/grupos',
-  'planificador/presupuesto',
-  'planificador/accesos',
-  'reservas',
-  'agenda',
-  'balance',
-  'balance › Liquidar',
-  'balance › Control de gastos',
-  'balance › Grupos',
-  'balance › Fondo',
-];
-const writes = (api: SharedApi) => api.calls.filter((call) => !call.startsWith('GET '));
-
-async function openTab(page: Page, tab: string) {
-  const [path, inner] = tab.split(' › ');
-  await page.goto(`/viajes/${TRIP}/${path}`);
-  await expect(page.getByText('Andalucía').first()).toBeAttached();
-  if (inner) await page.getByRole('tab', { name: inner }).click();
-  await page.waitForLoadState('networkidle');
-}
-/** Lo que se puede pulsar o cambiar ahora mismo, dentro del viaje o en la barra de acciones, sin repetir. */
-const nextControl = (page: Page) =>
-  page
-    .locator('main')
-    .locator('visible=true')
-    .locator(
-      'xpath=descendant-or-self::*[self::button or self::select or self::textarea or self::input or @role="menuitem"][not(@disabled)][not(@readonly)][not(@data-visto)][not(ancestor-or-self::*[@inert])]',
-    )
-    .filter({ visible: true })
-    .first();
 /** Formularios que un lector sí puede abrir. */
 const OWN_FORMS = /Mis datos en este viaje/;
 
@@ -48,44 +22,11 @@ for (const tab of TABS) {
     await signIn(page);
     await openTab(page, tab);
     await expect(page.getByTestId('contextual-extended-fab')).toHaveCount(0);
-    const opened: string[] = [];
-    let steps = 0;
-    while ((await nextControl(page).count()) > 0) {
-      expect(++steps, 'el recorrido no termina').toBeLessThan(150);
-      const control = nextControl(page);
-      // En un solo paso: la cabecera compacta y el panel del mapa aparecen y tapan otros mientras se recorre.
-      const label = await control.evaluate((element) => {
-        element.setAttribute('data-visto', '');
-        const name = element.getAttribute('aria-label') ?? element.textContent?.trim() ?? '';
-        if (name === 'Salir del viaje') return name;
-        const typed = element as HTMLInputElement | HTMLSelectElement;
-        const isTyped =
-          element.tagName !== 'BUTTON' &&
-          !/checkbox|radio|file|button/.test(typed.type ?? 'button');
-        if (isTyped) {
-          if (typed instanceof HTMLSelectElement) typed.selectedIndex = typed.options.length - 1;
-          else typed.value = typed.type === 'date' ? '2027-04-12' : '1';
-          typed.dispatchEvent(new Event('input', { bubbles: true }));
-          typed.dispatchEvent(new Event('change', { bubbles: true }));
-        } else if (typed.type !== 'file') {
-          (element as HTMLElement).click();
-        }
-        return name;
-      });
-      const forms = page
-        .locator('[role=dialog]:has(form), [role=alertdialog]')
-        .filter({ visible: true });
-      for (const text of await forms.allInnerTexts()) {
-        if (!OWN_FORMS.test(text)) opened.push(`${label}: ${text.slice(0, 60)}`);
-      }
-      await page.keyboard.press('Escape');
-      expect(page.url(), label).toContain(`/viajes/${TRIP}/`);
-    }
+    const opened = await tryEverything(page, OWN_FORMS);
     await page.waitForLoadState('networkidle');
     expect(opened).toEqual([]);
     // La ruta que mira cada persona es suya (`plan.my-view`).
     expect(writes(api).filter((call) => call !== 'PUT /my-state')).toEqual([]);
-    expect(steps).toBeGreaterThan(0);
   });
 }
 
