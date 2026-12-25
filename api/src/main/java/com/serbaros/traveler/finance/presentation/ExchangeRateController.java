@@ -5,8 +5,10 @@ import com.serbaros.traveler.finance.presentation.FinanceRequests.SetExchangeRat
 import com.serbaros.traveler.finance.presentation.FinanceResponses.ExchangeRatesResponse;
 import com.serbaros.traveler.shared.application.CurrentUser;
 import com.serbaros.traveler.shared.presentation.EntityVersion;
+import com.serbaros.traveler.shared.presentation.TripParts;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -21,12 +23,17 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/trips/{tripId}/exchange-rates")
-public class ExchangeRateController {
+public class ExchangeRateController implements TripParts {
 
   private final TripExchangeRates rates;
 
   public ExchangeRateController(TripExchangeRates rates) {
     this.rates = rates;
+  }
+
+  @Override
+  public Map<String, Object> read(CurrentUser user, UUID tripId) {
+    return Map.of("exchangeRates", FinanceResponses.body(rates.get(user, tripId)));
   }
 
   @GetMapping

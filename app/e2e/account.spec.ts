@@ -1,4 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
+import { snapshotOf } from './shared-trip';
 import { expect, test, type Page, type Route } from '@playwright/test';
 
 /**
@@ -132,6 +133,13 @@ function api() {
     }
     if (path === '/trips') {
       return route.fulfill({ json: { items: state.trips, nextCursor: null } });
+    }
+    if (path === '/trip-snapshots') {
+      const ids = url.searchParams.get('ids')!.split(',');
+      const items = state.trips
+        .filter((t) => ids.includes(t.id))
+        .map((t) => snapshotOf(t, (name) => reads[name]));
+      return route.fulfill({ json: { items } });
     }
     const received = {
       alreadyInAccount: false,
@@ -432,4 +440,38 @@ test('lo que impide subir un viaje se explica y lleva a arreglarlo', async ({ pa
   await problems.getByRole('button', { name: 'Ir a arreglarlo' }).click();
   await expect(page).toHaveURL(new RegExp(`/viajes/${id}/reservas`));
   expect(state.uploads).toEqual([]);
+});
+
+test('con 45 viajes en la cuenta el inicio hace pocas peticiones', async ({ page }) => {
+  const { state, trip } = await open(page, true);
+  for (let i = 0; i < 45; i++) {
+    const id = `00000000-0000-4000-8000-0000000${String(10000 + i)}`;
+    state.trips.push(trip(id, { title: `Viaje ${i}`, ...dates }, id.replace('8000', '9000')));
+  }
+  await enter(page);
+  await expect(page.getByText('Viaje 44').first()).toBeAttached();
+  await page.waitForLoadState('networkidle');
+  const count = () => {
+    const calls = state.calls.splice(0);
+    return {
+      bloque: calls.filter((c) => c === 'GET /trip-snapshots').length,
+      // La copia sin conexión completa después, y despacio, lo que el inicio no usa.
+      sueltas: calls.filter(
+        (c) => /^GET \/trips\/.+/.test(c) && !/agenda|experien|activity/.test(c),
+      ),
+      todas: calls.length,
+    };
+  };
+  const first = count();
+  expect(first.bloque).toBe(3);
+  expect(first.sueltas).toEqual([]);
+  expect(first.todas).toBeLessThan(15);
+
+  // Recargar olvida lo leído, pero no vuelve al límite de antes: eran más de 360.
+  await page.reload();
+  await expect(page.getByText('Viaje 44').first()).toBeAttached();
+  await page.waitForLoadState('networkidle');
+  const second = count();
+  expect(second.bloque).toBe(3);
+  expect(second.sueltas).toEqual([]);
 });

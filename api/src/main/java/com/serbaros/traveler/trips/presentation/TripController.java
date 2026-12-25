@@ -4,11 +4,12 @@ import com.serbaros.traveler.shared.application.CurrentUser;
 import com.serbaros.traveler.shared.presentation.EntityVersion;
 import com.serbaros.traveler.shared.presentation.IdempotencyKey;
 import com.serbaros.traveler.shared.presentation.PageCursor;
+import com.serbaros.traveler.shared.presentation.TripParts;
 import com.serbaros.traveler.trips.application.Trips;
-import com.serbaros.traveler.trips.presentation.TripRequests.TripDefinitionRequest;
 import com.serbaros.traveler.trips.presentation.TripRequests.BudgetGoalRequest;
 import com.serbaros.traveler.trips.presentation.TripRequests.CreateTripRequest;
 import com.serbaros.traveler.trips.presentation.TripRequests.MemberFieldsRequest;
+import com.serbaros.traveler.trips.presentation.TripRequests.TripDefinitionRequest;
 import com.serbaros.traveler.trips.presentation.TripResponses.TripResponse;
 import com.serbaros.traveler.trips.presentation.TripResponses.TripSummaryPage;
 import com.serbaros.traveler.trips.presentation.TripResponses.UpdatedTripDefinition;
@@ -16,6 +17,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -34,12 +36,17 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/trips")
-public class TripController {
+public class TripController implements TripParts {
 
   private final Trips trips;
 
   public TripController(Trips trips) {
     this.trips = trips;
+  }
+
+  @Override
+  public Map<String, Object> read(CurrentUser user, UUID tripId) {
+    return Map.of("trip", TripResponses.body(trips.get(user, tripId)));
   }
 
   @GetMapping

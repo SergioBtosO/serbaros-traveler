@@ -33,10 +33,10 @@ Un solo proceso Spring Boot. Cada módulo es un paquete Java de `api/`, bajo el 
 
 ### Paquetes que no son módulos
 
-| Paquete     | Contenido                                                                                                                                                                                                                   |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `shared`    | Kernel pequeño: `ProblemCode`; en `application`, `CurrentUser` y los puertos comunes, como `TransactionRunner`; y, en `presentation`, `PatchField`, `EntityVersion` y `@Text`. Lo pueden usar todos y no depende de ninguno |
-| `bootstrap` | Raíz de composición: clases `@Configuration` y configuración tipada. Conecta puertos y adaptadores; ningún módulo depende de ella                                                                                           |
+| Paquete     | Contenido                                                                                                                                                                                                                                                                                                           |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `shared`    | Kernel pequeño: `ProblemCode`; en `application`, `CurrentUser` y los puertos comunes, como `TransactionRunner`; y, en `presentation`, `PatchField`, `EntityVersion`, `@Text` y `TripParts`, con el que cada módulo aporta su parte a la lectura en bloque (`TV2-024`). Lo pueden usar todos y no depende de ninguno |
+| `bootstrap` | Raíz de composición: clases `@Configuration` y configuración tipada. Conecta puertos y adaptadores; ningún módulo depende de ella                                                                                                                                                                                   |
 
 En Java, `trip-import` es el paquete `tripimport`.
 

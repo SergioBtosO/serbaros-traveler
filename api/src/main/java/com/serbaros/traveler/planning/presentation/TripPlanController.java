@@ -2,19 +2,21 @@ package com.serbaros.traveler.planning.presentation;
 
 import com.serbaros.traveler.planning.application.TripPlans;
 import com.serbaros.traveler.planning.domain.BudgetSettings;
-import com.serbaros.traveler.planning.presentation.PlanRequests.SetMyTripStateRequest;
-import com.serbaros.traveler.planning.presentation.PlanRequests.RouteRequest;
-import com.serbaros.traveler.planning.presentation.PlanRequests.ToggleCountryRequest;
-import com.serbaros.traveler.planning.presentation.PlanRequests.RouteStyleRequest;
 import com.serbaros.traveler.planning.presentation.PlanRequests.BudgetSettingsRequest;
-import com.serbaros.traveler.planning.presentation.PlanResponses.TripPlanResponse;
-import com.serbaros.traveler.planning.presentation.PlanResponses.MyTripState;
+import com.serbaros.traveler.planning.presentation.PlanRequests.RouteRequest;
+import com.serbaros.traveler.planning.presentation.PlanRequests.RouteStyleRequest;
+import com.serbaros.traveler.planning.presentation.PlanRequests.SetMyTripStateRequest;
+import com.serbaros.traveler.planning.presentation.PlanRequests.ToggleCountryRequest;
 import com.serbaros.traveler.planning.presentation.PlanResponses.AgendaRouteResult;
+import com.serbaros.traveler.planning.presentation.PlanResponses.MyTripState;
 import com.serbaros.traveler.planning.presentation.PlanResponses.ToggledCountry;
+import com.serbaros.traveler.planning.presentation.PlanResponses.TripPlanResponse;
 import com.serbaros.traveler.shared.application.CurrentUser;
 import com.serbaros.traveler.shared.presentation.EntityVersion;
+import com.serbaros.traveler.shared.presentation.TripParts;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -30,12 +32,18 @@ import org.springframework.web.bind.annotation.RestController;
 /** El plan entero: ruta de agenda, países, estilo y presupuesto. */
 @RestController
 @RequestMapping("/api/v1/trips/{tripId}")
-public class TripPlanController {
+public class TripPlanController implements TripParts {
 
   private final TripPlans plans;
 
   public TripPlanController(TripPlans plans) {
     this.plans = plans;
+  }
+
+  @Override
+  public Map<String, Object> read(CurrentUser user, UUID tripId) {
+    return Map.of("plan", PlanResponses.body(plans.get(user, tripId)),
+        "myState", getMyTripState(user, tripId));
   }
 
   @GetMapping("/plan")
