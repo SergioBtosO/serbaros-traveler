@@ -4,9 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
 import java.net.Socket;
+import java.net.http.HttpRequest;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -172,10 +174,16 @@ class HttpBaselineTest extends HttpTestBase {
     byte[] allowed = new byte[limit];
     byte[] tooBig = new byte[limit + 1];
     String accepted = "{\"bytes\":" + limit + "}";
-    assertThat(send(signedIn(path).POST(BodyPublishers.ofByteArray(allowed))).body()).isEqualTo(accepted);
-    assertThat(send(signedIn(path).POST(chunked(allowed))).body()).isEqualTo(accepted);
-    assertProblem(send(signedIn(path).POST(BodyPublishers.ofByteArray(tooBig))), 413, "PAYLOAD_TOO_LARGE");
-    assertProblem(send(signedIn(path).POST(chunked(tooBig))), 413, "PAYLOAD_TOO_LARGE");
+    for (var body : List.of(BodyPublishers.ofByteArray(allowed), chunked(allowed))) {
+      assertThat(send(bytes(path, body)).body()).isEqualTo(accepted);
+    }
+    for (var body : List.of(BodyPublishers.ofByteArray(tooBig), chunked(tooBig))) {
+      assertProblem(send(bytes(path, body)), 413, "PAYLOAD_TOO_LARGE");
+    }
+  }
+
+  private HttpRequest.Builder bytes(String path, HttpRequest.BodyPublisher body) {
+    return signedIn(path).header("Content-Type", "application/octet-stream").POST(body);
   }
 
   @Test

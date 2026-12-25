@@ -8,6 +8,9 @@ public interface GateStore {
 
   BookingGate find(UUID tripId);
 
+  /** La puerta de un viaje que aún no la tiene. */
+  void add(BookingGate gate, UUID createdBy, Instant now);
+
   /** Sube la versión. Si ya no es la leída, {@code VERSION_CONFLICT}. */
   BookingGate save(BookingGate before, BookingGate after, UUID changedBy, Instant now);
 }

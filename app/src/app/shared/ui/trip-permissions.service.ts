@@ -1,5 +1,6 @@
 import { inject, Injectable, signal } from '@angular/core';
 import { AccountTrips } from '@/shared/kernel/application/account-trips';
+import { UploadedTrips } from '@/shared/kernel/application/uploaded-trips';
 import { TripAccesses } from '@/shared/kernel/application/trip-accesses';
 import {
   permissionScope,
@@ -13,6 +14,13 @@ const FROM_COPY: ReadonlySet<TripCapability> = new Set([
   'trip.export',
   'membership.read',
 ]);
+/** El original de un viaje subido se conserva como estaba (TV2-023, `D-94`). */
+const UPLOADED: ReadonlySet<TripCapability> = new Set([
+  'trip.read',
+  'trip.export',
+  'trip.duplicate',
+  'trip.delete',
+]);
 
 /**
  * Qué puede hacer la persona en cada viaje (TV2-021; 08). En un viaje del dispositivo, todo. En uno de la
@@ -22,6 +30,7 @@ const FROM_COPY: ReadonlySet<TripCapability> = new Set([
 export class TripPermissions {
   private readonly accounts = inject(AccountTrips, { optional: true });
   private readonly accesses = inject(TripAccesses, { optional: true });
+  private readonly uploads = inject(UploadedTrips, { optional: true });
   private readonly changes = signal(0);
   private readonly current = signal<string | null>(null);
 
@@ -29,6 +38,7 @@ export class TripPermissions {
     const changed = () => this.changes.update((n) => n + 1);
     this.accesses?.onChange(changed);
     this.accounts?.onChange(changed);
+    this.uploads?.onChange(changed);
   }
 
   /** El viaje abierto (`TripWorkspaceComponent`): las pantallas de dentro preguntan con `can`. */
@@ -44,10 +54,22 @@ export class TripPermissions {
 
   canIn(tripId: string, capability: TripCapability, own = true): boolean {
     const role = this.roleIn(tripId);
-    if (role === null) return true;
+    if (role === null) return !this.uploadedIn(tripId) || UPLOADED.has(capability);
     if (this.accounts?.copying() && !FROM_COPY.has(capability)) return false;
     const scope = permissionScope(role, capability);
     return scope === 'all' || (scope === 'own' && own);
+  }
+
+  /** Es el original de un viaje que ya se subió: solo se lee. */
+  uploadedIn(tripId: string): boolean {
+    this.changes();
+    return !this.accounts?.has(tripId) && (this.uploads?.isReadOnly(tripId) ?? false);
+  }
+
+  /** El viaje abierto es un original ya subido. */
+  uploaded(): boolean {
+    const tripId = this.current();
+    return tripId !== null && this.uploadedIn(tripId);
   }
 
   /** `null` en un viaje del dispositivo, que no tiene roles. */

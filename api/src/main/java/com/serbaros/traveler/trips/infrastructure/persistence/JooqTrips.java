@@ -125,7 +125,9 @@ public class JooqTrips implements TripLock, TripTitles, TripStore {
     if (database.insertInto(TRIP).set(row).onConflictDoNothing().execute() == 0) {
       return false;
     }
+    saveOrigins(trip.id(), List.of(), trip.origins());
     saveMembers(trip.id(), List.of(), trip.members());
+    saveGroups(trip.id(), List.of(), trip.groups());
     return true;
   }
 

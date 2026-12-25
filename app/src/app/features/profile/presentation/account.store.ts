@@ -1,5 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { UploadedTrips } from '@/shared/kernel/application/uploaded-trips';
 import type { DomainError } from '@/shared/kernel/domain/domain-error';
 import type { Result } from '@/shared/kernel/domain/result';
 import { AccountSession } from '../application/account-session';
@@ -13,6 +14,7 @@ const PROBE_EVERY_MS = 60_000;
 @Injectable()
 export class AccountStore {
   private readonly session = inject(AccountSession);
+  private readonly uploads = inject(UploadedTrips, { optional: true });
   private readonly state = signal(this.session.state());
 
   readonly signedIn = computed(() => this.state().signedIn);
@@ -37,6 +39,8 @@ export class AccountStore {
       if (document.visibilityState !== 'visible') return;
       void this.session.recheck();
       void this.session.probe();
+      // Otra pestaña pudo subir el viaje que se está editando en esta.
+      void this.uploads?.load().catch(() => undefined);
     };
     const probe = () => void this.session.probe();
     const timer = setInterval(() => {

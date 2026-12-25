@@ -70,6 +70,9 @@ const COPY_REASONS: Readonly<Record<string, 'offline' | 'unavailable'>> = {
   SERVICE_UNAVAILABLE: 'unavailable',
   RESPONSE_INVALID: 'unavailable',
 };
+/** 5 MB por una red móvil lenta. */
+const UPLOAD_TIMEOUT_MS = 120_000;
+
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 interface Reading {
@@ -178,6 +181,21 @@ export class AccountApi {
     }
   }
 
+  /**
+   * Subida única de un viaje (TV2-023). Recibe el cuerpo ya escrito: repetirla tiene que enviar los mismos
+   * bytes con la misma clave.
+   */
+  importTrip(upload: {
+    readonly key: string;
+    readonly text: string;
+    readonly digest: string;
+  }): Promise<ResultOf<'post', '/trip-imports'>> {
+    const options = { ...upload, timeoutMs: UPLOAD_TIMEOUT_MS };
+    return this.write(null, () => this.http.raw('post', '/trip-imports', options)) as Promise<
+      ResultOf<'post', '/trip-imports'>
+    >;
+  }
+
   /** Ejecuta un comando sobre un viaje detrás de los anteriores y traduce los fallos de la API. */
   async command<T>(
     tripId: string,
@@ -279,6 +297,7 @@ export class AccountApi {
     clearTimeout(this.refreshing.get(tripId));
     this.refreshing.delete(tripId);
     void this.copy.forgetTrip(account, tripId).catch(() => undefined);
+    this.accounts.forgotten(tripId);
   }
 
   /** En segundo plano y sin avisar: que falle no cambia nada de lo que ve la persona. */

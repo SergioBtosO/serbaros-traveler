@@ -14,6 +14,7 @@ import com.serbaros.traveler.shared.domain.Money;
 import com.serbaros.traveler.shared.domain.Page;
 import com.serbaros.traveler.shared.domain.RateFraction;
 import com.serbaros.travelerdb.tables.records.PaymentRecord;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -49,6 +50,16 @@ public class JooqPayments implements PaymentStore {
 
   @Override
   public Payment add(UUID tripId, Payment payment) {
+    addAll(tripId, List.of(payment), payment.createdAt());
+    return find(tripId, payment.id()).orElseThrow();
+  }
+
+  @Override
+  public void addAll(UUID tripId, List<Payment> payments, Instant now) {
+    database.batchInsert(payments.stream().map(payment -> toRecord(tripId, payment, now)).toList()).execute();
+  }
+
+  private static PaymentRecord toRecord(UUID tripId, Payment payment, Instant now) {
     var rate = payment.appliedRate();
     var row = new PaymentRecord();
     row.setTripId(tripId);
@@ -69,11 +80,10 @@ public class JooqPayments implements PaymentStore {
     row.setReceiptFileId(payment.receiptFileId());
     row.setReceiptName(payment.receiptName());
     row.setCreatedAt(payment.createdAt().atOffset(UTC));
-    row.setUpdatedAt(payment.createdAt().atOffset(UTC));
+    row.setUpdatedAt(now.atOffset(UTC));
     row.setCreatedBy(payment.recordedBy());
     row.setUpdatedBy(payment.recordedBy());
-    database.insertInto(PAYMENT).set(row).execute();
-    return find(tripId, payment.id()).orElseThrow();
+    return row;
   }
 
   @Override

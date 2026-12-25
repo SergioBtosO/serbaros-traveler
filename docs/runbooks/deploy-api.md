@@ -68,6 +68,8 @@ Cuando `curl -i https://<dominio>/api/v1/me` responda `401` con JSON:
 1. Si la web se compila en Coolify, añade a su recurso `ACCOUNT_ENABLED=true`, marcada como **Build Variable**. Si usa la imagen de GitHub Actions, crea en GitHub (**Settings → Secrets and variables → Actions → Variables**) `ACCOUNT_ENABLED_DEVELOPMENT`, `_STAGING` o `_PRODUCTION`, con el valor `true`.
 2. Vuelve a desplegar la web. En la portada y en «Perfil» aparece «Entrar o crear una cuenta».
 
+**Subir un viaje** envía hasta 5 MB a `/api/v1/trip-imports`. El proxy de Coolify no debe limitar el cuerpo de `/api` por debajo de eso. Si corta las peticiones lentas (Traefik espera 60 s por defecto para recibirlas), una subida grande por una red móvil fallará: la app deja repetirla. Pruébalo con un viaje grande antes de activar la cuenta en `production`, que además espera a los adjuntos (`TV2-016`) y los backups (`TV2-018`).
+
 Con `false` la cuenta deja de funcionar también para quien ya había entrado: la app sigue con los viajes del dispositivo y no llama a la API. No se borra nada.
 
 ## Comprobar un despliegue

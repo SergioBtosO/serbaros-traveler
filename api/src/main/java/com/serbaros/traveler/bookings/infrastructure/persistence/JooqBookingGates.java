@@ -29,19 +29,27 @@ public class JooqBookingGates implements BookingGates, GateStore {
 
   @Override
   public void create(UUID tripId, UUID createdBy, Instant now) {
+    List<BookingGate.ChecklistTask> tasks = new ArrayList<>();
+    for (String text : DEFAULT_CHECKLIST) {
+      tasks.add(new BookingGate.ChecklistTask("chk_" + (tasks.size() + 1), text, false));
+    }
+    add(new BookingGate(tripId, 1, false, false, false, false, tasks), createdBy, now);
+  }
+
+  @Override
+  public void add(BookingGate gate, UUID createdBy, Instant now) {
     database.insertInto(BOOKING_GATE)
-        .set(BOOKING_GATE.TRIP_ID, tripId)
+        .set(BOOKING_GATE.TRIP_ID, gate.tripId())
+        .set(BOOKING_GATE.ROUTE_APPROVED, gate.routeApproved())
+        .set(BOOKING_GATE.BUDGET_APPROVED, gate.budgetApproved())
+        .set(BOOKING_GATE.MEMBERS_CONFIRMED, gate.membersConfirmed())
+        .set(BOOKING_GATE.APPROVED, gate.approved())
         .set(BOOKING_GATE.CREATED_AT, now.atOffset(UTC))
         .set(BOOKING_GATE.UPDATED_AT, now.atOffset(UTC))
         .set(BOOKING_GATE.CREATED_BY, createdBy)
         .set(BOOKING_GATE.UPDATED_BY, createdBy)
         .execute();
-    var tasks = database.insertInto(BOOKING_CHECKLIST_TASK, BOOKING_CHECKLIST_TASK.TRIP_ID,
-        BOOKING_CHECKLIST_TASK.ID, BOOKING_CHECKLIST_TASK.POSITION, BOOKING_CHECKLIST_TASK.TEXT);
-    for (int position = 0; position < DEFAULT_CHECKLIST.size(); position++) {
-      tasks = tasks.values(tripId, "chk_" + (position + 1), position, DEFAULT_CHECKLIST.get(position));
-    }
-    tasks.execute();
+    saveChecklist(gate.tripId(), gate.checklist());
   }
 
   @Override

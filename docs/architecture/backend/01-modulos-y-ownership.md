@@ -1,6 +1,6 @@
 # Backend V1: módulos, dependencias y dueños de los datos
 
-> **Aceptado** por el PO el 22-dic-2026 con ADR-010 (`TV2-001`, `D-95`). Revisado en el cierre de S08 (`D-111` a `D-116`). Siguen abiertas `P-6` y `P-10` ([índice](README.md#pueden-esperar-a-s09s12)). Desarrolla [ADR-010](../decisions/ADR-010-arquitectura-backend-v1.md), con el stack de [ADR-027](../decisions/ADR-027-stack-backend-spring-boot.md), sobre el [modelo de dominio](../domain-model.md) de la Beta.
+> **Aceptado** por el PO el 22-dic-2026 con ADR-010 (`TV2-001`, `D-95`). Revisado en el cierre de S08 (`D-111` a `D-116`). Sigue abierta `P-10` ([índice](README.md#pueden-esperar-a-s09s12)). Desarrolla [ADR-010](../decisions/ADR-010-arquitectura-backend-v1.md), con el stack de [ADR-027](../decisions/ADR-027-stack-backend-spring-boot.md), sobre el [modelo de dominio](../domain-model.md) de la Beta.
 
 ## 1. Módulos
 
@@ -57,15 +57,16 @@ Las clases que genera jOOQ están en `com.serbaros.travelerdb`, fuera del paquet
 
  files, activity, audit   ◄── los contextos de negocio, por puerto
  geocoding                ──► implementa el puerto Geocoder de planning
- trip-import              ──► casos de uso de importación de cada contexto
+ cada contexto            ──► implementa su parte de la subida (puerto de trip-import)
 ```
 
 La flecha apunta al módulo del que se depende. Todos los contextos de negocio consultan además `access` para autorizar.
 
-Tres casos podrían crear un ciclo y se resuelven así:
+Cuatro casos podrían crear un ciclo y se resuelven así:
 
 - **`CreateTrip` y `DeleteTrip`** escriben datos de otros contextos. `trips` declara el puerto (`TripDependents`, como en la Beta) y cada contexto lo implementa; se conectan en la raíz de composición.
 - **La vista previa de una invitación enseña el título del viaje.** `access` declara el puerto `TripTitles`, `trips` ofrece el dato y `bootstrap` los conecta.
+- **La subida única escribe en todos los contextos.** `tripimport` declara el puerto de cada parte y su formato (`TripBundle`); cada contexto lo implementa y `bootstrap` los conecta. `tripimport` solo depende de `shared` y `access` (`TV2-023`).
 - **`access` guarda un `member_id`** de `trips`. No lee el módulo: la clave foránea comprueba que el integrante existe en ese viaje. `trips` ya depende de `access`, así que `RemoveMember` puede llamar a su puerto sin crear un ciclo.
 
 | Regla  | Descripción                                                                                                                                                                                           |

@@ -1,3 +1,4 @@
+import { Optional } from '@angular/core';
 import { AccountApi } from '@/shared/infrastructure/http/account-api';
 import { notInAccountYet } from '@/shared/infrastructure/http/account-errors';
 import {
@@ -9,6 +10,7 @@ import {
 } from '@/shared/infrastructure/http/account-routing';
 import { AccountTrips } from '@/shared/kernel/application/account-trips';
 import { TripAccesses } from '@/shared/kernel/application/trip-accesses';
+import { UploadedTrips } from '@/shared/kernel/application/uploaded-trips';
 import { IdGenerator } from '@/shared/kernel/application/id-generator';
 import { renderActivityText } from '@/shared/kernel/domain/activity';
 import { DeleteTrip } from './application/delete-trip.use-case';
@@ -49,9 +51,13 @@ export const TRIPS_ACCOUNT: FeatureAccount = {
   providers: [
     {
       provide: AccountTripsApi,
-      useFactory: (api: AccountApi, accounts: AccountTrips, accesses: TripAccesses) =>
-        new AccountTripsApi(api, accounts, accesses),
-      deps: [AccountApi, AccountTrips, TripAccesses],
+      useFactory: (
+        api: AccountApi,
+        accounts: AccountTrips,
+        accesses: TripAccesses,
+        uploads: UploadedTrips | null,
+      ) => new AccountTripsApi(api, accounts, accesses, uploads),
+      deps: [AccountApi, AccountTrips, TripAccesses, [new Optional(), UploadedTrips]],
     },
   ],
   routes: [
@@ -97,8 +103,10 @@ export const TRIPS_ACCOUNT: FeatureAccount = {
       }
     }),
     commandRoute(UpdateTripDefinition, (c) => (i) => c.get(AccountTripsApi).updateDefinition(i)),
-    commandRoute(DeleteTrip, (c) => (tripId) => c.get(AccountTripsApi).delete(tripId)),
-    commandRoute(DuplicateTrip, () => () => notInAccountYet()),
+    commandRoute(DeleteTrip, (c) => (tripId) => c.get(AccountTripsApi).delete(tripId), {
+      keepsOriginal: true,
+    }),
+    commandRoute(DuplicateTrip, () => () => notInAccountYet(), { keepsOriginal: true }),
     commandRoute(SetTripCover, () => () => notInAccountYet()),
     commandRoute(AddMember, (c) => (i) => c.get(AccountTripsApi).addMember(i)),
     commandRoute(UpdateMember, (c) => (i) => c.get(AccountTripsApi).updateMember(i)),

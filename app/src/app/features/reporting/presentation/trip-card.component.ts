@@ -14,6 +14,7 @@ import {
   lucideCalendarCheck,
   lucideCalendarDays,
   lucideCloud,
+  lucideCloudUpload,
   lucideCopy,
   lucideDownload,
   lucideMap,
@@ -62,6 +63,7 @@ import { TripPermissions } from '@/shared/ui/trip-permissions.service';
     provideIcons({
       lucidePencil,
       lucideCloud,
+      lucideCloudUpload,
       lucideCopy,
       lucideDownload,
       lucideMoreVertical,
@@ -89,6 +91,10 @@ export class TripCardComponent {
   /** Vive en la cuenta: ni se duplica ni entra en el respaldo de este dispositivo. */
   protected readonly inAccount = computed(() => this.accounts?.has(this.trip().id) ?? false);
   protected readonly cover = signal<Blob | null>(null);
+
+  protected canUpload(): boolean {
+    return !!this.accounts?.signedIn() && !this.accounts.copying() && !this.inAccount();
+  }
 
   protected readonly dates = computed(() =>
     tripDateLabel(this.trip().startDate, this.trip().endDate),

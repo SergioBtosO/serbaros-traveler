@@ -34,14 +34,7 @@ public class JooqRates implements RateStore {
   @Override
   public ExchangeRates save(ExchangeRates rates, UUID changedBy, Instant now) {
     UUID tripId = rates.tripId();
-    int saved = rates.version() == 0
-        ? database.insertInto(TRIP_EXCHANGE_RATES)
-            .set(TRIP_EXCHANGE_RATES.TRIP_ID, tripId)
-            .set(TRIP_EXCHANGE_RATES.CREATED_AT, now.atOffset(UTC))
-            .set(TRIP_EXCHANGE_RATES.UPDATED_AT, now.atOffset(UTC))
-            .set(TRIP_EXCHANGE_RATES.CREATED_BY, changedBy)
-            .set(TRIP_EXCHANGE_RATES.UPDATED_BY, changedBy)
-            .onConflictDoNothing().execute()
+    int saved = rates.version() == 0 ? insert(rates, 1, changedBy, now)
         : database.update(TRIP_EXCHANGE_RATES)
             .set(TRIP_EXCHANGE_RATES.VERSION, TRIP_EXCHANGE_RATES.VERSION.plus(1))
             .set(TRIP_EXCHANGE_RATES.UPDATED_AT, now.atOffset(UTC))
@@ -52,12 +45,33 @@ public class JooqRates implements RateStore {
       throw ProblemException.versionConflict("ExchangeRates", tripId, version(tripId));
     }
     database.deleteFrom(TRIP_EXCHANGE_RATE).where(TRIP_EXCHANGE_RATE.TRIP_ID.eq(tripId)).execute();
+    insertOverrides(rates);
+    return find(tripId);
+  }
+
+  @Override
+  public void add(ExchangeRates rates, UUID createdBy, Instant now) {
+    insert(rates, rates.version(), createdBy, now);
+    insertOverrides(rates);
+  }
+
+  private int insert(ExchangeRates rates, int version, UUID createdBy, Instant now) {
+    return database.insertInto(TRIP_EXCHANGE_RATES)
+        .set(TRIP_EXCHANGE_RATES.TRIP_ID, rates.tripId())
+        .set(TRIP_EXCHANGE_RATES.VERSION, version)
+        .set(TRIP_EXCHANGE_RATES.CREATED_AT, now.atOffset(UTC))
+        .set(TRIP_EXCHANGE_RATES.UPDATED_AT, now.atOffset(UTC))
+        .set(TRIP_EXCHANGE_RATES.CREATED_BY, createdBy)
+        .set(TRIP_EXCHANGE_RATES.UPDATED_BY, createdBy)
+        .onConflictDoNothing().execute();
+  }
+
+  private void insertOverrides(ExchangeRates rates) {
     if (!rates.overrides().isEmpty()) {
       database.insertInto(TRIP_EXCHANGE_RATE, TRIP_EXCHANGE_RATE.fields()).valuesOfRecords(
-          rates.overrides().entrySet().stream().map(rate -> new TripExchangeRateRecord(tripId, rate.getKey().name(),
+          rates.overrides().entrySet().stream().map(rate -> new TripExchangeRateRecord(rates.tripId(), rate.getKey().name(),
               rate.getValue().numerator(), rate.getValue().denominator())).toList()).execute();
     }
-    return find(tripId);
   }
 
   private Integer version(UUID tripId) {

@@ -106,6 +106,15 @@
             <ng-icon name="lucideDownload" aria-hidden="true" />
             Exportar viaje
           </z-dropdown-menu-item>
+          @if (canUpload()) {
+            <z-dropdown-menu-item
+              [routerLink]="['/subir', t.id]"
+              [attr.aria-label]="'Subir a tu cuenta ' + t.title"
+            >
+              <ng-icon name="lucideCloudUpload" aria-hidden="true" />
+              Subir a tu cuenta
+            </z-dropdown-menu-item>
+          }
         }
         @if (access.canIn(t.id, 'trip.delete')) {
           <z-dropdown-menu-separator />
@@ -128,6 +137,11 @@
           <p class="text-muted-foreground flex items-center gap-1 text-[11px]">
             <ng-icon name="lucideCloud" class="size-3!" aria-hidden="true" />
             En tu cuenta
+          </p>
+        } @else if (access.uploadedIn(t.id)) {
+          <p class="text-muted-foreground flex items-center gap-1 text-[11px]">
+            <ng-icon name="lucideCloud" class="size-3!" aria-hidden="true" />
+            Subido · solo lectura
           </p>
         }
         <p

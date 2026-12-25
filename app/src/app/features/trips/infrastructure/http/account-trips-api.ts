@@ -1,5 +1,6 @@
 import type { AccountTrips } from '@/shared/kernel/application/account-trips';
 import type { TripAccesses } from '@/shared/kernel/application/trip-accesses';
+import type { UploadedTrips } from '@/shared/kernel/application/uploaded-trips';
 import type { ActivityEntry } from '@/shared/kernel/domain/activity';
 import { domainError, type DomainError } from '@/shared/kernel/domain/domain-error';
 import type { GroupId, MemberId, OriginId, TripId } from '@/shared/kernel/domain/ids';
@@ -66,6 +67,7 @@ export class AccountTripsApi {
     private readonly api: AccountApi,
     private readonly accounts: AccountTrips,
     private readonly accesses: TripAccesses,
+    private readonly uploads: UploadedTrips | null = null,
   ) {}
 
   // ------------------------------------------------------------ lecturas
@@ -100,7 +102,42 @@ export class AccountTripsApi {
     }
     if (this.api.copying()) remote = await this.copied();
     const own = await local();
+    if (!this.api.copying()) {
+      await Promise.all([this.findGone(own, remote), this.settleUploads(remote)]);
+    }
     return [...own.filter((trip) => !this.accounts.has(trip.id)), ...remote];
+  }
+
+  /**
+   * Un viaje subido (TV2-023) también está aquí, escondido detrás del de la cuenta. Si ya no sale en la
+   * lista, se pregunta por él: solo si la cuenta responde que no existe vuelve a verse el original. Que
+   * falte no basta, porque pudo crearse después de pedir la lista.
+   */
+  /** Un envío que se quedó sin respuesta y sí llegó: el original pasa a ser de solo lectura (TV2-023). */
+  private async settleUploads(remote: readonly Trip[]): Promise<void> {
+    for (const { id } of remote.filter((trip) => this.uploads?.state(trip.id) === 'sending')) {
+      try {
+        await this.api.read('/trip-imports/{tripId}', { path: { tripId: id } });
+        await this.uploads?.note(id, 'uploaded');
+      } catch (cause) {
+        if (!(cause instanceof ApiError)) throw cause;
+        // Está en la cuenta porque lo subió otra persona.
+        if (cause.status === 404) await this.uploads?.notSent(id);
+      }
+    }
+  }
+
+  private async findGone(own: readonly Trip[], remote: readonly Trip[]): Promise<void> {
+    const listed = new Set(remote.map((trip) => trip.id));
+    const hidden = own.filter((trip) => this.accounts.has(trip.id) && !listed.has(trip.id));
+    await Promise.all(
+      hidden.map(({ id }) =>
+        this.get(id).catch((cause: unknown) => {
+          if (!(cause instanceof ApiError)) throw cause;
+          return null;
+        }),
+      ),
+    );
   }
 
   /** Sin conexión: los que tienen copia para la lista. Uno que falle no esconde los demás. */

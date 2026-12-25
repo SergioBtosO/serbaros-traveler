@@ -92,6 +92,14 @@ export class AccountSession extends AccountTrips {
     void this.save({ ...this.marks, account: { ...account, tripIds: [...this.tripIds] } });
   }
 
+  /** Si se subió desde aquí, su original vuelve a verse (TV2-023). */
+  override forgotten(tripId: string): void {
+    const account = this.marks.account;
+    if (!account || !this.tripIds.delete(tripId)) return;
+    void this.save({ ...this.marks, account: { ...account, tripIds: [...this.tripIds] } });
+    this.tell(this.notice);
+  }
+
   failed(problem: AccountProblem): void {
     const account = this.marks.account;
     if (!account || account.ended) return;

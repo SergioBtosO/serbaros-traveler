@@ -1,0 +1,305 @@
+<section class="flex w-full max-w-3xl flex-col gap-5 p-4 md:p-6" aria-labelledby="upload-title">
+  <h2 id="upload-title" class="font-display text-2xl font-bold">Subir a tu cuenta</h2>
+
+  @if (!available()) {
+    <div class="flex flex-col items-start gap-3 text-sm" data-testid="upload-unavailable">
+      @if (signedIn()) {
+        <p>
+          Ahora no se llega a tu cuenta. Tu viaje sigue en este dispositivo: inténtalo cuando haya
+          conexión.
+        </p>
+        <button z-button zType="outline" type="button" (click)="open()">Reintentar</button>
+      } @else {
+        <p>Para subir un viaje tienes que entrar en tu cuenta.</p>
+        <a z-button routerLink="/perfil">Ir a mi perfil</a>
+      }
+    </div>
+  } @else if (store.done(); as done) {
+    <div
+      class="bg-card flex flex-col gap-3 rounded-2xl border p-4 text-sm"
+      role="status"
+      data-testid="upload-done"
+    >
+      @if (done.alreadyInAccount) {
+        <p class="text-base font-semibold">«{{ title() }}» ya estaba en tu cuenta</p>
+        <p>
+          No se ha cambiado nada en ella. Lo que veas a partir de ahora es lo que hay en la cuenta.
+        </p>
+      } @else {
+        <p class="text-base font-semibold">«{{ title() }}» ya está en tu cuenta</p>
+        <p>
+          Desde ahora lo cambias en tu cuenta. El original se queda en este dispositivo como estaba,
+          solo para leerlo, y lo verás si sales de la cuenta.
+        </p>
+      }
+      @for (notice of done.notices; track notice.code) {
+        <p class="text-muted-foreground">{{ noticeText(notice) }}</p>
+      }
+      @if (done.linkFailed) {
+        <p role="alert">No se ha podido guardar qué integrante eres. Elígelo en Accesos.</p>
+      }
+      <div class="flex flex-wrap gap-2">
+        <a z-button [routerLink]="['/viajes', tripId(), 'planificador']">Abrir el viaje</a>
+        <a z-button zType="outline" [routerLink]="['/viajes', tripId(), 'planificador', 'accesos']">
+          Ver los accesos
+        </a>
+      </div>
+    </div>
+  } @else {
+    @if (store.error(); as error) {
+      <p role="alert" class="text-destructive text-sm">{{ error }}</p>
+    }
+    @switch (store.state()) {
+      @case ('loading') {
+        <p class="text-muted-foreground text-sm" role="status">Preparando el viaje…</p>
+      }
+      @case ('missing') {
+        <p class="text-sm">Este viaje no está en este dispositivo.</p>
+        <a z-button zType="outline" class="self-start" routerLink="/">Volver a Mis viajes</a>
+      }
+      @case ('in-account') {
+        <p class="text-sm" data-testid="upload-in-account">Este viaje ya está en tu cuenta.</p>
+        <a z-button class="self-start" [routerLink]="['/viajes', tripId(), 'planificador']"
+          >Abrir el viaje</a
+        >
+      }
+      @case ('ready') {
+        @if (store.review(); as review) {
+          @let checked = store.checked()!;
+          @let attachments = review.snapshot.attachments;
+          <p class="text-sm">
+            Vas a subir <strong>«{{ title() }}»</strong>. Solo lo verás tú, hasta que invites a
+            alguien.
+          </p>
+          @if (review.again) {
+            <p
+              class="rounded-lg border border-amber-500/50 px-3 py-2 text-sm"
+              data-testid="upload-again"
+            >
+              Ya lo subiste desde aquí y ahora no está en tu cuenta. Si lo subes otra vez, tendrás
+              el original de este dispositivo, sin los cambios que hicieras después en la cuenta.
+            </p>
+          }
+          @if (review.similar) {
+            <p
+              class="rounded-lg border border-amber-500/50 px-3 py-2 text-sm"
+              data-testid="upload-similar"
+            >
+              En tu cuenta ya hay un viaje con el mismo título y las mismas fechas. Si subes este,
+              tendrás dos.
+            </p>
+          }
+
+          @if (checked.problems.length) {
+            <section
+              aria-labelledby="upload-problems"
+              class="border-destructive/50 flex flex-col gap-2 rounded-2xl border p-4 text-sm"
+              data-testid="upload-problems"
+            >
+              <h3 id="upload-problems" class="font-semibold">
+                Antes de subirlo hay que arreglar esto
+              </h3>
+              <ul class="flex flex-col gap-2">
+                @for (problem of checked.problems; track $index) {
+                  <li class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="min-w-0 flex-1 basis-60 break-words">{{ problem.text }}</span>
+                    @if (problem.section && !review.again) {
+                      <a
+                        z-button
+                        zType="outline"
+                        zSize="sm"
+                        class="min-h-11"
+                        [routerLink]="
+                          problem.section === 'integrantes'
+                            ? ['/viajes', tripId(), 'planificador', 'integrantes']
+                            : ['/viajes', tripId(), problem.section]
+                        "
+                      >
+                        Ir a arreglarlo
+                      </a>
+                    }
+                  </li>
+                }
+              </ul>
+              @if (review.again) {
+                <p>El original ya no se cambia. Duplica el viaje, arregla la copia y súbela.</p>
+              }
+            </section>
+          }
+
+          <div class="grid gap-4 md:grid-cols-2">
+            <section aria-labelledby="upload-goes" class="bg-card rounded-2xl border p-4 text-sm">
+              <h3 id="upload-goes" class="mb-2 font-semibold">Qué sube</h3>
+              <ul class="list-disc space-y-1 ps-5">
+                @for (line of contents(); track $index) {
+                  <li>{{ line }}</li>
+                }
+              </ul>
+            </section>
+            <section
+              aria-labelledby="upload-stays"
+              class="bg-card rounded-2xl border p-4 text-sm"
+              data-testid="upload-stays"
+            >
+              <h3 id="upload-stays" class="mb-2 font-semibold">Qué se queda en este dispositivo</h3>
+              <ul class="list-disc space-y-1 ps-5">
+                @if (attachments) {
+                  <li>
+                    {{ attachments }}
+                    {{ attachments === 1 ? 'adjunto' : 'adjuntos' }} (portada, recibos o fotos). La
+                    cuenta todavía no los admite.
+                  </li>
+                }
+                <li>El historial de cambios que vino de la versión anterior, si lo había.</li>
+                <li>El viaje original, tal como está, solo para leerlo.</li>
+              </ul>
+            </section>
+          </div>
+
+          @if (checked.corrections.length) {
+            <details class="rounded-2xl border p-4 text-sm" data-testid="upload-corrections">
+              <summary class="cursor-pointer font-semibold">
+                {{
+                  checked.corrections.length === 1
+                    ? 'Un arreglo'
+                    : checked.corrections.length + ' arreglos'
+                }}
+                en la copia que se sube
+              </summary>
+              <p class="text-muted-foreground mt-2">
+                No cambian ningún saldo y el original sigue igual.
+              </p>
+              <ul class="mt-2 list-disc space-y-1 ps-5">
+                @for (line of checked.corrections; track $index) {
+                  <li>{{ line }}</li>
+                }
+              </ul>
+            </details>
+          }
+
+          <fieldset
+            class="flex flex-col gap-3 rounded-2xl border p-4 text-sm"
+            [disabled]="store.sending() || store.unanswered()"
+          >
+            <legend class="px-1 font-semibold">Tú decides</legend>
+            @if (codes()) {
+              <label class="flex min-h-11 cursor-pointer items-start gap-3">
+                <input
+                  type="checkbox"
+                  class="mt-1 size-4"
+                  data-testid="upload-codes"
+                  [checked]="store.codes()"
+                  (change)="store.codes.set(isChecked($event))"
+                />
+                <span>
+                  Subir los localizadores de las reservas ({{ codes() }})
+                  <span class="text-muted-foreground block text-xs"
+                    >Los verá cualquiera que invites al viaje.</span
+                  >
+                </span>
+              </label>
+            }
+            @if (people()) {
+              <label class="flex min-h-11 cursor-pointer items-start gap-3">
+                <input
+                  type="checkbox"
+                  class="mt-1 size-4"
+                  data-testid="upload-personal"
+                  [checked]="store.personalData()"
+                  (change)="store.personalData.set(isChecked($event))"
+                />
+                <span>
+                  Subir los datos personales de {{ people() }}
+                  {{ people() === 1 ? 'integrante' : 'integrantes' }}
+                  <span class="text-muted-foreground block text-xs">
+                    Documento, fecha de nacimiento, teléfono, correo y residencia. Los verá quien
+                    administre el viaje, y cada persona los suyos.
+                  </span>
+                </span>
+              </label>
+            }
+            <label class="flex flex-col gap-1">
+              ¿Quién eres en este viaje?
+              <select
+                class="border-input bg-background min-h-11 rounded-md border px-2"
+                data-testid="upload-me"
+                (change)="chooseMe($event)"
+              >
+                <option value="" [selected]="!store.memberId()">Lo elijo después</option>
+                @for (member of members(); track member.id) {
+                  <option [value]="member.id" [selected]="store.memberId() === member.id">
+                    {{ member.name }}
+                  </option>
+                }
+              </select>
+            </label>
+          </fieldset>
+
+          @if (store.unanswered()) {
+            <p role="alert" class="text-sm" data-testid="upload-unanswered">
+              La cuenta no ha respondido y no se sabe si el viaje ha llegado. Puedes repetirlo sin
+              miedo: no se guardará dos veces. Hasta que se confirme, no cambies el viaje en este
+              dispositivo: si ya había llegado, esos cambios no pasarían a la cuenta.
+            </p>
+          }
+          @if (store.taken()) {
+            <div
+              role="alert"
+              class="flex flex-col items-start gap-2 text-sm"
+              data-testid="upload-taken"
+            >
+              <p>
+                Este viaje no se puede subir tal cual. Si alguien del grupo ya lo tiene en su
+                cuenta, pídele que te invite. Si prefieres el tuyo, sube una copia aparte.
+              </p>
+              <button
+                z-button
+                zType="outline"
+                type="button"
+                class="min-h-11"
+                [zDisabled]="store.sending()"
+                (click)="uploadCopy()"
+              >
+                Preparar una copia
+              </button>
+            </div>
+          } @else {
+            <div class="flex flex-wrap gap-2">
+              <button
+                z-button
+                type="button"
+                class="min-h-11"
+                data-testid="upload-send"
+                [zDisabled]="store.sending() || checked.problems.length > 0"
+                (click)="store.send()"
+              >
+                {{
+                  store.sending()
+                    ? 'Subiendo…'
+                    : store.unanswered()
+                      ? 'Repetir'
+                      : review.again
+                        ? 'Subir otra vez'
+                        : 'Subir a mi cuenta'
+                }}
+              </button>
+              <a z-button zType="ghost" class="min-h-11" routerLink="/">Cancelar</a>
+            </div>
+          }
+        }
+      }
+      @default {
+        <p class="text-sm" role="alert" data-testid="upload-error">
+          @if (store.state() === 'unknown') {
+            Ya enviaste este viaje, y ahora no se puede comprobar si llegó a tu cuenta.
+          } @else {
+            No se han podido leer los datos de este viaje.
+          }
+        </p>
+        <button z-button zType="outline" type="button" class="self-start" (click)="open()">
+          Reintentar
+        </button>
+      }
+    }
+  }
+</section>

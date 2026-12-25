@@ -9,3 +9,7 @@ export type ProviderDecorator = (
 
 /** La composición de siempre: todo en el dispositivo. */
 export const deviceOnly: ProviderDecorator = (providers) => [...providers];
+
+/** Lo mismo sin inicializadores: una segunda composición no puede suscribirse otra vez a los eventos. */
+export const onlyServices: ProviderDecorator = (providers) =>
+  providers.filter((p) => typeof p === 'function' || Array.isArray(p) || 'provide' in p);

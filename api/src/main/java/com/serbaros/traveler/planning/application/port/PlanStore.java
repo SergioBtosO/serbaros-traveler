@@ -9,6 +9,9 @@ public interface PlanStore {
 
   Optional<TripPlan> find(UUID tripId);
 
+  /** El plan de un viaje que aún no lo tiene. */
+  void add(TripPlan plan, UUID createdBy, Instant now);
+
   /** Guarda lo que cambia y sube la versión. Si ya no es la leída, {@code VERSION_CONFLICT}. */
   TripPlan save(TripPlan before, TripPlan after, UUID changedBy, Instant now);
 

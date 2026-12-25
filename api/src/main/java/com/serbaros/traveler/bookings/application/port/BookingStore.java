@@ -21,6 +21,8 @@ public interface BookingStore {
   /** @return como queda guardada */
   BookingItem add(UUID tripId, BookingItem item, UUID createdBy);
 
+  void addAll(UUID tripId, List<BookingItem> items, UUID createdBy, Instant now);
+
   /** Sube la versión. Si ya no es la leída, {@code VERSION_CONFLICT}. */
   BookingItem save(UUID tripId, BookingItem item, UUID changedBy, Instant now);
 

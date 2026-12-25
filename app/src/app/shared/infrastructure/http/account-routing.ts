@@ -1,5 +1,7 @@
 import { InjectionToken, Injector, type Provider, type ProviderToken } from '@angular/core';
 import { AccountTrips } from '@/shared/kernel/application/account-trips';
+import { UploadedTrips, uploadedTripError } from '@/shared/kernel/application/uploaded-trips';
+import { err } from '@/shared/kernel/domain/result';
 import type { FeatureProviders, ProviderDecorator } from '../provider-decorator';
 
 /** Clase o clase abstracta usada como token. */
@@ -23,6 +25,8 @@ export interface AccountRoute {
 interface RouteOptions<T> {
   /** Métodos que no van de un solo viaje (listas): sustituyen a los del dispositivo. */
   readonly across?: (context: RouteContext<T> & { readonly remote: Methods<T> }) => Methods<T>;
+  /** No cambia el original de un viaje subido: borrarlo o duplicarlo. El resto de comandos se rechaza (`D-94`). */
+  readonly keepsOriginal?: boolean;
 }
 
 /**
@@ -35,6 +39,7 @@ function byTrip<T extends object>(
   remote: Methods<T>,
   across: Methods<T>,
   accounts: AccountTrips,
+  isReadOnly: (tripId: string) => boolean,
   name: string,
 ): T {
   return new Proxy(local, {
@@ -44,7 +49,12 @@ function byTrip<T extends object>(
       return (...args: unknown[]) => {
         const special = Reflect.get(across, property) as ((...a: unknown[]) => unknown) | undefined;
         if (special) return special(...args);
-        if (!accounts.has(tripIdOf(args[0]))) return own.apply(target, args);
+        const tripId = tripIdOf(args[0]);
+        if (!accounts.has(tripId)) {
+          return isReadOnly(tripId)
+            ? Promise.resolve(err(uploadedTripError()))
+            : own.apply(target, args);
+        }
         const adapter = Reflect.get(remote, property) as ((...a: unknown[]) => unknown) | undefined;
         if (!adapter) {
           return Promise.reject(new Error(`${name}.${String(property)} no llega a la cuenta`));
@@ -74,7 +84,17 @@ function route<T extends object>(
       const context: RouteContext<T> = { get: (t) => injector.get(t), local: instance as T };
       const remote = make(context);
       const across = options.across?.({ ...context, remote }) ?? {};
-      return byTrip(context.local, remote, across, injector.get(AccountTrips), token.name);
+      const uploads = injector.get(UploadedTrips, null);
+      const isReadOnly = (tripId: string) =>
+        kind === 'command' && !options.keepsOriginal && (uploads?.isReadOnly(tripId) ?? false);
+      return byTrip(
+        context.local,
+        remote,
+        across,
+        injector.get(AccountTrips),
+        isReadOnly,
+        token.name,
+      );
     },
   };
 }
@@ -83,8 +103,9 @@ function route<T extends object>(
 export const commandRoute = <T extends { execute(...args: never[]): unknown }>(
   token: Token<T>,
   make: (context: RouteContext<T>) => T['execute'],
+  options?: Pick<RouteOptions<T>, 'keepsOriginal'>,
 ): AccountRoute =>
-  route<T>('command', token, (c) => ({ execute: make(c) }) as unknown as Methods<T>);
+  route<T>('command', token, (c) => ({ execute: make(c) }) as unknown as Methods<T>, options);
 
 /** Puerto de lectura. Sus escrituras no tienen adaptador y fallan. */
 export const portRoute = <T extends object>(

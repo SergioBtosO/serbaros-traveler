@@ -17,6 +17,7 @@ import com.serbaros.travelerdb.tables.records.AgendaEntryRecord;
 import com.serbaros.travelerdb.tables.records.ExperienceRecord;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.jooq.DSLContext;
@@ -50,15 +51,22 @@ public class JooqAgenda implements AgendaStore {
 
   @Override
   public AgendaEntry addEntry(UUID tripId, AgendaEntry entry, UUID createdBy) {
-    var row = columns(entry);
-    row.setTripId(tripId);
-    row.setId(entry.id());
-    row.setCreatedAt(entry.createdAt().atOffset(UTC));
-    row.setUpdatedAt(entry.createdAt().atOffset(UTC));
-    row.setCreatedBy(createdBy);
-    row.setUpdatedBy(createdBy);
-    database.insertInto(AGENDA_ENTRY).set(row).execute();
+    addEntries(tripId, List.of(entry), createdBy, entry.createdAt());
     return findEntry(tripId, entry.id()).orElseThrow();
+  }
+
+  @Override
+  public void addEntries(UUID tripId, List<AgendaEntry> entries, UUID createdBy, Instant now) {
+    database.batchInsert(entries.stream().map(entry -> {
+      var row = columns(entry);
+      row.setTripId(tripId);
+      row.setId(entry.id());
+      row.setCreatedAt(entry.createdAt().atOffset(UTC));
+      row.setUpdatedAt(now.atOffset(UTC));
+      row.setCreatedBy(createdBy);
+      row.setUpdatedBy(createdBy);
+      return row;
+    }).toList()).execute();
   }
 
   @Override
@@ -105,13 +113,7 @@ public class JooqAgenda implements AgendaStore {
 
   @Override
   public Experience saveExperience(UUID tripId, Experience experience, UUID changedBy, Instant now) {
-    var row = new ExperienceRecord();
-    row.setDone(experience.done());
-    row.setRating(experience.rating() == null ? null : experience.rating().shortValue());
-    row.setReview(experience.review());
-    row.setPhotoFileId(experience.photoFileId());
-    row.setUpdatedAt(now.atOffset(UTC));
-    row.setUpdatedBy(changedBy);
+    var row = columns(experience, changedBy, now);
     String key = experience.key().value();
     int saved;
     if (experience.version() == 0) {
@@ -130,6 +132,29 @@ public class JooqAgenda implements AgendaStore {
       throw ProblemException.versionConflict("Experience", key, stored.map(Experience::version).orElse(null));
     }
     return stored.orElseThrow();
+  }
+
+  @Override
+  public void addExperiences(UUID tripId, Map<Experience, Instant> createdAt, UUID createdBy, Instant now) {
+    database.batchInsert(createdAt.entrySet().stream().map(entry -> {
+      var row = columns(entry.getKey(), createdBy, now);
+      row.setTripId(tripId);
+      row.setItemKey(entry.getKey().key().value());
+      row.setCreatedAt(entry.getValue().atOffset(UTC));
+      row.setCreatedBy(createdBy);
+      return row;
+    }).toList()).execute();
+  }
+
+  private static ExperienceRecord columns(Experience experience, UUID changedBy, Instant now) {
+    var row = new ExperienceRecord();
+    row.setDone(experience.done());
+    row.setRating(experience.rating() == null ? null : experience.rating().shortValue());
+    row.setReview(experience.review());
+    row.setPhotoFileId(experience.photoFileId());
+    row.setUpdatedAt(now.atOffset(UTC));
+    row.setUpdatedBy(changedBy);
+    return row;
   }
 
   @Override

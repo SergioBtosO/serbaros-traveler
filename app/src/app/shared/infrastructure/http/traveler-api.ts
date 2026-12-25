@@ -53,6 +53,11 @@ export interface AnyOptions {
   readonly body?: unknown;
   readonly version?: number | null;
   readonly key?: string;
+  /** Cuerpo ya en JSON, en vez de `body`: los bytes a los que corresponde `digest`. */
+  readonly text?: string;
+  /** `Content-Digest` (RFC 9530). */
+  readonly digest?: string;
+  readonly timeoutMs?: number;
 }
 
 export const TRAVELER_CLIENT = 'web/1.0.0';
@@ -106,19 +111,21 @@ export class TravelerApi {
 
   private async request(method: Method, path: string, options: AnyOptions): Promise<unknown> {
     const url = this.baseUrl + path;
+    const body = options.text ?? (options.body === undefined ? null : JSON.stringify(options.body));
+    const timeout = options.timeoutMs ?? TIMEOUT_MS;
     const init: RequestInit = {
       method: method.toUpperCase(),
       headers: headersOf(method, options),
       credentials: 'same-origin',
       cache: 'no-store',
-      ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
+      ...(body === null ? {} : { body }),
     };
     let response: Response;
     try {
-      response = await this.once(url, init);
+      response = await this.once(url, init, timeout);
     } catch (cause) {
       if (method !== 'get' && !options.key) throw cause;
-      response = await this.once(url, init);
+      response = await this.once(url, init, timeout);
     }
     if (!response.ok) throw await readProblem(response);
     if (response.status === 204) return undefined;
@@ -133,9 +140,9 @@ export class TravelerApi {
     }
   }
 
-  private async once(url: string, init: RequestInit): Promise<Response> {
+  private async once(url: string, init: RequestInit, timeout: number): Promise<Response> {
     try {
-      return await this.fetchFn(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
+      return await this.fetchFn(url, { ...init, signal: AbortSignal.timeout(timeout) });
     } catch {
       throw new ApiError('NETWORK_FAILED', 0);
     }
@@ -154,7 +161,10 @@ function resolvePath(template: string, { path = {}, query }: AnyOptions): string
 function headersOf(method: Method, options: AnyOptions): Record<string, string> {
   const headers: Record<string, string> = { Accept: 'application/json, application/problem+json' };
   if (method !== 'get') headers['X-Traveler-Client'] = TRAVELER_CLIENT;
-  if (options.body !== undefined) headers['Content-Type'] = 'application/json';
+  if (options.body !== undefined || options.text !== undefined) {
+    headers['Content-Type'] = 'application/json';
+  }
+  if (options.digest) headers['Content-Digest'] = options.digest;
   if (options.key) headers['Idempotency-Key'] = options.key;
   // `null`: nadie lo ha guardado todavía, y la primera escritura exige que siga siendo así.
   if (options.version === null) headers['If-None-Match'] = '*';

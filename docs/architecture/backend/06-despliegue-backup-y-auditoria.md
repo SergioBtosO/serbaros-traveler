@@ -1,6 +1,6 @@
 # Backend V1: despliegue, backups y auditoría
 
-> **Aceptado** por el PO el 22-dic-2026 con ADR-010 (`TV2-001`, `D-95`). Revisado en el cierre de S08 (`D-111` a `D-116`) y con el cambio de stack (`D-117`, [ADR-027](../decisions/ADR-027-stack-backend-spring-boot.md)). Siguen abiertas `P-6` y `P-10` ([índice](README.md#pueden-esperar-a-s09s12)). La imagen, Compose y el pipeline ya existen (`TV2-006`); cómo desplegar, en el [runbook](../../runbooks/deploy-api.md). Los backups reales son de `TV2-018`.
+> **Aceptado** por el PO el 22-dic-2026 con ADR-010 (`TV2-001`, `D-95`). Revisado en el cierre de S08 (`D-111` a `D-116`) y con el cambio de stack (`D-117`, [ADR-027](../decisions/ADR-027-stack-backend-spring-boot.md)). Sigue abierta `P-10` ([índice](README.md#pueden-esperar-a-s09s12)). La imagen, Compose y el pipeline ya existen (`TV2-006`); cómo desplegar, en el [runbook](../../runbooks/deploy-api.md). Los backups reales son de `TV2-018`.
 > **Las cifras de memoria del VPS son estimaciones sin medir.** La API sí se ha medido en local (§3).
 
 ## 1. Punto de partida

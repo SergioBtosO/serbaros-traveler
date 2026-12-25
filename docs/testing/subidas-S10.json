@@ -1,0 +1,1590 @@
+[
+  {
+    "bundle": {
+      "agendaEntries": [
+        {
+          "id": "00000000-0000-4000-8000-000000000081",
+          "createdAt": "2026-11-26T10:00:00.000Z",
+          "date": "2027-05-11",
+          "time": "10:00",
+          "type": "activity",
+          "title": "Paseo por el centro",
+          "location": "Plaza Ficticia",
+          "notes": ""
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000082",
+          "createdAt": "2026-11-26T10:00:00.000Z",
+          "date": "2027-05-12",
+          "time": "21:00",
+          "type": "food",
+          "title": "Cena de bienvenida",
+          "location": "Calle de Ejemplo 1",
+          "notes": "Reserva TEST05"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000083",
+          "createdAt": "2026-11-26T10:00:00.000Z",
+          "date": "2027-05-15",
+          "time": null,
+          "type": "note",
+          "title": "Día libre",
+          "location": "",
+          "notes": ""
+        }
+      ],
+      "experiences": [
+        {
+          "itemKey": "entry:00000000-0000-4000-8000-000000000081",
+          "createdAt": "2026-11-26T10:00:00.000Z",
+          "done": true,
+          "rating": 3,
+          "review": "",
+          "photoFileId": null
+        }
+      ],
+      "trip": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "createdAt": "2027-01-26T08:53:20.000Z",
+        "definition": {
+          "title": "Viaje Ejemplo Italia 2027",
+          "startDate": "2027-05-10",
+          "endDate": "2027-05-24",
+          "membersMin": 2,
+          "membersMax": 6,
+          "baseCurrency": "EUR"
+        },
+        "budgetGoal": {
+          "scope": "person",
+          "amount": {
+            "amountMinor": 250000,
+            "currency": "EUR"
+          }
+        },
+        "coverFileId": null,
+        "fieldsConfig": {
+          "birthDate": "optional",
+          "document": "required",
+          "city": "optional",
+          "country": "optional",
+          "phone": "optional",
+          "email": "required"
+        },
+        "members": [
+          {
+            "id": "00000000-0000-4000-8000-000000000017",
+            "name": "Viajera Ejemplo 1",
+            "role": "organizer",
+            "status": "confirmed",
+            "color": "#22d3ee",
+            "livesIn": {
+              "kind": "origin",
+              "originId": "00000000-0000-4000-8000-000000000021"
+            },
+            "itinerary": {
+              "joinStopId": null,
+              "leaveStopId": null,
+              "arrivalMode": null,
+              "departureMode": null,
+              "returnTo": ""
+            }
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000018",
+            "name": "Viajero Ejemplo 2",
+            "role": "traveler",
+            "status": "confirmed",
+            "color": "#fbbf24",
+            "livesIn": {
+              "kind": "origin",
+              "originId": "00000000-0000-4000-8000-000000000021"
+            },
+            "itinerary": {
+              "joinStopId": null,
+              "leaveStopId": "00000000-0000-4000-8000-000000000008",
+              "arrivalMode": null,
+              "departureMode": null,
+              "returnTo": ""
+            }
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000019",
+            "name": "Viajera Ejemplo 3",
+            "role": "partner",
+            "status": "pending",
+            "color": "#10b981",
+            "livesIn": {
+              "kind": "destination"
+            },
+            "itinerary": {
+              "joinStopId": "00000000-0000-4000-8000-000000000008",
+              "leaveStopId": null,
+              "arrivalMode": null,
+              "departureMode": null,
+              "returnTo": ""
+            }
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000020",
+            "name": "Viajero Ejemplo 4",
+            "role": "guest",
+            "status": "confirmed",
+            "color": "#f43f5e",
+            "livesIn": {
+              "kind": "origin",
+              "originId": "00000000-0000-4000-8000-000000000022"
+            },
+            "itinerary": {
+              "joinStopId": null,
+              "leaveStopId": null,
+              "arrivalMode": "train",
+              "departureMode": "train",
+              "returnTo": ""
+            }
+          }
+        ],
+        "origins": [
+          {
+            "id": "00000000-0000-4000-8000-000000000021",
+            "name": "Ciudad de México",
+            "countryName": "México",
+            "point": {
+              "lat": 19.4326,
+              "lon": -99.1332
+            },
+            "preferences": {
+              "joinStopId": null,
+              "leaveStopId": null,
+              "arrivalMode": "plane",
+              "departureMode": "plane"
+            }
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000022",
+            "name": "Viena",
+            "countryName": "Austria",
+            "point": {
+              "lat": 48.2082,
+              "lon": 16.3738
+            },
+            "preferences": {
+              "joinStopId": null,
+              "leaveStopId": null,
+              "arrivalMode": "train",
+              "departureMode": "train"
+            }
+          }
+        ],
+        "groups": [
+          {
+            "id": "00000000-0000-4000-8000-000000000085",
+            "name": "Pareja Ejemplo",
+            "types": ["group"],
+            "memberIds": [
+              "00000000-0000-4000-8000-000000000017",
+              "00000000-0000-4000-8000-000000000019"
+            ]
+          }
+        ]
+      },
+      "personalData": [
+        {
+          "memberId": "00000000-0000-4000-8000-000000000017",
+          "data": {
+            "birthDate": "1990-01-01",
+            "document": "X0000000T",
+            "city": "Ciudad Ficticia 1",
+            "country": "México",
+            "phone": "+00 000 000 000",
+            "email": "viajera1@example.com"
+          }
+        },
+        {
+          "memberId": "00000000-0000-4000-8000-000000000018",
+          "data": {
+            "birthDate": null,
+            "document": "X0000001T",
+            "city": null,
+            "country": null,
+            "phone": null,
+            "email": "viajero2@example.com"
+          }
+        },
+        {
+          "memberId": "00000000-0000-4000-8000-000000000019",
+          "data": {
+            "birthDate": null,
+            "document": null,
+            "city": null,
+            "country": null,
+            "phone": null,
+            "email": "viajera3@example.com"
+          }
+        },
+        {
+          "memberId": "00000000-0000-4000-8000-000000000020",
+          "data": {
+            "birthDate": null,
+            "document": null,
+            "city": null,
+            "country": null,
+            "phone": "+00 000 000 000",
+            "email": "viajero4@example.com"
+          }
+        }
+      ],
+      "activity": [],
+      "plan": {
+        "agendaRouteId": "00000000-0000-4000-8000-000000000006",
+        "editingRouteId": "00000000-0000-4000-8000-000000000012",
+        "routes": [
+          {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "Ruta 1",
+            "createdAt": "2027-01-26T09:00:00.000Z",
+            "stops": [
+              {
+                "id": "00000000-0000-4000-8000-000000000003",
+                "place": {
+                  "name": "Roma",
+                  "countryKey": "380",
+                  "countryNameEs": "Italia",
+                  "countryNameEn": "Italy",
+                  "point": {
+                    "lat": 41.9028,
+                    "lon": 12.4964
+                  }
+                },
+                "nights": 2,
+                "transportFromPrev": "plane",
+                "connectedFromPrev": true,
+                "customRates": {
+                  "lodging": null,
+                  "food": null,
+                  "leg": null
+                },
+                "paint": {
+                  "color": "#10b981",
+                  "category": "visited"
+                }
+              },
+              {
+                "id": "00000000-0000-4000-8000-000000000004",
+                "place": {
+                  "name": "Nápoles",
+                  "countryKey": null,
+                  "countryNameEs": "Italia",
+                  "countryNameEn": "Italia",
+                  "point": {
+                    "lat": 40.8518,
+                    "lon": 14.2681
+                  }
+                },
+                "nights": 2,
+                "transportFromPrev": "train",
+                "connectedFromPrev": true,
+                "customRates": {
+                  "lodging": null,
+                  "food": null,
+                  "leg": null
+                },
+                "paint": {
+                  "color": "#10b981",
+                  "category": "visited"
+                }
+              },
+              {
+                "id": "00000000-0000-4000-8000-000000000005",
+                "place": {
+                  "name": "Roma",
+                  "countryKey": "380",
+                  "countryNameEs": "Italia",
+                  "countryNameEn": "Italy",
+                  "point": {
+                    "lat": 41.9028,
+                    "lon": 12.4964
+                  }
+                },
+                "nights": 1,
+                "transportFromPrev": "train",
+                "connectedFromPrev": true,
+                "customRates": {
+                  "lodging": null,
+                  "food": null,
+                  "leg": null
+                },
+                "paint": {
+                  "color": "#10b981",
+                  "category": "visited"
+                }
+              }
+            ]
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000006",
+            "name": "Ruta 2",
+            "createdAt": "2027-01-27T10:00:00.000Z",
+            "stops": [
+              {
+                "id": "00000000-0000-4000-8000-000000000007",
+                "place": {
+                  "name": "Roma",
+                  "countryKey": "380",
+                  "countryNameEs": "Italia",
+                  "countryNameEn": "Italy",
+                  "point": {
+                    "lat": 41.9028,
+                    "lon": 12.4964
+                  }
+                },
+                "nights": 3,
+                "transportFromPrev": "plane",
+                "connectedFromPrev": true,
+                "customRates": {
+                  "lodging": {
+                    "amountMinor": 9500,
+                    "currency": "EUR"
+                  },
+                  "food": {
+                    "amountMinor": 4000,
+                    "currency": "EUR"
+                  },
+                  "leg": null
+                },
+                "paint": {
+                  "color": "#10b981",
+                  "category": "visited"
+                }
+              },
+              {
+                "id": "00000000-0000-4000-8000-000000000008",
+                "place": {
+                  "name": "Florencia",
+                  "countryKey": "380",
+                  "countryNameEs": "Italia",
+                  "countryNameEn": "Italy",
+                  "point": {
+                    "lat": 43.7696,
+                    "lon": 11.2558
+                  }
+                },
+                "nights": 2,
+                "transportFromPrev": "train",
+                "connectedFromPrev": true,
+                "customRates": {
+                  "lodging": null,
+                  "food": null,
+                  "leg": {
+                    "amountMinor": 3500,
+                    "currency": "EUR"
+                  }
+                },
+                "paint": {
+                  "color": "#10b981",
+                  "category": "visited"
+                }
+              },
+              {
+                "id": "00000000-0000-4000-8000-000000000009",
+                "place": {
+                  "name": "Venecia",
+                  "countryKey": "380",
+                  "countryNameEs": "Italia",
+                  "countryNameEn": "Italy",
+                  "point": {
+                    "lat": 45.4408,
+                    "lon": 12.3155
+                  }
+                },
+                "nights": 2,
+                "transportFromPrev": "train",
+                "connectedFromPrev": true,
+                "customRates": {
+                  "lodging": null,
+                  "food": null,
+                  "leg": null
+                },
+                "paint": {
+                  "color": "#10b981",
+                  "category": "visited"
+                }
+              },
+              {
+                "id": "00000000-0000-4000-8000-000000000010",
+                "place": {
+                  "name": "Florencia",
+                  "countryKey": "380",
+                  "countryNameEs": "Italia",
+                  "countryNameEn": "Italy",
+                  "point": {
+                    "lat": 43.7696,
+                    "lon": 11.2558
+                  }
+                },
+                "nights": 1,
+                "transportFromPrev": "train",
+                "connectedFromPrev": true,
+                "customRates": {
+                  "lodging": null,
+                  "food": null,
+                  "leg": null
+                },
+                "paint": {
+                  "color": "#10b981",
+                  "category": "visited"
+                }
+              },
+              {
+                "id": "00000000-0000-4000-8000-000000000011",
+                "place": {
+                  "name": "Roma",
+                  "countryKey": "380",
+                  "countryNameEs": "Italia",
+                  "countryNameEn": "Italy",
+                  "point": {
+                    "lat": 41.9028,
+                    "lon": 12.4964
+                  }
+                },
+                "nights": 1,
+                "transportFromPrev": "train",
+                "connectedFromPrev": true,
+                "customRates": {
+                  "lodging": null,
+                  "food": null,
+                  "leg": null
+                },
+                "paint": {
+                  "color": "#10b981",
+                  "category": "visited"
+                }
+              }
+            ]
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000012",
+            "name": "Ruta 2 (copia)",
+            "createdAt": "2027-01-28T11:00:00.000Z",
+            "stops": [
+              {
+                "id": "00000000-0000-4000-8000-000000000013",
+                "place": {
+                  "name": "Roma",
+                  "countryKey": "380",
+                  "countryNameEs": "Italia",
+                  "countryNameEn": "Italy",
+                  "point": {
+                    "lat": 41.9028,
+                    "lon": 12.4964
+                  }
+                },
+                "nights": 3,
+                "transportFromPrev": "plane",
+                "connectedFromPrev": true,
+                "customRates": {
+                  "lodging": {
+                    "amountMinor": 9500,
+                    "currency": "EUR"
+                  },
+                  "food": {
+                    "amountMinor": 4000,
+                    "currency": "EUR"
+                  },
+                  "leg": null
+                },
+                "paint": {
+                  "color": "#10b981",
+                  "category": "visited"
+                }
+              },
+              {
+                "id": "00000000-0000-4000-8000-000000000014",
+                "place": {
+                  "name": "Florencia",
+                  "countryKey": "380",
+                  "countryNameEs": "Italia",
+                  "countryNameEn": "Italy",
+                  "point": {
+                    "lat": 43.7696,
+                    "lon": 11.2558
+                  }
+                },
+                "nights": 2,
+                "transportFromPrev": "train",
+                "connectedFromPrev": true,
+                "customRates": {
+                  "lodging": null,
+                  "food": null,
+                  "leg": null
+                },
+                "paint": {
+                  "color": "#10b981",
+                  "category": "visited"
+                }
+              },
+              {
+                "id": "00000000-0000-4000-8000-000000000015",
+                "place": {
+                  "name": "Venecia",
+                  "countryKey": "380",
+                  "countryNameEs": "Italia",
+                  "countryNameEn": "Italy",
+                  "point": {
+                    "lat": 45.4408,
+                    "lon": 12.3155
+                  }
+                },
+                "nights": 2,
+                "transportFromPrev": "train",
+                "connectedFromPrev": true,
+                "customRates": {
+                  "lodging": null,
+                  "food": null,
+                  "leg": null
+                },
+                "paint": {
+                  "color": "#10b981",
+                  "category": "visited"
+                }
+              },
+              {
+                "id": "00000000-0000-4000-8000-000000000016",
+                "place": {
+                  "name": "Milán",
+                  "countryKey": "380",
+                  "countryNameEs": "Italia",
+                  "countryNameEn": "Italy",
+                  "point": {
+                    "lat": 45.4642,
+                    "lon": 9.19
+                  }
+                },
+                "nights": 2,
+                "transportFromPrev": "train",
+                "connectedFromPrev": true,
+                "customRates": {
+                  "lodging": null,
+                  "food": null,
+                  "leg": null
+                },
+                "paint": {
+                  "color": "#10b981",
+                  "category": "visited"
+                }
+              }
+            ]
+          }
+        ],
+        "paintedCountries": [
+          {
+            "countryKey": "380",
+            "nameEs": "Italia",
+            "nameEn": "Italy",
+            "paint": {
+              "color": "#10b981",
+              "category": "visited"
+            }
+          },
+          {
+            "countryKey": "040",
+            "nameEs": "Austria",
+            "nameEn": "Austria",
+            "paint": {
+              "color": "#f59e0b",
+              "category": "wishlist"
+            }
+          }
+        ],
+        "budget": {
+          "tier": "mid",
+          "displayCurrency": "EUR"
+        },
+        "routeStyle": {
+          "curveStyle": "arc",
+          "dashStyle": "animated",
+          "width": 2.2,
+          "curvature": 35,
+          "colorMode": "transport",
+          "color": "#38bdf8",
+          "opacity": 0.9,
+          "showArrows": true,
+          "showRoutes": true
+        }
+      },
+      "bookingGate": {
+        "routeApproved": true,
+        "budgetApproved": true,
+        "membersConfirmed": true,
+        "approved": true,
+        "checklist": [
+          {
+            "id": "00000000-0000-4000-8000-000000000034",
+            "text": "Verificar vigencia de pasaportes y visados",
+            "done": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000035",
+            "text": "Contratar seguro médico de viaje",
+            "done": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000036",
+            "text": "Activar eSIM / roaming internacional",
+            "done": false
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000037",
+            "text": "Confirmar equipaje permitido en vuelos y trenes",
+            "done": false
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000038",
+            "text": "Imprimir reservas de ejemplo",
+            "done": false
+          }
+        ]
+      },
+      "bookingItems": [
+        {
+          "category": "lodging",
+          "direction": "expense",
+          "title": "Alojamiento en Roma (3 noches)",
+          "status": "paid",
+          "cost": {
+            "amountMinor": 54000,
+            "currency": "EUR"
+          },
+          "payer": {
+            "kind": "none"
+          },
+          "participants": {
+            "mode": "auto",
+            "memberIds": []
+          },
+          "split": {
+            "kind": "equal"
+          },
+          "startDate": "2027-05-10",
+          "endDate": "2027-05-13",
+          "location": "Roma, Italia",
+          "code": "TEST01",
+          "url": null,
+          "notes": "Generado desde la ruta (3 noches · 3 personas)",
+          "id": "23afcf97-470f-83a7-bcf1-1de9fe73f98b",
+          "createdAt": "2026-11-26T10:00:00.000Z",
+          "routeStopRef": null,
+          "sourceKey": "lodging_00000000-0000-4000-8000-000000000007",
+          "source": null,
+          "manuallyEdited": false,
+          "appliedRate": null,
+          "receiptName": "",
+          "receiptFileId": null
+        },
+        {
+          "category": "transport",
+          "direction": "expense",
+          "title": "Tren: Roma → Florencia",
+          "status": "reserved",
+          "cost": {
+            "amountMinor": 7000,
+            "currency": "EUR"
+          },
+          "payer": {
+            "kind": "none"
+          },
+          "participants": {
+            "mode": "manual",
+            "memberIds": []
+          },
+          "split": {
+            "kind": "equal"
+          },
+          "startDate": "2027-05-13",
+          "endDate": null,
+          "location": "Roma → Florencia",
+          "code": "TEST02",
+          "url": null,
+          "notes": "Reparto editado a mano",
+          "id": "20afcade-440f-8eee-bdf1-1f7c0374016a",
+          "createdAt": "2026-11-26T10:00:00.001Z",
+          "routeStopRef": null,
+          "sourceKey": "transport_00000000-0000-4000-8000-000000000007_00000000-0000-4000-8000-000000000008",
+          "source": null,
+          "manuallyEdited": false,
+          "appliedRate": null,
+          "receiptName": "",
+          "receiptFileId": null
+        },
+        {
+          "category": "transport",
+          "direction": "expense",
+          "title": "Avión: Ciudad de México → Roma (llegada)",
+          "status": "pending",
+          "cost": {
+            "amountMinor": 170000,
+            "currency": "EUR"
+          },
+          "payer": {
+            "kind": "none"
+          },
+          "participants": {
+            "mode": "auto",
+            "memberIds": []
+          },
+          "split": {
+            "kind": "equal"
+          },
+          "startDate": null,
+          "endDate": null,
+          "location": "Ciudad de México → Roma",
+          "code": "",
+          "url": null,
+          "notes": "Trayecto propio de Viajera Ejemplo 1, Viajero Ejemplo 2. Estimación ficticia",
+          "id": "21afcc71-450f-8081-bef1-210f047402fd",
+          "createdAt": "2026-11-26T10:00:00.002Z",
+          "routeStopRef": null,
+          "sourceKey": "ownleg_arr_ciudad-de-mexico_roma_plane",
+          "source": null,
+          "manuallyEdited": false,
+          "appliedRate": null,
+          "receiptName": "",
+          "receiptFileId": null
+        },
+        {
+          "category": "activities",
+          "direction": "expense",
+          "title": "Visita guiada ficticia",
+          "status": "reserved",
+          "cost": {
+            "amountMinor": 12000,
+            "currency": "EUR"
+          },
+          "payer": {
+            "kind": "fund"
+          },
+          "participants": {
+            "mode": "auto",
+            "memberIds": []
+          },
+          "split": {
+            "kind": "equal"
+          },
+          "startDate": "2027-05-14",
+          "endDate": null,
+          "location": "Florencia",
+          "code": "TEST03",
+          "url": "https://example.com/reserva-ficticia",
+          "notes": "",
+          "id": "1eafc7b8-420f-8bc8-bff1-22a20173fe44",
+          "createdAt": "2026-11-26T10:00:00.003Z",
+          "routeStopRef": null,
+          "sourceKey": null,
+          "source": null,
+          "manuallyEdited": false,
+          "appliedRate": null,
+          "receiptName": "",
+          "receiptFileId": null
+        },
+        {
+          "category": "food",
+          "direction": "expense",
+          "title": "Cena de ejemplo",
+          "status": "paid",
+          "cost": {
+            "amountMinor": 8550,
+            "currency": "EUR"
+          },
+          "payer": {
+            "kind": "none"
+          },
+          "participants": {
+            "mode": "auto",
+            "memberIds": []
+          },
+          "split": {
+            "kind": "equal"
+          },
+          "startDate": "2027-05-16",
+          "endDate": null,
+          "location": "Venecia",
+          "code": "",
+          "url": null,
+          "notes": "",
+          "id": "1fafc94b-430f-8d5b-80f1-24350273ffd7",
+          "createdAt": "2026-11-26T10:00:00.004Z",
+          "routeStopRef": null,
+          "sourceKey": null,
+          "source": null,
+          "manuallyEdited": false,
+          "appliedRate": null,
+          "receiptName": "",
+          "receiptFileId": null
+        },
+        {
+          "category": "other",
+          "direction": "expense",
+          "title": "Tarjetas SIM de ejemplo",
+          "status": "pending",
+          "cost": {
+            "amountMinor": 4000,
+            "currency": "USD"
+          },
+          "payer": {
+            "kind": "none"
+          },
+          "participants": {
+            "mode": "auto",
+            "memberIds": []
+          },
+          "split": {
+            "kind": "equal"
+          },
+          "startDate": null,
+          "endDate": null,
+          "location": "",
+          "code": "",
+          "url": null,
+          "notes": "Sin pagador asignado",
+          "id": "1cafc492-400f-88a2-81f1-25c8f773ee86",
+          "createdAt": "2026-11-26T10:00:00.005Z",
+          "routeStopRef": null,
+          "sourceKey": null,
+          "source": null,
+          "manuallyEdited": false,
+          "appliedRate": null,
+          "receiptName": "",
+          "receiptFileId": null
+        }
+      ],
+      "payments": [
+        {
+          "id": "96ca78f9-8c51-8d49-a563-a3379214b65d",
+          "createdAt": "2026-11-26T10:00:00.000Z",
+          "from": "00000000-0000-4000-8000-000000000018",
+          "to": "00000000-0000-4000-8000-000000000017",
+          "amount": {
+            "amountMinor": 15000,
+            "currency": "EUR"
+          },
+          "type": "partial",
+          "date": "2027-05-20",
+          "method": "Bizum / Nequi",
+          "notes": "",
+          "appliedRate": {
+            "tableVersion": "legacy-2026-11",
+            "from": "EUR",
+            "to": "EUR",
+            "rate": "1/1"
+          },
+          "receiptFileId": null,
+          "receiptName": ""
+        },
+        {
+          "id": "23cd9587-9953-8057-a266-a6950f17b9bb",
+          "createdAt": "2026-11-26T10:00:00.000Z",
+          "from": "00000000-0000-4000-8000-000000000020",
+          "to": "00000000-0000-4000-8000-000000000017",
+          "amount": {
+            "amountMinor": 18000,
+            "currency": "EUR"
+          },
+          "type": "full",
+          "date": "2027-05-21",
+          "method": "Transferencia",
+          "notes": "Referencia TEST04",
+          "appliedRate": {
+            "tableVersion": "legacy-2026-11",
+            "from": "EUR",
+            "to": "EUR",
+            "rate": "1/1"
+          },
+          "receiptFileId": null,
+          "receiptName": ""
+        }
+      ],
+      "commonFund": {
+        "closed": false,
+        "contributions": [
+          {
+            "id": "beafed37-a772-88a7-be7f-cf8d0800ab13",
+            "memberId": "00000000-0000-4000-8000-000000000017",
+            "amount": {
+              "amountMinor": 10000,
+              "currency": "EUR"
+            },
+            "date": "2027-05-01",
+            "method": "Transferencia",
+            "notes": "",
+            "amountEur": {
+              "amountMinor": 10000,
+              "currency": "EUR"
+            },
+            "appliedRate": {
+              "tableVersion": "legacy-2026-11",
+              "from": "EUR",
+              "to": "EUR",
+              "rate": "1/1"
+            },
+            "status": "paid",
+            "origin": "manual"
+          },
+          {
+            "id": "bfafeeca-a872-8a3a-bb7f-cad40900aca6",
+            "memberId": "00000000-0000-4000-8000-000000000019",
+            "amount": {
+              "amountMinor": 5000,
+              "currency": "EUR"
+            },
+            "date": "2027-05-02",
+            "method": "Efectivo",
+            "notes": "Aporte de ejemplo",
+            "amountEur": {
+              "amountMinor": 5000,
+              "currency": "EUR"
+            },
+            "appliedRate": {
+              "tableVersion": "legacy-2026-11",
+              "from": "EUR",
+              "to": "EUR",
+              "rate": "1/1"
+            },
+            "status": "paid",
+            "origin": "manual"
+          }
+        ]
+      },
+      "exchangeRates": null,
+      "formatVersion": 1,
+      "files": []
+    },
+    "netBalances": [
+      {
+        "memberId": "00000000-0000-4000-8000-000000000017",
+        "netMinor": -28000
+      },
+      {
+        "memberId": "00000000-0000-4000-8000-000000000018",
+        "netMinor": 12000
+      },
+      {
+        "memberId": "00000000-0000-4000-8000-000000000019",
+        "netMinor": 1000
+      },
+      {
+        "memberId": "00000000-0000-4000-8000-000000000020",
+        "netMinor": 15000
+      }
+    ]
+  },
+  {
+    "bundle": {
+      "agendaEntries": [],
+      "experiences": [],
+      "trip": {
+        "id": "00000000-0000-4000-8000-000000000049",
+        "createdAt": "2027-02-01T15:46:40.000Z",
+        "definition": {
+          "title": "Viaje Ejemplo Mínimo",
+          "startDate": "2027-10-01",
+          "endDate": "2027-10-05",
+          "membersMin": 1,
+          "membersMax": 2,
+          "baseCurrency": "USD"
+        },
+        "budgetGoal": null,
+        "coverFileId": null,
+        "fieldsConfig": {
+          "birthDate": "optional",
+          "document": "optional",
+          "city": "optional",
+          "country": "optional",
+          "phone": "optional",
+          "email": "optional"
+        },
+        "members": [
+          {
+            "id": "00000000-0000-4000-8000-000000000051",
+            "name": "Viajera Ejemplo 1",
+            "role": "organizer",
+            "status": "confirmed",
+            "color": "#22d3ee",
+            "livesIn": {
+              "kind": "none"
+            },
+            "itinerary": {
+              "joinStopId": null,
+              "leaveStopId": null,
+              "arrivalMode": null,
+              "departureMode": null,
+              "returnTo": ""
+            }
+          }
+        ],
+        "origins": [],
+        "groups": []
+      },
+      "personalData": [],
+      "activity": [],
+      "plan": {
+        "agendaRouteId": "00000000-0000-4000-8000-000000000050",
+        "editingRouteId": "00000000-0000-4000-8000-000000000050",
+        "routes": [
+          {
+            "id": "00000000-0000-4000-8000-000000000050",
+            "name": "Ruta 1",
+            "createdAt": "2027-02-01T15:46:40.000Z",
+            "stops": []
+          }
+        ],
+        "paintedCountries": [],
+        "budget": {
+          "tier": "mid",
+          "displayCurrency": "USD"
+        },
+        "routeStyle": {
+          "curveStyle": "arc",
+          "dashStyle": "animated",
+          "width": 2.2,
+          "curvature": 35,
+          "colorMode": "custom",
+          "color": "#38bdf8",
+          "opacity": 0.9,
+          "showArrows": true,
+          "showRoutes": true
+        }
+      },
+      "bookingGate": {
+        "routeApproved": false,
+        "budgetApproved": false,
+        "membersConfirmed": false,
+        "approved": false,
+        "checklist": [
+          {
+            "id": "00000000-0000-4000-8000-000000000052",
+            "text": "Verificar vigencia de pasaportes y visados",
+            "done": false
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000053",
+            "text": "Contratar seguro médico de viaje",
+            "done": false
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000054",
+            "text": "Activar eSIM / roaming internacional",
+            "done": false
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000055",
+            "text": "Confirmar equipaje permitido en vuelos y trenes",
+            "done": false
+          }
+        ]
+      },
+      "bookingItems": [],
+      "payments": [],
+      "commonFund": null,
+      "exchangeRates": null,
+      "formatVersion": 1,
+      "files": []
+    },
+    "netBalances": [
+      {
+        "memberId": "00000000-0000-4000-8000-000000000051",
+        "netMinor": 0
+      }
+    ]
+  },
+  {
+    "bundle": {
+      "agendaEntries": [
+        {
+          "id": "00000000-0000-4000-8000-000000000079",
+          "createdAt": "2026-11-26T10:00:00.000Z",
+          "date": "2027-05-02",
+          "time": "10:30",
+          "type": "activity",
+          "title": "Paseo",
+          "location": "Puerto",
+          "notes": ""
+        }
+      ],
+      "experiences": [],
+      "trip": {
+        "id": "00000000-0000-4000-8000-000000000056",
+        "createdAt": "2026-11-26T10:00:00.000Z",
+        "definition": {
+          "title": "Viaje Editado Ficticio",
+          "startDate": "2027-05-01",
+          "endDate": "2027-05-09",
+          "membersMin": 1,
+          "membersMax": 6,
+          "baseCurrency": "EUR"
+        },
+        "budgetGoal": null,
+        "coverFileId": null,
+        "fieldsConfig": {
+          "birthDate": "optional",
+          "document": "optional",
+          "city": "optional",
+          "country": "optional",
+          "phone": "optional",
+          "email": "optional"
+        },
+        "members": [
+          {
+            "id": "00000000-0000-4000-8000-000000000057",
+            "name": "Viajera Uno",
+            "role": "traveler",
+            "status": "confirmed",
+            "color": "#22d3ee",
+            "livesIn": {
+              "kind": "none"
+            },
+            "itinerary": {
+              "joinStopId": null,
+              "leaveStopId": null,
+              "arrivalMode": null,
+              "departureMode": null,
+              "returnTo": ""
+            }
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000059",
+            "name": "Viajero Dos",
+            "role": "traveler",
+            "status": "confirmed",
+            "color": "#fbbf24",
+            "livesIn": {
+              "kind": "none"
+            },
+            "itinerary": {
+              "joinStopId": null,
+              "leaveStopId": null,
+              "arrivalMode": null,
+              "departureMode": null,
+              "returnTo": ""
+            }
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000061",
+            "name": "Viajera Tres",
+            "role": "traveler",
+            "status": "inactive",
+            "color": "#10b981",
+            "livesIn": {
+              "kind": "none"
+            },
+            "itinerary": {
+              "joinStopId": null,
+              "leaveStopId": null,
+              "arrivalMode": null,
+              "departureMode": null,
+              "returnTo": ""
+            }
+          }
+        ],
+        "origins": [],
+        "groups": [
+          {
+            "id": "00000000-0000-4000-8000-000000000064",
+            "name": "Habitación 1",
+            "types": ["room"],
+            "memberIds": [
+              "00000000-0000-4000-8000-000000000057",
+              "00000000-0000-4000-8000-000000000059"
+            ]
+          }
+        ]
+      },
+      "personalData": [],
+      "activity": [
+        {
+          "id": "00000000-0000-4000-8000-000000000080",
+          "at": "2026-11-26T10:00:00.000Z",
+          "category": "member",
+          "text": "{{m:00000000-0000-4000-8000-000000000061}} dado de baja"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000078",
+          "at": "2026-11-26T10:00:00.000Z",
+          "category": "balance",
+          "text": "Aporte al fondo común: {{m:00000000-0000-4000-8000-000000000059}} (+40,00 €)"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000076",
+          "at": "2026-11-26T10:00:00.000Z",
+          "category": "balance",
+          "text": "Pago registrado: {{m:00000000-0000-4000-8000-000000000059}} → {{m:00000000-0000-4000-8000-000000000057}}"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000074",
+          "at": "2026-11-26T10:00:00.000Z",
+          "category": "booking",
+          "text": "Nueva reserva/gasto: Museo (5,00 €)"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000072",
+          "at": "2026-11-26T10:00:00.000Z",
+          "category": "booking",
+          "text": "Nueva reserva/gasto: Cena (10,00 €)"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000070",
+          "at": "2026-11-26T10:00:00.000Z",
+          "category": "booking",
+          "text": "Nueva reserva/gasto: Excursión (100,01 US$)"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000068",
+          "at": "2026-11-26T10:00:00.000Z",
+          "category": "route",
+          "text": "Se añadió parada #1: Ciudad Ficticia (2 noches)"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000065",
+          "at": "2026-11-26T10:00:00.000Z",
+          "category": "member",
+          "text": "Grupo creado (2 integrantes)"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000063",
+          "at": "2026-11-26T10:00:00.000Z",
+          "category": "balance",
+          "text": "Tasas propias del viaje actualizadas (1 EUR = 1.2345 USD · 20 MXN)"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000062",
+          "at": "2026-11-26T10:00:00.000Z",
+          "category": "member",
+          "text": "Nuevo integrante añadido: {{m:00000000-0000-4000-8000-000000000061}}"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000060",
+          "at": "2026-11-26T10:00:00.000Z",
+          "category": "member",
+          "text": "Nuevo integrante añadido: {{m:00000000-0000-4000-8000-000000000059}}"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000058",
+          "at": "2026-11-26T10:00:00.000Z",
+          "category": "member",
+          "text": "Nuevo integrante añadido: {{m:00000000-0000-4000-8000-000000000057}}"
+        }
+      ],
+      "plan": {
+        "agendaRouteId": "00000000-0000-4000-8000-000000000067",
+        "editingRouteId": "00000000-0000-4000-8000-000000000067",
+        "routes": [
+          {
+            "id": "00000000-0000-4000-8000-000000000067",
+            "name": "Ruta 1",
+            "createdAt": "2026-11-26T10:00:00.000Z",
+            "stops": [
+              {
+                "id": "00000000-0000-4000-8000-000000000066",
+                "place": {
+                  "name": "Ciudad Ficticia",
+                  "countryKey": null,
+                  "countryNameEs": "",
+                  "countryNameEn": "",
+                  "point": {
+                    "lat": 10,
+                    "lon": 20
+                  }
+                },
+                "nights": 2,
+                "transportFromPrev": "plane",
+                "connectedFromPrev": true,
+                "customRates": {
+                  "lodging": null,
+                  "food": null,
+                  "leg": null
+                },
+                "paint": {
+                  "color": "#10b981",
+                  "category": "visited"
+                }
+              }
+            ]
+          }
+        ],
+        "paintedCountries": [],
+        "budget": {
+          "tier": "mid",
+          "displayCurrency": "EUR"
+        },
+        "routeStyle": {
+          "curveStyle": "arc",
+          "dashStyle": "animated",
+          "width": 2.2,
+          "curvature": 35,
+          "colorMode": "custom",
+          "color": "#38bdf8",
+          "opacity": 0.9,
+          "showArrows": true,
+          "showRoutes": true
+        }
+      },
+      "bookingGate": {
+        "routeApproved": false,
+        "budgetApproved": false,
+        "membersConfirmed": false,
+        "approved": false,
+        "checklist": [
+          {
+            "id": "chk_1",
+            "text": "Verificar vigencia de pasaportes y visados",
+            "done": false
+          },
+          {
+            "id": "chk_2",
+            "text": "Contratar seguro médico de viaje",
+            "done": false
+          },
+          {
+            "id": "chk_3",
+            "text": "Activar eSIM / roaming internacional",
+            "done": false
+          },
+          {
+            "id": "chk_4",
+            "text": "Confirmar equipaje permitido en vuelos y trenes",
+            "done": false
+          }
+        ]
+      },
+      "bookingItems": [
+        {
+          "category": "activities",
+          "direction": "expense",
+          "title": "Excursión",
+          "status": "paid",
+          "cost": {
+            "amountMinor": 10001,
+            "currency": "USD"
+          },
+          "payer": {
+            "kind": "member",
+            "memberId": "00000000-0000-4000-8000-000000000057"
+          },
+          "participants": {
+            "mode": "manual",
+            "memberIds": [
+              "00000000-0000-4000-8000-000000000057",
+              "00000000-0000-4000-8000-000000000059",
+              "00000000-0000-4000-8000-000000000061"
+            ]
+          },
+          "split": {
+            "kind": "shares",
+            "entries": [
+              {
+                "memberId": "00000000-0000-4000-8000-000000000057",
+                "shares": 1.25
+              },
+              {
+                "memberId": "00000000-0000-4000-8000-000000000059",
+                "shares": 2
+              },
+              {
+                "memberId": "00000000-0000-4000-8000-000000000061",
+                "shares": 0.5
+              }
+            ]
+          },
+          "startDate": "2027-05-02",
+          "endDate": "2027-05-02",
+          "location": "",
+          "code": "LOC-1",
+          "url": "https://example.com/r",
+          "notes": "",
+          "id": "00000000-0000-4000-8000-000000000069",
+          "createdAt": "2026-11-26T10:00:00.000Z",
+          "routeStopRef": null,
+          "sourceKey": null,
+          "source": null,
+          "manuallyEdited": false,
+          "appliedRate": {
+            "tableVersion": "trip-1",
+            "from": "USD",
+            "to": "EUR",
+            "rate": "10000/12345"
+          },
+          "receiptName": "",
+          "receiptFileId": null
+        },
+        {
+          "category": "activities",
+          "direction": "expense",
+          "title": "Cena",
+          "status": "paid",
+          "cost": {
+            "amountMinor": 1000,
+            "currency": "EUR"
+          },
+          "payer": {
+            "kind": "member",
+            "memberId": "00000000-0000-4000-8000-000000000061"
+          },
+          "participants": {
+            "mode": "manual",
+            "memberIds": [
+              "00000000-0000-4000-8000-000000000057",
+              "00000000-0000-4000-8000-000000000061"
+            ]
+          },
+          "split": {
+            "kind": "exact",
+            "entries": [
+              {
+                "memberId": "00000000-0000-4000-8000-000000000057",
+                "amountMinor": 333
+              },
+              {
+                "memberId": "00000000-0000-4000-8000-000000000061",
+                "amountMinor": 667
+              }
+            ]
+          },
+          "startDate": "2027-05-02",
+          "endDate": "2027-05-02",
+          "location": "",
+          "code": "LOC-1",
+          "url": "https://example.com/r",
+          "notes": "",
+          "id": "00000000-0000-4000-8000-000000000071",
+          "createdAt": "2026-11-26T10:00:00.000Z",
+          "routeStopRef": null,
+          "sourceKey": null,
+          "source": null,
+          "manuallyEdited": false,
+          "appliedRate": {
+            "tableVersion": "trip-1",
+            "from": "EUR",
+            "to": "EUR",
+            "rate": "1/1"
+          },
+          "receiptName": "",
+          "receiptFileId": null
+        },
+        {
+          "category": "activities",
+          "direction": "expense",
+          "title": "Museo",
+          "status": "paid",
+          "cost": {
+            "amountMinor": 500,
+            "currency": "EUR"
+          },
+          "payer": {
+            "kind": "member",
+            "memberId": "00000000-0000-4000-8000-000000000057"
+          },
+          "participants": {
+            "mode": "manual",
+            "memberIds": []
+          },
+          "split": {
+            "kind": "equal"
+          },
+          "startDate": "2027-05-02",
+          "endDate": "2027-05-02",
+          "location": "",
+          "code": "LOC-1",
+          "url": "https://example.com/r",
+          "notes": "",
+          "id": "00000000-0000-4000-8000-000000000073",
+          "createdAt": "2026-11-26T10:00:00.000Z",
+          "routeStopRef": null,
+          "sourceKey": null,
+          "source": null,
+          "manuallyEdited": false,
+          "appliedRate": {
+            "tableVersion": "trip-1",
+            "from": "EUR",
+            "to": "EUR",
+            "rate": "1/1"
+          },
+          "receiptName": "",
+          "receiptFileId": null
+        }
+      ],
+      "payments": [
+        {
+          "id": "00000000-0000-4000-8000-000000000075",
+          "createdAt": "2026-11-26T10:00:00.000Z",
+          "from": "00000000-0000-4000-8000-000000000059",
+          "to": "00000000-0000-4000-8000-000000000057",
+          "amount": {
+            "amountMinor": 2500,
+            "currency": "MXN"
+          },
+          "type": "full",
+          "date": "2027-05-03",
+          "method": "Transferencia",
+          "notes": "nota",
+          "appliedRate": {
+            "tableVersion": "trip-1",
+            "from": "MXN",
+            "to": "EUR",
+            "rate": "1/20"
+          },
+          "receiptFileId": null,
+          "receiptName": ""
+        }
+      ],
+      "commonFund": {
+        "closed": false,
+        "contributions": [
+          {
+            "id": "00000000-0000-4000-8000-000000000077",
+            "memberId": "00000000-0000-4000-8000-000000000059",
+            "amount": {
+              "amountMinor": 4000,
+              "currency": "EUR"
+            },
+            "date": "2027-05-01",
+            "method": "Efectivo",
+            "notes": "",
+            "amountEur": {
+              "amountMinor": 4000,
+              "currency": "EUR"
+            },
+            "appliedRate": {
+              "tableVersion": "trip-1",
+              "from": "EUR",
+              "to": "EUR",
+              "rate": "1/1"
+            },
+            "status": "paid",
+            "origin": "manual"
+          }
+        ]
+      },
+      "exchangeRates": {
+        "localVersion": 1,
+        "overrides": {
+          "USD": "12345/10000",
+          "MXN": "20/1"
+        }
+      },
+      "formatVersion": 1,
+      "files": []
+    },
+    "netBalances": [
+      {
+        "memberId": "00000000-0000-4000-8000-000000000057",
+        "netMinor": 5276
+      },
+      {
+        "memberId": "00000000-0000-4000-8000-000000000059",
+        "netMinor": -4363
+      },
+      {
+        "memberId": "00000000-0000-4000-8000-000000000061",
+        "netMinor": -913
+      }
+    ]
+  }
+]

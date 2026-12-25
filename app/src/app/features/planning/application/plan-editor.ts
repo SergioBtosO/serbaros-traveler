@@ -130,9 +130,7 @@ export class PlanEditor implements PlanReadBarrier {
   }
 
   /** El plan guardado, o uno nuevo si el viaje existe y aún no tiene. */
-  private async load(
-    tripId: TripId,
-  ): Promise<Result<{ plan: TripPlan; isNew: boolean }, DomainError>> {
+  async load(tripId: TripId): Promise<Result<{ plan: TripPlan; isNew: boolean }, DomainError>> {
     try {
       const existing = await this.plans.get(tripId);
       if (existing) return ok({ plan: existing, isNew: false });

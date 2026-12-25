@@ -16,6 +16,10 @@ export abstract class AccountTrips {
   abstract has(tripId: string): boolean;
   /** Estos viajes están en la cuenta: los ha devuelto o los acaba de crear. No olvida los que ya sabía. */
   abstract listed(tripIds: readonly string[]): void;
+  /** Ya no está en la cuenta de esta persona: lo borró, salió o le quitaron el acceso. */
+  forgotten(tripId: string): void {
+    void tripId;
+  }
   /** Los viajes del dispositivo siguen funcionando: solo hay que avisar y, si toca, pedir entrar. */
   abstract failed(problem: AccountProblem): void;
 

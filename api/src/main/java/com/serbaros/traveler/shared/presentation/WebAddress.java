@@ -1,4 +1,4 @@
-package com.serbaros.traveler.bookings.presentation;
+package com.serbaros.traveler.shared.presentation;
 
 import jakarta.validation.Constraint;
 import jakarta.validation.ConstraintValidator;
@@ -15,7 +15,7 @@ import java.net.URISyntaxException;
 @Target({ElementType.FIELD, ElementType.TYPE_USE})
 @Retention(RetentionPolicy.RUNTIME)
 @Constraint(validatedBy = WebAddress.Validator.class)
-@interface WebAddress {
+public @interface WebAddress {
 
   int MAX = 2000;
 
