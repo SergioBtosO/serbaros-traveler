@@ -2,6 +2,7 @@ import { inject } from '@angular/core';
 import type { CanActivateFn, Routes } from '@angular/router';
 import { NOTIFICATIONS_ROUTES } from '@/features/notifications/notifications.routes';
 import { PROFILE_ROUTES } from '@/features/profile/profile.routes';
+import { injectPendingName } from '@/features/profile/profile-shell.providers';
 import { DASHBOARD_ROUTES, REPORT_ROUTES } from '@/features/reporting/reporting.routes';
 import { NEW_TRIP_REDIRECT_ROUTES, TRIP_MODAL_ROUTES } from '@/features/trips/trips.routes';
 import { TRIP_WORKSPACE_ROUTES } from '../trip-workspace/trip-workspace.routes';
@@ -12,11 +13,15 @@ import { SHELL_FEATURE_PROVIDERS, type RouteProviders } from './shell-features.p
 
 export { SHELL_FEATURE_PROVIDERS };
 
-/** Antes de la primera pantalla: ningún original ya subido puede verse como editable (TV2-023). */
-const loadUploadedTrips: CanActivateFn = async () => {
-  await inject(UploadedTrips, { optional: true })
-    ?.load()
-    .catch(() => undefined);
+/**
+ * Antes de la primera pantalla: ningún original ya subido puede verse como editable (TV2-023) y el nombre
+ * escrito al estrenar la cuenta llega al Viajero y a sus viajes, en ese orden.
+ */
+const prepareShell: CanActivateFn = async () => {
+  const uploads = inject(UploadedTrips, { optional: true });
+  const applyPendingName = injectPendingName();
+  await uploads?.load().catch(() => undefined);
+  await applyPendingName().catch(() => undefined);
   return true;
 };
 
@@ -30,7 +35,7 @@ export function shellRoutes(providers: RouteProviders = SHELL_FEATURE_PROVIDERS)
       path: '',
       component: ShellComponent,
       providers,
-      canActivate: [loadUploadedTrips],
+      canActivate: [prepareShell],
       children: [
         ...NEW_TRIP_REDIRECT_ROUTES,
         ...DASHBOARD_ROUTES,

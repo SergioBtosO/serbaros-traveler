@@ -91,7 +91,8 @@ export class OnboardingPage {
       const renamed = await this.account.rename(name);
       if (!renamed.ok) return this.error.set(profileErrorMessage(renamed.error));
       this.error.set(null);
-      // El guard crea el Viajero si este dispositivo no lo tiene.
+      // El guard crea el Viajero si este dispositivo no lo tiene. Si lo tiene, se le cambia el nombre.
+      if (renamed.value.name) this.store.renameOnEntry(renamed.value.name);
       const volver = this.route.snapshot.queryParamMap.get('volver');
       await this.router.navigateByUrl(afterWelcome(volver), { state: { welcomed: true } });
     } finally {

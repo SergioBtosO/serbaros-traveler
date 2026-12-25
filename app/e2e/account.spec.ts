@@ -6,6 +6,8 @@ import { expect, test, type Page, type Route } from '@playwright/test';
  * Acceso con cuenta (TV2-020) contra una API simulada: comprueba qué hace la app, no la API. El acceso
  * real con Logto se prueba a mano (docs/architecture/backend/07, §2).
  */
+/** Como Logto en local: vuelve con `state`, y la app no ve de qué página viene. */
+const PROVIDER_EXIT = 'https://acceso.example/fin?client_id=app';
 const TRIP = '00000000-0000-4000-8000-00000000a001';
 const ROUTE = '00000000-0000-4000-8000-00000000c001';
 const now = '2026-12-01T10:00:00.000Z';
@@ -110,7 +112,7 @@ function api() {
     if (state.session === 'offline') return route.abort();
     if (path === '/api/auth/logout') {
       state.session = 'none';
-      return route.fulfill({ json: { logoutUrl: url.origin + '/' } });
+      return route.fulfill({ json: { logoutUrl: PROVIDER_EXIT } });
     }
     if (state.session !== 'open') return problem(route, 401, 'SESSION_EXPIRED');
     if (path === '/me') {
@@ -182,6 +184,19 @@ async function open(page: Page, accountEnabled: boolean) {
     route.fulfill({ json: { environment: 'production', accountEnabled } }),
   );
   await page.route(/\/api\//, handle);
+  await page.route(
+    (url) => url.href.startsWith(PROVIDER_EXIT),
+    (route) => {
+      const back = new URL('/', page.url());
+      const state = new URL(route.request().url()).searchParams.get('state');
+      if (state) back.searchParams.set('state', state);
+      return route.fulfill({
+        contentType: 'text/html',
+        headers: { 'referrer-policy': 'no-referrer' },
+        body: `<script>location.replace(${JSON.stringify(back.href)})</script>`,
+      });
+    },
+  );
   await page.goto('/');
   await expect(page).toHaveURL(/\/bienvenida$/);
   return { state, trip };
@@ -229,6 +244,7 @@ test('entrar, crear en la cuenta, recargar el viaje y salir', async ({ page }) =
   await page.getByTestId('confirm-dialog-ok').click();
   await expect(page).toHaveURL(/\/bienvenida$/);
   expect(state.calls).toContain('POST /api/auth/logout');
+  await expect(page.getByTestId('account-banner')).toHaveCount(0);
 
   const calls = state.calls.length;
   await page.getByPlaceholder('¿Cómo te llamas?').first().fill('Luis');
@@ -236,6 +252,37 @@ test('entrar, crear en la cuenta, recargar el viaje y salir', async ({ page }) =
   await expect(home(page)).toBeAttached();
   await expect(page.getByText('Lisboa')).toHaveCount(0);
   expect(state.calls.slice(calls)).toEqual([]);
+});
+
+test('al estrenar la cuenta, cambiar el nombre cambia también el Viajero y sus viajes', async ({
+  page,
+}) => {
+  const { state } = await open(page, true);
+  state.name = null;
+  await page.getByPlaceholder('¿Cómo te llamas?').first().fill('Ana Pérez');
+  await page.getByRole('button', { name: 'Comienza a planificar' }).first().click();
+  await expect(home(page)).toBeAttached();
+  await page.goto('/viajes/nuevo');
+  await page.locator('#trip-title').fill('Lisboa');
+  const next = page.getByRole('button', { name: 'Siguiente' });
+  if (await next.isVisible()) await next.click();
+  await page.getByRole('button', { name: 'Iniciar viaje' }).click();
+  await expect(page).toHaveURL(/\/viajes\/[0-9a-f-]{36}/);
+  const trip = new URL(page.url()).pathname.split('/')[2];
+
+  await page.goto('/perfil');
+  await enter(page);
+  const name = page.getByPlaceholder('¿Cómo te llamas?');
+  await expect(name).toHaveValue('Ana Pérez');
+  await name.fill('Ana Ruiz');
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await expect(home(page)).toBeAttached();
+  expect(state.name).toBe('Ana Ruiz');
+  await page.goto('/perfil');
+  await expect(page.locator('#profile-name, input').first()).toHaveValue('Ana Ruiz');
+  await page.goto(`/viajes/${trip}/planificador/integrantes`);
+  await expect(page.getByRole('main')).toContainText('Ana Ruiz');
+  await expect(page.getByText('Ana Pérez')).toHaveCount(0);
 });
 
 test('un viaje de otro dispositivo se abre por su dirección; caducada o sin red, lo dice', async ({
