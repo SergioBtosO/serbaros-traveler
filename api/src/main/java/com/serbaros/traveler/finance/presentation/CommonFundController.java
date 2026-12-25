@@ -8,8 +8,10 @@ import com.serbaros.traveler.finance.presentation.FinanceResponses.CommonFundRes
 import com.serbaros.traveler.shared.application.CurrentUser;
 import com.serbaros.traveler.shared.presentation.EntityVersion;
 import com.serbaros.traveler.shared.presentation.IdempotencyKey;
+import com.serbaros.traveler.shared.presentation.TripParts;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -27,12 +29,17 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/trips/{tripId}/common-fund")
-public class CommonFundController {
+public class CommonFundController implements TripParts {
 
   private final CommonFunds funds;
 
   public CommonFundController(CommonFunds funds) {
     this.funds = funds;
+  }
+
+  @Override
+  public Map<String, Object> read(CurrentUser user, UUID tripId) {
+    return Map.of("commonFund", FinanceResponses.body(funds.get(user, tripId), user));
   }
 
   @GetMapping

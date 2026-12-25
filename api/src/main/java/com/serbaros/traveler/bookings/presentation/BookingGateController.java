@@ -13,10 +13,12 @@ import com.serbaros.traveler.shared.domain.ProblemException;
 import com.serbaros.traveler.shared.presentation.EntityVersion;
 import com.serbaros.traveler.shared.presentation.IdempotencyKey;
 import com.serbaros.traveler.shared.presentation.ReplyHeaders;
+import com.serbaros.traveler.shared.presentation.TripParts;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Pattern;
 import java.util.Arrays;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -34,12 +36,17 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/trips/{tripId}/booking-gate")
-public class BookingGateController {
+public class BookingGateController implements TripParts {
 
   private final BookingApproval approval;
 
   public BookingGateController(BookingApproval approval) {
     this.approval = approval;
+  }
+
+  @Override
+  public Map<String, Object> read(CurrentUser user, UUID tripId) {
+    return Map.of("bookingGate", BookingResponses.body(approval.get(user, tripId)));
   }
 
   @GetMapping

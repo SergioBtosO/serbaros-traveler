@@ -60,6 +60,11 @@ export interface AnyOptions {
   readonly timeoutMs?: number;
 }
 
+export interface ListPage {
+  readonly items: readonly unknown[];
+  readonly nextCursor: string | null;
+}
+
 export const TRAVELER_CLIENT = 'web/1.0.0';
 const TIMEOUT_MS = 20_000;
 
@@ -82,16 +87,14 @@ export class TravelerApi {
     return this.raw(method, path, options as AnyOptions) as Promise<ResultOf<M, P>>;
   }
 
-  /** Lee todas las páginas de una lista. */
-  async rawAll(path: string, options: AnyOptions): Promise<readonly unknown[]> {
-    const items: unknown[] = [];
-    let cursor: string | null = null;
+  /** Lee todas las páginas de una lista. `first`: la primera, si ya se tiene. */
+  async rawAll(path: string, options: AnyOptions, first?: ListPage): Promise<readonly unknown[]> {
+    const items: unknown[] = [...(first?.items ?? [])];
+    let cursor: string | null = first?.nextCursor ?? null;
+    if (first && !cursor) return items;
     do {
       const query: Record<string, string | number> = { limit: 200, ...(cursor ? { cursor } : {}) };
-      const page = (await this.raw('get', path, { ...options, query })) as {
-        readonly items: readonly unknown[];
-        readonly nextCursor: string | null;
-      };
+      const page = (await this.raw('get', path, { ...options, query })) as ListPage;
       items.push(...page.items);
       if (page.nextCursor === cursor) break;
       cursor = page.nextCursor;

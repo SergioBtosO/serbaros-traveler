@@ -113,6 +113,21 @@ const READS: Record<string, unknown> = {
   [`/trips/${T}/exchange-rates`]: { version: null, overrides: {} },
   [`/trips/${T}/balance`]: { balanceRevision: 'rev-1' },
 };
+/** Lo mismo que darían las lecturas sueltas (TV2-024). */
+READS['/trip-snapshots'] = {
+  items: [
+    {
+      trip: READS[`/trips/${T}`],
+      plan: READS[`/trips/${T}/plan`],
+      myState: READS[`/trips/${T}/my-state`],
+      bookingGate: READS[`/trips/${T}/booking-gate`],
+      bookingItems: page,
+      payments: page,
+      commonFund: READS[`/trips/${T}/common-fund`],
+      exchangeRates: READS[`/trips/${T}/exchange-rates`],
+    },
+  ],
+};
 
 interface Sent {
   readonly method: string;

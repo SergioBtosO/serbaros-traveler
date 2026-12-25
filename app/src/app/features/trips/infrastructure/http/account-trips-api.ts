@@ -85,6 +85,7 @@ export class AccountTripsApi {
     let remote: readonly Trip[] = [];
     try {
       const summaries = await this.api.readAll('/trips', {});
+      this.api.readTogether(summaries.map(({ id }) => id));
       remote = (
         await Promise.all(
           summaries.map(({ id, version, myRole }) => {

@@ -296,8 +296,11 @@ async function answer(api: SharedApi, route: Route): Promise<void> {
   }
   if (path === '/trips') return list(api.role ? [summary(api.role)] : []);
   const { role } = api;
-  if (!path.startsWith(`/trips/${TRIP}`) || !role) return problem(404, 'RESOURCE_NOT_FOUND');
-  const part = path.slice(`/trips/${TRIP}`.length);
+  const together = path === '/trip-snapshots';
+  if (together && !(role && url.searchParams.get('ids')?.includes(TRIP))) return list([]);
+  if (!(together || path.startsWith(`/trips/${TRIP}`)) || !role)
+    return problem(404, 'RESOURCE_NOT_FOUND');
+  const part = together ? '' : path.slice(`/trips/${TRIP}`.length);
 
   if (method !== 'GET') {
     const confirm = part.endsWith('/link-proposal/confirm');
@@ -420,10 +423,28 @@ async function answer(api: SharedApi, route: Route): Promise<void> {
     '/memberships': people(api),
     '/invitations': [],
   };
+  if (together) {
+    const snapshot = snapshotOf(reads[''], (name) =>
+      `/${name}` in reads ? reads[`/${name}`] : { items: lists[`/${name}`], nextCursor: null },
+    );
+    return route.fulfill({ json: { items: [snapshot] } });
+  }
   if (part in reads) return route.fulfill({ json: reads[part] });
   if (part in lists) return list(lists[part]);
   return problem(404, 'RESOURCE_NOT_FOUND');
 }
+
+/** Lectura en bloque (TV2-024): las mismas partes que darían las lecturas sueltas. */
+export const snapshotOf = (trip: unknown, part: (name: string) => unknown) => ({
+  trip,
+  plan: part('plan'),
+  myState: part('my-state'),
+  bookingGate: part('booking-gate'),
+  bookingItems: part('booking-items'),
+  payments: part('payments'),
+  commonFund: part('common-fund'),
+  exchangeRates: part('exchange-rates'),
+});
 
 /** Entra con la cuenta de Bea y espera a la lista de viajes. */
 export async function signIn(page: Page): Promise<void> {

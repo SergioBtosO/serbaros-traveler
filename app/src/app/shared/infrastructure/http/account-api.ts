@@ -9,8 +9,10 @@ import type {
   AnyOptions,
   ItemsOf,
   Method,
+  ListPage,
   PathOf,
   ResultOf,
+  Schemas,
   SendOptions,
   TravelerApi,
 } from './traveler-api';
@@ -51,6 +53,19 @@ const DETAIL_PARTS: ReadonlySet<string> = new Set([
   '* /trips/{tripId}/activity',
 ]);
 const LIST_PARTS = COPIED_PARTS.filter((part) => !DETAIL_PARTS.has(part));
+/** Las mismas partes, por su nombre en la lectura en bloque (TV2-024). */
+const SNAPSHOT_PARTS: Readonly<Record<string, keyof Schemas['TripSnapshot']>> = {
+  '/trips/{tripId}': 'trip',
+  '/trips/{tripId}/plan': 'plan',
+  '/trips/{tripId}/my-state': 'myState',
+  '/trips/{tripId}/booking-gate': 'bookingGate',
+  '* /trips/{tripId}/booking-items': 'bookingItems',
+  '* /trips/{tripId}/payments': 'payments',
+  '/trips/{tripId}/common-fund': 'commonFund',
+  '/trips/{tripId}/exchange-rates': 'exchangeRates',
+};
+/** Máximo del contrato. */
+const SNAPSHOT_TRIPS = 20;
 /** No se guardan, pero que fallen también significa que la cuenta no se alcanza. */
 const PROBES: ReadonlySet<string> = new Set(['* /trips', '/trips/{tripId}/balance']);
 /**
@@ -133,6 +148,72 @@ export class AccountApi {
     return this.shared(`* ${path}`, options as AnyOptions, () =>
       this.http.rawAll(path, options as AnyOptions),
     ) as Promise<ItemsOf<P>>;
+  }
+
+  /**
+   * Lee de una vez lo que las listas necesitan de cada viaje (TV2-024), y lo deja como si cada parte se
+   * hubiera pedido suelta: quien la lea después no nota la diferencia, ni en los fallos ni en la copia. Solo
+   * pide los viajes a los que les falta algo reciente. No espera: las lecturas siguientes se unen a esta.
+   */
+  readTogether(tripIds: readonly string[]): void {
+    if (!this.accounts.signedIn() || this.copying()) return;
+    const keyOf = (part: string, id: string) =>
+      `${part} ${JSON.stringify({ path: { tripId: id } } satisfies AnyOptions)}`;
+    const parts = Object.keys(SNAPSHOT_PARTS);
+    const missing = tripIds.filter(
+      (id) => !this.queues.has(id) && parts.some((part) => !this.fresh(keyOf(part, id))),
+    );
+    for (let i = 0; i < missing.length; i += SNAPSHOT_TRIPS) {
+      const ids = missing.slice(i, i + SNAPSHOT_TRIPS);
+      const snapshots = once(() => this.snapshots(ids));
+      for (const tripId of ids) {
+        const options: AnyOptions = { path: { tripId } };
+        const alone = once(() => this.http.raw('get', '/trips/{tripId}', options));
+        for (const part of parts) {
+          void this.shared(part, options, async () => {
+            const snapshot = (await snapshots()).get(tripId);
+            return snapshot
+              ? this.wholePart(part, options, snapshot[SNAPSHOT_PARTS[part]])
+              : this.partAlone(part, options, alone);
+          }).catch(() => undefined);
+        }
+      }
+    }
+  }
+
+  private async snapshots(
+    ids: readonly string[],
+  ): Promise<ReadonlyMap<string, Schemas['TripSnapshot']>> {
+    try {
+      const { items } = (await this.http.raw('get', '/trip-snapshots', {
+        query: { ids: ids.join(',') },
+      })) as Schemas['TripSnapshots'];
+      return new Map(items.map((snapshot) => [snapshot.trip.id, snapshot]));
+    } catch (cause) {
+      // Una API anterior a esta lectura: se pide todo suelto, como antes.
+      if (cause instanceof ApiError && cause.status === 404) return new Map();
+      throw cause;
+    }
+  }
+
+  /** De una lista larga solo viene la primera página: a medias daría totales falsos. */
+  private async wholePart(part: string, options: AnyOptions, value: unknown): Promise<unknown> {
+    return part.startsWith('* ')
+      ? this.http.rawAll(part.slice(2), options, value as ListPage)
+      : value;
+  }
+
+  /** Que un viaje no venga no significa que no exista: lo dice su propia lectura, y si falla, basta con ella. */
+  private async partAlone(
+    part: string,
+    options: AnyOptions,
+    trip: () => Promise<unknown>,
+  ): Promise<unknown> {
+    const value = await trip();
+    if (part === '/trips/{tripId}') return value;
+    return part.startsWith('* ')
+      ? this.http.rawAll(part.slice(2), options)
+      : this.http.raw('get', part, options);
   }
 
   change<M extends Change, P extends PathOf<M> & string>(
@@ -484,6 +565,11 @@ export class AccountApi {
       this.accounts.failed('unavailable');
     }
   }
+}
+
+function once<T>(work: () => Promise<T>): () => Promise<T> {
+  let result: Promise<T> | null = null;
+  return () => (result ??= work());
 }
 
 async function translated<T>(

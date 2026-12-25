@@ -367,3 +367,144 @@ describe('AccountApi: copia sin conexión (TV2-022)', () => {
     expect(copy.parts()).toHaveLength(1);
   });
 });
+
+describe('AccountApi: varios viajes de una vez (TV2-024)', () => {
+  const PARTS = [
+    '/trips/{tripId}',
+    '/trips/{tripId}/plan',
+    '/trips/{tripId}/my-state',
+    '/trips/{tripId}/booking-gate',
+    '/trips/{tripId}/common-fund',
+    '/trips/{tripId}/exchange-rates',
+  ] as const;
+  const LISTS = ['/trips/{tripId}/booking-items', '/trips/{tripId}/payments'] as const;
+  const snapshot = (id: string, nextCursor: string | null = null) => ({
+    trip: { id },
+    plan: `plan ${id}`,
+    myState: 'ruta',
+    bookingGate: 'puerta',
+    bookingItems: { items: [`partida ${id}`], nextCursor },
+    payments: { items: [], nextCursor: null },
+    commonFund: 'fondo',
+    exchangeRates: 'tasas',
+  });
+
+  /** Un servidor con estos viajes: responde en bloque y suelto, y apunta lo que le piden. */
+  function server(trips: string[], batch?: () => Response) {
+    const sent: string[] = [];
+    const json = (body: unknown, status = 200) =>
+      new Response(JSON.stringify(body), {
+        status,
+        headers: { 'Content-Type': status < 400 ? 'application/json' : 'application/problem+json' },
+      });
+    const http = new TravelerApi(async (input) => {
+      const url = new URL(String(input), 'http://x');
+      sent.push(url.pathname.replace('/api/v1', '') + url.search);
+      if (url.pathname.endsWith('/trip-snapshots')) {
+        const ids = url.searchParams.get('ids')!.split(',');
+        return (
+          batch?.() ?? json({ items: ids.filter((i) => trips.includes(i)).map((i) => snapshot(i)) })
+        );
+      }
+      const id = url.pathname.split('/')[4];
+      if (!trips.includes(id)) return json({ code: 'TRIP_NOT_FOUND' }, 404);
+      return json(url.search ? { items: ['suelta'], nextCursor: null } : { id });
+    });
+    const accounts = new Signed();
+    const copy = new FakeAccountCopy();
+    const api = new AccountApi(http, accounts, new Ids(), copy);
+    const readEverything = async (id: string) => {
+      for (const part of PARTS) await api.read(part, { path: { tripId: id } });
+      for (const part of LISTS) await api.readAll(part, { path: { tripId: id } });
+    };
+    return { api, sent, accounts, copy, readEverything, json };
+  }
+
+  it('cuarenta y cinco viajes son tres peticiones, y nadie pide nada más', async () => {
+    const ids = Array.from({ length: 45 }, (_, i) => `v${i}`);
+    const { api, sent, readEverything, copy } = server(ids);
+    api.readTogether(ids);
+    api.readTogether(ids);
+    for (const id of ids) await readEverything(id);
+    expect(sent).toHaveLength(3);
+    expect(await api.read('/trips/{tripId}/plan', { path: { tripId: 'v44' } })).toBe('plan v44');
+    expect(await copy.read('ana', 'v7', '* /trips/{tripId}/booking-items')).toMatchObject({
+      kind: 'found',
+      value: ['partida v7'],
+    });
+  });
+
+  it('tras un cambio solo se vuelve a pedir ese viaje', async () => {
+    const { api, sent, readEverything } = server(['a', 'b']);
+    api.readTogether(['a', 'b']);
+    await readEverything('a');
+    await api.change('delete', '/trips/{tripId}/activity', { path: { tripId: 'a' } });
+    sent.length = 0;
+    api.readTogether(['a', 'b']);
+    await readEverything('a');
+    await readEverything('b');
+    expect(sent).toEqual(['/trip-snapshots?ids=a']);
+  });
+
+  it('una lista larga se termina de leer antes de darla por buena', async () => {
+    const { api, sent } = server(['a'], () => Response.json({ items: [snapshot('a', 'sigue')] }));
+    api.readTogether(['a']);
+    expect(await api.readAll(LISTS[0], { path: { tripId: 'a' } })).toEqual(['partida a', 'suelta']);
+    expect(sent).toContain('/trips/a/booking-items?limit=200&cursor=sigue');
+  });
+
+  it('un viaje que no viene se confirma con su propia lectura, y solo con ella', async () => {
+    const { api, sent, readEverything } = server(['a']);
+    api.readTogether(['a', 'borrado']);
+    await expect(api.read(PARTS[0], { path: { tripId: 'borrado' } })).rejects.toMatchObject({
+      code: 'TRIP_NOT_FOUND',
+    });
+    await readEverything('a');
+    expect(sent).toEqual(['/trip-snapshots?ids=a%2Cborrado', '/trips/borrado']);
+  });
+
+  it('con el límite agotado no insiste viaje a viaje', async () => {
+    const { api, sent, accounts, json } = server(['a'], () => json({ code: 'RATE_LIMITED' }, 429));
+    api.readTogether(['a']);
+    await expect(api.read(PARTS[0], { path: { tripId: 'a' } })).rejects.toMatchObject({
+      code: 'RATE_LIMITED',
+    });
+    expect(sent).toHaveLength(1);
+    expect(accounts.problems).toContain('unavailable');
+  });
+
+  it('una API que aún no la tiene se lee como antes', async () => {
+    const { api, sent, readEverything, json } = server(['a'], () =>
+      json({ code: 'RESOURCE_NOT_FOUND' }, 404),
+    );
+    api.readTogether(['a']);
+    await readEverything('a');
+    expect(sent).toHaveLength(1 + PARTS.length + LISTS.length);
+  });
+
+  it('lo que llega después de un cambio no se guarda ni se reutiliza', async () => {
+    let answer!: (response: Response) => void;
+    const { api, sent, copy, readEverything } = server(
+      ['a'],
+      () => new Promise<Response>((resolve) => (answer = resolve)) as unknown as Response,
+    );
+    api.readTogether(['a']);
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    await api.change('delete', '/trips/{tripId}/activity', { path: { tripId: 'a' } });
+    answer(Response.json({ items: [snapshot('a')] }));
+    await Promise.resolve();
+    expect(await copy.read('ana', 'a', PARTS[1])).toMatchObject({ kind: 'missing' });
+    await readEverything('a');
+    expect(sent).toContain('/trips/a/plan');
+  });
+
+  it('sin red responde la copia', async () => {
+    const { api, copy, accounts } = server(['a'], () => {
+      throw new TypeError('sin red');
+    });
+    await copy.save('ana', 'a', PARTS[1], 'plan copiado');
+    api.readTogether(['a']);
+    expect(await api.read(PARTS[1], { path: { tripId: 'a' } })).toBe('plan copiado');
+    expect(accounts.reasons).toContain('offline');
+  });
+});

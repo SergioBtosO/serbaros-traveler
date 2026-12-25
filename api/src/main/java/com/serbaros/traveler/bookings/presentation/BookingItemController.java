@@ -13,10 +13,12 @@ import com.serbaros.traveler.shared.application.CurrentUser;
 import com.serbaros.traveler.shared.presentation.EntityVersion;
 import com.serbaros.traveler.shared.presentation.IdempotencyKey;
 import com.serbaros.traveler.shared.presentation.PageCursor;
+import com.serbaros.traveler.shared.presentation.TripParts;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -36,7 +38,7 @@ import org.springframework.web.bind.annotation.RestController;
 /** Las partidas: reserva y gasto a la vez (C3). El recibo se enlaza con {@code TV2-016}. */
 @RestController
 @RequestMapping("/api/v1/trips/{tripId}")
-public class BookingItemController {
+public class BookingItemController implements TripParts {
 
   private final Bookings bookings;
   private final BookingApproval approval;
@@ -44,6 +46,11 @@ public class BookingItemController {
   public BookingItemController(Bookings bookings, BookingApproval approval) {
     this.bookings = bookings;
     this.approval = approval;
+  }
+
+  @Override
+  public Map<String, Object> read(CurrentUser user, UUID tripId) {
+    return Map.of("bookingItems", listBookingItems(user, tripId, null, PAGE));
   }
 
   @GetMapping("/booking-items")

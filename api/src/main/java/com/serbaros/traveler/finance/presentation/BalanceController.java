@@ -11,10 +11,12 @@ import com.serbaros.traveler.shared.presentation.EntityVersion;
 import com.serbaros.traveler.shared.presentation.IdempotencyKey;
 import com.serbaros.traveler.shared.presentation.PageCursor;
 import com.serbaros.traveler.shared.presentation.ReplyHeaders;
+import com.serbaros.traveler.shared.presentation.TripParts;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -33,7 +35,7 @@ import org.springframework.web.bind.annotation.RestController;
 /** El balance y los pagos. */
 @RestController
 @RequestMapping("/api/v1/trips/{tripId}")
-public class BalanceController {
+public class BalanceController implements TripParts {
 
   private final Balances balances;
   private final Payments payments;
@@ -41,6 +43,11 @@ public class BalanceController {
   public BalanceController(Balances balances, Payments payments) {
     this.balances = balances;
     this.payments = payments;
+  }
+
+  @Override
+  public Map<String, Object> read(CurrentUser user, UUID tripId) {
+    return Map.of("payments", listPayments(user, tripId, null, PAGE));
   }
 
   @GetMapping("/balance")

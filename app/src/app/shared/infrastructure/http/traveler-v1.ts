@@ -200,6 +200,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/trip-snapshots": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Leer varios viajes de una vez
+         * @description Para el inicio (`TV2-024`). De cada viaje, lo mismo que dan `getTrip`, `getTripPlan`, `getMyTripState`, `getBookingGate`, `getCommonFund` y `getTripExchangeRates`, y la primera página (200) de `listBookingItems` y `listPayments`: si su `nextCursor` no es `null`, el resto se pide con ellas. Si un viaje no existe o no es miembro, **no sale y no es un error**. Que falte no basta para borrarlo de la copia offline: se confirma con `getTrip`.
+         */
+        readonly get: operations["getTripSnapshots"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/trips/{tripId}": {
         readonly parameters: {
             readonly query?: never;
@@ -2199,6 +2219,21 @@ export interface components {
             readonly myRole: components["schemas"]["MembershipRole"];
             readonly updatedAt: components["schemas"]["Instant"];
         };
+        /** @description Sin datos personales, accesos, invitaciones, agenda ni historial. */
+        readonly TripSnapshot: {
+            readonly trip: components["schemas"]["Trip"];
+            readonly plan: components["schemas"]["TripPlan"];
+            readonly myState: components["schemas"]["MyTripState"];
+            readonly bookingGate: components["schemas"]["BookingGate"];
+            readonly bookingItems: components["schemas"]["BookingItemPage"];
+            readonly payments: components["schemas"]["PaymentPage"];
+            readonly commonFund: components["schemas"]["CommonFund"];
+            readonly exchangeRates: components["schemas"]["ExchangeRates"];
+        };
+        readonly TripSnapshots: {
+            /** @description En el orden pedido. */
+            readonly items: readonly components["schemas"]["TripSnapshot"][];
+        };
         /** @description Crea a quien crea el viaje como integrante organizador, ya vinculado. */
         readonly NewOrganizer: {
             readonly memberId: components["schemas"]["Uuid"];
@@ -3328,6 +3363,8 @@ export interface components {
         readonly taskId: components["schemas"]["ChecklistTaskId"];
         /** @description Elemento de agenda. Se codifica para la URL (`:` como `%3A`). */
         readonly itemKey: components["schemas"]["ScheduleItemKey"];
+        /** @description Viajes que se piden, separados por comas. Uno repetido sale una vez. */
+        readonly tripIds: readonly components["schemas"]["Uuid"][];
         /** @description Página siguiente: el `nextCursor` recibido. */
         readonly cursor: components["schemas"]["PageCursor"];
         /** @description Elementos por página. */
@@ -3785,6 +3822,33 @@ export interface operations {
             readonly 409: components["responses"]["Conflict"];
             readonly 413: components["responses"]["PayloadTooLarge"];
             readonly 422: components["responses"]["DomainRule"];
+        };
+    };
+    readonly getTripSnapshots: {
+        readonly parameters: {
+            readonly query: {
+                /** @description Viajes que se piden, separados por comas. Uno repetido sale una vez. */
+                readonly ids: components["parameters"]["tripIds"];
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Correcto. */
+            readonly 200: {
+                headers: {
+                    readonly "Cache-Control": components["headers"]["NoStore"];
+                    readonly "X-Correlation-Id": components["headers"]["CorrelationId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["TripSnapshots"];
+                };
+            };
+            readonly 400: components["responses"]["BadRequest"];
+            readonly 401: components["responses"]["Unauthorized"];
         };
     };
     readonly getTrip: {

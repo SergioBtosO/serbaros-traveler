@@ -47,6 +47,10 @@ server:
   port: 8080
   # La IP del cliente llega en X-Forwarded-For. Tomcat solo la acepta de una red privada: la del proxy.
   forward-headers-strategy: native
+  # Leer 20 viajes de una vez ocupa cientos de KB (TV2-024). Tomcat no comprime lo que lleva ETag.
+  compression:
+    enabled: true
+    mime-types: application/json
   tomcat:
     max-http-form-post-size: ${traveler.http.max-body}
     # Tomcat descarta hasta aquí el resto de un cuerpo rechazado. Con menos, corta la conexión y el

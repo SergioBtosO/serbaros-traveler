@@ -88,9 +88,13 @@ final class FinanceResponses {
 
   static CommonFundResponse body(CommonFunds.View view, CurrentUser user, boolean replayed,
       HttpServletResponse response) {
+    ReplyHeaders.set(response, view.fund().version(), replayed);
+    return body(view, user);
+  }
+
+  static CommonFundResponse body(CommonFunds.View view, CurrentUser user) {
     var fund = view.fund();
     var statement = view.statement();
-    ReplyHeaders.set(response, fund.version(), replayed);
     return new CommonFundResponse(fund.version() == 0 ? null : fund.version(), fund.closed(),
         eur(statement.contributed()), eur(statement.pending()), eur(statement.spent()), eur(statement.balance()),
         eur(statement.unallocatedDeficit()), statement.positions().stream()
@@ -105,6 +109,10 @@ final class FinanceResponses {
 
   static ExchangeRatesResponse body(ExchangeRates rates, HttpServletResponse response) {
     ReplyHeaders.set(response, rates.version(), false);
+    return body(rates);
+  }
+
+  static ExchangeRatesResponse body(ExchangeRates rates) {
     Map<Currency, String> overrides = new EnumMap<>(Currency.class);
     rates.overrides().forEach((currency, rate) -> overrides.put(currency, rate.toString()));
     Map<Currency, String> effective = new EnumMap<>(Currency.class);

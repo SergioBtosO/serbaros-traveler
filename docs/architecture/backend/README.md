@@ -106,7 +106,7 @@ El PO las aprobó el 23-dic-2026. El texto completo está en [S10-decisiones-po.
 | `D-132`  | Con sesión, un viaje nuevo va a la cuenta salvo que se elija el dispositivo (`TV2-020`)            |
 | `D-133`  | «Cerrar sesión» cierra la cuenta y borra el Viajero del dispositivo (`TV2-020`)                    |
 | `D-134`  | «Entrar» se activa por entorno con `ACCOUNT_ENABLED` (`TV2-020`)                                   |
-| `D-135`  | Límite práctico de viajes por cuenta hasta que haya una operación de resumen (`TV2-020`)           |
+| `D-135`  | Límite práctico de viajes por cuenta (`TV2-020`). Resuelto con la lectura en bloque (`TV2-024`)    |
 | `D-136`  | Nombres de los roles en la app y qué se oculta (`TV2-021`)                                         |
 | `D-137`  | El token de invitación se guarda en `sessionStorage` hasta usarlo (`TV2-021`)                      |
 | `D-138`  | Un cambio ajeno de rol o acceso se nota al volver a leer el viaje (`TV2-021`)                      |
