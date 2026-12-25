@@ -1,5 +1,6 @@
 import { inject } from '@angular/core';
 import { type CanActivateFn, Router } from '@angular/router';
+import { SIGNED_OUT_PARAM } from '../application/account-ports';
 import { AccountStore } from './account.store';
 import { ProfileStore } from './profile.store';
 
@@ -38,10 +39,12 @@ export const requireTraveler: CanActivateFn = async (route, state) => {
   const failure = route.queryParamMap.get(LOGIN_ERROR_PARAM);
   if (failure !== null) account.loginFailed(failure);
   if (!ready) return router.parseUrl(WELCOME_PATH);
-  if (failure === null) return true;
+  if (failure === null && !route.queryParamMap.has(SIGNED_OUT_PARAM)) return true;
   const url = router.parseUrl(state.url);
   url.queryParams = Object.fromEntries(
-    Object.entries(url.queryParams).filter(([name]) => name !== LOGIN_ERROR_PARAM),
+    Object.entries(url.queryParams).filter(
+      ([name]) => name !== LOGIN_ERROR_PARAM && name !== SIGNED_OUT_PARAM,
+    ),
   );
   return url;
 };

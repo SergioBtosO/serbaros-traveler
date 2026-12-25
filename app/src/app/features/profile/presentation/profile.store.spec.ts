@@ -77,4 +77,18 @@ describe('ProfileStore (m4, m8)', () => {
     setup(new InMemoryTravelerProfileRepository(SAMPLE_PROFILE));
     expect(() => TestBed.inject(RenameTraveler)).toThrow(/No provider/);
   });
+
+  it('el nombre escrito al estrenar la cuenta cambia el Viajero que ya había, una sola vez', async () => {
+    const repo = new InMemoryTravelerProfileRepository(SAMPLE_PROFILE);
+    const store = setup(repo);
+    await store.load();
+    store.renameOnEntry('Viajera Nueva');
+    await store.applyPendingName(new RenameTraveler(repo));
+    expect(store.profile()?.name).toBe('Viajera Nueva');
+    expect(repo.profile).toEqual({ ...SAMPLE_PROFILE, name: 'Viajera Nueva' });
+
+    await store.rename('Otro Nombre', new RenameTraveler(repo));
+    await store.applyPendingName(new RenameTraveler(repo));
+    expect(store.profile()?.name).toBe('Otro Nombre');
+  });
 });

@@ -19,6 +19,7 @@ export class ProfileStore {
 
   private readonly _profile = signal<TravelerProfile | null>(null);
   private loading: Promise<TravelerProfile | null> | null = null;
+  private pendingName: string | null = null;
 
   readonly profile = this._profile.asReadonly();
   readonly hasProfile = computed(() => this._profile() !== null);
@@ -70,9 +71,23 @@ export class ProfileStore {
     return this.track(await useCase.execute(name));
   }
 
+  /** Nombre nuevo escrito fuera del shell, donde aún no se puede propagar (RN-65). Lo aplica el shell. */
+  renameOnEntry(name: string): void {
+    this.pendingName = name;
+  }
+
+  /** Antes de la primera pantalla del shell. Si no se puede guardar, sigue el nombre de antes. */
+  async applyPendingName(useCase: RenameTraveler): Promise<void> {
+    const name = this.pendingName;
+    this.pendingName = null;
+    if (name === null || !this._profile() || this._profile()?.name === name) return;
+    await this.rename(name, useCase);
+  }
+
   async signOut(): Promise<Result<void, DomainError>> {
     const result = await this.signOutUseCase.execute();
     if (result.ok) {
+      this.pendingName = null;
       this._profile.set(null);
       this.loading = Promise.resolve(null);
     }

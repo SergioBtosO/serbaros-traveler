@@ -438,7 +438,7 @@ El resto de clases de `application` son piezas internas, no casos de uso: `Booki
 - **Marcas:** `AccountSession` recuerda, en una base aparte (`serbaros-traveler-account`), si va a entrar, el id de la cuenta y de sus viajes, y el cierre pendiente. Sin nombre, correo ni tokens. **Sin marcas no hay peticiones.**
 - **Arranque:** solo espera a la red al volver de la pantalla de acceso. En otro caso parte de lo guardado y lo comprueba después. No poder preguntar no es «sin sesión».
 - **Sesión caducada:** los viajes de la cuenta se siguen reconociendo, para decir por qué no se abren. Si se revocó, se olvidan.
-- **Nombre:** entrar en un dispositivo nuevo crea el Viajero con el nombre de la cuenta. Si ya había uno, se conserva. Cambiarlo en «Perfil» cambia los dos.
+- **Nombre:** entrar en un dispositivo nuevo crea el Viajero con el nombre de la cuenta. Si ya había uno, se conserva. Cambiarlo en «Perfil», o en la pantalla que pide el nombre al estrenar la cuenta, cambia los dos y las fichas de los viajes (RN-65).
 - **Viaje nuevo:** con sesión, la persona elige; por defecto, en su cuenta. Los que ya estaban en el dispositivo siguen en él.
 - **Dirección de un viaje desconocido:** se busca en la cuenta antes de decir que no existe (`LocateTrip`).
 - **Datos personales:** la ficha los lee al abrirse y no deja guardar hasta tenerlos. Si no se pueden leer o no se pueden ver, no se envían.

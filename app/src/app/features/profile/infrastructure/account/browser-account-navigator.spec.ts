@@ -13,4 +13,27 @@ describe('BrowserAccountNavigator', () => {
     '%s no vale para volver',
     (path) => expect(at(path)).toBe('/viajes'),
   );
+
+  it('al salir añade la marca sin perder lo que ya lleva la dirección', () => {
+    const visited: string[] = [];
+    const win = { location: { assign: (url: string) => visited.push(url) } };
+    new BrowserAccountNavigator(win as unknown as Window).leave(
+      'https://acceso.example/fin?client_id=app&post_logout_redirect_uri=http%3A%2F%2Flocalhost%3A4200%2F',
+    );
+    const url = new URL(visited[0]!);
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      client_id: 'app',
+      post_logout_redirect_uri: 'http://localhost:4200/',
+      state: 'salida',
+    });
+  });
+
+  it.each([
+    ['?state=salida', true],
+    ['', false],
+    ['?state=otra', false],
+  ])('con «%s», vuelve del proveedor: %s', (search, expected) => {
+    const win = { location: { search }, document: { referrer: 'https://acceso.example/' } };
+    expect(new BrowserAccountNavigator(win as unknown as Window).cameBack()).toBe(expected);
+  });
 });

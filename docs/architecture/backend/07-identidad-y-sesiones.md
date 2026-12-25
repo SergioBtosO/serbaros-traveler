@@ -99,7 +99,7 @@ Ninguna petición `GET` cambia datos, salvo el inicio y la vuelta del login, que
 1. La app deja la marca **«cierre de Traveler pendiente»** y borra la copia offline.
 2. Llama con `fetch` a `POST /api/auth/logout`, con `X-Traveler-Client`. El navegador añade `Origin` y `Sec-Fetch-Site: same-origin`, y se aplica la regla CSRF de §3.
 3. La API revoca la sesión, borra la cookie `__Host-traveler_session` (`Max-Age=0`, con los mismos atributos) y responde `200` con `{ "logoutUrl": "…" }`. **No redirige.**
-4. Con el `200`, la app cambia la marca por **«cierre de Logto pendiente»** y navega a `logoutUrl`, que cierra la sesión de Logto y vuelve a la app. Al volver, quita la marca.
+4. Con el `200`, la app cambia la marca por **«cierre de Logto pendiente»** y navega a `logoutUrl` con `state=salida`. Logto cierra su sesión y vuelve a la app con ese mismo `state`: al verlo, la app quita la marca y lo borra de la dirección. No mira la página de origen: el navegador puede ocultarla, y al volver a `http://localhost` lo hace.
 
 | Marca              | Si se queda puesta                                                                                                                   |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |

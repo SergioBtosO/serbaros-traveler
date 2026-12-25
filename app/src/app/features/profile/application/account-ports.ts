@@ -51,6 +51,9 @@ export abstract class AccountSwitch {
   abstract enabled(): Promise<boolean | null>;
 }
 
+/** Va en la salida del proveedor, que la devuelve en la dirección de vuelta (`state` de OpenID Connect). */
+export const SIGNED_OUT_PARAM = 'state';
+
 /** Entrar y salir son navegaciones completas, no rutas de la app. */
 export abstract class AccountNavigator {
   /** Ruta actual, si la API la admite para volver; si no, «Mis viajes». */
@@ -59,6 +62,6 @@ export abstract class AccountNavigator {
   abstract leave(logoutUrl: string): void;
   /** Carga una página de la app desde cero: ningún dato en memoria sobrevive a la cuenta. */
   abstract open(path: string): void;
-  /** Esta carga viene de otra página (la vuelta del proveedor), no de abrir la app. */
+  /** Esta carga es la vuelta del proveedor tras cerrar allí la sesión, no abrir la app. */
   abstract cameBack(): boolean;
 }
