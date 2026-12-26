@@ -43,7 +43,12 @@ export type SendResult =
   | { readonly kind: 'unknown' }
   /** Hay un viaje con ese id en otra cuenta. */
   | { readonly kind: 'taken' }
-  | { readonly kind: 'rejected'; readonly error: DomainError };
+  | {
+      readonly kind: 'rejected';
+      readonly error: DomainError;
+      /** Se rechazó antes de mirar el viaje (sesión, límite…): no dice si un envío anterior llegó. */
+      readonly unprocessed?: boolean;
+    };
 
 /** Puerto de salida: la cuenta. */
 export abstract class UploadGateway {

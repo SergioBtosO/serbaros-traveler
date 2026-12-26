@@ -198,7 +198,7 @@ El cliente OAuth2 de Spring hace el intercambio del código y valida el ID token
 
 La comprobación de `auth_time` al identificarse otra vez (§6) también es propia.
 
-## 9. Por comprobar en S10
+## 9. Comprobado en S10 y pendiente
 
 **Condición para abrir a usuarios:** que el bloqueo por intentos funcione en el plan gratuito y que se puedan bajar a 3 los intentos por código. Si no, cambia el proveedor ([ADR-026](../decisions/ADR-026-identidad-sesiones-y-permisos.md#condición-antes-de-abrir-a-usuarios-reales)).
 
@@ -216,7 +216,7 @@ La comprobación de `auth_time` al identificarse otra vez (§6) también es prop
 
 **Al volver de Logto, la primera navegación no lleva la cookie**, porque es `SameSite=Strict` y el salto viene de otro sitio. La web debe pedir `/api/v1/me` con `fetch` y no decidir por esa navegación (`TV2-011`).
 
-Siguen sin aclarar:
+**Siguen sin aclarar al cerrar S10.** Los comprueba el PO en un tenant gratuito de producción, antes de abrir a usuarios; el último, con el borrado de cuenta:
 
 - Qué emisor aparece en los tokens con dominio propio.
 - Si, al identificarse otra vez con Google, Google pide algo o reutiliza su propia sesión abierta. En ese caso la prueba es más débil.

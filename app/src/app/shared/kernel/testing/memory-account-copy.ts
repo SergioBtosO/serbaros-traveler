@@ -4,6 +4,7 @@ import { AccountCopy, type CopyAnswer } from '@/shared/kernel/application/accoun
 export class FakeAccountCopy extends AccountCopy {
   readonly accounts = new Set<string>();
   readonly purged: (string | null)[] = [];
+  readonly kept = new Map<string, string>();
   blocked = false;
   private readonly saved = new Map<string, unknown>();
   private readonly key = (...parts: string[]) => parts.join('|');
@@ -49,6 +50,12 @@ export class FakeAccountCopy extends AccountCopy {
   }
   async purge(id: string | null): Promise<void> {
     this.purged.push(id);
+  }
+  async undecided(id: string): Promise<readonly string[]> {
+    return [...this.accounts].filter((other) => other !== id && this.kept.get(other) !== id);
+  }
+  async keep(id: string, currentId: string): Promise<void> {
+    this.kept.set(id, currentId);
   }
   private drop(prefix: string): void {
     for (const key of this.saved.keys()) if (key.startsWith(prefix)) this.saved.delete(key);

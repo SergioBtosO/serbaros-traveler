@@ -9,6 +9,8 @@ import { TestBed } from '@angular/core/testing';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { AGENDA_ACCOUNT, withAgendaAccount } from '@/features/agenda/agenda-account.providers';
 import { provideAgendaFeature } from '@/features/agenda/agenda.providers';
+import { BookingItemRepository } from '@/features/bookings/application/booking-ports';
+import { SaveBookingItem } from '@/features/bookings/application/booking.use-cases';
 import { LegacyBookingPayloadReader } from '@/features/bookings/application/legacy-booking-payload-reader';
 import {
   BOOKINGS_ACCOUNT,
@@ -16,6 +18,7 @@ import {
 } from '@/features/bookings/bookings-account.providers';
 import { provideBookingsFeature } from '@/features/bookings/bookings.providers';
 import { providePendingTripPayloads } from '@/features/data-portability/pending-payload.providers';
+import { SetTripExchangeRates } from '@/features/finance/application/exchange-rate.use-cases';
 import { ExpenseRecorder } from '@/features/finance/application/expense-recorder';
 import { PaymentRepository } from '@/features/finance/application/finance-ports';
 import { GetFundOverviewQuery } from '@/features/finance/application/fund.use-cases';
@@ -52,7 +55,7 @@ import {
   type AccountProblem,
 } from '@/shared/kernel/application/account-trips';
 import { TripAccesses } from '@/shared/kernel/application/trip-accesses';
-import type { MemberId, TripId } from '@/shared/kernel/domain/ids';
+import type { BookingItemId, MemberId, TripId } from '@/shared/kernel/domain/ids';
 import type { LocalDate } from '@/shared/kernel/domain/time';
 
 /** Adaptadores de la cuenta (TV2-011) con toda la app compuesta e IndexedDB en memoria. */
@@ -601,6 +604,82 @@ describe('Adaptadores de la cuenta (TV2-011)', () => {
       expect(new Set(sent).size).toBe(1);
       expect(await get(PaymentRepository).listByTrip('otro' as TripId)).toEqual([]);
     });
+  });
+
+  describe('reservas y gastos', () => {
+    const item = {
+      category: 'food' as const,
+      status: 'paid' as const,
+      title: 'Cena',
+      cost: { amountMinor: 10_000, currency: 'EUR' as const },
+      payer: { kind: 'member' as const, memberId: ANA },
+      participants: { mode: 'manual' as const, ids: [ANA, BEA] },
+      startDate: null,
+      endDate: null,
+      location: '',
+      code: '',
+      url: '',
+      notes: '',
+    };
+    const stored = (version: number, amountMinor: number) => ({
+      ...item,
+      id: 'gasto',
+      version,
+      direction: 'expense',
+      cost: { amountMinor, currency: 'EUR' },
+      participants: { mode: 'manual', memberIds: [ANA, BEA] },
+      split: { kind: 'equal' },
+      source: null,
+      url: null,
+      routeStopRef: null,
+      sourceKey: null,
+      manuallyEdited: true,
+      appliedRate: null,
+      receipt: null,
+      receiptName: '',
+      createdAt: '2026-12-01T10:00:00.000Z',
+    });
+
+    it('guarda sobre lo que tenía el formulario, aunque la app ya haya leído otra versión', async () => {
+      const { get, writes, answers } = setup();
+      const list = json({ items: [stored(2, 12_000)], nextCursor: null });
+      answers.set(`GET /trips/${T}/booking-items`, () => list);
+      await get(BookingItemRepository).listByTrip(T);
+      answers.set(`PUT /trips/${T}/booking-items/gasto`, () => json(stored(3, 10_000)));
+      const input = { tripId: T, itemId: 'gasto' as BookingItemId, item };
+      const old = await get(SaveBookingItem).execute({ ...input, expectedVersion: 1 });
+      expect(old).toMatchObject({ ok: false, error: { code: 'BOOKINGS_CHANGED_ELSEWHERE' } });
+      expect(writes()).toEqual([]);
+      await get(SaveBookingItem).execute({ ...input, expectedVersion: 2 });
+      expect(writes()[0].headers['If-Match']).toBe('"2"');
+    });
+
+    it('un gasto sin respuesta y luego limitado se repite con la misma clave', async () => {
+      const { get, writes, answers } = setup();
+      let calls = 0;
+      answers.set(`POST /trips/${T}/booking-items`, (request) => {
+        if (++calls === 1) return noNetwork(request);
+        if (calls === 2) return json({ code: 'RATE_LIMITED' }, 429);
+        return json(stored(1, 10_000), 201);
+      });
+      const save = () => get(SaveBookingItem).execute({ tripId: T, itemId: null, item });
+      expect((await save()).ok).toBe(false);
+      expect((await save()).ok).toBe(true);
+      expect(new Set(writes().map((r) => r.headers['Idempotency-Key'])).size).toBe(1);
+    });
+  });
+
+  it('las tasas se guardan sobre las que tenía el formulario', async () => {
+    const { get, writes, answers } = setup();
+    const url = `/trips/${T}/exchange-rates`;
+    answers.set(`GET ${url}`, () => json({ version: 2, overrides: { USD: '12/10' } }));
+    answers.set(`PUT ${url}`, () => json({ version: 3, overrides: { USD: '13/10' } }));
+    const save = (seenTable: string) =>
+      get(SetTripExchangeRates).execute({ tripId: T, rates: { USD: '1.3' }, seenTable });
+    expect(await save('trip-1')).toMatchObject({ ok: false, error: { code: 'FINANCE_CONFLICT' } });
+    expect(writes()).toEqual([]);
+    expect((await save('trip-2')).ok).toBe(true);
+    expect(writes()[0].headers['If-Match']).toBe('"2"');
   });
 
   describe('accesos e invitaciones (TV2-021)', () => {

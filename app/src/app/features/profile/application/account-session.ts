@@ -36,6 +36,8 @@ export interface AccountState {
   readonly notice: AccountNotice | null;
   /** Los viajes de la cuenta se leen de la copia y no se pueden cambiar (TV2-022). */
   readonly copying: boolean;
+  /** Queda aquí la copia de otra cuenta y falta decidir si se borra (`D-153`). */
+  readonly otherCopy: boolean;
 }
 
 const LOGIN_ERRORS: Readonly<Record<string, AccountNotice>> = {
@@ -57,6 +59,7 @@ export class AccountSession extends AccountTrips {
   private saving: Promise<void> = Promise.resolve();
   private copyMode = false;
   private reachable = false;
+  private otherCopies: readonly string[] = [];
   private readonly listeners = new Set<() => void>();
 
   constructor(
@@ -159,6 +162,35 @@ export class AccountSession extends AccountTrips {
     await this.copy.open(person.id).catch(() => undefined);
   }
 
+  /** La dejó quien no llegó a salir. Lo decide quien usa ahora el navegador, sin saber de quién es. */
+  private async lookForOthers(accountId: string): Promise<void> {
+    const found = await this.copy.undecided(accountId).catch(() => []);
+    if (!found.length || this.account() !== accountId) return;
+    this.otherCopies = found;
+    this.tell(this.notice);
+  }
+
+  /** Devuelve si se borraron. Si no, se vuelve a preguntar la próxima vez. */
+  async eraseOtherCopies(): Promise<boolean> {
+    try {
+      for (const id of this.otherCopies) await this.copy.erase(id);
+    } catch {
+      return false;
+    }
+    this.otherCopies = [];
+    this.tell(this.notice);
+    return true;
+  }
+
+  async keepOtherCopies(): Promise<void> {
+    const account = this.account();
+    const kept = this.otherCopies;
+    this.otherCopies = [];
+    this.tell(this.notice);
+    if (!account) return;
+    for (const id of kept) await this.copy.keep(id, account).catch(() => undefined);
+  }
+
   // ------------------------------------------------------------ estado
 
   state(): AccountState {
@@ -168,6 +200,7 @@ export class AccountSession extends AccountTrips {
       person: this.person,
       notice: this.notice,
       copying: this.copying(),
+      otherCopy: this.signedIn() && this.otherCopies.length > 0,
     };
   }
 
@@ -272,6 +305,7 @@ export class AccountSession extends AccountTrips {
     this.tell(null);
     await this.copy.open(person.id).catch(() => undefined);
     await this.save(this.marks);
+    void this.lookForOthers(person.id);
   }
 
   /** Al volver a esta pestaña: otra pudo salir, dejar caducar la sesión o entrar con otra cuenta. */

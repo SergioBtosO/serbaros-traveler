@@ -14,6 +14,8 @@ import org.apache.tomcat.util.http.InvalidParameterException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.dao.QueryTimeoutException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -75,8 +77,12 @@ public class ProblemExceptionHandler extends ResponseEntityExceptionHandler {
         exception, null, new HttpHeaders(), HttpStatusCode.valueOf(exception.getErrorCode()), request);
   }
 
-  /** PostgreSQL no responde. El cliente pasa a solo lectura con su copia offline. */
-  @ExceptionHandler({CannotCreateTransactionException.class, DataAccessResourceFailureException.class})
+  /**
+   * PostgreSQL no responde, o la operación ha esperado demasiado a otra ({@code lock_timeout} y
+   * {@code statement_timeout}). No se ha guardado nada y se puede repetir.
+   */
+  @ExceptionHandler({CannotCreateTransactionException.class, DataAccessResourceFailureException.class,
+      PessimisticLockingFailureException.class, QueryTimeoutException.class})
   public ResponseEntity<Object> databaseUnavailable(RuntimeException exception, WebRequest request) {
     LOG.warn("Base de datos no disponible", exception);
     return handleExceptionInternal(

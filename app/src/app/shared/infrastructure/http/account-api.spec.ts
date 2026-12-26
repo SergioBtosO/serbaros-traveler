@@ -89,6 +89,20 @@ describe('AccountApi (TV2-011)', () => {
     expect(new Set(sent.flatMap((s) => s.key ?? [])).size).toBe(5);
   });
 
+  it('un rechazo previo al alta no hace olvidar que la anterior pudo guardarse', async () => {
+    const limited: Answer = () => Promise.reject(new ApiError('RATE_LIMITED', 429));
+    const { add, sent } = setup(down, limited, limited, done, limited, done);
+    for (let i = 0; i < 3; i++) await expect(add('Lima')).rejects.toThrow();
+    await add('Lima');
+    expect(new Set(sent.flatMap((s) => s.key ?? [])).size).toBe(1);
+    // Sin un envío perdido antes, el límite sí es una respuesta: el siguiente sale con lo de ahora.
+    await expect(add('Quito', 1)).rejects.toThrow();
+    await add('Quito', 2);
+    const [first, second] = sent.filter((s) => (s.body as { name?: string })?.name === 'Quito');
+    expect(first.key).not.toBe(second.key);
+    expect(second.version).toBe(2);
+  });
+
   it('los cambios de un viaje van en fila y una lectura espera a que acaben', async () => {
     const { api } = setup();
     const order: string[] = [];

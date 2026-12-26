@@ -4,6 +4,8 @@ export interface CopyAccountRecord {
   readonly accountId: string;
   /** Última respuesta del servidor (ms). */
   readonly lastContactAt: number;
+  /** Otra cuenta que eligió conservar esta copia (`D-153`). Se olvida cuando su dueña vuelve a entrar. */
+  readonly keptBy?: string;
 }
 
 export interface CopyPartRecord {

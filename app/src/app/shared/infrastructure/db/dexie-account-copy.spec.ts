@@ -75,6 +75,26 @@ describe('DexieAccountCopy (TV2-022, D-92)', () => {
     expect(await copy.read('bea', 't', 'plan')).toEqual({ kind: 'found', value: 'de Bea' });
   });
 
+  it('la copia de otra cuenta queda por decidir hasta que se conserva o caduca (D-153)', async () => {
+    const { copy } = setup();
+    await copy.open('ana');
+    await copy.open('bea');
+    expect(await copy.undecided('bea')).toEqual([]);
+    await copy.save('ana', 't', 'plan', 1);
+    expect(await copy.undecided('bea')).toEqual(['ana']);
+    expect(await copy.undecided('ana')).toEqual([]);
+
+    await copy.keep('ana', 'bea');
+    expect(await copy.undecided('bea')).toEqual([]);
+    expect(await copy.undecided('eva')).toEqual(['ana']);
+
+    // Ana volvió a entrar: se pregunta de nuevo.
+    await copy.open('ana');
+    expect(await copy.undecided('bea')).toEqual(['ana']);
+    at(31);
+    expect(await copy.undecided('bea')).toEqual([]);
+  });
+
   it('sabe qué falta, de cuándo es lo más antiguo y olvida un solo viaje', async () => {
     const { copy } = setup();
     await copy.open('ana');
@@ -105,6 +125,7 @@ describe('DexieAccountCopy (TV2-022, D-92)', () => {
 
     it('la purga del arranque no la crea', async () => {
       await fresh().purge(null);
+      expect(await fresh().undecided('ana')).toEqual([]);
       expect(await Dexie.dependencies.indexedDB.databases()).toEqual([]);
     });
 

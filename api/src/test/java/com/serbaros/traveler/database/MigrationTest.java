@@ -25,6 +25,13 @@ class MigrationTest {
     assertThat(query("again", ROWS)).isEqualTo(before);
   }
 
+  /** Reescribir una tabla grande puede tardar: los límites de espera de la API no son para la migración. */
+  @Test
+  void migratingHasNoTimeLimits() throws Exception {
+    TestDatabase.create("limits");
+    TestDatabase.migrate("limits", "--spring.flyway.locations=classpath:db/migration,classpath:db/limits");
+  }
+
   /** PostgreSQL admite DDL en la transacción: una migración fallida no deja nada a medias. */
   @Test
   void aFailedMigrationLeavesNoTrace() throws Exception {

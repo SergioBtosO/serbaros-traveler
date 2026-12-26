@@ -124,13 +124,18 @@ export class TravelerApi {
       ...(body === null ? {} : { body }),
     };
     let response: Response;
+    let lost = false;
     try {
       response = await this.once(url, init, timeout);
     } catch (cause) {
       if (method !== 'get' && !options.key) throw cause;
+      lost = true;
       response = await this.once(url, init, timeout);
     }
-    if (!response.ok) throw await readProblem(response);
+    if (!response.ok) {
+      const problem = await readProblem(response);
+      throw lost ? problem.afterLostAnswer() : problem;
+    }
     if (response.status === 204) return undefined;
     // El proxy puede responder 200 con el index.html de la app: eso no son datos.
     if (!(response.headers.get('Content-Type') ?? '').includes('application/json')) {

@@ -109,6 +109,8 @@ export class BookingItemDialogComponent {
   protected readonly currencyInputStep = currencyInputStep;
   protected readonly fund = FUND;
   protected readonly receiptAccept = RECEIPT_ACCEPT;
+  /** La partida que enseña el formulario. Tras un conflicto es la recargada, no la que se abrió. */
+  private readonly editing = signal<BookingItem | null>(null);
   protected readonly form = signal<FormValue>(this.blank());
   protected readonly error = signal<string | null>(null);
   protected readonly busy = signal(false);
@@ -123,15 +125,17 @@ export class BookingItemDialogComponent {
 
   protected readonly heading = computed(() => {
     const title = FORM_HEADINGS[this.form().category];
-    return this.item() ? `Editar · ${title}` : title;
+    return this.editing() ? `Editar · ${title}` : title;
   });
   /** Integrantes elegibles: los activos y, al editar, los que ya estaban (historial, D-16). */
   protected readonly people = computed(() => {
-    const current = new Set<string>(this.item() ? this.store.participantsOf(this.item()!) : []);
+    const current = new Set<string>(
+      this.editing() ? this.store.participantsOf(this.editing()!) : [],
+    );
     return this.store.members().filter((m) => m.status !== 'inactive' || current.has(m.id));
   });
   protected readonly payers = computed(() => {
-    const item = this.item();
+    const item = this.editing();
     const current = item?.payer.kind === 'member' ? item.payer.memberId : null;
     return this.store.members().filter((m) => m.status !== 'inactive' || m.id === current);
   });
@@ -143,6 +147,7 @@ export class BookingItemDialogComponent {
       const draft = this.draft();
       untracked(() => {
         this.error.set(null);
+        this.editing.set(item);
         this.form.set(item ? this.fromItem(item) : this.blank(draft));
       });
     });
@@ -166,7 +171,7 @@ export class BookingItemDialogComponent {
   }
 
   protected clearReceipt(inputEl?: HTMLInputElement): void {
-    const hadExisting = Boolean(this.item()?.receipt);
+    const hadExisting = Boolean(this.editing()?.receipt);
     this.patch({
       receiptFile: null,
       receiptName: '',
@@ -185,17 +190,30 @@ export class BookingItemDialogComponent {
     }
     const f = this.form();
     this.busy.set(true);
-    const error = await this.store.save(this.item()?.id ?? null, input, {
+    const error = await this.store.save(this.editing(), input, {
       ...(f.receiptFile ? { receipt: { file: f.receiptFile, name: f.receiptName } } : {}),
       ...(f.removeReceipt && !f.receiptFile ? { removeReceipt: true } : {}),
     });
     this.busy.set(false);
     if (error) {
+      this.showLatest();
       this.error.set(error);
       return;
     }
     this.visible.set(false);
     this.saved.emit(input.category);
+  }
+
+  /**
+   * Si alguien cambió la partida, el formulario pasa a enseñar la de ahora. Con los valores antiguos, un
+   * segundo «Guardar» desharía el cambio de la otra persona sin que nadie lo viera.
+   */
+  private showLatest(): void {
+    const shown = this.editing();
+    const latest = shown && this.store.items().find((i) => i.id === shown.id);
+    if (!latest || latest.meta.version === shown.meta.version) return;
+    this.editing.set(latest);
+    this.form.set(this.fromItem(latest));
   }
 
   private blank(draft: BookingDraft = { category: 'lodging' }): FormValue {
@@ -276,8 +294,8 @@ export class BookingItemDialogComponent {
         ? { ok: true as const, participantIds: f.split.selectedIds, split: undefined }
         : resolveSplitEditorValue(f.split, this.people(), cost.value.amountMinor, f.currency);
     if (!resolvedSplit.ok) return resolvedSplit.error;
-    const draft = this.item() ? null : this.draft();
-    const base = this.item() ?? {
+    const draft = this.editing() ? null : this.draft();
+    const base = this.editing() ?? {
       sourceKey: draft?.sourceKey ?? null,
       routeStopRef: draft?.routeStopRef ?? null,
       // Un alta aún no es gasto real: el reparto automático sigue la regla de lo previsto.

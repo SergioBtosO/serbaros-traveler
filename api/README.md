@@ -2,7 +2,7 @@
 
 Monolito modular hexagonal con Java 25 y Spring Boot 4.2 ([ADR-027](../docs/architecture/decisions/ADR-027-stack-backend-spring-boot.md)). El contrato, [`openapi/traveler-v1.yaml`](openapi/traveler-v1.yaml), es la fuente de verdad de la API y no se genera desde el código. El diseño está en [`docs/architecture/backend/`](../docs/architecture/backend/README.md).
 
-**Estado (`TV2-010`):** acceso con Logto, sesiones, perfil, membresías, invitaciones, permisos por viaje, y viajes con integrantes, grupos, orígenes, rutas, paradas, bitácora, reservas, agenda, experiencias, balance, pagos, fondo común y tasas. Faltan los archivos (portada, recibos, fotos y duplicar un viaje), la subida única y el borrado de cuenta.
+**Estado (cierre de S10):** acceso con Logto, sesiones, perfil, membresías, invitaciones, permisos por viaje, y viajes con integrantes, grupos, orígenes, rutas, paradas, bitácora, reservas, agenda, experiencias, balance, pagos, fondo común y tasas; la subida única de viajes y su lectura en bloque. De las 116 operaciones del contrato faltan 11: las ocho de archivos (portada, recibos, fotos, subida y descarga, y duplicar un viaje), de `TV2-016`; las dos del borrado de cuenta y la búsqueda de lugares.
 
 ## Comandos
 

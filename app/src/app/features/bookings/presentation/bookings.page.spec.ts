@@ -191,6 +191,42 @@ describe('BookingsPage (P15–P20)', () => {
     });
   });
 
+  it('si otra persona cambió la reserva, enseña la suya: un segundo «Guardar» no la pisa', async () => {
+    const { h, el, button, click, settle } = await setup();
+    await click(button('Aprobar y empezar a reservar'));
+    await click(document.querySelector<HTMLButtonElement>('[data-testid="confirm-dialog-ok"]')!);
+    await click(el.querySelector<HTMLButtonElement>('[data-tab="lodging"]')!);
+    await click(
+      el.querySelector<HTMLButtonElement>('[aria-label^="Editar Alojamiento en Ciudad B"]')!,
+    );
+    const before = (await h.items.listByTrip(TRIP)).find((i) =>
+      i.title.startsWith('Alojamiento en Ciudad B'),
+    )!;
+    await h.items.save({
+      ...before,
+      cost: { amountMinor: 77_700, currency: 'EUR' },
+      meta: { ...before.meta, version: before.meta.version + 1 },
+    });
+    const type = async (selector: string, value: string) => {
+      const field = document.querySelector<HTMLInputElement>(selector)!;
+      field.value = value;
+      field.dispatchEvent(new Event('input'));
+      await settle();
+    };
+    await type('#booking-notes', 'Desayuno incluido');
+    await click(button('Guardar reserva'));
+    const alert = document.querySelector('#booking-form')!.parentElement!.textContent;
+    expect(alert).toContain('Se han recargado');
+    expect(document.querySelector<HTMLInputElement>('#booking-cost')!.value).toBe('777');
+
+    await type('#booking-notes', 'Desayuno incluido');
+    await click(button('Guardar reserva'));
+    expect((await h.items.listByTrip(TRIP)).find((i) => i.id === before.id)).toMatchObject({
+      cost: { amountMinor: 77_700 },
+      notes: 'Desayuno incluido',
+    });
+  });
+
   it('muestra badge en «Sincronizar ruta» si hay paradas nuevas y al abrir retira obsoletas y actualiza noches', async () => {
     const { h, el, store, button, click, settle } = await setup();
     await click(button('Aprobar y empezar a reservar'));

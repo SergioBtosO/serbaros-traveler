@@ -37,7 +37,7 @@ Usa **un tenant de Logto por entorno**, en la región de Europa.
 5. **Security:** en los códigos de verificación, 3 intentos y 600 segundos de caducidad. El bloqueo por intentos ya viene activo con los valores por defecto.
 6. Copia _App ID_, _App secret_ y el emisor (_Issuer endpoint_, acabado en `/oidc`) para el paso siguiente.
 
-**No abras el acceso a usuarios reales** hasta comprobar que el bloqueo por intentos actúa ([07, §9](../architecture/backend/07-identidad-y-sesiones.md#9-por-comprobar-en-s10)).
+**No abras el acceso a usuarios reales** hasta comprobar que el bloqueo por intentos actúa ([07, §9](../architecture/backend/07-identidad-y-sesiones.md#9-comprobado-en-s10-y-pendiente)).
 
 ### 4. API
 

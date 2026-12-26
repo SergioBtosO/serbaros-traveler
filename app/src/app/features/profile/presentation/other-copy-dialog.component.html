@@ -1,0 +1,18 @@
+<z-alert-dialog [(zVisible)]="visible">
+  <z-alert-dialog-header>
+    <z-alert-dialog-title [zTitle]="view().title" />
+    <z-alert-dialog-description [zDescription]="view().text" />
+  </z-alert-dialog-header>
+  <z-alert-dialog-footer>
+    @if (step() === 'ask') {
+      <button type="button" z-button zType="outline" class="min-h-11" (click)="keep()">
+        Conservarla
+      </button>
+      <button type="button" z-button zType="destructive" class="min-h-11" (click)="erase()">
+        Borrar la copia
+      </button>
+    } @else {
+      <button #done type="button" z-button class="min-h-11" z-alert-dialog-close>Entendido</button>
+    }
+  </z-alert-dialog-footer>
+</z-alert-dialog>

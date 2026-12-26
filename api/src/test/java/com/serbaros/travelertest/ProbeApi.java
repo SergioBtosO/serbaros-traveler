@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import org.jooq.DSLContext;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
@@ -68,9 +69,17 @@ public class ProbeApi {
   public static class ProbeController {
 
     private final TransactionRunner transactions;
+    private final DSLContext database;
 
-    ProbeController(TransactionRunner transactions) {
+    ProbeController(TransactionRunner transactions, DSLContext database) {
       this.transactions = transactions;
+      this.database = database;
+    }
+
+    /** Una consulta que tarda más de lo que se admite. */
+    @GetMapping("/slow-query")
+    void slowQuery() {
+      transactions.inTransaction(() -> database.execute("SELECT pg_sleep(30)"));
     }
 
     @GetMapping("/transaction")

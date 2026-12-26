@@ -214,6 +214,7 @@ describe('Casos de uso de Reservas', () => {
     const edited = await u.save.execute({
       tripId: TRIP,
       itemId: created.value.id,
+      expectedVersion: created.value.meta.version + 1,
       item: { ...item, title: 'Museo 2', participants: { mode: 'auto', ids: [ANA, BEA, CAR] } },
     });
     expect(edited.ok).toBe(true);
@@ -261,6 +262,7 @@ describe('Casos de uso de Reservas', () => {
     const edited = await u.save.execute({
       tripId: TRIP,
       itemId: lodging!.id,
+      expectedVersion: lodging!.meta.version,
       item: {
         ...manual(),
         category: 'lodging',
@@ -565,6 +567,7 @@ describe('Gasto rápido desde Balance y comprobantes en partidas (ADR-017, C3)',
     const replaced = await u.save.execute({
       tripId: TRIP,
       itemId: first.value.id,
+      expectedVersion: first.value.meta.version,
       item: manual({ title: 'Farmacia', category: 'other', cost: eurMoney(15) }),
       receipt: { file: syntheticPdf(), name: 'dos.pdf' },
     });
@@ -592,6 +595,7 @@ describe('Gasto rápido desde Balance y comprobantes en partidas (ADR-017, C3)',
     const cleared = await u.save.execute({
       tripId: TRIP,
       itemId: first.value.id,
+      expectedVersion: (await u.items.listByTrip(TRIP))[0]!.meta.version,
       item: manual({ title: 'Farmacia', category: 'other', cost: eurMoney(15) }),
       removeReceipt: true,
     });
@@ -683,6 +687,7 @@ describe('Gasto rápido desde Balance y comprobantes en partidas (ADR-017, C3)',
     const backToEqual = await u.save.execute({
       tripId: TRIP,
       itemId: created.value.id,
+      expectedVersion: created.value.meta.version,
       item: manual({
         title: 'Cena igual',
         category: 'food',
@@ -748,6 +753,7 @@ describe('Gasto rápido desde Balance y comprobantes en partidas (ADR-017, C3)',
     const reverted = await u.save.execute({
       tripId: TRIP,
       itemId: refund.value.id,
+      expectedVersion: refund.value.meta.version,
       item: manual({
         title: 'Cargo extra',
         category: 'lodging',

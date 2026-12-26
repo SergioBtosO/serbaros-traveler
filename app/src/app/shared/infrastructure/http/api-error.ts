@@ -18,6 +18,8 @@ export class ApiError extends Error {
       readonly retryAfterSeconds?: number;
       readonly aggregate?: Conflict['aggregate'];
       readonly currentBalanceRevision?: string;
+      /** El mismo envío ya se había quedado antes sin respuesta. */
+      readonly afterLostAnswer?: boolean;
     } = {},
   ) {
     super(code);
@@ -25,7 +27,28 @@ export class ApiError extends Error {
 
   /** El servidor pudo guardar el cambio aunque no llegara la respuesta. */
   get isAmbiguous(): boolean {
-    return this.status === 0 || this.status >= 500;
+    return (
+      this.status === 0 ||
+      this.status >= 500 ||
+      (this.details.afterLostAnswer === true && this.isUnprocessed)
+    );
+  }
+
+  /**
+   * Se rechazó antes de mirar la clave de idempotencia (09, §1: origen, sesión, límite y permiso van
+   * delante). No dice nada de un envío anterior con esa clave: pudo guardarse.
+   */
+  get isUnprocessed(): boolean {
+    return (
+      [401, 403, 429].includes(this.status) ||
+      this.code === 'TRIP_NOT_FOUND' ||
+      this.code === 'RESPONSE_INVALID'
+    );
+  }
+
+  /** El mismo error, sabiendo que un envío igual ya se había quedado sin respuesta. */
+  afterLostAnswer(): ApiError {
+    return new ApiError(this.code, this.status, { ...this.details, afterLostAnswer: true });
   }
 }
 

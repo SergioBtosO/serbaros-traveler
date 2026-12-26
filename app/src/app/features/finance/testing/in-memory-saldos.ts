@@ -1,6 +1,6 @@
 import { ConcurrencyConflictError } from '@/shared/kernel/application/concurrency-conflict';
 import type { ExchangeRateProvider } from '@/shared/kernel/application/exchange-rate-provider';
-import { LEGACY_2026_11, type ExchangeRateTable } from '@/shared/kernel/domain/exchange-rates';
+import type { ExchangeRateTable } from '@/shared/kernel/domain/exchange-rates';
 import type { MemberId, TripId } from '@/shared/kernel/domain/ids';
 import { zeroMoney, type Money } from '@/shared/kernel/domain/money';
 import type { ExpenseSource } from '../application/expense-source';
@@ -19,7 +19,7 @@ import type {
   LegacyFinancePayload,
   LegacyFinancePayloadReader,
 } from '../application/legacy-finance-payload-reader';
-import { tripRateTable } from '../domain/exchange';
+import { tableInForce } from '../domain/exchange';
 import type { Payment, PaymentId } from '../domain/payment';
 
 export class InMemoryPaymentRepository implements PaymentRepository {
@@ -77,9 +77,7 @@ export class InMemoryExchangeRateProvider implements ExchangeRateProvider {
   constructor(private readonly repo: TripExchangeRatesRepository) {}
 
   async forTrip(tripId: TripId): Promise<ExchangeRateTable> {
-    const own = await this.repo.get(tripId);
-    if (!own) return LEGACY_2026_11;
-    return tripRateTable(`trip-${own.meta.version}`, own.rates) ?? LEGACY_2026_11;
+    return tableInForce(await this.repo.get(tripId));
   }
 }
 

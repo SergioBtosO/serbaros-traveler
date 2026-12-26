@@ -107,6 +107,24 @@ describe('Subir un viaje (TV2-023)', () => {
     expect(gateway.sent.map((s) => s.key)).toEqual(['k1', 'k2']);
   });
 
+  it('sin respuesta y luego un rechazo que no la aclara, sigue sin saberse', async () => {
+    const error = domainError('X', '');
+    const early: SendResult = { kind: 'rejected', error, unprocessed: true };
+    const { send, uploads, gateway } = setup({ kind: 'unknown' }, early, stored);
+    await send();
+    expect(await send()).toEqual({ kind: 'unknown' });
+    expect(uploads.state(id)).toBe('sending');
+    expect(await send()).toMatchObject({ kind: 'done' });
+    expect(new Set(gateway.sent.map((s) => s.key)).size).toBe(1);
+  });
+
+  it('ese mismo rechazo a la primera sí dice que no se ha guardado', async () => {
+    const error = domainError('X', '');
+    const { send, uploads } = setup({ kind: 'rejected', error, unprocessed: true });
+    expect(await send()).toMatchObject({ kind: 'rejected' });
+    expect(uploads.state(id)).toBeNull();
+  });
+
   it('si lo subió otra persona, el original de aquí sigue siendo editable', async () => {
     const already: SendResult = { kind: 'stored', alreadyInAccount: true, notices: [] };
     const { send, uploads, gateway } = setup(already);

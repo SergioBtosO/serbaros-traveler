@@ -96,6 +96,22 @@ export class DexieAccountCopy extends AccountCopy {
     });
   }
 
+  async undecided(currentAccountId: string): Promise<readonly string[]> {
+    const found: string[] = [];
+    await this.ifExists(async () => {
+      for (const { accountId, lastContactAt, keptBy } of await this.db.accounts.toArray()) {
+        if (accountId === currentAccountId || keptBy === currentAccountId) continue;
+        if (expired(lastContactAt)) continue;
+        if (await this.db.parts.where({ accountId }).count()) found.push(accountId);
+      }
+    });
+    return found;
+  }
+
+  async keep(accountId: string, currentAccountId: string): Promise<void> {
+    await this.db.accounts.update(accountId, { keptBy: currentAccountId });
+  }
+
   private partsOf(accountId: string, tripId: string) {
     return this.db.parts.where('[accountId+tripId]').equals([accountId, tripId]);
   }

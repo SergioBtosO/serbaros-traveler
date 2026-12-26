@@ -227,6 +227,59 @@ test('salir borra la copia aunque no haya conexión; caducar la bloquea', async 
   expect(await stored(page, COPY)).not.toMatch(/Hotel Sevilla|b001/);
 });
 
+test.describe('la copia de otra cuenta (D-153)', () => {
+  const dialog = (page: Page) => page.getByRole('alertdialog');
+  const ask = 'Queda una copia de otra cuenta en este navegador';
+
+  /** A Bea le caduca la sesión y otra persona, sin viajes, entra en el mismo navegador. */
+  async function someoneElseEnters(page: Page): Promise<void> {
+    const api = await sharedApi(page, { role: 'owner' });
+    await signIn(page);
+    await homeCopied(page);
+    api.session = 'none';
+    await page.goto('/viajes');
+    await expect(banner(page)).toContainText('Tu sesión ha caducado');
+    await expect(dialog(page)).toHaveCount(0);
+    Object.assign(api, { account: 'b009', name: 'Luis', role: null });
+    await banner(page).getByRole('button', { name: 'Entrar' }).click();
+    await expect(dialog(page)).toContainText(ask);
+    await expect(dialog(page)).not.toContainText(/Bea|Andalucía/);
+  }
+
+  test('se puede borrar', async ({ page }) => {
+    await someoneElseEnters(page);
+    expect(await stored(page, COPY)).toContain('Hotel Sevilla');
+    await dialog(page).getByRole('button', { name: 'Borrar la copia' }).click();
+    await expect(dialog(page)).toHaveCount(0);
+    expect(await stored(page, COPY)).not.toMatch(/Hotel Sevilla|b001/);
+    await page.reload();
+    await expect(home(page)).toBeAttached();
+    await page.waitForLoadState('networkidle');
+    await expect(dialog(page)).toHaveCount(0);
+  });
+
+  test('cerrar sin elegir la deja y vuelve a preguntar; conservarla, no', async ({ page }) => {
+    await someoneElseEnters(page);
+    await page.keyboard.press('Escape');
+    await expect(dialog(page)).toHaveCount(0);
+    await page.reload();
+    await expect(dialog(page)).toContainText(ask);
+
+    await dialog(page).getByRole('button', { name: 'Conservarla' }).click();
+    await expect(dialog(page)).toContainText('cuando pasen 30 días');
+    const understood = dialog(page).getByRole('button', { name: 'Entendido' });
+    await expect(understood).toBeFocused();
+    await understood.click();
+    await expect(dialog(page)).toHaveCount(0);
+    expect(await stored(page, COPY)).toContain('Hotel Sevilla');
+    await page.reload();
+    await expect(home(page)).toBeAttached();
+    await page.waitForLoadState('networkidle');
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(page.getByText('Andalucía')).toHaveCount(0);
+  });
+});
+
 test('pasados 30 días sin conexión la copia no se enseña', async ({ page }) => {
   await goOffline(page);
   await page.clock.setSystemTime(Date.now() + 31 * 24 * 60 * 60_000);

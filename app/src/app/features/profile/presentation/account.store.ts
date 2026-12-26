@@ -22,6 +22,7 @@ export class AccountStore {
   readonly person = computed(() => this.state().person);
   readonly notice = computed(() => this.state().notice);
   readonly copying = computed(() => this.state().copying);
+  readonly otherCopy = computed(() => this.state().otherCopy);
   /** Ha entrado por primera vez y la cuenta aún no tiene nombre. */
   readonly needsName = computed(() => {
     const { signedIn, person } = this.state();
@@ -69,6 +70,14 @@ export class AccountStore {
 
   dismiss(): void {
     this.session.dismiss();
+  }
+
+  eraseOtherCopies(): Promise<boolean> {
+    return this.session.eraseOtherCopies();
+  }
+
+  keepOtherCopies(): Promise<void> {
+    return this.session.keepOtherCopies();
   }
 
   /** Va a la pantalla de acceso. Si no puede, el motivo queda en `notice`. */
