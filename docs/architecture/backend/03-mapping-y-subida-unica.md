@@ -127,7 +127,7 @@ El servidor recibe así un único formato, `TripBundle v1`: los agregados de un 
 
 1. **Preparar en el dispositivo.** Se consumen los datos legacy pendientes de ese viaje (`legacyPayloads`) con los casos de uso que ya existen. Si algo no se puede leer, no se sube y se explica por qué.
 2. **Revisar.** La pantalla enumera lo que sube, lo que se queda y lo que supera los límites del servidor.
-3. **Elegir.** Casillas para datos personales, localizadores y adjuntos. Se muestra quién podrá verlos. De inicio van marcados los localizadores y los adjuntos, no los datos personales (`D-143`). La de adjuntos llega con `TV2-016` (`D-144`).
+3. **Elegir.** Casillas para datos personales, localizadores y adjuntos. Se muestra quién podrá verlos. De inicio van marcados los localizadores y los adjuntos, no los datos personales (`D-143`). La de adjuntos llega con `TV2-027` (`D-144`, `D-156`).
 4. **Enviar el viaje** con `Idempotency-Key`, el SHA-256 del contenido y los **saldos netos** calculados en el dispositivo.
 5. **Validar y guardar** en una transacción. El servidor aplica sus reglas y recalcula los saldos. **Si algún saldo difiere en un céntimo, no guarda nada** y responde `422`. Esto detecta también divergencias entre las reglas de `app/` y `api/`. En la misma transacción crea las fichas de los archivos elegidos, en `pending`; las referencias a los no elegidos quedan vacías.
 6. **Subir los archivos** uno a uno, cada uno con su `fileId`. Hasta que terminan, el viaje muestra «adjuntos pendientes» y se puede reanudar.
@@ -181,6 +181,6 @@ Confirmado en `D-104` (lista completa en [09, §6](09-convenciones-api-y-transic
 
 ## 6. Dependencias de calendario
 
-- Los adjuntos necesitan `TV2-016` (S12). La subida ya está construida sin ellos (`TV2-023`, `D-144`), pero **no se abre a usuarios reales sin adjuntos ni backups** (`TV2-018`, también en S12): hasta entonces, `ACCOUNT_ENABLED` sigue en `false` en `production`.
+- La API ya admite los adjuntos (`TV2-016`); la app los enviará con `TV2-027` (S12). La subida ya está construida sin ellos (`TV2-023`, `D-144`), pero **no se abre a usuarios reales sin adjuntos ni backups** (`TV2-018`, también en S12): hasta entonces, `ACCOUNT_ENABLED` sigue en `false` en `production`.
 - `TV2-002` define `TripBundle v1` y sus errores.
 - `TV2-010` comprueba los saldos con los fixtures ampliados.

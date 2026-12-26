@@ -2,12 +2,14 @@ package com.serbaros.traveler.trips.presentation;
 
 import com.serbaros.traveler.shared.application.CurrentUser;
 import com.serbaros.traveler.shared.presentation.EntityVersion;
+import com.serbaros.traveler.shared.presentation.FileLinkRequest;
 import com.serbaros.traveler.shared.presentation.IdempotencyKey;
 import com.serbaros.traveler.shared.presentation.PageCursor;
 import com.serbaros.traveler.shared.presentation.TripParts;
 import com.serbaros.traveler.trips.application.Trips;
 import com.serbaros.traveler.trips.presentation.TripRequests.BudgetGoalRequest;
 import com.serbaros.traveler.trips.presentation.TripRequests.CreateTripRequest;
+import com.serbaros.traveler.trips.presentation.TripRequests.DuplicateTripRequest;
 import com.serbaros.traveler.trips.presentation.TripRequests.MemberFieldsRequest;
 import com.serbaros.traveler.trips.presentation.TripRequests.TripDefinitionRequest;
 import com.serbaros.traveler.trips.presentation.TripResponses.TripResponse;
@@ -70,6 +72,15 @@ public class TripController implements TripParts {
         organizer == null ? null : new Trips.Organizer(organizer.memberId(), organizer.name())), response);
   }
 
+  @PostMapping("/{tripId}/duplicate")
+  @ResponseStatus(HttpStatus.CREATED)
+  TripResponse duplicateTrip(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID tripId,
+      @RequestHeader(name = IdempotencyKey.HEADER, required = false) String key,
+      @Valid @RequestBody DuplicateTripRequest request, HttpServletResponse response) {
+    return TripResponses.body(trips.duplicate(user, tripId, IdempotencyKey.required(key), request.newTripId(),
+        request.title().orElse(null), request.includePersonalData().orElse(true)), response);
+  }
+
   @GetMapping("/{tripId}")
   TripResponse getTrip(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID tripId,
       HttpServletResponse response) {
@@ -97,6 +108,14 @@ public class TripController implements TripParts {
       @Valid @RequestBody BudgetGoalRequest request, HttpServletResponse response) {
     return TripResponses.body(trips.setGoal(user, tripId, EntityVersion.required(ifMatch),
         request.goal() == null ? null : request.goal().toDomain()), response);
+  }
+
+  @PutMapping("/{tripId}/cover")
+  TripResponse setTripCover(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID tripId,
+      @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+      @Valid @RequestBody FileLinkRequest request, HttpServletResponse response) {
+    return TripResponses.body(
+        trips.setCover(user, tripId, EntityVersion.required(ifMatch), request.fileId()), response);
   }
 
   @PutMapping("/{tripId}/member-fields")

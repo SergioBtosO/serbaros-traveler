@@ -131,9 +131,11 @@ Las claves foráneas sí cruzan módulos: por ejemplo, el pagador de una partida
 
 1. Autorizar y comprobar la idempotencia y el espacio de la cuenta ([09, §6](09-convenciones-api-y-transicion.md#6-límites)).
 2. Apuntar las claves nuevas en `file_deletion`, con `delete_after` a 24 h, y copiar los objetos. Si el proceso se cae aquí, la limpieza normal los borra.
-3. Abrir la transacción y comprobar otra vez la membresía y que los archivos citados siguen siendo los copiados. Guardar el viaje y retirar esas claves de `file_deletion`.
+3. Abrir la transacción y comprobar otra vez la membresía y que los archivos citados siguen siendo los copiados. Registrar la clave de idempotencia, guardar el viaje y retirar esas claves de `file_deletion`. La clave no se gasta antes: si falla el almacén, se puede reintentar con la misma.
 
-Si falla una copia, o los archivos cambian dos veces seguidas mientras se copian, responde `503 STORAGE_UNAVAILABLE` y no crea nada. Los adjuntos que en el original siguen `pending` no se copian: la referencia y `receipt_name` quedan vacíos. **`TV2-016` mide cuánto tarda en Garage** (`D-120`) un viaje con muchos adjuntos.
+Si falla una copia, o los archivos cambian dos veces seguidas mientras se copian, responde `503 STORAGE_UNAVAILABLE` y no crea nada. Los adjuntos que en el original siguen `pending` no se copian: la referencia y `receipt_name` quedan vacíos. **Medido en local (`TV2-016`, `D-120`):** un viaje con 301 adjuntos (300 MB) se duplica en menos de 1 segundo, con 8 copias a la vez. Falta medirlo en el VPS.
+
+`tripimport` hace las dos operaciones que mueven un viaje entero, subirlo y duplicarlo: cada módulo sabe leer y guardar su parte (`BundlePart`), y los ids se cambian en un solo sitio (`BundleCopy`). Quien duplica sigue siendo el mismo integrante en la copia (`D-159`).
 
 **Puerta única (`D-70`).** Con `routeApproved = false`, el servidor rechaza registrar o eliminar pagos y aportes, confirmar un aporte pendiente (`D-110`), liquidar el déficit y cerrar el fondo, igual que la app. Reabrirlo sí se permite. La subida de un viaje existente no pasa por esta comprobación.
 

@@ -1,6 +1,7 @@
 package com.serbaros.traveler.tripimport.presentation;
 
 import com.serbaros.traveler.shared.application.CurrentUser;
+import com.serbaros.traveler.shared.domain.FileUpload;
 import com.serbaros.traveler.shared.domain.ProblemCode;
 import com.serbaros.traveler.shared.domain.ProblemException;
 import com.serbaros.traveler.shared.presentation.IdempotencyKey;
@@ -28,14 +29,14 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Subida de viajes del dispositivo, sin adjuntos hasta {@code TV2-016} ({@code D-144}). */
+/** Subida de viajes del dispositivo. Los adjuntos van después, uno a uno, con {@code requestUpload}. */
 @RestController
 @RequestMapping("/api/v1/trip-imports")
 public class TripImportController {
 
   private static final Logger LOG = LoggerFactory.getLogger(TripImportController.class);
 
-  record TripImportResponse(UUID tripId, String status, boolean alreadyInAccount, List<Object> pendingFiles,
+  record TripImportResponse(UUID tripId, String status, boolean alreadyInAccount, List<FileUpload> pendingFiles,
       List<ImportNotice> notices, Instant createdAt) {}
 
   private final TripImports imports;
@@ -71,7 +72,7 @@ public class TripImportController {
   }
 
   private static TripImportResponse body(TripImport done, boolean alreadyInAccount) {
-    return new TripImportResponse(
-        done.tripId(), "completed", alreadyInAccount, List.of(), done.notices(), done.createdAt());
+    return new TripImportResponse(done.tripId(), done.completed() ? "completed" : "awaiting_files", alreadyInAccount,
+        done.pendingFiles(), done.notices(), done.createdAt());
   }
 }

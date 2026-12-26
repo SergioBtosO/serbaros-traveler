@@ -1,5 +1,6 @@
 package com.serbaros.traveler.agenda.presentation;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.serbaros.traveler.agenda.application.Experiences;
 import com.serbaros.traveler.agenda.domain.Experience;
 import com.serbaros.traveler.agenda.domain.ItemKey;
@@ -21,16 +22,18 @@ import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Las experiencias. La foto se enlaza con {@code TV2-016}. */
+/** Las experiencias. */
 @RestController
 @RequestMapping("/api/v1/trips/{tripId}/experiences")
 public class ExperienceController {
@@ -46,6 +49,9 @@ public class ExperienceController {
           review.orElse(before.review()));
     }
   }
+
+  /** Quitarla es otra operación. */
+  record ExperiencePhotoRequest(@JsonProperty(required = true) @NotNull UUID fileId) {}
 
   /** @param version {@code null} si nadie la ha guardado */
   record ExperienceResponse(String itemKey, Integer version, boolean done, Integer rating, String review,
@@ -82,6 +88,22 @@ public class ExperienceController {
       @Valid @RequestBody UpdateExperienceRequest request, HttpServletResponse response) {
     return body(experiences.update(
         user, tripId, key(itemKey), EntityVersion.orNew(ifMatch, ifNoneMatch), request::apply), response);
+  }
+
+  @PutMapping("/{itemKey}/photo")
+  ExperienceResponse setExperiencePhoto(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID tripId,
+      @PathVariable String itemKey, @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+      @RequestHeader(name = HttpHeaders.IF_NONE_MATCH, required = false) String ifNoneMatch,
+      @Valid @RequestBody ExperiencePhotoRequest request, HttpServletResponse response) {
+    return body(experiences.setPhoto(
+        user, tripId, key(itemKey), EntityVersion.orNew(ifMatch, ifNoneMatch), request.fileId()), response);
+  }
+
+  @DeleteMapping("/{itemKey}/photo")
+  ExperienceResponse removeExperiencePhoto(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID tripId,
+      @PathVariable String itemKey, @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+      HttpServletResponse response) {
+    return body(experiences.removePhoto(user, tripId, key(itemKey), EntityVersion.required(ifMatch)), response);
   }
 
   private static ItemKey key(String text) {

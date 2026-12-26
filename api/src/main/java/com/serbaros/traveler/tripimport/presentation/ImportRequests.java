@@ -11,6 +11,7 @@ import com.serbaros.traveler.shared.domain.TransportMode;
 import com.serbaros.traveler.shared.presentation.CalendarDate;
 import com.serbaros.traveler.shared.presentation.ExpenseSplitRequest;
 import com.serbaros.traveler.shared.presentation.GeoPointRequest;
+import com.serbaros.traveler.shared.presentation.FileUploadRequest;
 import com.serbaros.traveler.shared.presentation.HexColor;
 import com.serbaros.traveler.shared.presentation.MoneyRequest;
 import com.serbaros.traveler.shared.presentation.PatchField;
@@ -57,6 +58,8 @@ final class ImportRequests {
   private static final int MAX_PEOPLE = 99;
   private static final int MAX_MEMBERS = 500;
   private static final int MAX_ITEMS = 2000;
+  /** Un recibo por partida y por pago, una foto por experiencia y la portada. */
+  private static final int MAX_FILES = 3 * MAX_ITEMS + 1;
   private static final int MAX_VERSION = 999_999_999;
   private static final String INSTANT = "(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z";
   private static final String ID = "[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}";
@@ -86,7 +89,7 @@ final class ImportRequests {
   record NetBalance(@JsonProperty(required = true) @NotNull UUID memberId,
       @JsonProperty(required = true) @Min(-Money.MAX) @Max(Money.MAX) long netMinor) {}
 
-  /** {@code files} llega siempre vacío hasta {@code TV2-016} ({@code D-144}). */
+  /** @param files solo los elegidos: los demás llegan con su referencia a {@code null} */
   record Bundle(@JsonProperty(required = true) @Min(1) @Max(1) int formatVersion,
       @JsonProperty(required = true) @NotNull @Valid Trip trip,
       @JsonProperty(required = true) @NotNull @Size(max = MAX_MEMBERS) List<@NotNull @Valid Person> personalData,
@@ -99,7 +102,7 @@ final class ImportRequests {
       @JsonProperty(required = true) @Valid Fund commonFund,
       @JsonProperty(required = true) @Valid Rates exchangeRates,
       @JsonProperty(required = true) @NotNull @Size(max = 50) List<@NotNull @Valid Activity> activity,
-      @JsonProperty(required = true) @NotNull @Size(max = 0) List<Object> files) {
+      @JsonProperty(required = true) @NotNull @Size(max = MAX_FILES) List<@NotNull @Valid FileUploadRequest> files) {
 
     TripBundle toBundle() {
       return new TripBundle(trip.toBundle(), personalData.stream().map(Person::toBundle).toList(), plan.toBundle(),
@@ -107,7 +110,8 @@ final class ImportRequests {
           agendaEntries.stream().map(AgendaEntry::toBundle).toList(),
           experiences.stream().map(Experience::toBundle).toList(), payments.stream().map(Payment::toBundle).toList(),
           commonFund == null ? null : commonFund.toBundle(), exchangeRates == null ? null : exchangeRates.toBundle(),
-          activity.stream().map(Activity::toBundle).toList());
+          activity.stream().map(Activity::toBundle).toList(),
+          files.stream().map(FileUploadRequest::toDomain).toList());
     }
 
     @Override

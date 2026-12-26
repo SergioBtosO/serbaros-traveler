@@ -2,6 +2,8 @@ package com.serbaros.traveler.tripimport.application;
 
 import com.serbaros.traveler.shared.domain.AppliedRate;
 import com.serbaros.traveler.shared.domain.Currency;
+import com.serbaros.traveler.shared.domain.FilePurpose;
+import com.serbaros.traveler.shared.domain.FileUpload;
 import com.serbaros.traveler.shared.domain.Names;
 import com.serbaros.traveler.shared.domain.ProblemCode;
 import com.serbaros.traveler.shared.domain.ProblemException;
@@ -14,11 +16,14 @@ import com.serbaros.traveler.tripimport.domain.ImportNotice;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -74,8 +79,12 @@ final class BundleCheck {
       bundle.fund().contributions().forEach(contribution -> check(contribution, members));
     }
     unique(bundle.activity(), TripBundle.Activity::id);
-    // Los adjuntos llegan con TV2-016: hasta entonces no se cita ninguno (D-144).
-    require(files(bundle).allMatch(Objects::isNull));
+    // Los adjuntos elegidos: cada uno se cita una vez, en el sitio de su «purpose». Los demás no se citan (D-144).
+    unique(bundle.files(), FileUpload::fileId);
+    Map<UUID, FilePurpose> cited = new HashMap<>();
+    files(bundle, (fileId, purpose) -> require(cited.put(fileId, purpose) == null));
+    require(cited.equals(bundle.files().stream()
+        .collect(Collectors.toMap(FileUpload::fileId, FileUpload::purpose))));
   }
 
   static List<ImportNotice> notices(TripBundle bundle) {
@@ -126,10 +135,16 @@ final class BundleCheck {
     return Stream.of(journey.joinStopId(), journey.leaveStopId());
   }
 
-  private static Stream<UUID> files(TripBundle bundle) {
-    return Stream.of(Stream.of(bundle.trip()).map(TripBundle.TripData::coverFileId),
-        bundle.items().stream().map(Item::receiptFileId), bundle.payments().stream().map(Payment::receiptFileId),
-        bundle.experiences().stream().map(TripBundle.Experience::photoFileId)).flatMap(Function.identity());
+  private static void files(TripBundle bundle, BiConsumer<UUID, FilePurpose> citation) {
+    BiConsumer<UUID, FilePurpose> present = (fileId, purpose) -> {
+      if (fileId != null) {
+        citation.accept(fileId, purpose);
+      }
+    };
+    present.accept(bundle.trip().coverFileId(), FilePurpose.COVER);
+    bundle.items().forEach(item -> present.accept(item.receiptFileId(), FilePurpose.BOOKING_RECEIPT));
+    bundle.payments().forEach(payment -> present.accept(payment.receiptFileId(), FilePurpose.PAYMENT_RECEIPT));
+    bundle.experiences().forEach(item -> present.accept(item.photoFileId(), FilePurpose.EXPERIENCE_PHOTO));
   }
 
   private static boolean inOrder(LocalDate start, LocalDate end) {

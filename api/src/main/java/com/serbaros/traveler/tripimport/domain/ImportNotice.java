@@ -4,6 +4,6 @@ package com.serbaros.traveler.tripimport.domain;
 public record ImportNotice(Code code, int count, Long amountEurMinor) {
 
   public enum Code {
-    LEGACY_FUND_ORPHANS, STOP_REFERENCES_BROKEN
+    LEGACY_FUND_ORPHANS, STOP_REFERENCES_BROKEN, FILES_NOT_RECEIVED
   }
 }

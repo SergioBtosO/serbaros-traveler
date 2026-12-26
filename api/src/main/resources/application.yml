@@ -104,6 +104,22 @@ traveler:
   address-limit:
     requests: 900
     window: 1m
+  # Por cuenta. Caben los adjuntos de un viaje grande: más de mil por hora.
+  upload-limit:
+    requests: 600
+    window: 10m
+  import-limit:
+    requests: 30
+    window: 10m
+  files:
+    endpoint: ${TRAVELER_S3_ENDPOINT:}
+    public-url: ${TRAVELER_S3_PUBLIC_URL:}
+    region: ${TRAVELER_S3_REGION:garage}
+    bucket: ${TRAVELER_S3_BUCKET:traveler}
+    access-key: ${TRAVELER_S3_ACCESS_KEY:}
+    secret-key: ${TRAVELER_S3_SECRET_KEY:}
+    account-space: 500MB
+    cleanup: "0 */15 * * * *"
 
 logging:
   charset:

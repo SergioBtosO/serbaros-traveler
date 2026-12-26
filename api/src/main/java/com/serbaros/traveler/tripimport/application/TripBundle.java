@@ -3,6 +3,7 @@ package com.serbaros.traveler.tripimport.application;
 import com.serbaros.traveler.shared.domain.AppliedRate;
 import com.serbaros.traveler.shared.domain.Currency;
 import com.serbaros.traveler.shared.domain.ExpenseSplit;
+import com.serbaros.traveler.shared.domain.FileUpload;
 import com.serbaros.traveler.shared.domain.GeoPoint;
 import com.serbaros.traveler.shared.domain.Money;
 import com.serbaros.traveler.shared.domain.RateFraction;
@@ -24,7 +25,7 @@ import java.util.UUID;
  */
 public record TripBundle(TripData trip, List<PersonalData> personalData, Plan plan, Gate gate, List<Item> items,
     List<AgendaEntry> agendaEntries, List<Experience> experiences, List<Payment> payments, Fund fund, Rates rates,
-    List<Activity> activity) {
+    List<Activity> activity, List<FileUpload> files) {
 
   public record TripData(UUID id, Instant createdAt, String title, LocalDate startDate, LocalDate endDate,
       int membersMin, int membersMax, Currency baseCurrency, String goalScope, Money goal, UUID coverFileId,

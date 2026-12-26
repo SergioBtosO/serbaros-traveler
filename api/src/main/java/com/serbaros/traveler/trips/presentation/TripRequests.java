@@ -75,6 +75,9 @@ final class TripRequests {
       @JsonProperty(required = true) @NotNull @Valid TripDefinitionRequest definition, @Valid GoalRequest budgetGoal,
       @JsonProperty(required = true) @NotNull UUID firstRouteId, @Valid NewOrganizerRequest organizer) {}
 
+  record DuplicateTripRequest(@JsonProperty(required = true) @NotNull UUID newTripId,
+      PatchField<@NotNull @Text(max = NAME_MAX) String> title, PatchField<@NotNull Boolean> includePersonalData) {}
+
   record MemberFieldsRequest(@JsonProperty(required = true) @NotNull FieldRequirement birthDate,
       @JsonProperty(required = true) @NotNull FieldRequirement document,
       @JsonProperty(required = true) @NotNull FieldRequirement city,

@@ -11,6 +11,7 @@ on:
       - docs/architecture/backend/08-matriz-de-permisos.md
       - docs/architecture/backend/09-convenciones-api-y-transicion.md
       - deploy/coolify/*api*
+      - deploy/coolify/*files*
       - deploy/coolify/docker-compose.web.yml
       - .github/workflows/api.yml
 
@@ -57,7 +58,7 @@ jobs:
             echo "api=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if printf '%s\n' "$files" | grep -qE '^(api/|docs/architecture/backend/08-matriz-de-permisos\.md$|docs/architecture/backend/09-convenciones-api-y-transicion\.md$|docs/testing/|deploy/coolify/[^/]*api[^/]*$|deploy/coolify/docker-compose\.web\.yml$|\.github/workflows/api\.yml$)'; then
+          if printf '%s\n' "$files" | grep -qE '^(api/|docs/architecture/backend/08-matriz-de-permisos\.md$|docs/architecture/backend/09-convenciones-api-y-transicion\.md$|docs/testing/|deploy/coolify/[^/]*(api|files)[^/]*$|deploy/coolify/docker-compose\.web\.yml$|\.github/workflows/api\.yml$)'; then
             echo "api=true" >> "$GITHUB_OUTPUT"
           else
             echo "api=false" >> "$GITHUB_OUTPUT"
@@ -107,7 +108,9 @@ jobs:
         run: |
           # exclude_from_hc solo lo entiende Coolify, que lo quita antes de usar Compose.
           grep -v 'exclude_from_hc' docker-compose.api.yml |
-            TRAVELER_DB_MIGRATOR_PASSWORD=x TRAVELER_DB_PASSWORD=x TRAVELER_OIDC_CLIENT_SECRET=x docker compose --env-file env.api.example -f - config --quiet
+            TRAVELER_DB_MIGRATOR_PASSWORD=x TRAVELER_DB_PASSWORD=x TRAVELER_OIDC_CLIENT_SECRET=x TRAVELER_S3_ACCESS_KEY=x TRAVELER_S3_SECRET_KEY=x docker compose --env-file env.api.example -f - config --quiet
+          grep -v 'exclude_from_hc' docker-compose.files.yml |
+            TRAVELER_S3_RPC_SECRET=x TRAVELER_S3_ADMIN_TOKEN=x TRAVELER_S3_ADMIN_ACCESS_KEY=x TRAVELER_S3_ADMIN_SECRET_KEY=x TRAVELER_S3_ACCESS_KEY=x TRAVELER_S3_SECRET_KEY=x docker compose --env-file env.files.example --project-directory ../.. -f - config --quiet
           TRAVELER_WEB_TAG=x docker compose -f docker-compose.web.yml config --quiet
 
       - name: Migrar y arrancar la imagen
@@ -117,9 +120,19 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/v1/me)" = 401
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/auth/login)" = 302
 
+      - name: Preparar el almacén de archivos
+        run: |
+          export COMPOSE_PROFILES=files
+          docker compose up -d --wait --wait-timeout 60 files
+          # Dos veces: en Coolify se repiten en cada despliegue.
+          for again in 1 2; do docker compose run --rm files-key; docker compose run --rm files-cors; done
+          # La clave de la API no administra el bucket.
+          . ./.env
+          ! docker compose run --rm -e S3_ADMIN_ACCESS_KEY="$TRAVELER_S3_ACCESS_KEY" -e S3_ADMIN_SECRET_KEY="$TRAVELER_S3_SECRET_KEY" files-cors
+
       - name: Registros de los contenedores
         if: failure()
-        run: "[ ! -e .env ] || docker compose --profile api logs --no-color"
+        run: "[ ! -e .env ] || docker compose --profile api --profile files logs --no-color"
 
       - name: Vulnerabilidades de la imagen
         run: |

@@ -5,6 +5,7 @@ import com.serbaros.traveler.shared.application.port.IdempotencyKeys;
 import com.serbaros.traveler.shared.application.port.TransactionRunner;
 import com.serbaros.traveler.shared.application.port.TripAccess;
 import com.serbaros.traveler.shared.domain.Capability;
+import com.serbaros.traveler.shared.domain.FileUpload;
 import com.serbaros.traveler.shared.domain.ProblemCode;
 import com.serbaros.traveler.shared.domain.ProblemException;
 import com.serbaros.traveler.tripimport.application.port.TripImportStore;
@@ -32,6 +33,7 @@ public final class TripImports {
   private final TripMembers members;
   private final BundledTrips trips;
   private final List<BundlePart> parts;
+  private final BundleFiles files;
   private final BundleBalances balances;
   private final TripAccess access;
   private final IdempotencyKeys keys;
@@ -40,12 +42,13 @@ public final class TripImports {
 
   /** @param parts en el orden en que se guardan */
   public TripImports(TripImportStore imports, TripMembers members, BundledTrips trips, List<BundlePart> parts,
-      BundleBalances balances, TripAccess access, IdempotencyKeys keys, TransactionRunner transactions,
+      BundleFiles files, BundleBalances balances, TripAccess access, IdempotencyKeys keys, TransactionRunner transactions,
       InstantSource clock) {
     this.imports = imports;
     this.members = members;
     this.trips = trips;
     this.parts = List.copyOf(parts);
+    this.files = files;
     this.balances = balances;
     this.access = access;
     this.keys = keys;
@@ -62,7 +65,7 @@ public final class TripImports {
   public Result store(CurrentUser user, UUID key, String digest, TripBundle bundle, Map<UUID, Long> netBalances) {
     UUID id = bundle.trip().id();
     return transactions.inTransaction(() -> {
-      if (members.isMember(id, user.userId())) {
+      if (members.find(id, user.userId()).isPresent()) {
         return existing(user, id, key, digest);
       }
       Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS); // Como se guarda.
@@ -75,7 +78,7 @@ public final class TripImports {
         }
       }
       // Otra petición a la vez pudo haberlo subido mientras esta esperaba.
-      if (members.isMember(id, user.userId())) {
+      if (members.find(id, user.userId()).isPresent()) {
         return existing(user, id, key, digest);
       }
       throw new ProblemException(
@@ -87,32 +90,36 @@ public final class TripImports {
   public TripImport get(CurrentUser user, UUID tripId) {
     return transactions.inTransaction(() -> {
       access.require(user, tripId, Capability.TRIP_READ);
-      return imports.find(tripId, user.userId()).map(Stored::tripImport)
+      return imports.find(tripId, user.userId())
+          .map(stored -> stored.tripImport().waitingFor(files.pending(tripId)))
           .orElseThrow(() -> new ProblemException(ProblemCode.RESOURCE_NOT_FOUND));
     });
   }
 
   private Result existing(CurrentUser user, UUID id, UUID key, String digest) {
     var mine = imports.find(id, user.userId());
+    // También con otra clave: la app sabe así qué adjuntos le faltan por enviar.
+    var pending = mine.isPresent() ? files.pending(id) : List.<FileUpload>of();
     if (mine.isPresent() && mine.get().key().equals(key)) {
       if (!mine.get().digest().equals(digest)) {
         throw new ProblemException(ProblemCode.IDEMPOTENCY_KEY_REUSED);
       }
-      return new Result(mine.get().tripImport(), true, false);
+      return new Result(mine.get().tripImport().waitingFor(pending), true, false);
     }
-    return new Result(new TripImport(id, List.of(),
+    return new Result(new TripImport(id, pending, List.of(),
         mine.map(stored -> stored.tripImport().createdAt()).orElseGet(clock::instant)), false, true);
   }
 
   private TripImport complete(CurrentUser user, UUID key, String digest, TripBundle bundle,
       Map<UUID, Long> netBalances, Instant now) {
     UUID id = bundle.trip().id();
-    members.own(id, user.userId(), now);
+    members.own(id, user.userId(), null, now); // Sin ficha: la elige después, con linkMyself.
+    files.expect(id, bundle.files(), user.userId(), now);
     parts.forEach(part -> part.store(bundle, user.userId(), now));
     if (!balances.of(user, id).equals(netBalances)) {
       throw new ProblemException(ProblemCode.IMPORT_BALANCE_MISMATCH);
     }
-    var done = new TripImport(id, BundleCheck.notices(bundle), now);
+    var done = new TripImport(id, bundle.files(), BundleCheck.notices(bundle), now);
     imports.add(user.userId(), new Stored(done, key, digest), counts(bundle));
     return done;
   }
@@ -128,6 +135,7 @@ public final class TripImports {
     counts.put("payments", bundle.payments().size());
     counts.put("contributions", bundle.fund() == null ? 0 : bundle.fund().contributions().size());
     counts.put("activity", bundle.activity().size());
+    counts.put("files", bundle.files().size());
     return counts;
   }
 }

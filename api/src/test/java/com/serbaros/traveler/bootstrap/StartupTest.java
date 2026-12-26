@@ -44,6 +44,7 @@ class StartupTest {
       "límite a cero         | --spring.profiles.active=test | --traveler.http.max-body=0 | max-body",
       "límites al revés      | --spring.profiles.active=test | --traveler.http.max-body=6MB | max-body",
       "puerto de gestión igual | --server.port=18080 | --management.server.port=18080 --traveler.environment=test | management.server.port",
+      "archivos a medias     | --spring.profiles.active=test | --TRAVELER_S3_ACCESS_KEY=GK0 | almacén",
       "sin puerto de gestión | --spring.profiles.active=test | --management.server.port= | management.server.port",
   })
   void invalidConfigurationFails(String name, String first, String rest, String expected) {

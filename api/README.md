@@ -2,7 +2,7 @@
 
 Monolito modular hexagonal con Java 25 y Spring Boot 4.2 ([ADR-027](../docs/architecture/decisions/ADR-027-stack-backend-spring-boot.md)). El contrato, [`openapi/traveler-v1.yaml`](openapi/traveler-v1.yaml), es la fuente de verdad de la API y no se genera desde el código. El diseño está en [`docs/architecture/backend/`](../docs/architecture/backend/README.md).
 
-**Estado (cierre de S10):** acceso con Logto, sesiones, perfil, membresías, invitaciones, permisos por viaje, y viajes con integrantes, grupos, orígenes, rutas, paradas, bitácora, reservas, agenda, experiencias, balance, pagos, fondo común y tasas; la subida única de viajes y su lectura en bloque. De las 116 operaciones del contrato faltan 11: las ocho de archivos (portada, recibos, fotos, subida y descarga, y duplicar un viaje), de `TV2-016`; las dos del borrado de cuenta y la búsqueda de lugares.
+**Estado (`TV2-016`, S12):** acceso con Logto, sesiones, perfil, membresías, invitaciones, permisos por viaje, y viajes con integrantes, grupos, orígenes, rutas, paradas, bitácora, reservas, agenda, experiencias, balance, pagos, fondo común y tasas; los archivos (portada, recibos y fotos), duplicar un viaje, y la subida única de viajes y su lectura en bloque. De las 116 operaciones del contrato faltan 3: las dos del borrado de cuenta (`TV2-026`) y la búsqueda de lugares (`TV2-025`).
 
 ## Comandos
 
@@ -69,7 +69,7 @@ docker compose --profile api up -d --build --wait
 ```
 
 - **CI:** [`api.yml`](../.github/workflows/api.yml) prueba, arranca la imagen, busca vulnerabilidades y, en `development`, `staging` y `main`, la publica. Desplegar en Coolify: [runbook](../docs/runbooks/deploy-api.md).
-- **Archivos (Garage):** `docker compose --profile files up -d` lo arranca en `localhost:3900` y aplica su CORS. La API todavía no lo usa.
+- **Archivos (Garage):** `docker compose --profile files up -d` lo arranca en `localhost:3900`, da de alta la clave de la API y aplica su CORS. Sin las variables `TRAVELER_S3_…`, la API arranca y los archivos responden `503 STORAGE_UNAVAILABLE`; con solo algunas, no arranca. Un `.env` anterior a `TV2-016` no las tiene: copia de `.env.example` las que falten (las `ACCESS_KEY` son `GK` y `openssl rand -hex 12`; los secretos, `openssl rand -hex 32`) y reinicia. Las pruebas arrancan su propio Garage.
 - **Contrato y documentos:** `ContractDocsTest` falla si el YAML, la matriz de permisos (08) y las convenciones (09) dejan de coincidir.
 - **Actualizar una imagen:** cambia la etiqueta y el digest a la vez. La de PostgreSQL está en `docker-compose.yml` y en `postgres-image.txt`.
 

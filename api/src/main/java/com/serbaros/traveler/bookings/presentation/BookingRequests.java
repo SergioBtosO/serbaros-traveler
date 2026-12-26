@@ -105,6 +105,10 @@ final class BookingRequests {
     }
   }
 
+  /** Sin archivo se quita también el nombre. */
+  record ReceiptRequest(@JsonProperty(required = true) UUID fileId,
+      @JsonProperty(required = true) @NotNull @Text(max = 200, blank = true) String receiptName) {}
+
   record BookingStatusRequest(@JsonProperty(required = true) @NotNull BookingStatus status) {}
 
   record SyncFromRouteRequest(@JsonProperty(required = true) boolean addMissing) {}

@@ -42,7 +42,7 @@ class TripImportHttpTest extends ApiTestBase {
   private static final String BRUNO = "00000000-0000-4000-8000-000000000012";
   private static final String GONE = "00000000-0000-4000-8000-0000000000ff";
 
-  /** El del contrato, sin su portada: los adjuntos llegan con {@code TV2-016}. */
+  /** El del contrato, sin su portada: los adjuntos se prueban en {@code TripFilesTest}. */
   @SuppressWarnings("unchecked")
   private static String example() {
     try {

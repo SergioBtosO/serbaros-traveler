@@ -11,8 +11,11 @@ import com.serbaros.traveler.finance.domain.Payment;
 import com.serbaros.traveler.finance.domain.Settlement;
 import com.serbaros.traveler.shared.application.CurrentUser;
 import com.serbaros.traveler.shared.domain.AppliedRate;
+import com.serbaros.traveler.shared.domain.Currency;
+import com.serbaros.traveler.shared.domain.Money;
 import com.serbaros.traveler.tripimport.application.BundleBalances;
 import com.serbaros.traveler.tripimport.application.BundleCodes;
+import com.serbaros.traveler.tripimport.application.BundleDraft;
 import com.serbaros.traveler.tripimport.application.BundlePart;
 import com.serbaros.traveler.tripimport.application.TripBundle;
 import java.time.Instant;
@@ -59,6 +62,26 @@ public class BundledFinance implements BundlePart, BundleBalances {
       funds.save(new CommonFund(tripId, 0, bundle.fund().closed(), bundle.fund().contributions().stream()
           .map(contribution -> toDomain(contribution, userId)).toList()), userId, now);
     }
+  }
+
+  @Override
+  public void read(UUID tripId, UUID userId, BundleDraft into) {
+    var fund = funds.find(tripId);
+    var own = rates.find(tripId);
+    into.finance(payments.list(tripId).reversed().stream().map(payment -> new TripBundle.Payment(payment.id(),
+            payment.createdAt(), payment.from(), payment.to(), payment.amount(), payment.type().toString(),
+            payment.date(), payment.method().toString(), payment.notes(), payment.appliedRate(),
+            payment.receiptFileId(), payment.receiptName())).toList(),
+        fund.version() == 0 ? null : new TripBundle.Fund(fund.closed(),
+            fund.contributions().stream().map(BundledFinance::toBundle).toList(), null),
+        own.version() == 0 ? null : new TripBundle.Rates(own.version(), own.overrides()));
+  }
+
+  private static TripBundle.Contribution toBundle(Contribution contribution) {
+    return new TripBundle.Contribution(contribution.id(), contribution.memberId(), contribution.amount(),
+        contribution.date(), contribution.method(), contribution.notes(),
+        new Money(contribution.eurMinor(), Currency.EUR), contribution.appliedRate(),
+        contribution.status().toString(), contribution.origin().toString());
   }
 
   @Override
