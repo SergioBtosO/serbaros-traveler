@@ -44,6 +44,7 @@ describe('AccountSession (TV2-020)', () => {
         person: null,
         notice: null,
         copying: false,
+        otherCopy: false,
       });
       expect(session.has('t1')).toBe(false);
     });
@@ -300,6 +301,64 @@ describe('AccountSession (TV2-020)', () => {
       await settle();
       expect(ended.copy.accounts.size).toBe(1);
       expect([ended.session.account(), ended.session.copying()]).toEqual([null, false]);
+    });
+
+    describe('de otra cuenta (D-153)', () => {
+      /** Bea entra donde a Ana le caducó la sesión. `open` es volver a abrir la app. */
+      const beaEnters = async () => {
+        const all = setup({ ...NO_MARKS, entering: true, account: known.account });
+        await all.copy.open('ana');
+        all.gateway.answer = { kind: 'signed-in', person: BEA };
+        const open = async () => {
+          const session = all.open();
+          await session.start();
+          await settle();
+          return session;
+        };
+        return { ...all, open, session: await open() };
+      };
+
+      it('pregunta, y mientras no se decida la conserva y vuelve a preguntar', async () => {
+        const { session, copy, open } = await beaEnters();
+        expect(session.state().otherCopy).toBe(true);
+        expect([...copy.accounts].sort()).toEqual(['ana', 'bea']);
+        expect((await open()).state().otherCopy).toBe(true);
+      });
+
+      it('borrarla no toca la propia', async () => {
+        const { session, copy } = await beaEnters();
+        expect(await session.eraseOtherCopies()).toBe(true);
+        expect(session.state().otherCopy).toBe(false);
+        expect([...copy.accounts]).toEqual(['bea']);
+      });
+
+      it('si no se puede borrar, lo dice y sigue pendiente', async () => {
+        const { session, copy } = await beaEnters();
+        copy.erase = () => Promise.reject(new Error('sin acceso'));
+        expect(await session.eraseOtherCopies()).toBe(false);
+        expect(session.state().otherCopy).toBe(true);
+      });
+
+      it('si la sesión se revoca con la pregunta abierta, borrar sigue borrando', async () => {
+        const { session, copy } = await beaEnters();
+        session.failed('session-revoked');
+        await settle();
+        expect(await session.eraseOtherCopies()).toBe(true);
+        expect(copy.accounts.size).toBe(0);
+      });
+
+      it('conservarla no vuelve a preguntar', async () => {
+        const { session, copy, open } = await beaEnters();
+        await session.keepOtherCopies();
+        expect(session.state().otherCopy).toBe(false);
+        expect(copy.accounts.has('ana')).toBe(true);
+        expect((await open()).state().otherCopy).toBe(false);
+      });
+
+      it('si vuelve la misma persona, no hay nada que preguntar', async () => {
+        const { session } = await signedIn();
+        expect(session.state().otherCopy).toBe(false);
+      });
     });
   });
 });

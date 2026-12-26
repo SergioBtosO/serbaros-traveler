@@ -82,6 +82,36 @@ describe('TravelerApi (TV2-011)', () => {
     ]);
   });
 
+  it('si el reintento ni siquiera se procesa, sigue sin saberse si el primero llegó', async () => {
+    const body = { id: 'e', entry: {} } as never;
+    const add = (...answers: (Response | 'sin red')[]) =>
+      failure(
+        setup(...answers).api.send('post', '/trips/{tripId}/agenda-entries', {
+          path,
+          key: 'k',
+          body,
+        }),
+      );
+    for (const [status, code] of [
+      [429, 'RATE_LIMITED'],
+      [401, 'SESSION_EXPIRED'],
+      [403, 'CSRF_REJECTED'],
+      [404, 'TRIP_NOT_FOUND'],
+    ] as const) {
+      expect(await add('sin red', problem(status, code))).toMatchObject({
+        code,
+        isAmbiguous: true,
+      });
+      // A la primera sí es una respuesta: no se ha guardado nada.
+      expect(await add(problem(status, code))).toMatchObject({ code, isAmbiguous: false });
+    }
+    const page = () => new Response('<html>', { status: 403 });
+    expect(await add('sin red', page())).toMatchObject({ isAmbiguous: true });
+    expect(await add('sin red', problem(422, 'REFERENCE_INVALID'))).toMatchObject({
+      isAmbiguous: false,
+    });
+  });
+
   it('un 204 no trae cuerpo', async () => {
     const { api } = setup(new Response(null, { status: 204 }));
     expect(await api.send('delete', '/trips/{tripId}', { path, version: 1 })).toBeUndefined();

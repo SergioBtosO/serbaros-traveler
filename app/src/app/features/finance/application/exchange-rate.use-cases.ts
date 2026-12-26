@@ -5,7 +5,12 @@ import { newMetadata, touch } from '@/shared/kernel/domain/entity-metadata';
 import type { DomainError } from '@/shared/kernel/domain/domain-error';
 import type { TripId } from '@/shared/kernel/domain/ids';
 import { err, ok, type Result } from '@/shared/kernel/domain/result';
-import { parseDecimalRateToFraction, tripRateTable, type TripRates } from '../domain/exchange';
+import {
+  parseDecimalRateToFraction,
+  tableInForce,
+  tripRateTable,
+  type TripRates,
+} from '../domain/exchange';
 import { FINANCE_ERRORS, persistenceError } from './finance-errors';
 import type {
   FinanceTripReader,
@@ -17,6 +22,8 @@ export interface SetTripExchangeRatesCommand {
   readonly tripId: TripId;
   /** Unidades por 1 EUR escritas por el usuario (hasta 6 decimales, D-48, ADR-024). */
   readonly rates: Readonly<Partial<Record<NonBaseCurrency, string>>>;
+  /** `version` de la tabla que enseñaba el formulario: si ya no es la del viaje, no se guarda. */
+  readonly seenTable?: string;
 }
 
 const NON_BASE_SET: ReadonlySet<string> = new Set(NON_BASE_CURRENCIES);
@@ -57,6 +64,10 @@ export class SetTripExchangeRates {
     const now = this.clock.now();
     try {
       const existing = await this.repository.get(command.tripId);
+      const { seenTable } = command;
+      if (seenTable !== undefined && tableInForce(existing).version !== seenTable) {
+        return err(FINANCE_ERRORS.conflict());
+      }
       const next: TripExchangeRates = {
         tripId: command.tripId,
         rates,

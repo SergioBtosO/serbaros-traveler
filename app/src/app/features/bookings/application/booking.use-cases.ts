@@ -247,6 +247,17 @@ function checkAssignments(
   return null;
 }
 
+/** Al editar, `expectedVersion` es la que tenía la partida al abrir el formulario, no la última leída. */
+export type SaveBookingItemCommand = {
+  readonly tripId: TripId;
+  readonly item: BookingItemInput;
+  readonly receipt?: ReceiptAttachment | null;
+  readonly removeReceipt?: boolean;
+} & (
+  | { readonly itemId: null; readonly expectedVersion?: undefined }
+  | { readonly itemId: BookingItemId; readonly expectedVersion: number }
+);
+
 /**
  * Comando SaveBookingItem: alta (RN-43, nace con el estado del formulario, «reservado» por defecto) o
  * edición (D-45 marca `manuallyEdited` si cambia coste o reparto de una generada). URL con `SafeUrl`.
@@ -261,13 +272,7 @@ export class SaveBookingItem {
     private readonly rates: ExchangeRateProvider | null = null,
   ) {}
 
-  async execute(input: {
-    tripId: TripId;
-    itemId: BookingItemId | null;
-    item: BookingItemInput;
-    receipt?: ReceiptAttachment | null;
-    removeReceipt?: boolean;
-  }): Promise<Result<BookingItem, DomainError>> {
+  async execute(input: SaveBookingItemCommand): Promise<Result<BookingItem, DomainError>> {
     let receiptMime: FileMimeType | null = null;
     if (input.receipt) {
       if (input.receipt.file.size > RECEIPT_MAX_BYTES) return err(BOOKING_ERRORS.receiptTooLarge());
@@ -299,6 +304,9 @@ export class SaveBookingItem {
       ({ items }) => {
         const before = input.itemId ? items.find((i) => i.id === input.itemId) : null;
         if (input.itemId && !before) return err(BOOKING_ERRORS.itemNotFound());
+        if (before && before.meta.version !== input.expectedVersion) {
+          return err(BOOKING_ERRORS.conflict());
+        }
         const shared = before ? resolveParticipants(before, { ...trip, presence: new Map() }) : [];
         const invalid = checkAssignments(input.item, before ?? null, shared, inactive);
         if (invalid) return err(invalid);

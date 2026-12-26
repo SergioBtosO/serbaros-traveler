@@ -10,6 +10,7 @@ import { IdGenerator } from '@/shared/kernel/application/id-generator';
 import { TransactionRunner } from '@/shared/kernel/application/transaction-runner';
 import { LEGACY_2026_11 } from '@/shared/kernel/domain/exchange-rates';
 import type { BookingItemId, GroupId, MemberId, TripId } from '@/shared/kernel/domain/ids';
+import type { Instant } from '@/shared/kernel/domain/time';
 import type { PaymentId } from '../domain/payment';
 import type { Money } from '@/shared/kernel/domain/money';
 import { ok } from '@/shared/kernel/domain/result';
@@ -53,7 +54,7 @@ import {
   RegisterPayment,
 } from '../application/payment.use-cases';
 import { PaymentsWorkspace } from '../application/payments-workspace';
-import { rateBetween } from '../domain/exchange';
+import { rateBetween, tripRateTable } from '../domain/exchange';
 import {
   InMemoryCommonFundRepository,
   StubFundTripReader,
@@ -271,7 +272,7 @@ async function renderBalance(approved = true) {
     }
   };
   await settle();
-  return { fixture, settle };
+  return { fixture, settle, ratesRepo };
 }
 
 describe('BalancePage (P25, P26, M05, D-48, D-50)', () => {
@@ -390,6 +391,38 @@ describe('BalancePage (P25, P26, M05, D-48, D-50)', () => {
     (el.querySelector('[data-testid="balance-rates-btn"]') as HTMLButtonElement).click();
     await settle();
     expect((document.querySelector('#rate-jpy') as HTMLInputElement)?.value).toBe('170');
+  });
+
+  it('si otra persona cambió las tasas, enseña las suyas: un segundo «Guardar» no las pisa', async () => {
+    const { fixture, settle, ratesRepo } = await renderBalance();
+    const el = fixture.nativeElement as HTMLElement;
+    (el.querySelector('[data-testid="balance-rates-btn"]') as HTMLButtonElement).click();
+    await settle();
+    const now = '2026-11-29T10:00:00.000Z' as Instant;
+    await ratesRepo.save({
+      tripId: TRIP_1,
+      rates: { USD: '15/10' },
+      meta: { createdAt: now, updatedAt: now, version: 1 },
+    });
+    const submit = async (cop: string) => {
+      const field = document.querySelector('#rate-cop') as HTMLInputElement;
+      field.value = cop;
+      field.dispatchEvent(new Event('input'));
+      await settle();
+      (document.querySelector('[data-testid="rates-submit"]') as HTMLButtonElement).click();
+      await settle();
+    };
+    await submit('5000');
+    expect(document.querySelector('#rates-form [role="alert"]')?.textContent).toContain(
+      'recargado',
+    );
+    expect((document.querySelector('#rate-usd') as HTMLInputElement).value).toBe('1.5');
+    await submit('5000');
+    const saved = await ratesRepo.get(TRIP_1);
+    expect(tripRateTable('x', saved!.rates)!.rates).toMatchObject({
+      USD: { numerator: 15n, denominator: 10n },
+      COP: { numerator: 5000n, denominator: 1n },
+    });
   });
 
   it('integra Fondo común (P27/M06) y Grupos (P28) en Balance actualizando el KPI', async () => {

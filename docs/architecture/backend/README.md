@@ -90,7 +90,7 @@ El PO las aprobó el 23-dic-2026. El texto completo está en [S09-decisiones-po.
 
 ### Resueltas en S10
 
-El PO las aprobó el 23-dic-2026. El texto completo está en [S10-decisiones-po.md](../../agent-work/S10-decisiones-po.md).
+El PO las aprobó entre el 23 y el 25-dic-2026. El texto completo está en [S10-decisiones-po.md](../../agent-work/S10-decisiones-po.md).
 
 | Decisión | Resumen                                                                                            |
 | -------- | -------------------------------------------------------------------------------------------------- |
@@ -116,6 +116,17 @@ El PO las aprobó el 23-dic-2026. El texto completo está en [S10-decisiones-po.
 | `D-142`  | Una sola base para la copia, no una por cuenta (`TV2-022`)                                         |
 | `D-143`  | Casillas marcadas al subir: localizadores y adjuntos sí, datos personales no (`TV2-023`)           |
 | `D-144`  | La subida sale sin adjuntos; llegan con `TV2-016` (`TV2-023`)                                      |
+| `D-145`  | Un viaje subido se ve solo en la cuenta; el original queda en solo lectura (`TV2-023`)             |
+| `D-146`  | El respaldo de un viaje subido guarda el original del dispositivo (`TV2-023`)                      |
+| `D-147`  | Borrar el viaje en la cuenta no borra el original (`TV2-023`)                                      |
+| `D-148`  | Lo que impide subir un viaje se arregla antes, en el propio viaje (`TV2-023`)                      |
+| `D-149`  | Un envío sin respuesta avisa, pero no bloquea el viaje (`TV2-023`)                                 |
+| `D-150`  | La cuenta se abre en `production` con adjuntos y backups (`TV2-016`, `TV2-018`)                    |
+| `D-151`  | El contrato admite una lectura nueva, `getTripSnapshots` (`TV2-024`)                               |
+| `D-152`  | Esa lectura devuelve los datos en bloque, no cifras calculadas (`TV2-024`)                         |
+| `D-153`  | Quien entra decide si borra la copia sin conexión que dejó otra cuenta en ese navegador            |
+| `D-154`  | `searchPlaces` va en una historia nueva de S12, `TV2-025`                                          |
+| `D-155`  | El borrado de cuenta va en una historia nueva de S12, `TV2-026`, después de `TV2-016`              |
 
 ### Pueden esperar a S09–S12
 

@@ -131,7 +131,7 @@ export class AccountBookingsApi {
     );
 
   save = (input: Input<SaveBookingItem>): Promise<Result<BookingItem, DomainError>> => {
-    const { tripId, itemId, item } = input;
+    const { tripId, itemId, item, expectedVersion } = input;
     if (input.receipt || input.removeReceipt) return notInAccountYet();
     if (!itemId) {
       const valid = createBookingItem('nueva' as BookingItemId, tripId, item, NOW);
@@ -151,11 +151,13 @@ export class AccountBookingsApi {
     }
     return this.api.command(tripId, ERRORS, async () => {
       const before = await this.seenItem(tripId, itemId);
+      // Lo leído después de abrir el formulario puede traer el cambio de otra persona: no se pisa.
+      if (before.meta.version !== expectedVersion) return err(BOOKING_ERRORS.conflict());
       const valid = updateBookingItem(before, item);
       if (!valid.ok) return valid;
       const data = await this.api.change('put', '/trips/{tripId}/booking-items/{bookingItemId}', {
         path: { tripId, bookingItemId: itemId },
-        version: before.meta.version,
+        version: expectedVersion,
         body: fromItem(valid.value),
       });
       return ok(this.noteItem(tripId, data));

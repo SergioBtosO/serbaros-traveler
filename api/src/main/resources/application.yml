@@ -37,6 +37,9 @@ spring:
       data-source-properties:
         # Sin el detalle del servidor, que trae los valores de la fila (04, §5).
         logServerErrorDetail: false
+        # Una transacción atascada no deja esperando a las demás ni agota las conexiones (01, §4). Menos de
+        # los 20 s que espera la app. Van en la conexión de la API: la migración no los hereda.
+        options: -c lock_timeout=5s -c statement_timeout=15s
   jooq:
     sql-dialect: postgres
   flyway:

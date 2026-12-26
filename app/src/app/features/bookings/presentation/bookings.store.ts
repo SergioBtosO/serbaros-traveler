@@ -1,7 +1,7 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import type { DomainError } from '@/shared/kernel/domain/domain-error';
 import type { ReceiptAttachment } from '@/shared/kernel/application/receipt-validation';
-import type { BookingItemId, FileId, StopId, TripId } from '@/shared/kernel/domain/ids';
+import type { FileId, StopId, TripId } from '@/shared/kernel/domain/ids';
 import type { Money } from '@/shared/kernel/domain/money';
 import type { Result } from '@/shared/kernel/domain/result';
 import {
@@ -198,14 +198,23 @@ export class BookingsStore {
     );
   }
 
+  /** `editing`: la partida tal como la enseñaba el formulario. */
   save(
-    itemId: BookingItemId | null,
+    editing: BookingItem | null,
     item: BookingItemInput,
     options?: { readonly receipt?: ReceiptAttachment | null; readonly removeReceipt?: boolean },
   ): Promise<string | null> {
     return this.run(
-      (tripId) => this.saveItem.execute({ tripId, itemId, item, ...options }),
-      () => (itemId ? 'Reserva actualizada' : 'Reserva añadida'),
+      (tripId) =>
+        this.saveItem.execute({
+          tripId,
+          item,
+          ...options,
+          ...(editing
+            ? { itemId: editing.id, expectedVersion: editing.meta.version }
+            : { itemId: null }),
+        }),
+      () => (editing ? 'Reserva actualizada' : 'Reserva añadida'),
     );
   }
 

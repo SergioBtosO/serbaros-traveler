@@ -174,6 +174,8 @@ export type Role = Schemas['MembershipRole'];
 
 export interface SharedApi {
   session: 'none' | 'open' | 'offline';
+  /** Final del id de quien entra: otro es otra cuenta. */
+  account: string;
   name: string | null;
   /** `null`: todavía no es miembro. */
   role: Role | null;
@@ -194,6 +196,7 @@ export async function sharedApi(
 ): Promise<SharedApi> {
   const api: SharedApi = {
     session: 'none',
+    account: 'b001',
     name: 'Bea',
     role: 'viewer',
     invitation: 'valid',
@@ -271,7 +274,7 @@ async function answer(api: SharedApi, route: Route): Promise<void> {
     if (method === 'PATCH') api.name = request.postDataJSON().displayName;
     return route.fulfill({
       json: {
-        id: uuid('b001'),
+        id: uuid(api.account),
         version: 1,
         displayName: api.name,
         email: 'bea@example.com',

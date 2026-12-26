@@ -256,7 +256,10 @@ export class AccountApi {
       this.attempts.delete(signature);
       return { data, ids: attempt.ids };
     } catch (cause) {
-      if (cause instanceof ApiError && cause.isAmbiguous) this.attempts.set(signature, attempt);
+      // `alive`: un envío anterior se quedó sin respuesta, y un límite o una sesión caducada no la dan.
+      const unknown =
+        cause instanceof ApiError && (cause.isAmbiguous || (alive !== null && cause.isUnprocessed));
+      if (unknown) this.attempts.set(signature, attempt);
       else this.attempts.delete(signature);
       throw cause;
     }

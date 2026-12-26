@@ -243,9 +243,10 @@ export class BalanceStore {
 
   setExchangeRates(
     rates: Readonly<Partial<Record<NonBaseCurrency, string>>>,
+    seenTable: string,
   ): Promise<string | null> {
     return this.run(
-      (tripId) => this.setRatesUc.execute({ tripId, rates }),
+      (tripId) => this.setRatesUc.execute({ tripId, rates, seenTable }),
       () => 'Tasas del viaje actualizadas (sin cambiar lo ya registrado)',
     );
   }

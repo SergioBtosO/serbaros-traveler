@@ -2,13 +2,13 @@ import { Injectable, inject } from '@angular/core';
 import { FinanceDbTables } from '@/shared/infrastructure/db/finance-tables';
 import { ConcurrencyConflictError } from '@/shared/kernel/application/concurrency-conflict';
 import { ExchangeRateProvider } from '@/shared/kernel/application/exchange-rate-provider';
-import { LEGACY_2026_11, type ExchangeRateTable } from '@/shared/kernel/domain/exchange-rates';
+import type { ExchangeRateTable } from '@/shared/kernel/domain/exchange-rates';
 import type { TripId } from '@/shared/kernel/domain/ids';
 import {
   TripExchangeRatesRepository,
   type TripExchangeRates,
 } from '../../application/finance-ports';
-import { tripRateTable } from '../../domain/exchange';
+import { tableInForce } from '../../domain/exchange';
 import { toTripExchangeRates, toTripExchangeRatesRecord } from './finance-record-mappers';
 
 /** Adaptador Dexie de `TripExchangeRatesRepository` (tabla `tripExchangeRates`, clave `tripId`). */
@@ -46,8 +46,6 @@ export class DexieExchangeRateProvider extends ExchangeRateProvider {
   private readonly repository = inject(TripExchangeRatesRepository);
 
   async forTrip(tripId: TripId): Promise<ExchangeRateTable> {
-    const own = await this.repository.get(tripId);
-    if (!own) return LEGACY_2026_11;
-    return tripRateTable(`trip-${own.meta.version}`, own.rates) ?? LEGACY_2026_11;
+    return tableInForce(await this.repository.get(tripId));
   }
 }

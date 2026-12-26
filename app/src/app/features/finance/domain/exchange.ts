@@ -159,3 +159,9 @@ export function tripRateTable(version: string, rates: TripRates): ExchangeRateTa
   }
   return { version, rates: tableRates };
 }
+
+/** La tabla que rige en un viaje: la suya o, sin tasas propias, la de referencia. */
+export const tableInForce = (
+  own: { readonly rates: TripRates; readonly meta: { readonly version: number } } | null,
+): ExchangeRateTable =>
+  (own && tripRateTable(`trip-${own.meta.version}`, own.rates)) ?? LEGACY_2026_11;

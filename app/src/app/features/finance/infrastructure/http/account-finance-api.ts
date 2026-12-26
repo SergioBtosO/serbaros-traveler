@@ -26,7 +26,7 @@ import {
   type Contribution,
   type ContributionId,
 } from '../../domain/contribution';
-import { parseDecimalRateToFraction, type TripRates } from '../../domain/exchange';
+import { parseDecimalRateToFraction, tableInForce, type TripRates } from '../../domain/exchange';
 import {
   CONTRIBUTION_STATUSES,
   PAYMENT_METHODS,
@@ -267,7 +267,7 @@ export class AccountFinanceApi {
 
   // ------------------------------------------------------------ tasas
 
-  setRates: SetTripExchangeRates['execute'] = async ({ tripId, rates }) => {
+  setRates: SetTripExchangeRates['execute'] = async ({ tripId, rates, seenTable }) => {
     const entries = Object.entries(rates).map(
       ([currency, text]) => [currency, parseDecimalRateToFraction(text)] as const,
     );
@@ -275,7 +275,10 @@ export class AccountFinanceApi {
       return err(FINANCE_ERRORS.ratesInvalid());
     }
     return this.api.command(tripId, FINANCE, async () => {
-      const { version } = await this.seenRates(tripId);
+      const { version, value: seen } = await this.seenRates(tripId);
+      if (seenTable !== undefined && tableInForce(seen).version !== seenTable) {
+        return err(FINANCE_ERRORS.conflict());
+      }
       const data = await this.api.change('put', '/trips/{tripId}/exchange-rates', {
         path: { tripId },
         version,

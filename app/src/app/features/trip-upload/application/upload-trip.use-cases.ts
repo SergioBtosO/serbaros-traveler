@@ -116,13 +116,15 @@ export class UploadTrip {
 
   async execute(request: UploadRequest): Promise<UploadOutcome> {
     const { tripId, choices } = request;
-    const upload =
-      this.pending?.tripId === tripId ? this.pending.upload : await this.prepare(tripId, choices);
+    const unanswered = this.pending?.tripId === tripId ? this.pending.upload : null;
+    const upload = unanswered ?? (await this.prepare(tripId, choices));
     if (!upload) return { kind: 'changed' };
     await this.uploads.note(tripId, 'sending');
     this.pending = { tripId, upload };
     const result = await this.gateway.send(upload);
     if (result.kind === 'unknown') return result;
+    // Una sesión caducada o el límite de peticiones no dicen si el envío anterior llegó.
+    if (unanswered && result.kind === 'rejected' && result.unprocessed) return { kind: 'unknown' };
     this.pending = null;
     if (result.kind !== 'stored') {
       await this.uploads.notSent(tripId);

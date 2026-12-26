@@ -44,6 +44,7 @@ import { NotificationBellComponent, NotificationsStore } from '@/features/notifi
 import {
   AccountBannerComponent,
   AccountStore,
+  OtherCopyDialogComponent,
   ProfileStore,
   SignOutDialogComponent,
   ThemeToggleComponent,
@@ -71,6 +72,7 @@ import { DASHBOARD_NAV, MOBILE_NAV } from './nav-items';
     ...ZardDropdownImports,
     NotificationBellComponent,
     SignOutDialogComponent,
+    OtherCopyDialogComponent,
     ThemeToggleComponent,
     SerbarosLogoComponent,
     BrandLogoComponent,

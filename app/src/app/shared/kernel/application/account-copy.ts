@@ -36,4 +36,8 @@ export abstract class AccountCopy {
   abstract clear(): Promise<void>;
   /** Borra las copias de otras cuentas que llevan más de 30 días sin contacto. */
   abstract purge(currentAccountId: string | null): Promise<void>;
+  /** Otras cuentas con viajes copiados aquí que esta cuenta aún no ha decidido conservar (`D-153`). */
+  abstract undecided(currentAccountId: string): Promise<readonly string[]>;
+  /** Esta cuenta conserva la copia de otra: no se le vuelve a preguntar por ella. */
+  abstract keep(accountId: string, currentAccountId: string): Promise<void>;
 }

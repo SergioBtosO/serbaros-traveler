@@ -44,7 +44,7 @@ En la Beta los datos no salen del dispositivo. Con cuentas, Serbaros guarda dato
 
 ## 4. Retención y borrado
 
-Plazos aprobados por el PO (`D-111`).
+Plazos aprobados por el PO (`D-111`). **Al cerrar S10** solo se purgan las sesiones y los intentos de acceso, cuando alguien entra, y una clave de idempotencia caducada si se vuelve a usar. El resto de purgas periódicas (invitaciones, auditoría, `removal_log` y claves de idempotencia) son de `TV2-018`.
 
 | Dato                                      | Se conserva                                                                                                                                        | Al terminar                                                                                                                                |
 | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |

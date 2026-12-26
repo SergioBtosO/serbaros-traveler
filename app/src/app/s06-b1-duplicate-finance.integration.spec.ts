@@ -232,6 +232,7 @@ describe('B1 · DuplicateTrip con Dexie real y finanzas completas (S06)', () => 
       await env.saveBooking.execute({
         tripId,
         itemId: madridLodging.id,
+        expectedVersion: madridLodging.meta.version,
         item: {
           category: madridLodging.category,
           title: 'Hotel Madrid',

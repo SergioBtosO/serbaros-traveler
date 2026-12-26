@@ -49,6 +49,8 @@ export class ExchangeRatesDialogComponent {
   protected readonly currencyMeta = CURRENCY_META;
   protected readonly values = signal<Partial<Record<NonBaseCurrency, string>>>({});
   private readonly initialValues = signal<Partial<Record<NonBaseCurrency, string>>>({});
+  /** Versión de la tabla que enseña el formulario; `null`, cerrado. */
+  private shown: string | null = null;
   protected readonly showMore = signal(false);
   protected readonly formError = signal<string | null>(null);
   protected readonly isCustom = computed(() => this.table().version !== 'legacy-2026-11');
@@ -68,15 +70,24 @@ export class ExchangeRatesDialogComponent {
 
   constructor() {
     effect(() => {
-      if (!this.visible()) return;
+      if (!this.visible()) {
+        this.shown = null;
+        return;
+      }
+      const t = this.table();
+      // Abierto, solo se vuelve a rellenar si alguien cambió las tasas: con las antiguas, guardar otra vez
+      // desharía su cambio sin que nadie lo viera. El aviso se queda.
+      if (t.version === this.shown) return;
+      const opening = this.shown === null;
+      this.shown = t.version;
       untracked(() => {
-        const t = this.table();
         const next: Partial<Record<NonBaseCurrency, string>> = {};
         for (const c of NON_BASE_CURRENCIES) {
           next[c] = formatRateDecimal(rateBetween(t, 'EUR', c).rate);
         }
         this.values.set(next);
         this.initialValues.set(next);
+        if (!opening) return;
         this.showMore.set(false);
         this.formError.set(null);
       });
@@ -101,7 +112,7 @@ export class ExchangeRatesDialogComponent {
         payload[c] = nextVal;
       }
     }
-    const err = await this.store.setExchangeRates(payload);
+    const err = await this.store.setExchangeRates(payload, this.shown ?? this.table().version);
     if (err) {
       this.formError.set(err);
       return;

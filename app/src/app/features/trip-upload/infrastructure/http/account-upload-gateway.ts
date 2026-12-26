@@ -59,7 +59,11 @@ export class AccountUploadGateway extends UploadGateway {
       if (!(cause instanceof ApiError)) throw cause;
       if (cause.isAmbiguous) return { kind: 'unknown' };
       if (cause.code === 'IMPORT_NOT_AVAILABLE') return { kind: 'taken' };
-      return { kind: 'rejected', error: accountError(cause, ERRORS) };
+      return {
+        kind: 'rejected',
+        error: accountError(cause, ERRORS),
+        unprocessed: cause.isUnprocessed,
+      };
     }
   }
 
