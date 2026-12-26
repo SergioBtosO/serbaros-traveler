@@ -5,11 +5,13 @@ import static java.time.ZoneOffset.UTC;
 import static org.jooq.impl.DSL.noCondition;
 import static org.jooq.impl.DSL.row;
 
+import com.serbaros.traveler.files.application.FileReferences;
 import com.serbaros.traveler.finance.application.port.PaymentStore;
 import com.serbaros.traveler.finance.domain.Payment;
 import com.serbaros.traveler.shared.domain.AppliedRate;
 import com.serbaros.traveler.shared.domain.Codes;
 import com.serbaros.traveler.shared.domain.Currency;
+import com.serbaros.traveler.shared.domain.FilePurpose;
 import com.serbaros.traveler.shared.domain.Money;
 import com.serbaros.traveler.shared.domain.Page;
 import com.serbaros.traveler.shared.domain.RateFraction;
@@ -20,7 +22,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.jooq.DSLContext;
 
-public class JooqPayments implements PaymentStore {
+public class JooqPayments implements PaymentStore, FileReferences {
 
   private final DSLContext database;
 
@@ -84,6 +86,22 @@ public class JooqPayments implements PaymentStore {
     row.setCreatedBy(payment.recordedBy());
     row.setUpdatedBy(payment.recordedBy());
     return row;
+  }
+
+  @Override
+  public FilePurpose purpose() {
+    return FilePurpose.PAYMENT_RECEIPT;
+  }
+
+  @Override
+  public void clear(UUID tripId, UUID fileId, Instant now) {
+    database.update(PAYMENT)
+        .setNull(PAYMENT.RECEIPT_FILE_ID)
+        .set(PAYMENT.RECEIPT_NAME, "")
+        .set(PAYMENT.VERSION, PAYMENT.VERSION.plus(1))
+        .set(PAYMENT.UPDATED_AT, now.atOffset(UTC))
+        .setNull(PAYMENT.UPDATED_BY)
+        .where(PAYMENT.TRIP_ID.eq(tripId), PAYMENT.RECEIPT_FILE_ID.eq(fileId)).execute();
   }
 
   @Override

@@ -15,6 +15,7 @@ import com.serbaros.traveler.shared.application.port.TripLock;
 import com.serbaros.traveler.shared.application.port.TripRates;
 import com.serbaros.traveler.shared.domain.ActivityNote;
 import com.serbaros.traveler.shared.domain.Capability;
+import com.serbaros.traveler.shared.domain.FilePurpose;
 import com.serbaros.traveler.shared.domain.FileRef;
 import com.serbaros.traveler.shared.domain.Page;
 import com.serbaros.traveler.shared.domain.ProblemCode;
@@ -122,6 +123,29 @@ public final class Bookings {
   public View setStatus(CurrentUser user, UUID tripId, UUID id, int version, BookingStatus status) {
     return change(user, tripId, id, version,
         item -> item.with(status, trip.people(tripId), rates.of(tripId)), BookingNotes::statusChanged);
+  }
+
+  /** El anterior se borra. @param fileId {@code null} lo quita, con su nombre */
+  public View setReceipt(CurrentUser user, UUID tripId, UUID id, int version, UUID fileId, String name) {
+    return transactions.inTransaction(() -> {
+      BookingItem before = open(user, tripId, id, version);
+      UUID previous = before.receiptFileId();
+      BookingItem after = before.withReceipt(fileId, name);
+      if (after.equals(before)) {
+        return view(tripId, before);
+      }
+      boolean replaced = !Objects.equals(previous, fileId);
+      if (fileId != null && replaced) {
+        attachments.link(tripId, fileId, FilePurpose.BOOKING_RECEIPT);
+      }
+      Instant now = clock.instant();
+      BookingItem saved = bookings.save(tripId, after, user.userId(), now);
+      if (previous != null && replaced) {
+        attachments.discard(tripId, previous, now);
+      }
+      activity.record(tripId, user.userId(), BookingNotes.receiptChanged(saved), now);
+      return view(tripId, saved);
+    });
   }
 
   public void delete(CurrentUser user, UUID tripId, UUID id, int version) {

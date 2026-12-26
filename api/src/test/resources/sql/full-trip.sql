@@ -7,11 +7,11 @@ INSERT INTO trip (id, title, members_min, members_max, base_currency, goal_scope
   ('10000000-0000-4000-8000-000000000001', 'Viaje ficticio', 1, 4, 'EUR', 'group', 100000, 'EUR',
    '{"birthDate":"optional","document":"optional","city":"optional","country":"optional","phone":"optional","email":"optional"}',
    'a0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000001');
-INSERT INTO file_object (trip_id, id, purpose, mime_type, size_bytes, object_key, status, uploaded_by, verified_at) VALUES
-  ('10000000-0000-4000-8000-000000000001', 'f0000000-0000-4000-8000-000000000001', 'cover', 'image/jpeg', 10, 'k1', 'ready', 'a0000000-0000-4000-8000-000000000001', now()),
-  ('10000000-0000-4000-8000-000000000001', 'f0000000-0000-4000-8000-000000000002', 'booking-receipt', 'application/pdf', 10, 'k2', 'pending', 'a0000000-0000-4000-8000-000000000001', NULL),
-  ('10000000-0000-4000-8000-000000000001', 'f0000000-0000-4000-8000-000000000003', 'payment-receipt', 'application/pdf', 10, 'k3', 'ready', 'a0000000-0000-4000-8000-000000000002', now()),
-  ('10000000-0000-4000-8000-000000000001', 'f0000000-0000-4000-8000-000000000004', 'experience-photo', 'image/png', 10, 'k4', 'ready', 'a0000000-0000-4000-8000-000000000002', now());
+INSERT INTO file_object (trip_id, id, purpose, mime_type, size_bytes, object_key, status, uploaded_by, verified_at, sha256, linked) VALUES
+  ('10000000-0000-4000-8000-000000000001', 'f0000000-0000-4000-8000-000000000001', 'cover', 'image/jpeg', 10, 'k1', 'ready', 'a0000000-0000-4000-8000-000000000001', now(), sha256('1'), true),
+  ('10000000-0000-4000-8000-000000000001', 'f0000000-0000-4000-8000-000000000002', 'booking-receipt', 'application/pdf', 10, 'k2', 'pending', 'a0000000-0000-4000-8000-000000000001', NULL, NULL, true),
+  ('10000000-0000-4000-8000-000000000001', 'f0000000-0000-4000-8000-000000000003', 'payment-receipt', 'application/pdf', 10, 'k3', 'ready', 'a0000000-0000-4000-8000-000000000002', now(), sha256('3'), true),
+  ('10000000-0000-4000-8000-000000000001', 'f0000000-0000-4000-8000-000000000004', 'experience-photo', 'image/png', 10, 'k4', 'ready', 'a0000000-0000-4000-8000-000000000002', now(), sha256('4'), true);
 UPDATE trip SET cover_file_id = 'f0000000-0000-4000-8000-000000000001';
 INSERT INTO trip_origin (trip_id, id, position, name, name_key) VALUES
   ('10000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', 0, 'Bogotá', 'bogota');
@@ -65,5 +65,5 @@ INSERT INTO experience (trip_id, item_key, done, rating, photo_file_id) VALUES
   ('10000000-0000-4000-8000-000000000001', 'entry:c0000000-0000-4000-8000-000000000001', true, 5, 'f0000000-0000-4000-8000-000000000004');
 INSERT INTO activity_log (trip_id, id, category, text, actor_user_id) VALUES
   ('10000000-0000-4000-8000-000000000001', 'd0000000-0000-4000-8000-000000000001', 'trip', 'Viaje creado', 'a0000000-0000-4000-8000-000000000001');
-INSERT INTO trip_import (user_id, trip_id, idempotency_key, payload_sha256, bundle_version, status, counts, notices) VALUES
-  ('a0000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', 'e0000000-0000-4000-8000-000000000001', sha256('b'), 1, 'awaiting_files', '{}', '[]');
+INSERT INTO trip_import (user_id, trip_id, idempotency_key, payload_sha256, bundle_version, counts, notices) VALUES
+  ('a0000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', 'e0000000-0000-4000-8000-000000000001', sha256('b'), 1, '{}', '[]');

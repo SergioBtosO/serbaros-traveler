@@ -5,6 +5,7 @@ import com.serbaros.traveler.agenda.domain.AgendaEntry;
 import com.serbaros.traveler.agenda.domain.Experience;
 import com.serbaros.traveler.agenda.domain.ItemKey;
 import com.serbaros.traveler.tripimport.application.BundleCodes;
+import com.serbaros.traveler.tripimport.application.BundleDraft;
 import com.serbaros.traveler.tripimport.application.BundlePart;
 import com.serbaros.traveler.tripimport.application.TripBundle;
 import java.time.Instant;
@@ -30,5 +31,16 @@ public class BundledAgenda implements BundlePart {
         item -> new Experience(new ItemKey(item.key()), 0, item.done(), item.rating(), item.review().strip(),
             item.photoFileId()),
         TripBundle.Experience::createdAt)), userId, now);
+  }
+
+  @Override
+  public void read(UUID tripId, UUID userId, BundleDraft into) {
+    into.agenda(agenda.listEntries(tripId, null, AgendaEntry.MAX_PER_TRIP).stream().map(entry -> {
+      var details = entry.details();
+      return new TripBundle.AgendaEntry(entry.id(), entry.createdAt(), details.date(), details.time(),
+          details.type().toString(), details.title(), details.location(), details.notes());
+    }).toList(), agenda.listExperiences(tripId, null, Experience.MAX_PER_TRIP).stream()
+        .map(item -> new TripBundle.Experience(item.key().value(), null, item.done(), item.rating(), item.review(),
+            item.photoFileId())).toList());
   }
 }

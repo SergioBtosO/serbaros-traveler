@@ -38,6 +38,10 @@ El build arg `ACCOUNT_ENABLED` (`false` si no se indica) decide si la app ofrece
 
 [docker-compose.api.yml](docker-compose.api.yml) despliega la API en los tres entornos, con la imagen que publica GitHub Actions y las variables de [env.api.example](env.api.example). Los pasos están en el [runbook](../../docs/runbooks/deploy-api.md).
 
+## Archivos
+
+[docker-compose.files.yml](docker-compose.files.yml) despliega Garage como recurso propio, con las variables de [env.files.example](env.files.example). Los pasos están en el [runbook](../../docs/runbooks/deploy-api.md#4-archivos-garage).
+
 ## Web sin compilar en el VPS
 
 [docker-compose.web.yml](docker-compose.web.yml) usa la imagen ya compilada por GitHub Actions (`D-113`). Sustituirá a los tres `docker-compose.<entorno>.yml` cuando se cambie cada recurso: [cómo hacerlo](../../docs/runbooks/deploy-api.md#pasar-la-web-a-la-imagen-de-github-actions).

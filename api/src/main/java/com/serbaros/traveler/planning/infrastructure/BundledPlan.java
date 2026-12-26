@@ -11,6 +11,7 @@ import com.serbaros.traveler.planning.domain.RouteStyle;
 import com.serbaros.traveler.planning.domain.Stop;
 import com.serbaros.traveler.planning.domain.TripPlan;
 import com.serbaros.traveler.tripimport.application.BundleCodes;
+import com.serbaros.traveler.tripimport.application.BundleDraft;
 import com.serbaros.traveler.tripimport.application.BundlePart;
 import com.serbaros.traveler.tripimport.application.TripBundle;
 import java.time.Instant;
@@ -37,6 +38,34 @@ public class BundledPlan implements BundlePart {
         new BudgetSettings(BundleCodes.of(BudgetSettings.Tier.class, plan.budgetTier()), plan.displayCurrency()),
         toDomain(plan.style())), userId, now);
     plans.setEditingRoute(tripId, userId, plan.editingRouteId());
+  }
+
+  @Override
+  public void read(UUID tripId, UUID userId, BundleDraft into) {
+    TripPlan plan = plans.find(tripId).orElseThrow();
+    RouteStyle style = plan.routeStyle();
+    into.plan(new TripBundle.Plan(plan.agendaRouteId(),
+        plans.findEditingRoute(tripId, userId).orElse(plan.agendaRouteId()),
+        plan.routes().stream().map(route -> new TripBundle.Route(route.id(), route.name(), route.createdAt(),
+            route.stops().stream().map(BundledPlan::toBundle).toList())).toList(),
+        plan.paintedCountries().stream().map(country -> new TripBundle.Country(
+            country.countryKey(), country.nameEs(), country.nameEn(), toBundle(country.paint()))).toList(),
+        plan.budget().tier().toString(), plan.budget().displayCurrency(),
+        new TripBundle.RouteStyle(style.curveStyle().toString(), style.dashStyle().toString(), style.width(),
+            style.curvature(), style.colorMode().toString(), style.color(), style.opacity(), style.showArrows(),
+            style.showRoutes())));
+  }
+
+  private static TripBundle.Stop toBundle(Stop stop) {
+    var place = stop.place();
+    var rates = stop.customRates();
+    return new TripBundle.Stop(stop.id(), place.name(), place.countryKey(), place.countryNameEs(),
+        place.countryNameEn(), place.point(), stop.nights(), stop.transportFromPrev(), stop.connectedFromPrev(),
+        rates.lodging(), rates.food(), rates.leg(), toBundle(stop.paint()));
+  }
+
+  private static TripBundle.Paint toBundle(PaintStyle paint) {
+    return new TripBundle.Paint(paint.color(), paint.category().toString());
   }
 
   private static Stop toDomain(TripBundle.Stop stop) {

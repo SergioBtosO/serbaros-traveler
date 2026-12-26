@@ -11,6 +11,7 @@ import com.serbaros.traveler.bookings.domain.BookingStatus;
 import com.serbaros.traveler.bookings.domain.Participants;
 import com.serbaros.traveler.bookings.domain.Payer;
 import com.serbaros.traveler.tripimport.application.BundleCodes;
+import com.serbaros.traveler.tripimport.application.BundleDraft;
 import com.serbaros.traveler.tripimport.application.BundlePart;
 import com.serbaros.traveler.tripimport.application.TripBundle;
 import java.time.Instant;
@@ -35,6 +36,28 @@ public class BundledBookings implements BundlePart {
         gate.approved(), gate.checklist().stream()
             .map(task -> new BookingGate.ChecklistTask(task.id(), task.text(), task.done())).toList()), userId, now);
     bookings.addAll(tripId, bundle.items().stream().map(BundledBookings::toDomain).toList(), userId, now);
+  }
+
+  @Override
+  public void read(UUID tripId, UUID userId, BundleDraft into) {
+    var gate = gates.find(tripId);
+    into.bookings(new TripBundle.Gate(gate.routeApproved(), gate.budgetApproved(), gate.membersConfirmed(),
+        gate.approved(), gate.checklist().stream()
+            .map(task -> new TripBundle.Task(task.id(), task.text(), task.done())).toList()),
+        bookings.list(tripId).stream().map(BundledBookings::toBundle).toList());
+  }
+
+  private static TripBundle.Item toBundle(BookingItem item) {
+    var details = item.details();
+    var source = item.source();
+    return new TripBundle.Item(item.id(), item.createdAt(), details.category().toString(),
+        details.direction().toString(), details.title(), details.status().toString(), details.cost(),
+        details.payer().kind().toString(), details.payer().memberId(), details.participants().mode().toString(),
+        details.participants().memberIds(), details.split(), details.startDate(), details.endDate(),
+        details.location(), details.code(), details.url(), details.notes(), item.routeStopRef(), item.sourceKey(),
+        source == null ? null : new TripBundle.Source(
+            source.kind().toString(), source.routeId(), source.stopId(), source.fromStopId()),
+        item.manuallyEdited(), item.appliedRate(), item.receiptName(), item.receiptFileId());
   }
 
   private static BookingItem toDomain(TripBundle.Item item) {

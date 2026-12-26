@@ -73,6 +73,10 @@ class SecurityConfiguration {
       }
     }
 
+    limits.add(new RateLimitFilter.Limit(pathPattern(HttpMethod.POST, "/api/v1/trips/*/uploads"),
+        SecurityConfiguration::account, properties.uploadLimit().requests(), properties.uploadLimit().window()));
+    limits.add(new RateLimitFilter.Limit(pathPattern(HttpMethod.POST, "/api/v1/trip-imports"),
+        SecurityConfiguration::account, properties.importLimit().requests(), properties.importLimit().window()));
     RequestMatcher everything = pathPattern("/api/**");
     limits.add(new RateLimitFilter.Limit(everything, SecurityConfiguration::account,
         properties.accountLimit().requests(), properties.accountLimit().window()));

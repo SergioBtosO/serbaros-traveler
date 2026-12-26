@@ -7,7 +7,7 @@ cd "$(dirname "$0")"
 umask 077
 while IFS= read -r line; do
   case "$line" in
-    TRAVELER_S3_ADMIN_ACCESS_KEY=) echo "${line}GK$(openssl rand -hex 16)" ;;
+    TRAVELER_S3_*ACCESS_KEY=) echo "${line}GK$(openssl rand -hex 12)" ;; # El formato de Garage.
     \#* | '' | *=?*) echo "$line" ;;
     *=) echo "$line$(openssl rand -hex 32)" ;;
   esac

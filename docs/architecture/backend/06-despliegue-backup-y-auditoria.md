@@ -28,7 +28,8 @@
 - **Cada bucket de Garage lleva su regla de CORS**, porque el almacén y la app usan dominios distintos: solo el origen de la app de ese entorno, métodos `PUT` y `GET`, y cabecera `Content-Type` ([05, §5](05-threat-model.md#cors-del-bucket)). En local, el origen es el del servidor de desarrollo.
   - Se aplica al crear el bucket, con un script versionado (`PutBucketCors`) y una clave de administración distinta de la que usa la API.
   - Es `api/files/cors.sh`. **Probado en local** con Garage `2.6.0` y Chromium (`TV2-006`): con URL firmadas, `PUT` y `GET` funcionan desde el origen permitido; `DELETE`, una cabecera `x-amz-*` y cualquier petición desde otro origen quedan bloqueados.
-  - Garage no se despliega hasta que la API use archivos (`TV2-016`). Entonces hará falta otra clave, con menos permisos, para la API.
+  - **La API usa otra clave (`TV2-016`),** que lee y escribe pero no administra el bucket: con ella, cambiar el CORS da `403`. La da de alta `api/files/key.sh` por la API de administración de Garage (puerto 3903). No se publica, pero en Coolify lo alcanzan los demás contenedores de la red común: lo protege su token, distinto en cada entorno.
+  - En Coolify, Garage es un recurso propio: [docker-compose.files.yml](../../../deploy/coolify/docker-compose.files.yml) (`D-160`).
   - El proxy de Coolify deja pasar `OPTIONS` y no añade sus propias cabeceras CORS: duplicadas, el navegador las rechaza.
 - **Los tres entornos están activos** (`D-117`, que cambia esa parte de `D-113`). Las tres webs, siempre. Los backends de `development` y `staging` pueden correr en el VPS mientras `production` siga en la Beta estática, sin backend. Cuándo apagar uno, en [§3](#contingencia).
 - El trabajo diario del backend se hace en el equipo local, con Docker Compose.
@@ -73,7 +74,7 @@ La base común suma **1.350 MB**: sistema y Docker, ~400; Coolify con sus servic
 
 - Fuera del heap quedan metaspace, código compilado, hilos y memoria nativa. Por eso el heap no pasa de la mitad.
 - **Medido en local (`TV2-006`),** con los límites de 384 y 256 MB: la API ocupa 186 MB en reposo y 211 MB con 40 clientes a la vez, y PostgreSQL, 54 MB. Sin reinicios. Aún no hay operaciones de negocio, así que se repite en S10.
-- Los archivos se leen de Garage en flujo, sin cargarlos enteros en memoria: una foto llega a 15 MB.
+- Los archivos se leen de Garage en flujo, sin cargarlos enteros en memoria: una foto llega a 15 MB. **Medido en local (`TV2-016`)** con la imagen y sus límites, al verificar ocho archivos de 15 MB a la vez: la API pasa de 262 a 271 MB (límite, 384) y Garage, de 16 a 36 MB (límite, 128).
 
 ### Medir en el VPS
 
@@ -154,7 +155,7 @@ El ensayo de `production` contiene datos reales: se hace en un entorno aislado y
 4. La API arranca y responde en su comprobación de estado. Si la migración falla, la nueva no arranca. **Sin comprobar en Coolify:** si mantiene la anterior mientras tanto o hay un corte breve.
 
 - **Al desplegar `production` se apagan antes los backends de prueba** ([§3](#contingencia)).
-- **Cambios en dos pasos:** primero se añade y se rellena; se elimina en una versión posterior. Así la versión anterior sigue funcionando y se puede volver atrás sin restaurar.
+- **Cambios en dos pasos:** primero se añade y se rellena; se elimina en una versión posterior. Así la versión anterior sigue funcionando y se puede volver atrás sin restaurar. Única excepción: `V10` (`D-162`), anterior al primer despliegue.
 - Un error en los datos se corrige con otra migración. Restaurar es el último recurso, porque pierde lo escrito desde la copia.
 - La web y la API se publican por separado y la PWA puede tardar en actualizarse: la API debe aceptar la versión anterior del cliente. Las condiciones son de `TV2-002`.
 - El flujo de ramas no cambia: `feature` → `development` → `staging` → `main`.

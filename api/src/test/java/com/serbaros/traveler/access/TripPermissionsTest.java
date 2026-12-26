@@ -49,18 +49,29 @@ class TripPermissionsTest extends TripTestBase {
         CONTRACT_ROUTES.add(method.toUpperCase() + " " + path);
         // El estado de la propia subida se consulta con una capacidad de cuenta: no exige ser miembro.
         if (path.contains("{tripId}") && !"trip.create".equals(operation.get("x-traveler-capability"))) {
+          String body = example((Map<String, Object>) operation.get("requestBody"), examples);
+          Object required = required(operation, body);
           Capability capability = Stream.of(Capability.values())
-              .filter(known -> known.id().equals(required(operation))).findFirst().orElseThrow();
+              .filter(known -> known.id().equals(required)).findFirst().orElseThrow();
           TRIP_OPERATIONS.add(new Operation((String) operation.get("operationId"), method.toUpperCase(), path,
-              capability, example((Map<String, Object>) operation.get("requestBody"), examples)));
+              capability, body));
         }
       }
     }));
   }
 
-  /** La petición lleva ids inventados: la ficha no es la de la cuenta y la ruta no es la de agenda. */
-  private static Object required(Map<?, ?> operation) {
+  /**
+   * La petición lleva ids inventados: la ficha no es la de la cuenta y la ruta no es la de agenda. Al pedir una
+   * subida depende de su {@code purpose}.
+   */
+  @SuppressWarnings("unchecked")
+  private static Object required(Map<?, ?> operation, String body) {
     Object usual = operation.get("x-traveler-capability");
+    if (body.contains("\"purpose\"")) {
+      String when = "purpose es " + JsonMapper.shared().readTree(body).get("purpose").asString();
+      return ((List<Map<String, String>>) operation.get("x-traveler-conditional-capabilities")).stream()
+          .filter(condition -> condition.get("when").equals(when)).findFirst().orElseThrow().get("capability");
+    }
     return "personal-data.own".equals(usual) ? "personal-data.any" : usual;
   }
 
@@ -90,6 +101,15 @@ class TripPermissionsTest extends TripTestBase {
   @Test
   void everyRouteIsInTheContract() {
     assertThat(implementedRoutes()).contains("GET /api/v1/trips/{tripId}/memberships").isSubsetOf(CONTRACT_ROUTES);
+  }
+
+  /** Al implementar una de estas, se quita de aquí. */
+  @Test
+  void onlyTheseRoutesAreMissing() {
+    var missing = new TreeSet<>(CONTRACT_ROUTES);
+    missing.removeAll(implementedRoutes());
+    assertThat(missing).containsExactly(
+        "DELETE /api/v1/me", "GET /api/v1/me/deletion-impact", "GET /api/v1/places/search");
   }
 
   @TestFactory

@@ -12,7 +12,7 @@ import com.serbaros.traveler.audit.application.SecurityAudit;
 import com.serbaros.traveler.bookings.application.BookingGates;
 import com.serbaros.traveler.bookings.infrastructure.persistence.JooqBookingGates;
 import com.serbaros.traveler.files.application.FileCatalog;
-import com.serbaros.traveler.files.infrastructure.persistence.JooqFiles;
+
 import com.serbaros.traveler.planning.application.PlanCatalog;
 import com.serbaros.traveler.planning.application.TripPlans;
 import com.serbaros.traveler.planning.application.port.BookingGate;
@@ -22,12 +22,14 @@ import com.serbaros.traveler.planning.domain.GateVersion;
 import com.serbaros.traveler.planning.infrastructure.AuditedPlanEvents;
 import com.serbaros.traveler.planning.infrastructure.persistence.JooqPlans;
 import com.serbaros.traveler.shared.application.port.ActivityLog;
+import com.serbaros.traveler.shared.application.port.Attachments;
 import com.serbaros.traveler.shared.application.port.IdempotencyKeys;
 import com.serbaros.traveler.shared.application.port.RemovalLog;
 import com.serbaros.traveler.shared.application.port.TransactionRunner;
 import com.serbaros.traveler.shared.application.port.TripAccess;
 import com.serbaros.traveler.shared.application.port.TripLock;
 import com.serbaros.traveler.shared.domain.Currency;
+import com.serbaros.traveler.tripimport.application.TripCopies;
 import com.serbaros.traveler.trips.application.PersonalDataSheets;
 import com.serbaros.traveler.trips.application.Trips;
 import com.serbaros.traveler.trips.application.port.Accounts;
@@ -56,8 +58,7 @@ import org.springframework.context.annotation.Import;
  * <p>Los repositorios van en {@code @Import}: véase {@link IdentityConfiguration}.
  */
 @Configuration(proxyBeanMethods = false)
-@Import({JooqTrips.class, JooqPersonalData.class, JooqPlans.class, JooqBookingGates.class, JooqFiles.class,
-    JooqActivity.class})
+@Import({JooqTrips.class, JooqPersonalData.class, JooqPlans.class, JooqBookingGates.class, JooqActivity.class})
 class TripsConfiguration {
 
   @Bean
@@ -122,10 +123,12 @@ class TripsConfiguration {
   }
 
   @Bean
-  Trips trips(TripStore trips, PersonalDataStore sheets, Accounts accounts, TripFiles files, TripParts parts,
-      TripAccess access, TripLock lock, IdempotencyKeys keys, ActivityLog activity, TripEvents events,
+  Trips trips(TripStore trips, PersonalDataStore sheets, Accounts accounts, TripFiles files,
+      Attachments attachments, TripParts parts, TripCopies copies, TripAccess access, TripLock lock, IdempotencyKeys keys, ActivityLog activity, TripEvents events,
       RemovalLog removals, TransactionRunner transactions, InstantSource clock) {
-    return new Trips(trips, sheets, accounts, files, parts, access, lock, keys, activity, events, removals,
+    return new Trips(trips, sheets, accounts, files, attachments, parts,
+        (user, tripId, key, newId, title, includePersonalData) ->
+            copies.duplicate(user, tripId, key, new TripCopies.Copy(newId, title, includePersonalData)), access, lock, keys, activity, events, removals,
         transactions, clock);
   }
 

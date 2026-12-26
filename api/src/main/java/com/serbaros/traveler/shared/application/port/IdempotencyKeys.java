@@ -18,4 +18,7 @@ public interface IdempotencyKeys {
    * {@code IDEMPOTENCY_KEY_REUSED}. Dos a la vez: la segunda espera a la primera.
    */
   Optional<UUID> register(Request request, Instant now);
+
+  /** Lo mismo, sin gastarla: para cuando falta algo que puede fallar antes del alta. */
+  Optional<UUID> find(Request request, Instant now);
 }

@@ -15,10 +15,12 @@ import com.serbaros.traveler.bookings.domain.BookingItem;
 import com.serbaros.traveler.bookings.domain.BookingStatus;
 import com.serbaros.traveler.bookings.domain.Participants;
 import com.serbaros.traveler.bookings.domain.Payer;
+import com.serbaros.traveler.files.application.FileReferences;
 import com.serbaros.traveler.shared.domain.AppliedRate;
 import com.serbaros.traveler.shared.domain.Codes;
 import com.serbaros.traveler.shared.domain.Currency;
 import com.serbaros.traveler.shared.domain.ExpenseSplit;
+import com.serbaros.traveler.shared.domain.FilePurpose;
 import com.serbaros.traveler.shared.domain.Money;
 import com.serbaros.traveler.shared.domain.Page;
 import com.serbaros.traveler.shared.domain.ProblemException;
@@ -35,7 +37,7 @@ import java.util.stream.Collectors;
 import org.jooq.Condition;
 import org.jooq.DSLContext;
 
-public class JooqBookings implements BookingStore {
+public class JooqBookings implements BookingStore, FileReferences {
 
   private final DSLContext database;
 
@@ -104,6 +106,22 @@ public class JooqBookings implements BookingStore {
         BOOKING_ITEM_PARTICIPANT.ITEM_ID.eq(item.id())).execute();
     database.batchInsert(participants(tripId, item)).execute();
     return find(tripId, item.id()).orElseThrow();
+  }
+
+  @Override
+  public FilePurpose purpose() {
+    return FilePurpose.BOOKING_RECEIPT;
+  }
+
+  @Override
+  public void clear(UUID tripId, UUID fileId, Instant now) {
+    database.update(BOOKING_ITEM)
+        .setNull(BOOKING_ITEM.RECEIPT_FILE_ID)
+        .set(BOOKING_ITEM.RECEIPT_NAME, "")
+        .set(BOOKING_ITEM.VERSION, BOOKING_ITEM.VERSION.plus(1))
+        .set(BOOKING_ITEM.UPDATED_AT, now.atOffset(UTC))
+        .setNull(BOOKING_ITEM.UPDATED_BY)
+        .where(BOOKING_ITEM.TRIP_ID.eq(tripId), BOOKING_ITEM.RECEIPT_FILE_ID.eq(fileId)).execute();
   }
 
   @Override

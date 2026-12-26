@@ -121,12 +121,26 @@ El PO las aprobó entre el 23 y el 25-dic-2026. El texto completo está en [S10-
 | `D-147`  | Borrar el viaje en la cuenta no borra el original (`TV2-023`)                                      |
 | `D-148`  | Lo que impide subir un viaje se arregla antes, en el propio viaje (`TV2-023`)                      |
 | `D-149`  | Un envío sin respuesta avisa, pero no bloquea el viaje (`TV2-023`)                                 |
-| `D-150`  | La cuenta se abre en `production` con adjuntos y backups (`TV2-016`, `TV2-018`)                    |
+| `D-150`  | La cuenta se abre en `production` con adjuntos y backups (`TV2-016`, `TV2-027`, `TV2-018`)         |
 | `D-151`  | El contrato admite una lectura nueva, `getTripSnapshots` (`TV2-024`)                               |
 | `D-152`  | Esa lectura devuelve los datos en bloque, no cifras calculadas (`TV2-024`)                         |
 | `D-153`  | Quien entra decide si borra la copia sin conexión que dejó otra cuenta en ese navegador            |
 | `D-154`  | `searchPlaces` va en una historia nueva de S12, `TV2-025`                                          |
 | `D-155`  | El borrado de cuenta va en una historia nueva de S12, `TV2-026`, después de `TV2-016`              |
+
+### Resueltas en S12
+
+El PO las aprobó el 26-dic-2026. El texto completo está en [S12-decisiones-po.md](../../agent-work/S12-decisiones-po.md).
+
+| Decisión | Resumen                                                        |
+| -------- | -------------------------------------------------------------- |
+| `D-156`  | `TV2-016` es la API y Garage; la app los usará con `TV2-027`   |
+| `D-157`  | El servidor no quita EXIF ni GPS                               |
+| `D-158`  | Límites propios de las subidas                                 |
+| `D-159`  | Quien duplica sigue siendo el mismo integrante en la copia     |
+| `D-160`  | Garage, recurso propio en Coolify y clave limitada para la API |
+| `D-161`  | Descargas sin `nosniff`: S3 no lo permite en una URL firmada   |
+| `D-162`  | `V10` elimina una columna sin los dos pasos, como excepción    |
 
 ### Pueden esperar a S09–S12
 
