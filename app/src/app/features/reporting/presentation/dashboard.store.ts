@@ -1,4 +1,4 @@
-import { accountErrorMessage } from '@/shared/kernel/application/account-trips';
+import { accountErrorText } from '@/shared/i18n/error-texts';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import {
   GetDashboardSummaryQuery,
@@ -18,7 +18,7 @@ const EMPTY: DashboardView = { travelerName: null, summary: summarizeDashboard([
 
 /** Textos de error de las acciones de la tarjeta (los códigos los fija trips). */
 function actionError({ code, message = '' }: { code: string; message?: string }): string {
-  const account = accountErrorMessage({ code, message });
+  const account = accountErrorText({ code, message });
   if (account) return account;
   switch (code) {
     case 'TRIP_NOT_FOUND':

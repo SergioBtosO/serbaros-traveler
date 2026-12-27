@@ -1,5 +1,8 @@
 import type { Routes } from '@angular/router';
 import { DashboardStore } from './presentation/dashboard.store';
+import { PAGE_TEXTS, pageTitle } from '@/shared/i18n/page.texts';
+
+const PAGES = PAGE_TEXTS();
 
 /** Dashboard (P02–P05). Las cuatro páginas comparten un DashboardStore por visita al dashboard. */
 export const DASHBOARD_ROUTES: Routes = [
@@ -10,8 +13,8 @@ export const DASHBOARD_ROUTES: Routes = [
       {
         path: '',
         pathMatch: 'full',
-        title: 'Mis viajes · Traveler',
-        data: { heading: 'Mis viajes' },
+        title: pageTitle(PAGES.myTrips),
+        data: { heading: PAGES.myTrips },
         loadComponent: () => import('./presentation/trips.page').then((m) => m.TripsPage),
       },
       {
@@ -22,15 +25,15 @@ export const DASHBOARD_ROUTES: Routes = [
       {
         path: 'finanzas',
         pathMatch: 'full',
-        title: 'Finanzas · Traveler',
-        data: { heading: 'Finanzas' },
+        title: pageTitle(PAGES.finances),
+        data: { heading: PAGES.finances },
         loadComponent: () => import('./presentation/finances.page').then((m) => m.FinancesPage),
       },
       {
         path: 'estadisticas',
         pathMatch: 'full',
-        title: 'Estadísticas · Traveler',
-        data: { heading: 'Estadísticas' },
+        title: pageTitle(PAGES.statistics),
+        data: { heading: PAGES.statistics },
         loadComponent: () => import('./presentation/statistics.page').then((m) => m.StatisticsPage),
       },
     ],
@@ -44,7 +47,7 @@ export const DASHBOARD_ROUTES: Routes = [
 export const REPORT_ROUTES: Routes = [
   {
     path: 'imprimir/viajes/:tripId',
-    title: 'Informe · Traveler',
+    title: pageTitle(PAGES.report),
     loadComponent: () =>
       import('./presentation/trip-report-print.page').then((m) => m.TripReportPrintPage),
   },

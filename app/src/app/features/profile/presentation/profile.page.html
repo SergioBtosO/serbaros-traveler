@@ -5,14 +5,16 @@
       <div>
         <h2 id="profile-title" class="font-display text-2xl font-bold">{{ profile.name }}</h2>
         <p class="text-muted-foreground text-sm">
-          Viajero desde {{ profile.createdAt | date: 'longDate' }}
+          {{ t.since((profile.createdAt | date: 'longDate') ?? '') }}
         </p>
       </div>
     </div>
 
     <z-card>
       <z-card-header>
-        <h3 data-slot="card-title" class="font-heading text-base/snug font-medium">Tus datos</h3>
+        <h3 data-slot="card-title" class="font-heading text-base/snug font-medium">
+          {{ t.yourDetails }}
+        </h3>
       </z-card-header>
       <z-card-content>
         <form
@@ -21,7 +23,7 @@
           novalidate
         >
           <div class="flex flex-1 flex-col gap-1">
-            <label for="profile-name" class="text-sm font-medium">Nombre</label>
+            <label for="profile-name" class="text-sm font-medium">{{ t.name }}</label>
             <input
               z-input
               id="profile-name"
@@ -34,20 +36,20 @@
               (input)="draft.set($any($event.target).value)"
             />
           </div>
-          <button z-button type="submit">Guardar</button>
+          <button z-button type="submit">{{ t.save }}</button>
         </form>
         @if (nameError()) {
           <p id="profile-name-error" class="text-destructive mt-2 text-sm" role="alert">
             {{ nameError() }}
           </p>
         } @else if (saved()) {
-          <p class="text-muted-foreground mt-2 text-sm" role="status">Nombre actualizado</p>
+          <p class="text-muted-foreground mt-2 text-sm" role="status">{{ t.nameSaved }}</p>
         }
         <p id="profile-name-hint" class="text-muted-foreground mt-2 text-sm">
           @if (account.signedIn()) {
-            Se guarda en tu cuenta y en este dispositivo.
+            {{ t.nameHintAccount }}
           } @else {
-            Tu nombre se guarda solo en este dispositivo.
+            {{ t.nameHintDevice }}
           }
         </p>
       </z-card-content>
@@ -55,10 +57,12 @@
 
     <z-card>
       <z-card-header>
-        <h3 data-slot="card-title" class="font-heading text-base/snug font-medium">Apariencia</h3>
+        <h3 data-slot="card-title" class="font-heading text-base/snug font-medium">
+          {{ t.appearance }}
+        </h3>
       </z-card-header>
       <z-card-content>
-        <div class="flex gap-2" role="group" aria-label="Tema">
+        <div class="flex gap-2" role="group" [attr.aria-label]="themeTexts.group">
           @for (option of themes; track option.value) {
             <button
               z-button
@@ -74,36 +78,51 @@
       </z-card-content>
     </z-card>
 
+    @if (language.offered()) {
+      <z-card>
+        <z-card-header>
+          <h3 data-slot="card-title" class="font-heading text-base/snug font-medium">
+            {{ languageTexts.title }}
+          </h3>
+        </z-card-header>
+        <z-card-content class="flex flex-col items-start gap-2">
+          <tr-language-select />
+          <p class="text-muted-foreground text-sm">{{ languageTexts.hint }}</p>
+        </z-card-content>
+      </z-card>
+    }
+
     <z-card>
       <z-card-header>
         <h3 data-slot="card-title" class="font-heading text-base/snug font-medium">
-          Respaldo y datos
+          {{ t.backup }}
         </h3>
       </z-card-header>
       <z-card-content class="flex flex-col items-start gap-2">
-        <a z-button zType="outline" routerLink="/respaldo">Exportar, importar o borrar datos</a>
+        <a z-button zType="outline" routerLink="/respaldo">{{ t.backupLink }}</a>
         <p class="text-muted-foreground text-sm">
-          Descarga un respaldo, carga uno o borra los datos de este navegador.
+          {{ t.backupHint }}
         </p>
       </z-card-content>
     </z-card>
 
     <z-card>
       <z-card-header>
-        <h3 data-slot="card-title" class="font-heading text-base/snug font-medium">Sesión</h3>
+        <h3 data-slot="card-title" class="font-heading text-base/snug font-medium">
+          {{ t.session }}
+        </h3>
       </z-card-header>
       <z-card-content class="flex flex-col items-start gap-2">
         @if (account.signedIn()) {
           <p class="text-sm" data-testid="account-status">
-            Has entrado con tu cuenta
+            {{ t.signedIn }}
             @if (account.person()?.email; as email) {
               <span class="font-medium">{{ email }}</span>
             }
           </p>
         } @else if (account.offered()) {
           <p class="text-sm">
-            Con una cuenta puedes guardar viajes nuevos en ella y verlos donde entres. Los de este
-            dispositivo no se suben ni cambian.
+            {{ t.accountHint }}
           </p>
           <button
             z-button
@@ -112,31 +131,33 @@
             [disabled]="account.busy()"
             (click)="account.enter()"
           >
-            Entrar o crear una cuenta
+            {{ common.enterOrCreateAccount }}
           </button>
         }
         <button z-button type="button" zType="outline" (click)="signOut.open()">
-          Cerrar sesión
+          {{ t.signOut }}
         </button>
         <p class="text-muted-foreground text-sm">
-          Los viajes guardados en este dispositivo se quedan aquí.
+          {{ t.signOutHint }}
         </p>
       </z-card-content>
     </z-card>
 
     <z-card>
       <z-card-header>
-        <h3 data-slot="card-title" class="font-heading text-base/snug font-medium">Acerca de</h3>
+        <h3 data-slot="card-title" class="font-heading text-base/snug font-medium">
+          {{ t.about }}
+        </h3>
       </z-card-header>
       <z-card-content class="flex flex-col gap-2 text-sm">
         <p class="font-medium" data-testid="app-version">
-          Traveler by Serbaros · Versión {{ appVersion }}
+          {{ t.version(appVersion) }}
         </p>
         @if (versionInfo(); as info) {
           <p class="text-muted-foreground text-xs" data-testid="app-sw-version">
-            {{ info.swEnabled ? 'PWA activa' : 'Modo desarrollo (sin Service Worker)' }}
+            {{ info.swEnabled ? t.pwaActive : t.devMode }}
             @if (info.hash) {
-              · Compilación {{ info.hash.slice(0, 8) }}
+              · {{ t.build(info.hash.slice(0, 8)) }}
             }
             @if (info.timestamp) {
               · {{ info.timestamp | date: 'd MMM yyyy, HH:mm' }}
@@ -152,7 +173,7 @@
                 [disabled]="checkingUpdate()"
                 (click)="checkUpdate()"
               >
-                {{ checkingUpdate() ? 'Comprobando…' : 'Buscar actualización' }}
+                {{ checkingUpdate() ? t.checking : t.checkUpdate }}
               </button>
               @if (updateStatus()) {
                 <span class="text-muted-foreground text-xs">{{ updateStatus() }}</span>
@@ -162,11 +183,9 @@
         }
         <p class="text-muted-foreground">
           @if (account.hasAccount()) {
-            Los viajes de este dispositivo se quedan en él. Solo se envía a tu cuenta lo que guardas
-            en ella, y sin telemetría.
+            {{ t.privacyAccount }}
           } @else {
-            Aplicación local-first: tus datos, mapas y respaldos se guardan en este dispositivo sin
-            telemetría ni envío pasivo de información.
+            {{ t.privacyLocal }}
           }
         </p>
       </z-card-content>

@@ -155,6 +155,9 @@ jobs:
       - name: Casos financieros S00 (esquema y suma 0,00)
         run: npm run check:cases
 
+      - name: Textos en los dos idiomas (TV2-028)
+        run: npm run check:texts
+
       - name: Tests unitarios, de contrato y de componentes
         run: npm run test:ci
 

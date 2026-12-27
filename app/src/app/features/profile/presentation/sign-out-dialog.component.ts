@@ -4,6 +4,7 @@ import { ConfirmDialogComponent } from '@/shared/ui/confirm-dialog.component';
 import { AccountStore } from './account.store';
 import { ProfileStore } from './profile.store';
 import { WELCOME_PATH } from './traveler.guards';
+import { ACCOUNT_TEXTS } from './account.texts';
 
 /**
  * Confirmación de «Cerrar sesión» (D-20, D-21), con el texto del legacy. La usan el menú del
@@ -16,21 +17,20 @@ import { WELCOME_PATH } from './traveler.guards';
   template: `
     <tr-confirm-dialog
       [(visible)]="visible"
-      title="¿Cerrar sesión?"
+      [title]="t.title"
       [description]="description()"
-      confirmLabel="Cerrar sesión"
+      [confirmLabel]="t.confirm"
       (confirmed)="signOut()"
     />
   `,
 })
 export class SignOutDialogComponent {
+  protected readonly t = ACCOUNT_TEXTS().signOut;
   private readonly store = inject(ProfileStore);
   private readonly router = inject(Router);
   private readonly account = inject(AccountStore);
   protected readonly description = computed(() =>
-    this.account.hasAccount()
-      ? 'Los viajes de tu cuenta siguen en ella y los verás al volver a entrar. Los que guardaste solo en este dispositivo se quedan aquí.'
-      : 'Tus viajes se quedan guardados en este dispositivo. Para volver a entrar solo tendrás que escribir tu nombre.',
+    this.account.hasAccount() ? this.t.withAccount : this.t.local,
   );
   protected readonly visible = signal(false);
 

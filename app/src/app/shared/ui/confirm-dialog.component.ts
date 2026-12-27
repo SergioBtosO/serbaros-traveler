@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { ZardAlertDialogImports } from '@/shared/components/alert-dialog';
 import { ZardButtonComponent } from '@/shared/components/button';
+import { COMMON_TEXTS } from '@/shared/i18n/common.texts';
 
 const RETURN_FOCUS_POLL_MS = 50;
 const RETURN_FOCUS_TIMEOUT_MS = 10_000;
@@ -55,7 +56,7 @@ export class ConfirmDialogComponent {
   readonly title = input.required<string>();
   readonly description = input('');
   readonly confirmLabel = input.required<string>();
-  readonly cancelLabel = input('Cancelar');
+  readonly cancelLabel = input(COMMON_TEXTS().cancel);
   readonly destructive = input(true);
   /** Se emite solo al pulsar el botón de confirmar. Cancelar o cerrar no emite nada. */
   readonly confirmed = output<void>();

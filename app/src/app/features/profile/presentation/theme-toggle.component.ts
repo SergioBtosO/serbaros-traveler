@@ -3,6 +3,7 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideMoon, lucideSun } from '@ng-icons/lucide';
 import { ZardButtonComponent } from '@/shared/components/button';
 import { ThemeStore } from './theme.store';
+import { THEME_TEXTS } from './theme.texts';
 
 @Component({
   selector: 'tr-theme-toggle',
@@ -24,11 +25,10 @@ import { ThemeStore } from './theme.store';
   `,
 })
 export class ThemeToggleComponent {
+  private readonly t = THEME_TEXTS();
   protected readonly store = inject(ThemeStore);
   protected readonly isDaylight = computed(() => this.store.theme() === 'daylight');
   protected readonly icon = computed(() => (this.isDaylight() ? 'lucideMoon' : 'lucideSun'));
-  protected readonly short = computed(() => (this.isDaylight() ? 'Oscuro' : 'Claro'));
-  protected readonly label = computed(() =>
-    this.isDaylight() ? 'Cambiar a tema oscuro' : 'Cambiar a tema claro',
-  );
+  protected readonly short = computed(() => (this.isDaylight() ? this.t.dark : this.t.light));
+  protected readonly label = computed(() => (this.isDaylight() ? this.t.toDark : this.t.toLight));
 }

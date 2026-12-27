@@ -2,6 +2,9 @@ import { inject } from '@angular/core';
 import type { CanActivateFn, Routes } from '@angular/router';
 import type { TripId } from '@/shared/kernel/domain/ids';
 import { LocateTrip } from './application/locate-trip.use-case';
+import { PAGE_TEXTS, pageTitle } from '@/shared/i18n/page.texts';
+
+const PAGES = PAGE_TEXTS();
 
 /** Un viaje de la cuenta puede abrirse por su dirección sin que este dispositivo lo conozca todavía. */
 export const locateTrip: CanActivateFn = async (route) => {
@@ -44,12 +47,12 @@ export const NEW_TRIP_REDIRECT_ROUTES: Routes = [
 export const TRIP_PLANNER_ROUTES: Routes = [
   {
     path: 'integrantes',
-    title: 'Integrantes · Traveler',
+    title: pageTitle(PAGES.members),
     loadComponent: () => import('./presentation/members/members.page').then((m) => m.MembersPage),
   },
   {
     path: 'grupos',
-    title: 'Grupos · Traveler',
+    title: pageTitle(PAGES.groups),
     loadComponent: () => import('./presentation/groups/groups.page').then((m) => m.GroupsPage),
   },
 ];

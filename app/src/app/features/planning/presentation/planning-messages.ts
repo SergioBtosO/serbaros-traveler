@@ -1,4 +1,4 @@
-import { accountErrorMessage } from '@/shared/kernel/application/account-trips';
+import { accountErrorText } from '@/shared/i18n/error-texts';
 import type { DomainError } from '@/shared/kernel/domain/domain-error';
 
 /** Traduce los códigos de error de planning a textos para el Viajero (hexagonal-architecture §11). */
@@ -29,6 +29,6 @@ export function planErrorMessage(error: DomainError): string {
     case 'MEMBER_NOT_FOUND':
       return 'Algún integrante ya no está en el viaje. Recarga la página para ver los últimos cambios.';
     default:
-      return accountErrorMessage(error) ?? 'No se pudo completar la acción.';
+      return accountErrorText(error) ?? 'No se pudo completar la acción.';
   }
 }

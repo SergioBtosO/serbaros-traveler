@@ -2,6 +2,8 @@ import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, InjectionToken, signal } from '@angular/core';
 import { ZardButtonComponent } from '@/shared/components/button';
 import { AppUpdatePort } from './app-update.port';
+import { COMMON_TEXTS } from '@/shared/i18n/common.texts';
+import { APP_NOTICE_TEXTS } from '../app-notices.texts';
 
 export const APP_RELOAD = new InjectionToken<() => void>('APP_RELOAD');
 
@@ -16,6 +18,8 @@ export const APP_RELOAD = new InjectionToken<() => void>('APP_RELOAD');
   templateUrl: './app-update-banner.component.html',
 })
 export class AppUpdateBannerComponent {
+  protected readonly t = APP_NOTICE_TEXTS();
+  protected readonly common = COMMON_TEXTS();
   protected readonly update = inject(AppUpdatePort, { optional: true });
   private readonly document = inject(DOCUMENT);
   private readonly reloadFn = inject(APP_RELOAD, { optional: true });

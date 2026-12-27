@@ -11,15 +11,14 @@ import { ProfileStore } from './profile.store';
 import { profileErrorMessage } from './profile-messages';
 import { afterWelcome } from './traveler.guards';
 import { TravelerNameFormComponent } from './traveler-name-form.component';
-
-interface Feature {
-  readonly title: string;
-  readonly text: string;
-}
+import { COMMON_TEXTS } from '@/shared/i18n/common.texts';
+import { LanguageSelectComponent } from './language-select.component';
+import { LanguageSuggestionComponent } from './language-suggestion.component';
+import { ONBOARDING_TEXTS } from './onboarding.texts';
 
 /**
  * Portada sin perfil (P01, TV1-016): propuesta de valor, «Qué incluye», «Paso a paso» y «Para grupos»,
- * con el formulario del nombre arriba y abajo. Textos del legacy; sin datos reales (ADR-007).
+ * con el formulario del nombre arriba y abajo. Sin datos reales (ADR-007).
  */
 @Component({
   selector: 'tr-onboarding-page',
@@ -29,12 +28,16 @@ interface Feature {
     BrandLogoComponent,
     SerbarosLogoComponent,
     AccountBannerComponent,
+    LanguageSelectComponent,
+    LanguageSuggestionComponent,
     ZardButtonComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './onboarding.page.html',
 })
 export class OnboardingPage {
+  protected readonly t = ONBOARDING_TEXTS();
+  protected readonly common = COMMON_TEXTS();
   protected readonly store = inject(ProfileStore);
   protected readonly account = inject(AccountStore);
   private readonly router = inject(Router);
@@ -44,45 +47,6 @@ export class OnboardingPage {
 
   protected readonly error = signal<string | null>(null);
   protected readonly busy = signal(false);
-
-  protected readonly features: readonly Feature[] = [
-    {
-      title: 'Hasta 3 rutas por viaje',
-      text: 'Compara alternativas con paradas, noches y kilómetros, y elige una para la agenda.',
-    },
-    {
-      title: 'Orígenes y destino',
-      text: 'Cada uno sale de su ciudad y se une en el punto de encuentro. La llegada y el regreso se calculan solos.',
-    },
-    {
-      title: 'Reservas desde la ruta',
-      text: 'Alojamiento y transporte se generan con el número real de personas en cada parada.',
-    },
-    {
-      title: 'Agenda día a día',
-      text: 'Quién llega, quién se despide y qué toca cada día, con notas y fotos del viaje.',
-    },
-    {
-      title: 'Cuentas justas',
-      text: 'Cada gasto se reparte solo entre quienes estaban. El Balance te dice quién paga a quién.',
-    },
-    {
-      title: 'Grupos y parejas',
-      text: 'Agrupa por origen, pareja, familia o habitación y ve el saldo de cada grupo.',
-    },
-  ];
-
-  protected readonly steps: readonly Feature[] = [
-    { title: 'Crea tu perfil', text: 'Solo tu nombre. Todo se guarda en este dispositivo.' },
-    {
-      title: 'Dibuja la ruta',
-      text: 'Añade paradas, orígenes y el destino de encuentro. Invita a tu grupo.',
-    },
-    {
-      title: 'Reserva, viaja y liquida',
-      text: 'Sigue las reservas, vive la agenda y cierra las cuentas sin discusiones.',
-    },
-  ];
 
   /** Primera vez con la cuenta: el nombre se guarda en ella y, si hace falta, crea el Viajero. */
   protected async nameAccount(name: string): Promise<void> {

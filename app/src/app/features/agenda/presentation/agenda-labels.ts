@@ -1,8 +1,5 @@
-import { accountErrorMessage } from '@/shared/kernel/application/account-trips';
-import {
-  FILE_STORAGE_ERROR_CODES,
-  fileStorageErrorMessage,
-} from '@/shared/kernel/application/file-storage-errors';
+import { accountErrorText, attachmentErrorText } from '@/shared/i18n/error-texts';
+import { FILE_STORAGE_ERROR_CODES } from '@/shared/kernel/application/file-storage-errors';
 import type { DomainError } from '@/shared/kernel/domain/domain-error';
 import type { LocalDate } from '@/shared/kernel/domain/time';
 import type { TransportMode } from '@/shared/kernel/domain/transport-mode';
@@ -121,11 +118,11 @@ const ERRORS: Record<string, string> = {
   AGENDA_NOT_PERSISTED: 'No se pudo guardar en el dispositivo.',
   EXPERIENCE_RATING_INVALID: 'La nota va de 1 a 5 estrellas.',
   PHOTO_NOT_STORED: 'No se pudo guardar la foto en el dispositivo. No se ha borrado nada.',
-  // Fallos de adjuntos (ADR-017): el texto es el del kernel, común a portadas, fotos y recibos.
+  // Fallos de adjuntos (ADR-017): el texto es común a portadas, fotos y recibos.
   ...Object.fromEntries(
-    FILE_STORAGE_ERROR_CODES.map((code) => [code, fileStorageErrorMessage(code, 'photo')]),
+    FILE_STORAGE_ERROR_CODES.map((code) => [code, attachmentErrorText(code, 'photo')]),
   ),
 };
 
 export const agendaErrorMessage = (error: DomainError): string =>
-  ERRORS[error.code] ?? accountErrorMessage(error) ?? 'No se pudo completar la acción.';
+  ERRORS[error.code] ?? accountErrorText(error) ?? 'No se pudo completar la acción.';

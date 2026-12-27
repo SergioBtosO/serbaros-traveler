@@ -2,14 +2,17 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { ScrollFadeDirective } from '@/shared/ui/scroll-fade.directive';
 import { TripPermissions } from '@/shared/ui/trip-permissions.service';
+import { PAGE_TEXTS } from '@/shared/i18n/page.texts';
+import { TRIP_WORKSPACE_TEXTS } from './trip-workspace.texts';
 
+const PAGES = PAGE_TEXTS();
 const TABS = [
-  { path: 'resumen', label: 'Resumen' },
-  { path: './', label: 'Rutas' },
-  { path: 'mapa', label: 'Mapa' },
-  { path: 'integrantes', label: 'Integrantes' },
-  { path: 'grupos', label: 'Grupos' },
-  { path: 'presupuesto', label: 'Presupuesto' },
+  { path: 'resumen', label: PAGES.summary },
+  { path: './', label: PAGES.routes },
+  { path: 'mapa', label: PAGES.map },
+  { path: 'integrantes', label: PAGES.members },
+  { path: 'grupos', label: PAGES.groups },
+  { path: 'presupuesto', label: PAGES.budget },
 ];
 
 /**
@@ -23,7 +26,7 @@ const TABS = [
   template: `
     <!-- contain:inline-size: pestañas sticky alineadas bajo barra global + barra resumida del viaje. -->
     <nav
-      aria-label="Secciones del Planificador"
+      [attr.aria-label]="t.plannerSections"
       data-testid="planner-subnav"
       class="bg-background/95 border-border/80 sticky top-[calc(var(--tr-mobile-header-offset,3rem)+54px)] z-10 -mx-4 mb-2 border-b px-4 py-1.5 backdrop-blur-md transition-[top] duration-200 [contain:inline-size] lg:top-[144px] lg:mx-0 lg:mb-4 lg:px-0 lg:py-0"
     >
@@ -49,8 +52,9 @@ const TABS = [
 })
 export default class PlannerLayoutComponent {
   private readonly access = inject(TripPermissions);
+  protected readonly t = TRIP_WORKSPACE_TEXTS();
   /** «Accesos» solo existe en los viajes de la cuenta (TV2-021). */
   protected readonly tabs = computed(() =>
-    this.access.role() === null ? TABS : [...TABS, { path: 'accesos', label: 'Accesos' }],
+    this.access.role() === null ? TABS : [...TABS, { path: 'accesos', label: PAGES.access }],
   );
 }

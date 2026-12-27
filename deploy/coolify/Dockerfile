@@ -50,8 +50,11 @@ COPY --from=builder /workspace/app/dist/serbaros-traveler/browser /usr/share/ngi
 # En /config/: sin precaché del Service Worker y servido sin caché por nginx.
 # ACCOUNT_ENABLED=true ofrece «Entrar» (TV2-020): solo donde /api llegue de verdad a la API.
 ARG ACCOUNT_ENABLED=false
+# LANGUAGES_ENABLED=true permite elegir idioma (TV2-028).
+ARG LANGUAGES_ENABLED=false
 RUN case "$ACCOUNT_ENABLED" in true|false) ;; *) echo "ACCOUNT_ENABLED debe ser true o false" >&2; exit 1 ;; esac; \
-    printf '{"environment":"%s","accountEnabled":%s}\n' "$APP_ENV" "$ACCOUNT_ENABLED" > /usr/share/nginx/html/config/environment.json
+    case "$LANGUAGES_ENABLED" in true|false) ;; *) echo "LANGUAGES_ENABLED debe ser true o false" >&2; exit 1 ;; esac; \
+    printf '{"environment":"%s","accountEnabled":%s,"languagesEnabled":%s}\n' "$APP_ENV" "$ACCOUNT_ENABLED" "$LANGUAGES_ENABLED" > /usr/share/nginx/html/config/environment.json
 
 EXPOSE 80
 

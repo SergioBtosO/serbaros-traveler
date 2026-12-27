@@ -23,10 +23,10 @@
         ? 'border border-white/20 bg-black/35 text-white backdrop-blur-md hover:bg-black/50 dark:border-white/16 dark:bg-[rgba(12,18,17,0.78)] dark:text-white dark:backdrop-blur-[10px] dark:hover:border-white/28 dark:hover:bg-[rgba(12,18,17,0.92)]'
         : 'hover:bg-muted'
     "
-    aria-label="Volver a Mis viajes"
+    [attr.aria-label]="t.backToTrips"
   >
     <ng-icon name="lucideArrowLeft" class="size-5!" aria-hidden="true" />
-    <span class="hidden text-sm font-medium lg:inline">Mis viajes</span>
+    <span class="hidden text-sm font-medium lg:inline">{{ pages.myTrips }}</span>
   </a>
 
   <span class="order-1 flex-1" aria-hidden="true"></span>
@@ -52,7 +52,7 @@
               : 'hover:bg-muted'
           "
           [routerLink]="editLink()"
-          >Editar viaje</a
+          >{{ t.editTrip }}</a
         >
       }
     </div>
@@ -67,7 +67,7 @@
         class="font-display truncate text-lg font-bold lg:text-2xl"
         data-testid="workspace-trip-title"
       >
-        {{ header().kind === 'missing' ? 'Este viaje no existe' : title() }}
+        {{ header().kind === 'missing' ? t.missing : title() }}
       </p>
     </div>
     @if (tripMeta()) {
@@ -82,7 +82,7 @@
   </div>
 
   <!-- Selector de fases en cabecera (solo escritorio y tablet horizontal lg+) -->
-  <nav aria-label="Fases del viaje" class="relative z-10 order-5 ms-auto hidden lg:block">
+  <nav [attr.aria-label]="t.phases" class="relative z-10 order-5 ms-auto hidden lg:block">
     <ul
       class="flex rounded-xl p-1"
       [class]="
@@ -128,9 +128,11 @@
     class="mt-3 rounded-lg border border-amber-500/50 px-3 py-2 text-sm"
     data-testid="trip-copy-notice"
   >
-    <strong>Solo lectura.</strong> Ves la copia guardada en este dispositivo
+    <strong>{{ t.readOnly }}</strong>
     @if (copiedAt(); as at) {
-      el {{ at | date: "d 'de' MMMM, HH:mm" }}
+      {{ t.copyFrom((at | date: common.dates.dayMonthTime) ?? '') }}
+    } @else {
+      {{ t.copy }}
     }
   </p>
 }
@@ -140,8 +142,7 @@
     class="mt-3 rounded-lg border border-amber-500/50 px-3 py-2 text-sm"
     data-testid="trip-uploaded-notice"
   >
-    <strong>Solo lectura.</strong> Este es el original de un viaje que subiste a tu cuenta. Entra en
-    tu cuenta para cambiarlo, o duplícalo para seguir en este dispositivo.
+    <strong>{{ t.readOnly }}</strong> {{ t.uploaded }}
   </p>
 }
 <div #heroSentinel class="h-px w-full" aria-hidden="true" data-testid="hero-sentinel"></div>
@@ -152,7 +153,7 @@
   data-testid="floating-dock-container"
 >
   <nav
-    aria-label="Fases del viaje"
+    [attr.aria-label]="t.phases"
     class="pointer-events-auto flex h-[50px] items-center rounded-full border border-slate-900/[0.08] bg-white/85 px-1 shadow-[0_12px_32px_-8px_rgba(15,23,42,0.16),0_2px_8px_rgba(15,23,42,0.06)] backdrop-blur-[18px] dark:border-white/[0.14] dark:bg-[#0f1716]/85 dark:shadow-[0_12px_32px_rgba(0,0,0,0.45)] md:h-12 md:w-full md:max-w-[520px] md:px-1.5"
     data-testid="floating-pill-dock"
   >
@@ -256,7 +257,7 @@
         ? 'border border-white/20 bg-black/35 text-white backdrop-blur-md hover:bg-black/50 dark:border-white/16 dark:bg-[rgba(12,18,17,0.78)] dark:backdrop-blur-[10px] dark:hover:border-white/28 dark:hover:bg-[rgba(12,18,17,0.92)]'
         : 'hover:bg-muted'
     "
-    aria-label="Volver a Mis viajes"
+    [attr.aria-label]="t.backToTrips"
   >
     <ng-icon name="lucideArrowLeft" class="size-5!" aria-hidden="true" />
   </a>
@@ -267,18 +268,18 @@
       <button
         type="button"
         class="font-display inline-flex min-h-11 min-w-0 items-center truncate text-start text-sm font-bold lg:min-h-8 lg:text-base"
-        title="Volver arriba"
+        [attr.title]="common.backToTop"
         data-testid="compact-trip-title"
         (click)="scrollToTop()"
       >
-        {{ header().kind === 'missing' ? 'Este viaje no existe' : title() }}
+        {{ header().kind === 'missing' ? t.missing : title() }}
       </button>
       @if (!connectivity.isOnline()) {
         <span
           class="inline-flex shrink-0 items-center rounded-full border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-medium text-amber-200"
           data-testid="offline-badge"
         >
-          {{ permissions.role() ? 'Sin conexión' : 'Sin conexión · Guardado localmente' }}
+          {{ permissions.role() ? t.offline : t.offlineLocal }}
         </span>
       }
     </div>
@@ -292,7 +293,7 @@
     }
   </div>
 
-  <nav aria-label="Acceso rápido a fases del viaje" class="relative z-10 mx-auto hidden lg:block">
+  <nav [attr.aria-label]="t.phasesShortcut" class="relative z-10 mx-auto hidden lg:block">
     <ul
       class="flex rounded-xl p-1"
       [class]="
@@ -342,7 +343,7 @@
           ? 'border border-white/20 bg-black/35 text-white backdrop-blur-md hover:bg-black/50'
           : 'hover:bg-muted border'
       "
-      aria-label="Volver arriba"
+      [attr.aria-label]="common.backToTop"
       data-testid="compact-back-to-top"
       (click)="scrollToTop()"
     >
@@ -370,7 +371,7 @@
               : 'hover:bg-muted'
           "
           [routerLink]="editLink()"
-          >Editar viaje</a
+          >{{ t.editTrip }}</a
         >
       }
     </div>
@@ -381,17 +382,17 @@
   @switch (header().kind) {
     @case ('missing') {
       <div role="alert" class="rounded-xl border border-dashed p-6 text-center">
-        <h2 class="font-display text-lg font-bold">Este viaje no existe</h2>
+        <h2 class="font-display text-lg font-bold">{{ t.missing }}</h2>
         <p class="text-muted-foreground text-sm">
-          Puede que se haya eliminado, o que ya no tengas acceso.
+          {{ t.missingHint }}
         </p>
       </div>
     }
     @case ('unreadable') {
       <div role="alert" class="rounded-xl border border-dashed p-6 text-center">
-        <h2 class="font-display text-lg font-bold">Ahora no se puede abrir este viaje</h2>
+        <h2 class="font-display text-lg font-bold">{{ t.unreadable }}</h2>
         <p class="text-muted-foreground text-sm">
-          Está en tu cuenta. Comprueba la conexión y que tu sesión siga abierta.
+          {{ t.unreadableHint }}
         </p>
       </div>
     }

@@ -34,6 +34,10 @@ El Dockerfile genera `/config/environment.json` con el valor de `APP_ENV`. La ap
 
 El build arg `ACCOUNT_ENABLED` (`false` si no se indica) decide si la app ofrece «Entrar o crear una cuenta» (`TV2-020`). Se escribe en el mismo `/config/environment.json`. Ponlo en `true` solo cuando `/api` ya llegue a la API de ese entorno, y vuelve a desplegar la web. Con `docker-compose.<entorno>.yml` es una variable del recurso, marcada como **Build Variable**; con la imagen de GitHub Actions, la variable del repositorio `ACCOUNT_ENABLED_<ENTORNO>`.
 
+### Idiomas
+
+El build arg `LANGUAGES_ENABLED` (`false` si no se indica) decide si la app deja elegir entre español e inglés (`TV2-028`). Se escribe en el mismo `/config/environment.json`. **No lo actives hasta que esté fusionada la parte 3**: antes, muchas pantallas siguen en español. Los pasos están en el [runbook](../../docs/runbooks/deploy-api.md#ofrecer-el-inglés).
+
 ### Archivos de la cuenta
 
 El build arg `FILES_ORIGIN` es el dominio del almacén de ese entorno, sin barra final. Por ejemplo, `https://traveler-files-dev.apps.serbaros.com`. Se añade a `connect-src` en la CSP. Vacío, que es el valor por defecto, el navegador no deja enviar ni ver portadas, recibos ni fotos de la cuenta. Se pone como `ACCOUNT_ENABLED`: variable **Build Variable** del recurso, o variable del repositorio `FILES_ORIGIN_<ENTORNO>`.

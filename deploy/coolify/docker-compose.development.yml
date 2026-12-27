@@ -6,6 +6,7 @@ services:
       args:
         APP_ENV: development
         ACCOUNT_ENABLED: ${ACCOUNT_ENABLED:-false}
+        LANGUAGES_ENABLED: ${LANGUAGES_ENABLED:-false}
         FILES_ORIGIN: ${FILES_ORIGIN:-}
         ANGULAR_CONFIGURATION: development
     environment:

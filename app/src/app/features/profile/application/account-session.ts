@@ -351,7 +351,7 @@ export class AccountSession extends AccountTrips {
     if (!person) {
       const answer = await this.gateway.me();
       if (answer.kind !== 'signed-in' || answer.person.id !== this.marks.account?.id) {
-        return err(domainError('ACCOUNT_UNAVAILABLE', 'No se pudo leer tu cuenta.'));
+        return err(domainError('ACCOUNT_UNREADABLE', 'No se pudo leer tu cuenta.'));
       }
       person = answer.person;
     }

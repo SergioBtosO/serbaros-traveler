@@ -10,6 +10,7 @@ import {
 import { ZardButtonComponent } from '@/shared/components/button';
 import { ZardInputComponent } from '@/shared/components/input';
 import { TRAVELER_NAME_MAX } from '../domain/traveler-profile';
+import { ONBOARDING_TEXTS } from './onboarding.texts';
 
 let nextId = 0;
 
@@ -28,7 +29,7 @@ let nextId = 0;
       novalidate
     >
       <div class="flex flex-1 flex-col gap-1">
-        <label class="sr-only" [for]="inputId">¿Cómo te llamas?</label>
+        <label class="sr-only" [for]="inputId">{{ t.yourName }}</label>
         <input
           #nameInput
           z-input
@@ -36,7 +37,7 @@ let nextId = 0;
           type="text"
           name="name"
           autocomplete="given-name"
-          placeholder="¿Cómo te llamas?"
+          [attr.placeholder]="t.yourName"
           [attr.maxlength]="max"
           [value]="name()"
           [attr.aria-invalid]="error() ? true : null"
@@ -52,11 +53,12 @@ let nextId = 0;
   `,
 })
 export class TravelerNameFormComponent {
+  protected readonly t = ONBOARDING_TEXTS();
   readonly error = input<string | null>(null);
   readonly busy = input(false);
   /** Nombre ya escrito, para confirmarlo o cambiarlo. */
   readonly initial = input('');
-  readonly submitLabel = input('Comienza a planificar');
+  readonly submitLabel = input(ONBOARDING_TEXTS().startPlanning);
   readonly submitted = output<string>();
 
   protected readonly max = TRAVELER_NAME_MAX;
