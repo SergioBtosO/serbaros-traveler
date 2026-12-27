@@ -3,12 +3,11 @@ import {
   DeploymentEnvironmentPort,
   type DeploymentEnvironment,
 } from './deployment-environment.port';
+import { APP_NOTICE_TEXTS } from '../app-notices.texts';
 
-const RIBBONS: Partial<
-  Record<DeploymentEnvironment, { label: string; name: string; color: string }>
-> = {
-  development: { label: 'DEV', name: 'desarrollo', color: 'bg-green-500' },
-  staging: { label: 'STAGING', name: 'pruebas (staging)', color: 'bg-orange-500' },
+const RIBBONS: Partial<Record<DeploymentEnvironment, { label: string; color: string }>> = {
+  development: { label: 'DEV', color: 'bg-green-500' },
+  staging: { label: 'STAGING', color: 'bg-orange-500' },
 };
 
 /**
@@ -22,7 +21,7 @@ const RIBBONS: Partial<
     @if (ribbon(); as r) {
       <div
         role="note"
-        [attr.aria-label]="'Entorno de ' + r.name + ': no es la versión de producción'"
+        [attr.aria-label]="r.notice"
         class="pointer-events-none fixed inset-x-0 top-0 z-[100]"
         data-testid="environment-ribbon"
         [attr.data-environment]="environment()"
@@ -41,7 +40,13 @@ const RIBBONS: Partial<
 export class EnvironmentRibbonComponent {
   private readonly port = inject(DeploymentEnvironmentPort, { optional: true });
   protected readonly environment = signal<DeploymentEnvironment>('production');
-  protected readonly ribbon = computed(() => RIBBONS[this.environment()] ?? null);
+  protected readonly ribbon = computed(() => {
+    const environment = this.environment();
+    const ribbon = RIBBONS[environment];
+    if (!ribbon || environment === 'production') return null;
+    const t = APP_NOTICE_TEXTS();
+    return { ...ribbon, notice: t.environment(t.environments[environment]) };
+  });
 
   constructor() {
     void this.port?.read().then((env) => this.environment.set(env));

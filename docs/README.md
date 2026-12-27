@@ -20,7 +20,7 @@ Además:
 | [`brand/`](brand/) | Manual de marca y `assets/`: logos, favicon, iconos de app, og-images y marcadores del mapa |
 | `analysis/` | Informes de los subagentes: `00-repository-assessment.md`, `01-functional-inventory.md`, `02-technical-inventory.md` |
 | `architecture/` | `architecture-overview.md`, `hexagonal-architecture.md`, `domain-model.md`, `feature-template.md` (S01) y `decisions/ADR-NNN-*.md` |
-| `functional-specification/` | Matriz de paridad con `legacy/index.html` |
+| `functional-specification/` | Matriz de paridad con `legacy/index.html` y glosario español–inglés de la interfaz (`TV2-028`) |
 | `testing/` | Estrategia de pruebas, casos críticos y evidencias |
 | `reports/<sprint>/` | Informes de QA por sprint (`qa-engineer`) |
 | `second-reviews/<sprint>/` | Revisiones independientes y segunda opinión por sprint (`second-reviewer`) |

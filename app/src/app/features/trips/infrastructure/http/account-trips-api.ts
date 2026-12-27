@@ -63,12 +63,12 @@ const DUPLICATE: ErrorContext = {
   codes: {
     COLLECTION_LIMIT_REACHED: () =>
       domainError(
-        'ACCOUNT_SPACE_FULL',
+        'ACCOUNT_COPY_NO_SPACE',
         'No cabe otra copia: tu cuenta ha llegado al máximo de viajes o de espacio para archivos.',
       ),
     STORAGE_UNAVAILABLE: () =>
       domainError(
-        'ACCOUNT_FILES_UNAVAILABLE',
+        'ACCOUNT_COPY_FILES_UNAVAILABLE',
         'Ahora no se pueden copiar los archivos del viaje, así que no se ha duplicado. Inténtalo más tarde.',
       ),
   },

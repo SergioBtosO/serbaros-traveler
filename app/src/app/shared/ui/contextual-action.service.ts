@@ -2,6 +2,7 @@ import { computed, inject, Injectable, signal, type Signal } from '@angular/core
 import { NavigationEnd, Router } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map, startWith } from 'rxjs';
+import { CONTEXTUAL_ACTION_TEXTS } from './contextual-action.texts';
 import { TripPermissions } from './trip-permissions.service';
 
 export interface ContextualAction {
@@ -60,6 +61,7 @@ interface SubtabRegistration {
  */
 @Injectable({ providedIn: 'root' })
 export class ContextualActionService {
+  private readonly t = CONTEXTUAL_ACTION_TEXTS();
   private readonly router = inject(Router);
   private readonly permissions = inject(TripPermissions);
 
@@ -106,7 +108,7 @@ export class ContextualActionService {
 
     if (scope === 'trips-list') {
       return {
-        label: 'Nuevo viaje',
+        label: this.t.newTrip,
         icon: 'lucidePlus',
         action: () => void this.router.navigate(['/viajes/nuevo']),
       };
@@ -123,7 +125,7 @@ export class ContextualActionService {
       }
       if (!this.permissions.can('plan.edit')) return null;
       return {
-        label: 'Parada',
+        label: this.t.stop,
         icon: 'lucidePlus',
         action: () => this.focusStopSearch(),
       };

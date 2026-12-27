@@ -44,6 +44,7 @@ import { NotificationBellComponent, NotificationsStore } from '@/features/notifi
 import {
   AccountBannerComponent,
   AccountStore,
+  LanguageSuggestionComponent,
   OtherCopyDialogComponent,
   ProfileStore,
   SignOutDialogComponent,
@@ -54,6 +55,9 @@ import { LocalStoreBannerComponent } from '../local-store/local-store-banner.com
 import { ConnectivityService } from './connectivity.service';
 import { ContextualActionService } from '@/shared/ui/contextual-action.service';
 import { DASHBOARD_NAV, MOBILE_NAV } from './nav-items';
+import { COMMON_TEXTS } from '@/shared/i18n/common.texts';
+import { PAGE_TEXTS } from '@/shared/i18n/page.texts';
+import { SHELL_TEXTS } from './shell.texts';
 
 /**
  * Shell de la app (TV1-015): barra lateral (cajón en móvil), cabecera con el título de la página
@@ -79,6 +83,7 @@ import { DASHBOARD_NAV, MOBILE_NAV } from './nav-items';
     AppUpdateBannerComponent,
     LocalStoreBannerComponent,
     AccountBannerComponent,
+    LanguageSuggestionComponent,
   ],
   viewProviders: [
     provideIcons({
@@ -100,6 +105,9 @@ import { DASHBOARD_NAV, MOBILE_NAV } from './nav-items';
   templateUrl: './shell.component.html',
 })
 export default class ShellComponent implements OnInit {
+  protected readonly t = SHELL_TEXTS();
+  protected readonly common = COMMON_TEXTS();
+  protected readonly pages = PAGE_TEXTS();
   protected readonly nav = DASHBOARD_NAV;
   protected readonly mobileNav = MOBILE_NAV;
   protected readonly profile = inject(ProfileStore);

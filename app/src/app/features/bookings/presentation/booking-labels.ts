@@ -1,4 +1,4 @@
-import { accountErrorMessage } from '@/shared/kernel/application/account-trips';
+import { accountErrorText } from '@/shared/i18n/error-texts';
 import type { DomainError } from '@/shared/kernel/domain/domain-error';
 import type { GateCheck } from '../domain/booking-gate';
 import type { BookingArea } from '../domain/booking-progress';
@@ -136,4 +136,4 @@ const MESSAGES: Readonly<Record<string, string>> = {
 };
 
 export const bookingErrorMessage = (error: DomainError): string =>
-  MESSAGES[error.code] ?? accountErrorMessage(error) ?? 'No se pudo completar la acción.';
+  MESSAGES[error.code] ?? accountErrorText(error) ?? 'No se pudo completar la acción.';

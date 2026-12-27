@@ -1,8 +1,10 @@
 <div class="bg-background text-foreground min-h-dvh">
-  <header class="mx-auto flex max-w-md px-4 pt-6">
+  <header class="mx-auto flex max-w-md items-center justify-between gap-4 px-4 pt-6">
     <tr-brand-logo variant="compact" [height]="null" svgClass="h-[64px]" />
+    <tr-language-select compact />
   </header>
   <tr-account-banner />
+  <tr-language-suggestion class="mx-auto block max-w-md" />
   <main class="mx-auto flex max-w-md flex-col gap-4 px-4 py-8" data-testid="invitation">
     @switch (step()) {
       @case ('card') {
@@ -15,10 +17,9 @@
         }
       }
       @case ('enter') {
-        <h1 class="font-display text-2xl font-bold text-balance">Te han invitado a un viaje</h1>
+        <h1 class="font-display text-2xl font-bold text-balance">{{ t.invited }}</h1>
         <p class="text-sm">
-          Entra con tu cuenta, o créala, para ver de qué viaje se trata. No se acepta nada hasta que
-          lo confirmes.
+          {{ t.invitedHint }}
         </p>
         <div class="flex flex-wrap gap-2">
           <button
@@ -28,36 +29,34 @@
             [zDisabled]="account.busy()"
             (click)="account.enter()"
           >
-            Entrar o crear una cuenta
+            {{ common.enterOrCreateAccount }}
           </button>
           <button z-button zType="outline" type="button" class="min-h-11" (click)="dismiss()">
-            Ahora no
+            {{ common.notNow }}
           </button>
         </div>
       }
       @case ('checking') {
-        <p role="status" class="text-muted-foreground text-sm">Abriendo la invitación…</p>
+        <p role="status" class="text-muted-foreground text-sm">{{ t.opening }}</p>
       }
       @case ('no-accounts') {
-        <h1 class="font-display text-2xl font-bold text-balance">Aquí no hay cuentas</h1>
+        <h1 class="font-display text-2xl font-bold text-balance">{{ t.noAccounts }}</h1>
         <p class="text-sm">
-          Esta versión de Traveler solo guarda viajes en el dispositivo y no puede abrir
-          invitaciones. Comprueba que el enlace sea el que te enviaron.
+          {{ t.noAccountsHint }}
         </p>
         <button z-button type="button" class="min-h-11 self-start" (click)="dismiss()">
-          Ir a mis viajes
+          {{ common.goToMyTrips }}
         </button>
       }
       @default {
         <h1 class="font-display text-2xl font-bold text-balance">
-          No hay ninguna invitación abierta
+          {{ t.none }}
         </h1>
         <p class="text-sm">
-          Abre otra vez el enlace completo que te enviaron. Si lo copiaste, comprueba que no le
-          falte el final.
+          {{ t.noneHint }}
         </p>
         <button z-button type="button" class="min-h-11 self-start" (click)="dismiss()">
-          Ir a mis viajes
+          {{ common.goToMyTrips }}
         </button>
       }
     }

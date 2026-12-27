@@ -11,9 +11,16 @@ import {
 import { Router } from '@angular/router';
 import { ReceivedInvitation } from '@/features/access/public-api';
 import { InvitationCardComponent } from '@/features/access/ui';
-import { AccountBannerComponent, AccountStore } from '@/features/profile/ui';
+import {
+  AccountBannerComponent,
+  AccountStore,
+  LanguageSelectComponent,
+  LanguageSuggestionComponent,
+} from '@/features/profile/ui';
 import { ZardButtonComponent } from '@/shared/components/button';
 import { BrandLogoComponent } from '@/shared/ui/brand-logo.component';
+import { COMMON_TEXTS } from '@/shared/i18n/common.texts';
+import { INVITATION_TEXTS } from './invitation.texts';
 
 /** Quien abre el enlace de una invitación: entrar con su cuenta, verla y aceptarla (TV2-021). */
 @Component({
@@ -22,12 +29,16 @@ import { BrandLogoComponent } from '@/shared/ui/brand-logo.component';
     AccountBannerComponent,
     BrandLogoComponent,
     InvitationCardComponent,
+    LanguageSelectComponent,
+    LanguageSuggestionComponent,
     ZardButtonComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './invitation.page.html',
 })
 export class InvitationPage {
+  protected readonly t = INVITATION_TEXTS();
+  protected readonly common = COMMON_TEXTS();
   protected readonly account = inject(AccountStore);
   private readonly invitation = inject(ReceivedInvitation);
   private readonly router = inject(Router);

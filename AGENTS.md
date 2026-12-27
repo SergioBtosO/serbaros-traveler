@@ -77,6 +77,7 @@ Sí es un formato de datos real que hay que leer: el export unificado (`trips` v
 - Adaptadores: tests de contrato e integración.
 - Angular: TestBed/component tests; E2E Playwright.
 - Componentes Angular propios: si la plantilla pasa de 30 líneas o los estilos de 20, van en `.html`/`.css` junto al `.ts` (`templateUrl`/`styleUrl`). ESLint lo exige (DR-16). El código de Zard queda fuera.
+- Textos de la interfaz: en `*.texts.ts`, en español y en inglés, con `defineTexts` (ADR-028). ESLint lo exige (DR-18), salvo en las pantallas de `TEXT_PENDING`, aún sin traducir (`TV2-028`). Lo que la app guarda no depende del idioma.
 - Spring Boot (`api/`): unit/integration/API con JUnit 6 y Testcontainers (`postgres:18`), límites con ArchUnit y autorización horizontal/vertical.
 - Mobile: pruebas físicas Android/iOS, permisos, WebView, rendimiento, batería y ciclo de vida.
 - CI: build, lint, typecheck, unit, architecture boundaries y E2E smoke.

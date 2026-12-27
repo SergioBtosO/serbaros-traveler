@@ -196,6 +196,7 @@ Notas de los ADR reservados (no se redactan ahora):
 | 025     | La versión actual es la Beta `0.x`; la V1 `1.0.0` llega con el backend completo                      | **Aceptado** (D-78)                | Sí                        |
 | 026     | Identidad, sesiones y permisos de la V1 `1.0.0`                                                      | **Aceptado** (D-101)               | Sí                        |
 | 027     | Stack del backend de la V1: Java 25, Spring Boot, jOOQ y PostgreSQL 18                               | **Aceptado** (D-117)               | Sí                        |
+| 028     | Idiomas de la interfaz con diccionarios propios                                                      | **Aceptado** (D-164)               | No                        |
 
 ## 11. Riesgos de la arquitectura
 

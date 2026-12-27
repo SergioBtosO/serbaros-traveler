@@ -1,4 +1,4 @@
-import { accountErrorMessage } from '@/shared/kernel/application/account-trips';
+import { accountErrorText } from '@/shared/i18n/error-texts';
 import type { DomainError } from '@/shared/kernel/domain/domain-error';
 
 /** Traduce los códigos de error de trips a textos para el Viajero (hexagonal-architecture §11). */
@@ -43,6 +43,6 @@ export function tripErrorMessage(error: DomainError): string {
     case 'GROUP_NOT_FOUND':
       return 'El grupo o alguna de sus personas ya no está en el viaje. Recarga la página.';
     default:
-      return accountErrorMessage(error) ?? 'No se pudo completar la acción.';
+      return accountErrorText(error) ?? 'No se pudo completar la acción.';
   }
 }

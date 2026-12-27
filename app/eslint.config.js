@@ -1,7 +1,8 @@
 // @ts-check
 // ESLint de Traveler. Reglas de arquitectura en código (DR-03, DR-12, DR-13 de
 // docs/architecture/hexagonal-architecture.md §9). Las reglas de imports entre capas
-// (DR-01, 02, 04–11) y los ciclos (DR-09) viven en .dependency-cruiser.cjs.
+// (DR-01, 02, 04–11) y los ciclos (DR-09) viven en .dependency-cruiser.cjs. DR-16 (plantillas en
+// línea) y DR-18 (textos fuera de los diccionarios) también están aquí.
 const eslint = require('@eslint/js');
 const { defineConfig, globalIgnores } = require('eslint/config');
 const tseslint = require('typescript-eslint');
@@ -61,7 +62,7 @@ const UNSAFE_HTML = [
  */
 const STORAGE_MESSAGE = {
   localStorage:
-    'DR-13: localStorage solo en profile/infrastructure/theme y data-portability/infrastructure/legacy-storage.',
+    'DR-13: localStorage solo en profile/infrastructure/{theme,language} y data-portability/infrastructure/legacy-storage.',
   sessionStorage:
     'DR-13: sessionStorage solo en access/infrastructure/session-invitation-token-store.ts.',
   indexedDB: 'DR-13: indexedDB solo en shared/infrastructure.',
@@ -89,6 +90,7 @@ function storageRules(allowed = []) {
 const STORAGE_ALLOWED = {
   localStorage: [
     'src/app/features/profile/infrastructure/theme/**',
+    'src/app/features/profile/infrastructure/language/**',
     'src/app/features/data-portability/infrastructure/legacy-storage/**',
   ],
   indexedDB: ['src/app/shared/infrastructure/**'],
@@ -138,6 +140,59 @@ function literalText(node) {
 
 const countLines = (text) => text.split('\n').filter((line) => line.trim()).length;
 
+/**
+ * DR-18 (ADR-028): lo que se lee en pantalla sale de un diccionario (`*.texts.ts`), que obliga a tener los
+ * dos idiomas. La regla busca texto escrito en plantillas y en el código de presentación. Es una ayuda, no
+ * una prueba: no ve una palabra suelta en minúscula ni un texto que llegue de otra capa.
+ */
+const TEXT_SOURCES = [
+  'src/app/core/**/*.ts',
+  'src/app/shared/ui/**/*.ts',
+  'src/app/features/*/presentation/**/*.ts',
+  'src/app/**/*.routes.ts',
+];
+/** Pantallas que aún no están traducidas (TV2-028, partes 2 y 3). La lista solo puede encoger. */
+const TEXT_PENDING = [
+  'src/app/features/access/presentation/access-choice-dialog.component.*{,/**}',
+  'src/app/features/access/presentation/access.page.html{,/**}',
+  'src/app/features/access/presentation/access.page.ts{,/**}',
+  'src/app/features/access/presentation/access.store.ts{,/**}',
+  'src/app/features/access/presentation/invite-dialog.component.*{,/**}',
+  'src/app/features/agenda/presentation/**',
+  'src/app/features/bookings/presentation/**',
+  'src/app/features/data-portability/presentation/**',
+  'src/app/features/finance/presentation/**',
+  'src/app/features/notifications/presentation/**',
+  'src/app/features/planning/presentation/**',
+  'src/app/features/reporting/presentation/**',
+  'src/app/features/trip-upload/presentation/**',
+  'src/app/features/trips/presentation/**',
+  'src/app/shared/ui/approval-gate-dialog.component.*{,/**}',
+  'src/app/shared/ui/city-combobox/**',
+  'src/app/shared/ui/date-range-picker/**',
+  'src/app/shared/ui/expense-split-editor.component.*{,/**}',
+  'src/app/shared/ui/lightbox/**',
+  'src/app/shared/ui/receipt-preview-dialog.component.*{,/**}',
+];
+/** El nombre del producto no se traduce. */
+const BRAND = /\b(Serbaros Developing Technology|Traveler|by Serbaros|Serbaros)\b/g;
+const TEXT_ATTRIBUTES =
+  /^(aria-(label|description|roledescription|valuetext)|alt|title|placeholder|label|heading|text|hint|message|description|(confirm|cancel|submit)Label|z(Title|Description|Placeholder|Label|Content|Tooltip))$/;
+const TEXT_PROPERTIES = /^(label|title|heading|text|hint|message|description|placeholder)$/;
+
+const hasWords = (text) => /\p{L}{2,}/u.test(text.replace(BRAND, '').replace(/&\w+;/g, ''));
+/** Una frase o palabra para personas: signos o tildes del español, o mayúscula inicial y minúsculas. */
+const looksWritten = (text) => {
+  const clean = text.replace(BRAND, '');
+  return (
+    /[áéíóúñü¿¡«»…]/i.test(clean) ||
+    /'de'/.test(clean) ||
+    /^\s*\p{Lu}\p{Ll}+(\s+[\p{L}\d]|[.:,]?\s*$)/u.test(clean)
+  );
+};
+const looseText = (text) =>
+  `DR-18: «${text.trim().replace(/\s+/g, ' ').slice(0, 50)}» va en un diccionario *.texts.ts, en español y en inglés.`;
+
 const travelerPlugin = {
   meta: { name: 'traveler' },
   rules: {
@@ -176,6 +231,55 @@ const travelerPlugin = {
             });
           },
         };
+      },
+    },
+    'no-loose-text': {
+      meta: { type: 'problem', schema: [] },
+      create(context) {
+        const report = (node, text) => context.report({ node, message: looseText(text) });
+        if (context.filename.endsWith('.html')) {
+          return {
+            Text: (node) => hasWords(node.value) && report(node, node.value),
+            TextAttribute: (node) =>
+              TEXT_ATTRIBUTES.test(node.name) && hasWords(node.value) && report(node, node.value),
+            LiteralPrimitive: (node) =>
+              typeof node.value === 'string' &&
+              looksWritten(node.value) &&
+              report(node, node.value),
+            TemplateLiteralElement: (node) => looksWritten(node.text) && report(node, node.text),
+            Interpolation: (node) => {
+              const written = (node.strings ?? []).find(hasWords);
+              if (written) report(node, written);
+            },
+          };
+        }
+        const forDevelopers = (call) =>
+          call.type === 'CallExpression' && call.callee.object?.name === 'console';
+        const check = (node) => {
+          const text = literalText(node);
+          if (text === null) return;
+          const { parent } = node;
+          if (forDevelopers(parent)) return;
+          // Un formato fijo en un idioma: `new Intl.NumberFormat('es-ES')`, `toLocaleString('es')`.
+          if (/^(New|Call)Expression$/.test(parent.type) && /^(es|en)(-[A-Z]{2})?$/.test(text))
+            return context.report({
+              node,
+              message: `DR-18: el formato «${text}» sale de activeLocale() (shared/i18n/language.ts).`,
+            });
+          if (/^(Import|Export)/.test(parent.type) || parent.type === 'TSLiteralType') return;
+          if (parent.type === 'NewExpression' && /Error$|^InjectionToken$/.test(parent.callee.name))
+            return;
+          if (parent.type === 'Property') {
+            if (parent.key === node) return;
+            const key = parent.key.name ?? parent.key.value;
+            // Las plantillas en línea se revisan como plantillas.
+            if (key === 'template' || key === 'styles') return;
+            if (TEXT_PROPERTIES.test(key) && /^\p{Lu}\p{Ll}/u.test(text.replace(BRAND, '').trim()))
+              return report(node, text);
+          }
+          if (looksWritten(text)) report(node, text);
+        };
+        return { Literal: check, TemplateLiteral: check };
       },
     },
   },
@@ -228,6 +332,7 @@ module.exports = defineConfig([
       ...storageRules(),
     },
   },
+  { files: TEXT_SOURCES, rules: { 'traveler/no-loose-text': 'error' } },
   // DR-13: cada adaptador autorizado solo libera su propia global.
   { files: STORAGE_ALLOWED.localStorage, rules: storageRules(['localStorage']) },
   { files: STORAGE_ALLOWED.indexedDB, rules: storageRules(['indexedDB']) },
@@ -319,6 +424,24 @@ module.exports = defineConfig([
         },
       ],
     },
+  },
+  {
+    files: ['src/app/**/*.html'],
+    plugins: { traveler: travelerPlugin },
+    rules: { 'traveler/no-loose-text': 'error' },
+  },
+  // DR-18 no aplica a los diccionarios, los tests ni el código de Zard.
+  {
+    files: [
+      'src/app/**/*.texts.ts',
+      'src/app/**/*.spec.ts',
+      'src/app/**/*.spec.ts/**/*.html',
+      'src/app/**/testing/**',
+      ...ZARD_VENDORED,
+      ...TEXT_PENDING,
+    ],
+    plugins: { traveler: travelerPlugin },
+    rules: { 'traveler/no-loose-text': 'off' },
   },
   {
     // DR-12, excepción con justificación (hexagonal-architecture §9): el contenedor del servicio de
