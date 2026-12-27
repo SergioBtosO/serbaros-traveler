@@ -52,7 +52,7 @@ Sin probar todavía en el VPS.
 7. Despliega. `files-key`, `files-backup-key` y `files-cors` terminan solos: sus registros acaban en «La clave traveler-api lee y escribe en traveler», «La clave traveler-backup solo lee en traveler» y «CORS aplicado». Si dan `403`, puede que `files` haya llevado al almacén de otro entorno, porque los tres comparten red: pon en `TRAVELER_FILES_HOST` el nombre completo del contenedor.
 8. Opcional: en el proxy, añade a ese dominio la cabecera `X-Content-Type-Options: nosniff`. No añadas cabeceras de CORS: ya las pone Garage, y duplicadas el navegador las rechaza.
 
-El proxy no debe limitar el cuerpo por debajo de 15 MB ni registrar la cadena de consulta de ese dominio: lleva la firma.
+El proxy no debe limitar el cuerpo por debajo de 15 MB ni registrar las peticiones de ese dominio: llevan la firma (paso 7).
 
 **La copia de bases de datos de Coolify no incluye los archivos.** Los copia el recurso de [server-backup.md](server-backup.md).
 
@@ -78,7 +78,38 @@ En Coolify, crea un token de API con el único permiso `deploy`. En GitHub, **Se
 
 Sin ellos, el workflow publica la imagen y avisa de que no ha desplegado.
 
-### 7. Ofrecer el acceso en la web
+### 7. Registros de 14 días (una vez por servidor)
+
+Docker solo limita los registros por tamaño, no por antigüedad. Por eso los guarda `journald`, el registro del sistema, que sí borra por fecha (`D-188`). Afecta a **todos** los contenedores del VPS, no solo a Traveler, y a los registros del propio sistema.
+
+**Reinicia Docker: todo se corta un momento.** Por SSH:
+
+```bash
+sudo mkdir -p /etc/systemd/journald.conf.d
+printf '[Journal]\nStorage=persistent\nMaxFileSec=1day\nMaxRetentionSec=13day\nSystemMaxUse=2G\n' | sudo tee /etc/systemd/journald.conf.d/traveler.conf
+sudo systemctl restart systemd-journald
+sudo cp /etc/docker/daemon.json /etc/docker/daemon.json.anterior
+sudo jq 'del(."log-opts") | ."log-driver" = "journald"' /etc/docker/daemon.json.anterior | sudo tee /etc/docker/daemon.json
+sudo systemctl restart docker
+```
+
+- Borra un archivo entero cada vez, y cada uno abarca un día: con 13, nada pasa de los 14. Si se llenan los 2 GB, borra antes lo más antiguo.
+- Quitar `log-opts` es imprescindible: los límites de tamaño que pone Coolify no valen con `journald`, y Docker no crearía ningún contenedor. Si algo falla, recupera `daemon.json.anterior` y reinicia Docker.
+- **Un contenedor ya creado sigue como estaba.** Vuelve a desplegar cada recurso, y el proxy y Coolify al actualizarlos. Esta orden no debe mostrar ninguno que no diga `journald`:
+
+  ```bash
+  docker ps -q | xargs docker inspect -f '{{.Name}} {{.HostConfig.LogConfig.Type}}'
+  ```
+
+- Coolify y `docker logs` siguen mostrando los registros. Si vuelves a instalar Docker desde Coolify, puede reponer `log-opts`: revísalo.
+
+**El proxy no debe guardar las peticiones:** llevarían la IP y las firmas de los archivos. Deja apagado el análisis de tráfico (**Traffic Analytics**) de Coolify, que las escribe en un archivo aparte. Esta orden no debe mostrar nada:
+
+```bash
+docker inspect coolify-proxy -f '{{json .Config.Cmd}}' | grep -i accesslog
+```
+
+### 8. Ofrecer el acceso en la web
 
 Cuando `curl -i https://<dominio>/api/v1/me` responda `401` con JSON:
 
@@ -86,7 +117,7 @@ Cuando `curl -i https://<dominio>/api/v1/me` responda `401` con JSON:
 2. Del mismo modo, `FILES_ORIGIN` (o `FILES_ORIGIN_DEVELOPMENT`, `_STAGING` o `_PRODUCTION`) con el dominio del almacén del paso 4 y sin barra final: `https://traveler-files-dev.apps.serbaros.com`. Sin ella, la web no puede enviar ni ver archivos de la cuenta.
 3. Vuelve a desplegar la web. En la portada y en «Perfil» aparece «Entrar o crear una cuenta».
 
-**Subir un viaje** envía hasta 5 MB a `/api/v1/trip-imports`. El proxy de Coolify no debe limitar el cuerpo de `/api` por debajo de eso. Si corta las peticiones lentas (Traefik espera 60 s por defecto para recibirlas), una subida grande por una red móvil fallará: la app deja repetirla. Pruébalo con un viaje grande antes de activar la cuenta en `production`, que además espera a las copias en marcha y a una restauración ensayada ([server-backup.md](server-backup.md)).
+**Subir un viaje** envía hasta 5 MB a `/api/v1/trip-imports`. El proxy de Coolify no debe limitar el cuerpo de `/api` por debajo de eso. Si corta las peticiones lentas (Traefik espera 60 s por defecto para recibirlas), una subida grande por una red móvil fallará: la app deja repetirla. Pruébalo con un viaje grande antes de activar la cuenta en `production`, que además espera a las copias y los avisos en marcha, a una restauración ensayada ([server-backup.md](server-backup.md)) y a los registros de 14 días (paso 7).
 
 Con `false` la cuenta deja de funcionar también para quien ya había entrado: la app sigue con los viajes del dispositivo y no llama a la API. No se borra nada.
 

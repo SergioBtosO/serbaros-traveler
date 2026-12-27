@@ -25,7 +25,7 @@ RUN stamp=$( (cat /tmp/security-headers.conf; echo "$FILES_ORIGIN") | sha256sum 
     && worker=dist/serbaros-traveler/browser/ngsw-worker.js \
     && if [ -f "$worker" ]; then echo "// security-policy $stamp" >> "$worker"; fi
 
-FROM nginx:1.27-alpine AS runtime
+FROM nginx:1.30-alpine AS runtime
 # production | staging | development. Fuera de production, siempre X-Robots-Tag: noindex.
 # En production, solo en los dominios provisionales *.apps.serbaros.com (map en nginx.conf).
 ARG APP_ENV=production

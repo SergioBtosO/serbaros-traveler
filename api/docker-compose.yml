@@ -10,7 +10,15 @@ services:
     # La misma imagen que usan las pruebas (src/test/resources/postgres-image.txt).
     image: postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
     # Los ajustes de staging y development (06, §3).
-    command: ["-c", "shared_buffers=64MB", "-c", "work_mem=4MB", "-c", "max_connections=30"]
+    command:
+      [
+        "-c",
+        "shared_buffers=64MB",
+        "-c",
+        "work_mem=4MB",
+        "-c",
+        "max_connections=30",
+      ]
     environment:
       POSTGRES_DB: traveler
       POSTGRES_PASSWORD: ${TRAVELER_DB_ADMIN_PASSWORD:?copia .env.example como .env}
@@ -25,7 +33,17 @@ services:
       - ./db/01-roles.sh:/docker-entrypoint-initdb.d/01-roles.sh:ro
     healthcheck:
       # Por TCP: durante la preparación inicial, PostgreSQL solo atiende por el socket.
-      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "traveler"]
+      test:
+        [
+          "CMD",
+          "pg_isready",
+          "-h",
+          "127.0.0.1",
+          "-U",
+          "postgres",
+          "-d",
+          "traveler",
+        ]
       interval: 2s
       timeout: 3s
       retries: 30
@@ -90,6 +108,8 @@ services:
       GARAGE_DEFAULT_ACCESS_KEY: ${TRAVELER_S3_ADMIN_ACCESS_KEY:-}
       GARAGE_DEFAULT_SECRET_KEY: ${TRAVELER_S3_ADMIN_SECRET_KEY:-}
       GARAGE_DEFAULT_BUCKET: traveler
+      # Con más detalle, escribe la IP y la URL entera, con la firma, de cada petición (04, §5).
+      RUST_LOG: garage=info,garage_api_common=error
     ports:
       - "127.0.0.1:3900:3900"
     volumes:

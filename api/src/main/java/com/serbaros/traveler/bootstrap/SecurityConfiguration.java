@@ -7,6 +7,7 @@ import com.serbaros.traveler.identity.presentation.SessionAuthenticationFilter;
 import com.serbaros.traveler.platform.presentation.http.CsrfFilter;
 import com.serbaros.traveler.platform.presentation.http.ProblemWriter;
 import com.serbaros.traveler.platform.presentation.http.RateLimitFilter;
+import com.serbaros.traveler.platform.presentation.http.RequestTrace;
 import com.serbaros.traveler.shared.application.CurrentUser;
 import com.serbaros.traveler.shared.domain.ProblemCode;
 import jakarta.servlet.DispatcherType;
@@ -88,6 +89,11 @@ class SecurityConfiguration {
         .addFilterBefore(new CsrfFilter(properties.publicUrl(), providerNotice, problems),
             AnonymousAuthenticationFilter.class)
         .addFilterBefore(new SessionAuthenticationFilter(sessions, open), AnonymousAuthenticationFilter.class)
+        .addFilterBefore((request, response, chain) -> {
+          var current = (HttpServletRequest) request;
+          RequestTrace.account(current, account(current));
+          chain.doFilter(request, response);
+        }, AnonymousAuthenticationFilter.class)
         .addFilterBefore(new RateLimitFilter(limits, clock, problems), AnonymousAuthenticationFilter.class)
         .authorizeHttpRequests(requests -> requests
             .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()

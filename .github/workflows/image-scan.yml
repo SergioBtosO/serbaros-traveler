@@ -1,0 +1,81 @@
+# Cada semana busca vulnerabilidades nuevas en las imágenes ya publicadas (TV2-018): la CI solo las mira al
+# construirlas. Qué hacer si falla: docs/runbooks/incidents.md. GitHub solo lo programa desde main.
+name: Escaneo semanal de las imágenes
+
+on:
+  schedule:
+    - cron: "17 6 * * 1" # Lunes, 06:17 UTC.
+  workflow_dispatch:
+  # Para probar el propio escaneo. Aquí no detiene nada: lo publicado no lo cambia un PR.
+  pull_request:
+    paths:
+      - .github/workflows/image-scan.yml
+      - .github/scan-image.sh
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: image-scan-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    name: Escanear lo publicado
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Escanear
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          failed=0
+          scan() {
+            local code=0 result
+            echo "::group::$1"
+            sh .github/scan-image.sh "$1" || code=$?
+            echo "::endgroup::"
+            docker image rm "$1" > /dev/null
+            case $code in 0) result="sin críticas" ;; 1) result="**con críticas**" ;; *) result="**no se ha podido mirar**" ;; esac
+            echo "- \`$1\`: $result" | tee -a "$GITHUB_STEP_SUMMARY"
+            return "$code"
+          }
+
+          for name in traveler-api traveler-backup traveler-web; do
+            found=0
+            for tag in production staging development; do
+              image="ghcr.io/sergiobtoso/$name:$tag"
+              if ! docker pull --quiet "$image"; then
+                echo "::notice::$image no está publicada"
+                continue
+              fi
+              found=1
+              scan "$image" || failed=1
+            done
+            # Que falte un entorno es normal; que falten todos, no: sería el permiso o el nombre.
+            [ "$found" = 1 ] || { echo "::error::No se ha podido descargar ninguna $name"; failed=1; }
+          done
+
+          # Las ajenas solo se informan: las arregla quien las publica.
+          for image in $(grep -hoE 'image: (postgres|dxflrs/garage|curlimages/curl):\S+' api/docker-compose.yml deploy/coolify/*.yml | cut -d' ' -f2 | sort -u); do
+            docker pull --quiet "$image"
+            scan "$image" || echo "::warning::Revisa $image"
+          done
+          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then exit "$failed"; fi
+
+      # GitHub apaga los programados de un repositorio público tras 60 días sin cambios: que falte el aviso, avisa.
+      - name: Avisar a Healthchecks.io
+        if: always() && github.event_name != 'pull_request'
+        env:
+          PING_URL: ${{ secrets.IMAGE_SCAN_PING_URL }}
+          STATUS: ${{ job.status }}
+        run: |
+          [ -n "$PING_URL" ] || { echo "::notice::Falta el secreto IMAGE_SCAN_PING_URL"; exit 0; }
+          [ "$STATUS" = success ] || PING_URL="$PING_URL/fail"
+          printf 'url = "%s"\n' "$PING_URL" | curl --config - --fail --silent --show-error --output /dev/null --max-time 30 --retry 3

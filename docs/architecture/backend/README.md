@@ -151,6 +151,11 @@ El PO las aprobó el 26-dic-2026. El texto completo está en [S12-decisiones-po.
 | `D-183`  | Healthchecks.io avisa si falta una copia                       |
 | `D-184`  | Al restaurar, los borrados van antes que los archivos          |
 | `D-185`  | Quien controle el VPS podría borrar las copias: aceptado       |
+| `D-186`  | La purga, con plazos fijos y sin que la API pueda llamarla     |
+| `D-187`  | Un borrado sin enviar no se purga                              |
+| `D-188`  | Registros de 14 días con `journald`, en todo el VPS            |
+| `D-189`  | Qué se vigila y con qué límites                                |
+| `D-190`  | Escaneo semanal; solo falla por las críticas propias           |
 | `D-162`  | `V10` elimina una columna sin los dos pasos, como excepción    |
 
 ### Pueden esperar a S09–S12

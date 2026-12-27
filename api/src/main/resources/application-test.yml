@@ -16,3 +16,5 @@ traveler:
   environment: test
   files:
     cleanup: "-" # Las pruebas la llaman cuando la necesitan.
+  alerts:
+    every: 1h # Igual.

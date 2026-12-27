@@ -1,5 +1,6 @@
 package com.serbaros.traveler.bootstrap;
 
+import com.serbaros.traveler.platform.application.TrafficWatch;
 import com.serbaros.traveler.platform.presentation.http.BodyLimitFilter;
 import com.serbaros.traveler.platform.presentation.http.RequestTraceFilter;
 import com.serbaros.traveler.platform.presentation.http.ProblemErrorReportValve;
@@ -59,8 +60,8 @@ class HttpConfiguration {
   }
 
   @Bean
-  FilterRegistrationBean<RequestTraceFilter> requestTraceFilter(ProblemWriter problems) {
-    var registration = new FilterRegistrationBean<>(new RequestTraceFilter(problems));
+  FilterRegistrationBean<RequestTraceFilter> requestTraceFilter(ProblemWriter problems, TrafficWatch traffic) {
+    var registration = new FilterRegistrationBean<>(new RequestTraceFilter(problems, traffic));
     registration.setOrder(Ordered.HIGHEST_PRECEDENCE);
     registration.setDispatcherTypes(EnumSet.of(DispatcherType.REQUEST, DispatcherType.ERROR));
     return registration;

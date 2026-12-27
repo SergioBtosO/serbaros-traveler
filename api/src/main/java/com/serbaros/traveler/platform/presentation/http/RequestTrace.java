@@ -12,6 +12,7 @@ public final class RequestTrace {
 
   private static final String ID = RequestTrace.class.getName() + ".id";
   private static final String PROBLEM = RequestTrace.class.getName() + ".problem";
+  private static final String ACCOUNT = RequestTrace.class.getName() + ".account";
 
   private RequestTrace() {}
 
@@ -32,6 +33,15 @@ public final class RequestTrace {
 
   public static void problem(HttpServletRequest request, ProblemCode code) {
     request.setAttribute(PROBLEM, code);
+  }
+
+  /** Se anota mientras se sabe: al escribir la línea de log, Spring Security ya lo ha olvidado. */
+  public static void account(HttpServletRequest request, String userId) {
+    request.setAttribute(ACCOUNT, userId);
+  }
+
+  static String account(HttpServletRequest request) {
+    return (String) request.getAttribute(ACCOUNT);
   }
 
   static ProblemCode problem(HttpServletRequest request) {

@@ -10,7 +10,7 @@ Configuración para desplegar la aplicación Angular (V1) en Coolify en tres ent
 
 ## Qué incluye esta configuración
 
-- [Dockerfile](Dockerfile): build multi-stage (Node 24, como `app/.nvmrc`, + `npm ci` + `ng build`) servido por `nginx:1.27-alpine` en el puerto `80`.
+- [Dockerfile](Dockerfile): build multi-stage (Node 24, como `app/.nvmrc`, + `npm ci` + `ng build`) servido por `nginx:1.30-alpine` en el puerto `80`.
 - [nginx.conf](nginx.conf) y [security-headers.conf](security-headers.conf): replican las cabeceras de seguridad (CSP, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`), las políticas `Cache-Control` para PWA (`index.html`, `ngsw.json`, `ngsw-worker.js`, `manifest.webmanifest`, `config/features.json` sin caché; bundles con hash `immutable`), el fallback SPA (`try_files $uri $uri/ /index.html`) y el endpoint `GET /healthz`.
 - `.dockerignore`: evita enviar `node_modules`, `dist`, `docs`, `legacy`, `planning` y artefactos de test al contexto de build.
 
@@ -54,7 +54,7 @@ La app instalada (PWA) guarda `index.html` y su service worker con las cabeceras
 
 ## Copias
 
-[docker-compose.backup.yml](docker-compose.backup.yml) copia cada noche PostgreSQL y los archivos a Google Drive, cifrados, con las variables de [env.backup.example](env.backup.example). Cómo prepararlo y cómo restaurar, en su [runbook](../../docs/runbooks/server-backup.md).
+[docker-compose.backup.yml](docker-compose.backup.yml) copia cada noche PostgreSQL y los archivos a Google Drive, cifrados, purga lo caducado y vigila el servicio, con las variables de [env.backup.example](env.backup.example). Cómo prepararlo y cómo restaurar, en su [runbook](../../docs/runbooks/server-backup.md).
 
 ## Web sin compilar en el VPS
 

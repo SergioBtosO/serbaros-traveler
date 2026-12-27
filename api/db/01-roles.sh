@@ -5,7 +5,7 @@
 #
 #   traveler_migrator  dueño de la base de datos; solo lo usa la migración.
 #   traveler_api       el de la API; sus permisos los da la migración V8.
-#   traveler_backup    el de las copias: lo lee todo y no cambia ningún viaje.
+#   traveler_backup    el de las copias: lo lee todo y no cambia ningún viaje. También purga lo caducado.
 # Sin «-u»: si el archivo no es ejecutable, la imagen lo carga dentro de su propio script.
 set -e
 : "${TRAVELER_MIGRATOR_PASSWORD:?falta}" "${TRAVELER_API_PASSWORD:?falta}" "${TRAVELER_BACKUP_PASSWORD:?falta}"

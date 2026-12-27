@@ -20,6 +20,15 @@ next_time() {
   [ "$next" -gt "$(date +%s)" ] || next=$(date -u -d "tomorrow $at" +%s)
   echo "$next"
 }
+# Lo que ha cumplido su plazo (04, §4). Los plazos están en la propia función, en V12.
+purge() {
+  if sql -c "SELECT purge_expired()" > /dev/null; then
+    log "Purga terminada"
+  else
+    log "ERROR: la purga ha fallado" >&2
+    return 1
+  fi
+}
 # La primera, al arrancar si no hay una de las últimas 24 horas. Después, cada día. Si falla, se repite cada hora.
 backups() {
   local last code next=0
@@ -29,10 +38,12 @@ backups() {
     if [ "$(date +%s)" -ge "$next" ]; then
       code=0
       bash /backup/backup.sh || code=$?
+      # Aunque la copia falle: los plazos corren igual. Con su propio aviso, para no repetir una copia buena.
+      if ! purge && [ "$code" -eq 0 ]; then code=3; fi
       if [ "$code" -eq 0 ]; then
         ping "${BACKUP_PING_URL:-}"
         next=$(next_time)
-      elif [ "$code" -eq 3 ]; then # Hecha, pero queda poco sitio.
+      elif [ "$code" -eq 3 ]; then # Hecha, pero queda poco sitio o no se ha purgado.
         ping "${BACKUP_PING_URL:-}" /fail
         next=$(next_time)
       else
@@ -56,6 +67,8 @@ removals() {
     sleep "${REMOVALS_EVERY:-60}"
   done
 }
+# Aparte: una copia que falla o tarda no deja de vigilar lo demás.
+bash /backup/watch.sh &
 trap 'kill $(jobs -p) 2> /dev/null; exit 0' TERM INT
 # De una en una y antes de los dos bucles: Google Drive admite carpetas repetidas, y dos procesos a la vez
 # podrían crear cada uno la suya.
@@ -65,5 +78,5 @@ done
 touch /work/alive
 backups &
 removals &
-wait -n || true # Si uno de los dos termina, el contenedor también, y Docker lo reinicia.
+wait -n || true # Si uno termina, el contenedor también, y Docker lo reinicia.
 exit 1

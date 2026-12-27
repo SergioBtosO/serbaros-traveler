@@ -17,7 +17,7 @@ refuses() {
   if out=$("$@" 2>&1); then echo "MAL $name: no ha fallado" >&2 && exit 1; fi
   case $out in *"$text"*) echo "ok  $name" ;; *) echo "MAL $name: $out" >&2 && exit 1 ;; esac
 }
-clean() { compose down --volumes --timeout 1 > /dev/null 2>&1 || true; }
+clean() { docker rm -f traveler-backup-rehearsal-service > /dev/null 2>&1 || true; compose down --volumes --timeout 1 > /dev/null 2>&1 || true; }
 trap clean EXIT
 clean
 
@@ -102,6 +102,34 @@ tool --entrypoint bash backup /backup/removals.sh
 is "enviados" "$(query db traveler_migrator <<< 'SELECT count(sent_at) FROM removal_log')" 7
 is "el usuario de las copias no borra" "$(query db traveler_backup <<< 'DELETE FROM removal_log' 2>&1 | grep -c 'permission denied' || true)" 1
 
+step "El servicio: copia, purga y vigila"
+query db traveler_migrator <<< "INSERT INTO security_audit_event (action, outcome, at) VALUES ('vieja', 'success', now() - interval '13 months'), ('reciente', 'success', now() - interval '11 months')"
+watched=(-e WATCH_EVERY=1 -e MAX_DISK=100 -e MAX_MEMORY=100 -e APP_URL=http://web -e SERVICE_PING_URL=http://web/ping/service -e SERVER_PING_URL=http://web/ping/server
+  -e BACKUP_PING_URL=http://web/ping/backup -e BACKUP_REMOTE=/work/servicio)
+compose up -d --wait web 2> /dev/null
+pings() { compose logs --no-log-prefix web | grep -o 'ping/[a-z/]*' | sort -u | paste -sd' '; }
+until_ping() { for _ in $(seq 60); do case " $(pings) " in *" ping/$1 "*) echo "ok  avisa: $1" && return ;; esac; sleep 1; done; echo "MAL no avisa: $1" >&2; exit 1; }
+service() { compose run -d --name traveler-backup-rehearsal-service "${watched[@]}" "$@" > /dev/null; }
+stop_service() { docker rm -f traveler-backup-rehearsal-service > /dev/null; }
+service backup
+until_ping backup
+until_ping service
+until_ping server
+is "nada ha fallado" "$(pings)" "ping/backup ping/server ping/service"
+is "la auditoría de más de un año se ha borrado" "$(query db traveler_migrator <<< "SELECT string_agg(action, ' ') FROM security_audit_event WHERE action IN ('vieja', 'reciente')")" reciente
+query db traveler_migrator <<< "REVOKE EXECUTE ON FUNCTION purge_expired() FROM traveler_backup"
+stop_service
+service -e BACKUP_REMOTE=/work/servicio2 -e MAX_MEMORY=0 -e APP_URL=http://web/sin-api backup
+until_ping backup/fail
+until_ping server/fail
+until_ping service/fail
+out=$(docker logs traveler-backup-rehearsal-service 2>&1)
+for text in "la purga ha fallado" "ALERTA: memoria al" "ALERTA: la API no responde"; do
+  case $out in *"$text"*) echo "ok  dice: $text" ;; *) echo "MAL no dice «$text»: $out" >&2 && exit 1 ;; esac
+done
+stop_service
+query db traveler_migrator <<< "GRANT EXECUTE ON FUNCTION purge_expired() TO traveler_backup"
+
 step "Otra copia: plazos y archivos retirados"
 tool "${admin_env[@]}" --entrypoint bash backup -c '. /backup/common.sh
   for n in 4 9; do rclone deletefile store:traveler/files/k$n; done
@@ -138,5 +166,6 @@ is "archivos: también el retirado, y no el del viaje borrado" "$(tool --entrypo
 is "auditado" "$(query new-db postgres <<< "SELECT count(*) FROM security_audit_event WHERE action = 'backup_restored'")" 1
 is "la API lee los viajes" "$(query new-db traveler_api <<< 'SELECT count(*) FROM trip')" 4
 is "y sigue sin leer la auditoría" "$(query new-db traveler_api <<< 'SELECT 1 FROM security_audit_event' 2>&1 | grep -c 'permission denied' || true)" 1
+is "el usuario de las copias puede purgar" "$(query new-db traveler_backup <<< 'SELECT purge_expired()')" ""
 refuses "nunca encima de otra" "no está vacía" tool restore restore "$first"
 printf '\nEnsayo superado\n'

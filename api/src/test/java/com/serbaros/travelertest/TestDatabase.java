@@ -39,6 +39,11 @@ public final class TestDatabase {
     return DriverManager.getConnection(url(database), "traveler_api", PASSWORD);
   }
 
+  /** Conexión con el usuario de las copias. */
+  public static Connection backup(String database) throws SQLException {
+    return DriverManager.getConnection(url(database), "traveler_backup", PASSWORD);
+  }
+
   public static Connection migrator(String database) throws SQLException {
     return DriverManager.getConnection(url(database), "traveler_migrator", PASSWORD);
   }

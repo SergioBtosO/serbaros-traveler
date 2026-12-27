@@ -120,6 +120,11 @@ traveler:
     secret-key: ${TRAVELER_S3_SECRET_KEY:}
     account-space: 500MB
     cleanup: "0 */15 * * * *"
+  alerts:
+    every: 5m
+    errors: 10
+    refusals: 50
+    ping-url: ${TRAVELER_ALERTS_PING_URL:}
 
 logging:
   charset:
@@ -151,6 +156,7 @@ logging:
         - status
         - durationMs
         - problemCode
+        - userId # Solo en los 403 y 404 y en su alerta.
       stacktrace:
         printer: com.serbaros.traveler.platform.infrastructure.logging.MessageFreeStackTracePrinter
   level:

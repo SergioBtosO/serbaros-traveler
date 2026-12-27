@@ -15,6 +15,7 @@ on:
       - deploy/coolify/*backup*
       - deploy/coolify/docker-compose.web.yml
       - .github/workflows/api.yml
+      - .github/scan-image.sh
 
 permissions:
   contents: read
@@ -59,7 +60,7 @@ jobs:
             echo "api=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if printf '%s\n' "$files" | grep -qE '^(api/|docs/architecture/backend/08-matriz-de-permisos\.md$|docs/architecture/backend/09-convenciones-api-y-transicion\.md$|docs/testing/|deploy/coolify/[^/]*(api|files|backup)[^/]*$|deploy/coolify/docker-compose\.web\.yml$|\.github/workflows/api\.yml$)'; then
+          if printf '%s\n' "$files" | grep -qE '^(api/|docs/architecture/backend/08-matriz-de-permisos\.md$|docs/architecture/backend/09-convenciones-api-y-transicion\.md$|docs/testing/|deploy/coolify/[^/]*(api|files|backup)[^/]*$|deploy/coolify/docker-compose\.web\.yml$|\.github/workflows/api\.yml$|\.github/scan-image\.sh$)'; then
             echo "api=true" >> "$GITHUB_OUTPUT"
           else
             echo "api=false" >> "$GITHUB_OUTPUT"
@@ -141,15 +142,8 @@ jobs:
 
       - name: Vulnerabilidades de las imágenes
         run: |
-          # Se listan las altas y críticas con arreglo publicado; solo las críticas detienen la CI.
-          scan() {
-            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$RUNNER_TEMP/trivy:/root/.cache" \
-              ghcr.io/aquasecurity/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
-              image --quiet --timeout 10m --scanners vuln --ignore-unfixed "$@"
-          }
           for image in traveler-api:local traveler-backup:local; do
-            scan --severity HIGH,CRITICAL "$image"
-            scan --severity CRITICAL --exit-code 1 "$image" > /dev/null
+            sh ../.github/scan-image.sh "$image"
           done
 
       - name: Informes de las pruebas

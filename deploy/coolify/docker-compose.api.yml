@@ -38,6 +38,7 @@ services:
       TRAVELER_S3_PUBLIC_URL: ${TRAVELER_S3_PUBLIC_URL:?}
       TRAVELER_S3_ACCESS_KEY: ${TRAVELER_S3_ACCESS_KEY:?}
       TRAVELER_S3_SECRET_KEY: ${TRAVELER_S3_SECRET_KEY:?}
+      TRAVELER_ALERTS_PING_URL: ${TRAVELER_ALERTS_PING_URL:-}
     # 8081 (estado) no se publica ni se declara (06, §7).
     expose:
       - "8080"

@@ -5,10 +5,12 @@
 
 ## Cómo funciona
 
-El recurso `backup` hace dos cosas, cifradas con una clave que solo tienes tú:
+El recurso `backup` hace estas cosas. Lo que envía a Google Drive va cifrado con una clave que solo tienes tú:
 
 - **Cada noche** (02:30 UTC): vuelca PostgreSQL, copia los archivos nuevos y comprueba que en la copia está cada archivo que cita la base de datos. Si algo falla, lo repite cada hora.
 - **Cada minuto:** envía la lista de borrados pendientes, para poder repetirlos si se restaura.
+- **Después de cada copia:** borra del servidor lo que ha cumplido su plazo ([04, §4](../architecture/backend/04-datos-privacidad-y-retencion.md#4-retención-y-borrado)).
+- **Cada minuto:** comprueba que la web, la API y PostgreSQL responden, y la memoria y el disco del VPS.
 
 Se guardan las copias de los últimos 7 días y una por semana hasta los 28. En Google Drive solo se ven nombres y contenidos cifrados.
 
@@ -49,14 +51,20 @@ No crees tú la carpeta en Drive: el programa no podría verla.
 
 ### 2. Avisos
 
-En [Healthchecks.io](https://healthchecks.io/), crea dos comprobaciones por entorno y copia sus direcciones:
+En [Healthchecks.io](https://healthchecks.io/), crea estas comprobaciones y copia sus direcciones. El plan gratuito admite 20:
 
-| Comprobación | Periodo    | Margen     | Variable                     |
-| ------------ | ---------- | ---------- | ---------------------------- |
-| Copia        | 1 día      | 2 horas    | `TRAVELER_BACKUP_PING_URL`   |
-| Borrados     | 10 minutos | 20 minutos | `TRAVELER_REMOVALS_PING_URL` |
+| Comprobación | Una por     | Periodo    | Margen     | Dónde va la dirección                              |
+| ------------ | ----------- | ---------- | ---------- | -------------------------------------------------- |
+| Copia        | Entorno     | 1 día      | 2 horas    | Recurso `backup`, `TRAVELER_BACKUP_PING_URL`       |
+| Borrados     | Entorno     | 10 minutos | 20 minutos | Recurso `backup`, `TRAVELER_REMOVALS_PING_URL`     |
+| Servicio     | Entorno     | 5 minutos  | 10 minutos | Recurso `backup`, `TRAVELER_SERVICE_PING_URL`      |
+| API          | Entorno     | 5 minutos  | 10 minutos | Recurso de la API, `TRAVELER_ALERTS_PING_URL`      |
+| Servidor     | VPS         | 5 minutos  | 10 minutos | `TRAVELER_SERVER_PING_URL`, en **un solo** entorno |
+| Escaneo      | Repositorio | 1 semana   | 1 día      | GitHub, secreto de Actions `IMAGE_SCAN_PING_URL`   |
 
-Solo reciben «hecho» o «fallo». Si se cae el VPS, dejan de recibirlo y te escriben.
+Solo reciben «hecho» o «fallo». Si se cae el VPS, dejan de recibirlo y te escriben. Qué hacer con cada aviso: [incidents.md](incidents.md).
+
+Si apagas un entorno a propósito, pausa sus comprobaciones.
 
 ### 3. Coolify
 
@@ -78,10 +86,11 @@ ALTER ROLE traveler_backup SET log_error_verbosity = 'terse';
 ALTER ROLE traveler_backup SET log_min_error_statement = 'panic';
 ```
 
-Hazlo antes de la migración `V11`, que le da el resto de sus permisos. Si ya se ejecutó, añade:
+Hazlo antes de las migraciones `V11` y `V12`, que le dan el resto de sus permisos. Si ya se ejecutaron, añade:
 
 ```sql
 GRANT UPDATE (sent_at, attempts) ON removal_log TO traveler_backup;
+GRANT EXECUTE ON FUNCTION purge_expired() TO traveler_backup;
 ```
 
 ## Copia antes de migrar
@@ -98,15 +107,16 @@ Espera a «terminada». `bash /backup/run.sh list` enumera las que hay.
 
 Mira los registros del servicio `backup`.
 
-| Mensaje                                                     | Qué significa y qué hacer                                                                                                                                             |
-| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Ningún registro reciente                                    | El servicio o el VPS están parados                                                                                                                                    |
-| `couldn't fetch token`                                      | Google ha retirado el permiso. Repite el punto 6 de [Google Drive](#1-google-drive) con el mismo cliente. Con otro distinto, el programa no vería las copias antiguas |
-| `pg_dump no ha terminado bien` o error de conexión          | PostgreSQL está parado, o ha cambiado su nombre o su contraseña                                                                                                       |
-| `No se puede escribir en el destino`                        | El servicio no arranca y Docker lo reinicia. Mira la línea anterior: suele ser el permiso de Google o la red                                                          |
-| `Faltan N archivos en el almacén` o `El almacén está vacío` | **Puede ser una pérdida de datos.** La copia anterior no se ha tocado. No vacíes ni recrees Garage hasta saber qué ha pasado                                          |
-| `queda menos de 1 GB en el destino`                         | La copia está hecha. Libera sitio en la cuenta o amplíala. No se repite hasta la noche siguiente                                                                      |
-| `No se han podido enviar los borrados`                      | Se reintenta cada minuto. Si dura, trátalo como el caso del permiso                                                                                                   |
+| Mensaje                                                     | Qué significa y qué hacer                                                                                                                                                |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Ningún registro reciente                                    | El servicio o el VPS están parados                                                                                                                                       |
+| `couldn't fetch token`                                      | Google ha retirado el permiso. Repite el punto 6 de [Google Drive](#1-google-drive) con el mismo cliente. Con otro distinto, el programa no vería las copias antiguas    |
+| `pg_dump no ha terminado bien` o error de conexión          | PostgreSQL está parado, o ha cambiado su nombre o su contraseña                                                                                                          |
+| `No se puede escribir en el destino`                        | El servicio no arranca y Docker lo reinicia. Mira la línea anterior: suele ser el permiso de Google o la red                                                             |
+| `Faltan N archivos en el almacén` o `El almacén está vacío` | **Puede ser una pérdida de datos.** La copia anterior no se ha tocado. No vacíes ni recrees Garage hasta saber qué ha pasado                                             |
+| `queda menos de 1 GB en el destino`                         | La copia está hecha. Libera sitio en la cuenta o amplíala. No se repite hasta la noche siguiente                                                                         |
+| `la purga ha fallado`                                       | La copia está hecha. Mira la línea anterior. Con `permission denied`, falta el permiso de [aquí](#si-postgresql-es-anterior-a-tv2-018). Se repite con la copia siguiente |
+| `No se han podido enviar los borrados`                      | Se reintenta cada minuto. Si dura, trátalo como el caso del permiso                                                                                                      |
 
 ## Restaurar
 
