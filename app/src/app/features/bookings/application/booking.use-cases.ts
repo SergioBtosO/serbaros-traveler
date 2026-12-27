@@ -431,7 +431,9 @@ export class DeleteBookingItem {
 export class GetBookingReceipt {
   constructor(private readonly files: FileStorage) {}
 
-  execute(fileId: FileId): Promise<Blob | null> {
+  /** `tripId` dice dónde vive el archivo: en el dispositivo o en la cuenta (TV2-027). */
+  execute(tripId: TripId, fileId: FileId): Promise<Blob | null> {
+    void tripId;
     return this.files.get(fileId).catch(() => null);
   }
 }

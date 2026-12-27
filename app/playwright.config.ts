@@ -30,6 +30,8 @@ export default defineConfig({
   ],
   webServer: {
     command: `node tools/serve-dist.mjs ${PORT}`,
+    // Almacén simulado de los archivos de la cuenta: así las pruebas pasan por la CSP del despliegue.
+    env: { FILES_ORIGIN: 'https://archivos.example' },
     url: `http://127.0.0.1:${PORT}`,
     // Solo se reutiliza un servidor ya levantado si se pide (E2E_REUSE_SERVER=1): así no se prueba
     // por error el build de otro worktree que escuche en el mismo puerto (segunda opinión S05, O6).

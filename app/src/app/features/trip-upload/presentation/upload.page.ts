@@ -7,6 +7,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
@@ -17,6 +18,7 @@ import type { UploadNotice } from '../application/upload-ports';
 import { UploadStore } from './upload.store';
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const countAttachments = (n: number) => count(n, 'adjunto', 'adjuntos');
 
 /**
  * «Subir a tu cuenta» (TV2-023; 03, §5): enseña qué sube, qué se queda y qué hay que arreglar, pregunta por
@@ -24,7 +26,7 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
  */
 @Component({
   selector: 'tr-upload-page',
-  imports: [RouterLink, ZardButtonComponent],
+  imports: [NgTemplateOutlet, RouterLink, ZardButtonComponent],
   providers: [UploadStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './upload.page.html',
@@ -69,6 +71,53 @@ export class UploadPage {
     ];
   });
 
+  protected readonly sendingText = computed(() => {
+    const progress = this.store.progress();
+    return progress ? `Preparando ${progress.done + 1} de ${progress.total}…` : 'Subiendo…';
+  });
+  /** Cómo van los adjuntos de un viaje que ya está en la cuenta. */
+  protected readonly filesText = computed((): readonly string[] => {
+    const progress = this.store.progress();
+    if (this.store.sendingFiles()) {
+      return [
+        progress ? `Enviando el adjunto ${progress.done + 1} de ${progress.total}…` : 'Enviando…',
+        'Si cierras la página, podrás seguir después desde el menú del viaje, en «Subir los adjuntos».',
+      ];
+    }
+    const lines: string[] = [];
+    const report = this.store.report();
+    const missing = this.store.missing();
+    const some = (n: number, line: string) => n && lines.push(line);
+    if (report) {
+      some(report.sent, `${countAttachments(report.sent)} en tu cuenta.`);
+      some(
+        report.failed,
+        `${countAttachments(report.failed)} sin enviar. ${report.error?.message ?? ''}`,
+      );
+      some(
+        report.unreadable,
+        `${countAttachments(report.unreadable)} sin subir, porque su archivo no se puede leer en este dispositivo.`,
+      );
+    } else if (missing) {
+      lines.push(
+        missing.missing
+          ? `${count(missing.missing, 'adjunto de este dispositivo no está', 'adjuntos de este dispositivo no están')} en la cuenta. Se añaden sin cambiar los que ya tenga.`
+          : 'No falta ningún adjunto que se pueda enviar desde aquí.',
+      );
+    }
+    const payments = report?.payments ?? missing?.payments ?? 0;
+    some(
+      payments,
+      `${count(payments, 'recibo de un pago se queda', 'recibos de pagos se quedan')} en el original de este dispositivo: solo se pueden subir a la vez que el viaje.`,
+    );
+    return lines;
+  });
+  protected readonly canSendFiles = computed(() => {
+    if (this.store.sendingFiles()) return false;
+    const report = this.store.report();
+    return report ? report.failed > 0 : (this.store.missing()?.missing ?? 0) > 0;
+  });
+
   constructor() {
     effect(() => {
       if (this.tripId()) untracked(() => this.open());
@@ -83,6 +132,8 @@ export class UploadPage {
   protected signedIn(): boolean {
     return this.accounts.signedIn();
   }
+
+  protected countAttachments = countAttachments;
 
   protected isChecked(event: Event): boolean {
     return (event.target as HTMLInputElement).checked;

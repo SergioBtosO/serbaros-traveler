@@ -1,5 +1,4 @@
 import { domainError, type DomainError } from '@/shared/kernel/domain/domain-error';
-import { err, type Result } from '@/shared/kernel/domain/result';
 import type { ApiError } from './api-error';
 
 /** Cómo llama cada contexto a los fallos comunes. */
@@ -44,12 +43,3 @@ export function accountError(error: ApiError, context: ErrorContext): DomainErro
   }
   return domainError(error.code, error.details.title ?? 'No se pudo guardar el cambio.');
 }
-
-/** Lo que la API todavía no ofrece (archivos y duplicar) falla con un error propio, nunca en silencio. */
-export const notInAccountYet = async <T>(): Promise<Result<T, DomainError>> =>
-  err(
-    domainError(
-      'ACCOUNT_FEATURE_UNAVAILABLE',
-      'Esto todavía no está disponible en los viajes de tu cuenta.',
-    ),
-  );

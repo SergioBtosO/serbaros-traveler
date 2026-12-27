@@ -473,6 +473,18 @@ El resto de clases de `application` son piezas internas, no casos de uso: `Booki
 
 Aún no están en la app: borrar la cuenta, cerrar todas las sesiones y las notificaciones vistas por cuenta.
 
+### Archivos (`TV2-027`)
+
+`AccountFiles` es el único sitio que habla con el almacén. Cada feature enlaza lo suyo.
+
+- **Orden:** primero se sube el archivo y después se guarda el dato. Si no hay espacio o el archivo no vale, no se ha guardado nada. La subida va fuera de la cola de cambios del viaje.
+- **Repetir** con el mismo archivo reutiliza su id y no lo envía dos veces. Un pago repetido tras perder la respuesta sigue siendo el mismo pago.
+- **Reservas y gastos** son dos pasos: la partida y su recibo. Si falla el segundo, el formulario se cierra y el aviso lo dice, porque guardar otra vez crearía otra partida.
+- **Sin ubicación:** las portadas y las fotos se comprimen, y los recibos en imagen se vuelven a guardar en alta calidad. Nada de eso conserva EXIF ni XMP. Los PDF van tal cual (`D-175`).
+- **Al leer,** la dirección temporal se pide cada vez y no se guarda. Las imágenes recientes quedan en memoria (60 MB) y se olvidan al cambiar de cuenta. Sin conexión no se ven (`D-92`).
+- **Portada:** mientras se abre, o si no se puede abrir, guardar el formulario no la sustituye por la predeterminada.
+- **Duplicar** lo hace el servidor. La app espera hasta 2 minutos y repite con la misma clave.
+
 ### Subida única
 
 `importTrip` recibe `TripBundle v1`. El recorrido está en [03, §5](03-mapping-y-subida-unica.md#5-subida-única-01x--100).
@@ -483,7 +495,13 @@ Aún no están en la app: borrar la cuenta, cerrar todas las sesiones y las noti
 
 **Los adjuntos (`TV2-016`):** `files` lleva solo los elegidos, y cada uno se cita una vez, en el sitio de su `purpose`. Si no, la API rechaza el paquete.
 
-**Hasta `TV2-027` (`D-144`, `D-156`)** la app los envía vacíos, con `receiptName` también vacío, y dice cuántos adjuntos se quedan en el dispositivo. Esa historia tiene que permitir añadirlos a un viaje ya subido y recuperar `receiptName`.
+**Los adjuntos en la app (`TV2-027`):**
+
+- **Antes de enviar el viaje** se leen, se limpian y se anuncian con el tamaño y el tipo ya limpios. Cada archivo lleva un id nuevo. Los que ya no se pueden leer no se citan, y se dice cuántos son. Un recibo sin archivo viaja sin `receiptName`.
+- **Después** los envía `SendAttachments`, que mira qué hay en la cuenta en el sitio de cada adjunto. Sirve igual para la subida, para reanudarla y para un viaje que se subió sin ellos. Nunca cambia un adjunto que la cuenta ya tenga.
+- **Reanudar:** el archivo se prepara otra vez. Si no sale con el tamaño anunciado, se envía como uno nuevo y se enlaza.
+- **Recibos de pagos:** solo entran con el viaje, porque un pago registrado no se edita. Van los primeros. Los que falten después se quedan en el original, y la pantalla dice cuántos (`D-176`).
+- **Ritmo:** de uno en uno, y desde el número 40 con una pausa, para no llegar al límite de peticiones.
 
 **En la app (`TV2-023`):**
 

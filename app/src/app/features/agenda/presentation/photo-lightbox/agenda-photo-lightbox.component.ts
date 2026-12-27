@@ -20,7 +20,7 @@ export interface AgendaPhoto {
   readonly alt: string;
 }
 
-export const MISSING_PHOTO = 'No se encuentra la foto en este dispositivo.';
+export const MISSING_PHOTO = 'No se ha podido abrir la foto.';
 
 /**
  * Visor de las fotos de la agenda (M11, RN-50) sobre `<tr-lightbox>` de `shared/ui/lightbox`: foco

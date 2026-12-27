@@ -175,7 +175,7 @@ describe('Experiencias (M10, RN-49, RN-50)', () => {
       });
       const fileId = (result.ok && result.value.photo?.fileId) as FileId;
       expect(files.files.get(fileId)?.tripId).toBe(T);
-      expect((await getPhoto.execute(fileId))?.size).toBe(3);
+      expect((await getPhoto.execute(T, fileId))?.size).toBe(3);
     });
 
     it('delega tipo y tamaño en el compresor: no filtra por el MIME declarado (M3)', async () => {

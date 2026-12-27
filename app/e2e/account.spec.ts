@@ -12,10 +12,24 @@ const TRIP = '00000000-0000-4000-8000-00000000a001';
 const ROUTE = '00000000-0000-4000-8000-00000000c001';
 const now = '2026-12-01T10:00:00.000Z';
 const page = { items: [], nextCursor: null };
+/** El almacén que permite la CSP de las pruebas (`playwright.config.ts`). */
+const STORAGE = 'https://archivos.example';
+interface StoredFile {
+  readonly fileId: string;
+  readonly mimeType: string;
+  readonly sizeBytes: number;
+  status: 'pending' | 'ready';
+}
 
 interface UploadBody {
   bundle: {
-    trip: { id: string; definition: { title: string }; members: { id: string }[] };
+    trip: {
+      id: string;
+      definition: { title: string };
+      members: { id: string }[];
+      coverFileId: string | null;
+    };
+    files: Omit<StoredFile, 'status'>[];
     personalData: unknown[];
   };
   netBalances: unknown[];
@@ -29,6 +43,10 @@ function api() {
     calls: [] as string[],
     uploads: [] as { key: string; body: UploadBody }[],
     /** Qué hace la API con las subidas: `lost` las guarda y no responde. */
+    files: new Map<string, StoredFile>(),
+    /** Bytes recibidos por el almacén, por archivo. */
+    stored: new Map<string, number>(),
+    storage: 'up' as 'up' | 'down',
     upload: 'store' as 'store' | 'lost' | 'taken',
   };
   const trip = (id: string, definition: { title: string }, member: string) => ({
@@ -155,7 +173,14 @@ function api() {
       state.uploads.push({ key: request.headers()['idempotency-key'], body });
       const { id, definition, members } = body.bundle.trip;
       if (!state.trips.some((t) => t.id === id)) {
-        state.trips.push(trip(id, definition, members[0].id));
+        const cover = body.bundle.trip.coverFileId;
+        for (const { fileId, mimeType, sizeBytes } of body.bundle.files) {
+          state.files.set(fileId, { fileId, mimeType, sizeBytes, status: 'pending' });
+        }
+        state.trips.push({
+          ...trip(id, definition, members[0].id),
+          cover: cover && state.files.get(cover),
+        });
       }
       if (state.upload === 'lost') return route.abort();
       return route.fulfill({ status: 201, json: { tripId: id, createdAt: now, ...received } });
@@ -170,20 +195,72 @@ function api() {
       state.trips.splice(state.trips.indexOf(found), 1);
       return route.fulfill({ status: 204 });
     }
+    if (part === 'uploads') {
+      const { fileId, mimeType, sizeBytes } = request.postDataJSON() as StoredFile;
+      if (!state.files.has(fileId)) {
+        state.files.set(fileId, { fileId, mimeType, sizeBytes, status: 'pending' });
+      }
+      const headers = { 'Content-Type': mimeType };
+      const json = { fileId, method: 'PUT', url: `${STORAGE}/${fileId}?firma=x`, headers };
+      return route.fulfill({ status: 201, json: { ...json, expiresAt: now } });
+    }
+    if (part === 'files') {
+      const file = state.files.get(path.split('/')[4])!;
+      if (path.endsWith('/verify')) {
+        if (state.stored.get(file.fileId) !== file.sizeBytes) {
+          return problem(route, 409, 'FILE_NOT_READY');
+        }
+        file.status = 'ready';
+        return route.fulfill({ json: file });
+      }
+      const json = { url: `${STORAGE}/${file.fileId}?firma=y`, mimeType: file.mimeType };
+      return route.fulfill({ json: { ...json, expiresAt: now } });
+    }
+    if (part === 'cover') {
+      const { fileId } = request.postDataJSON() as { fileId: string | null };
+      const version = (found['version'] as number) + 1;
+      Object.assign(found, { version, cover: fileId && state.files.get(fileId) });
+      return route.fulfill({ json: found });
+    }
+    if (part === 'duplicate') {
+      const { newTripId, title } = request.postDataJSON() as { newTripId: string; title: string };
+      const copy = { ...found, id: newTripId, version: 1, definition: { title } };
+      state.trips.push(copy);
+      return route.fulfill({ status: 201, json: copy });
+    }
     if (part === 'my-link') return route.fulfill({ json: membership });
     if (!part) return route.fulfill({ json: found });
     if (part in reads) return route.fulfill({ json: reads[part] });
     return problem(route, 404, 'RESOURCE_NOT_FOUND');
   };
-  return { state, handle, trip };
+  const storage = async (route: Route) => {
+    if (state.storage === 'down') return route.abort();
+    const request = route.request();
+    const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' };
+    const fileId = new URL(request.url()).pathname.slice(1);
+    if (request.method() === 'PUT') {
+      // Los archivos de la prueba son de bytes, y Playwright no los entrega: basta con que lleguen.
+      state.stored.set(fileId, state.files.get(fileId)!.sizeBytes);
+      return route.fulfill({ status: 200, headers });
+    }
+    if (request.method() === 'GET') {
+      return route.fulfill({ path: 'public/apple-touch-icon.png', headers });
+    }
+    return route.fulfill({
+      status: 204,
+      headers: { ...headers, 'Access-Control-Allow-Methods': 'PUT, GET' },
+    });
+  };
+  return { state, handle, trip, storage };
 }
 
 async function open(page: Page, accountEnabled: boolean) {
-  const { state, handle, trip } = api();
+  const { state, handle, trip, storage } = api();
   await page.route('**/config/environment.json', (route) =>
     route.fulfill({ json: { environment: 'production', accountEnabled } }),
   );
   await page.route(/\/api\//, handle);
+  await page.route(`${STORAGE}/**`, storage);
   await page.route(
     (url) => url.href.startsWith(PROVIDER_EXIT),
     (route) => {
@@ -233,6 +310,7 @@ test('entrar, crear en la cuenta, recargar el viaje y salir', async ({ page }) =
   if (await next.isVisible()) await next.click();
   await page.getByRole('button', { name: 'Iniciar viaje' }).click();
   await expect(page).toHaveURL(/\/viajes\/[0-9a-f-]{36}/);
+  expect([...state.files.values()].map((file) => file.status)).toEqual(['ready']);
   await page.reload();
   await expect(page.getByText('Lisboa').first()).toBeVisible();
   await page.goto('/viajes');
@@ -382,6 +460,56 @@ test('subir un viaje: queda en la cuenta y el original, en solo lectura al salir
   await expect(page.getByTestId('trip-uploaded-notice')).toBeVisible();
   await page.goto('/viajes');
   await expect(page.getByText('Subido · solo lectura')).toBeVisible();
+});
+
+test('los adjuntos se envían al subir; si se corta, se sigue desde el menú (TV2-027)', async ({
+  page,
+}) => {
+  const { state, id } = await deviceTrip(page, 'Lisboa');
+  await expect(page.getByTestId('upload-attachments')).toBeChecked();
+  state.storage = 'down';
+  await page.getByTestId('upload-send').click();
+  await expect(page.getByTestId('upload-done')).toBeVisible();
+  const files = page.getByTestId('upload-files');
+  await expect(files).toContainText('1 adjunto sin enviar');
+  expect([...state.files.values()].map((file) => file.status)).toEqual(['pending']);
+
+  state.storage = 'up';
+  await page.goto('/viajes');
+  await page.getByRole('button', { name: 'Acciones del viaje Lisboa' }).click();
+  await page.getByRole('menuitem', { name: 'Subir los adjuntos de Lisboa' }).click();
+  await expect(page).toHaveURL(`/subir/${id}`);
+  await page.getByTestId('upload-files-send').click();
+  await expect(files).toContainText('1 adjunto en tu cuenta');
+  await page.reload();
+  await expect(files).toContainText('No falta ningún adjunto');
+  await page.goto('/viajes');
+  await expect(page.locator('img[src^="blob:"]').first()).toBeVisible();
+});
+
+test('un viaje subido sin adjuntos los puede recibir después (TV2-027)', async ({ page }) => {
+  const { state, id } = await deviceTrip(page, 'Lisboa');
+  await page.getByTestId('upload-attachments').uncheck();
+  await page.getByTestId('upload-send').click();
+  await expect(page.getByTestId('upload-done')).toBeVisible();
+  expect(state.uploads[0].body.bundle.files).toEqual([]);
+  await page.goto(`/subir/${id}`);
+  await expect(page.getByTestId('upload-files')).toContainText('1 adjunto de este dispositivo');
+  await page.getByTestId('upload-files-send').click();
+  await expect(page.getByTestId('upload-files')).toContainText('1 adjunto en tu cuenta');
+  expect(state.trips[0]['cover']).toMatchObject({ status: 'ready' });
+});
+
+test('duplicar un viaje de la cuenta crea otro en la cuenta (TV2-027)', async ({ page }) => {
+  const { state } = await deviceTrip(page, 'Lisboa');
+  await page.getByTestId('upload-send').click();
+  await expect(page.getByTestId('upload-files')).toContainText('en tu cuenta');
+  await page.goto('/viajes');
+  await page.getByRole('button', { name: 'Acciones del viaje Lisboa' }).click();
+  await page.getByRole('menuitem', { name: 'Duplicar viaje Lisboa' }).click();
+  await expect(page.getByText('Lisboa (Copia)').first()).toBeVisible();
+  await expect(page.getByText('En tu cuenta', { exact: true })).toHaveCount(2);
+  expect(state.trips).toHaveLength(2);
 });
 
 test('una subida sin respuesta se repite con la misma clave y los mismos datos', async ({

@@ -38,6 +38,7 @@
       @if (done.linkFailed) {
         <p role="alert">No se ha podido guardar qué integrante eres. Elígelo en Accesos.</p>
       }
+      <ng-container [ngTemplateOutlet]="files" />
       <div class="flex flex-wrap gap-2">
         <a z-button [routerLink]="['/viajes', tripId(), 'planificador']">Abrir el viaje</a>
         <a z-button zType="outline" [routerLink]="['/viajes', tripId(), 'planificador', 'accesos']">
@@ -59,6 +60,7 @@
       }
       @case ('in-account') {
         <p class="text-sm" data-testid="upload-in-account">Este viaje ya está en tu cuenta.</p>
+        <ng-container [ngTemplateOutlet]="files" />
         <a z-button class="self-start" [routerLink]="['/viajes', tripId(), 'planificador']"
           >Abrir el viaje</a
         >
@@ -66,7 +68,7 @@
       @case ('ready') {
         @if (store.review(); as review) {
           @let checked = store.checked()!;
-          @let attachments = review.snapshot.attachments;
+          @let attachments = review.snapshot.attachments.length;
           <p class="text-sm">
             Vas a subir <strong>«{{ title() }}»</strong>. Solo lo verás tú, hasta que invites a
             alguien.
@@ -143,12 +145,8 @@
             >
               <h3 id="upload-stays" class="mb-2 font-semibold">Qué se queda en este dispositivo</h3>
               <ul class="list-disc space-y-1 ps-5">
-                @if (attachments) {
-                  <li>
-                    {{ attachments }}
-                    {{ attachments === 1 ? 'adjunto' : 'adjuntos' }} (portada, recibos o fotos). La
-                    cuenta todavía no los admite.
-                  </li>
+                @if (attachments && !store.attachments()) {
+                  <li>{{ countAttachments(attachments) }} (portada, recibos o fotos).</li>
                 }
                 <li>El historial de cambios que vino de la versión anterior, si lo había.</li>
                 <li>El viaje original, tal como está, solo para leerlo.</li>
@@ -196,6 +194,25 @@
                   <span class="text-muted-foreground block text-xs"
                     >Los verá cualquiera que invites al viaje.</span
                   >
+                </span>
+              </label>
+            }
+            @if (attachments) {
+              <label class="flex min-h-11 cursor-pointer items-start gap-3">
+                <input
+                  type="checkbox"
+                  class="mt-1 size-4"
+                  data-testid="upload-attachments"
+                  [checked]="store.attachments()"
+                  (change)="store.attachments.set(isChecked($event))"
+                />
+                <span>
+                  Subir la portada, los recibos y las fotos ({{ attachments }})
+                  <span class="text-muted-foreground block text-xs">
+                    Los verá cualquiera que invites al viaje. Las imágenes van sin la ubicación ni
+                    los datos de la cámara; los PDF, tal como están. Los recibos de pagos solo se
+                    pueden subir ahora.
+                  </span>
                 </span>
               </label>
             }
@@ -275,7 +292,7 @@
               >
                 {{
                   store.sending()
-                    ? 'Subiendo…'
+                    ? sendingText()
                     : store.unanswered()
                       ? 'Repetir'
                       : review.again
@@ -303,3 +320,23 @@
     }
   }
 </section>
+
+<ng-template #files>
+  <div class="flex flex-col items-start gap-2 text-sm" role="status" data-testid="upload-files">
+    @for (line of filesText(); track line) {
+      <p>{{ line }}</p>
+    }
+    @if (canSendFiles()) {
+      <button
+        z-button
+        zType="outline"
+        type="button"
+        class="min-h-11"
+        data-testid="upload-files-send"
+        (click)="store.sendFiles()"
+      >
+        {{ store.report() ? 'Reintentar' : 'Enviar los adjuntos' }}
+      </button>
+    }
+  </div>
+</ng-template>

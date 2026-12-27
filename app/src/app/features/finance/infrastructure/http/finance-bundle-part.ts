@@ -80,7 +80,18 @@ export class FinanceBundlePart extends BundlePartReader {
         exchangeRates: rates && { localVersion: rates.meta.version, overrides: rates.rates },
       },
       unreadable: await this.unreadable(tripId, fund.stored, rates !== null),
-      attachments: payments.filter((payment) => payment.receipt || payment.receiptName).length,
+      attachments: payments.flatMap(({ id, receipt, receiptName }) =>
+        receipt
+          ? [
+              {
+                purpose: 'payment-receipt' as const,
+                owner: id,
+                file: receipt,
+                name: receiptName,
+              },
+            ]
+          : [],
+      ),
       netBalances: balance.settlement.balances.map(({ memberId, net }) => ({
         memberId,
         netMinor: net.amountMinor,

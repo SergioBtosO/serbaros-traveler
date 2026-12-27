@@ -1,6 +1,7 @@
 import {
   RECEIPT_ACCEPT,
   RECEIPT_MAX_BYTES,
+  receiptNameFor,
   cleanReceiptName,
   sniffReceiptMime,
 } from './receipt-validation';
@@ -36,5 +37,16 @@ describe('receipt-validation', () => {
     expect(RECEIPT_MAX_BYTES).toBe(5 * 1024 * 1024);
     expect(RECEIPT_ACCEPT).toContain('application/pdf');
     expect(cleanReceiptName(`  ${'a'.repeat(250)}  `).length).toBe(200);
+  });
+
+  it('el nombre sigue a la imagen cuando se vuelve a guardar en JPEG (TV2-027)', () => {
+    const jpeg = (name: string) => receiptNameFor(name, 'image/jpeg');
+    expect([jpeg('cena.png'), jpeg('cena.JPG'), jpeg('cena'), jpeg('')]).toEqual([
+      'cena.jpg',
+      'cena.JPG',
+      'cena.jpg',
+      '',
+    ]);
+    expect(receiptNameFor('factura.pdf', 'application/pdf')).toBe('factura.pdf');
   });
 });

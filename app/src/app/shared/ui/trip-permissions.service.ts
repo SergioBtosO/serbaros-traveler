@@ -66,6 +66,12 @@ export class TripPermissions {
     return !this.accounts?.has(tripId) && (this.uploads?.isReadOnly(tripId) ?? false);
   }
 
+  /** Está en la cuenta y su original sigue en este dispositivo. */
+  hasOriginalHere(tripId: string): boolean {
+    this.changes();
+    return !!this.accounts?.has(tripId) && (this.uploads?.isReadOnly(tripId) ?? false);
+  }
+
   /** El viaje abierto es un original ya subido. */
   uploaded(): boolean {
     const tripId = this.current();

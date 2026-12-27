@@ -3,6 +3,7 @@ import { ok } from '@/shared/kernel/domain/result';
 import type { LocalDate } from '@/shared/kernel/domain/time';
 import type { AccountApi } from '@/shared/infrastructure/http/account-api';
 import type { ErrorContext } from '@/shared/infrastructure/http/account-errors';
+import { FILE_PROBLEMS, type AccountFiles } from '@/shared/infrastructure/http/account-files';
 import { apiMetadata, known, toFileRef } from '@/shared/infrastructure/http/api-mapping';
 import { LastSeen } from '@/shared/infrastructure/http/last-seen';
 import type { Schemas } from '@/shared/infrastructure/http/traveler-api';
@@ -12,7 +13,11 @@ import type {
   UpdateAgendaEntry,
 } from '../../application/agenda-entry.use-cases';
 import { AGENDA_CHANGED_ELSEWHERE, AGENDA_ENTRY_NOT_FOUND } from '../../application/agenda-errors';
-import type { UpdateExperience } from '../../application/experience.use-cases';
+import type {
+  RemoveExperiencePhoto,
+  SetExperiencePhoto,
+  UpdateExperience,
+} from '../../application/experience.use-cases';
 import {
   AGENDA_ENTRY_TYPES,
   createAgendaEntry,
@@ -29,6 +34,7 @@ import {
 const ERRORS: ErrorContext = {
   conflict: () => AGENDA_CHANGED_ELSEWHERE,
   missing: () => AGENDA_ENTRY_NOT_FOUND,
+  codes: FILE_PROBLEMS,
 };
 
 const toEntry = (tripId: TripId, value: Schemas['AgendaEntry']): AgendaEntry => ({
@@ -73,7 +79,10 @@ export class AccountAgendaApi {
   private readonly entries = new LastSeen<AgendaEntry>();
   private readonly experiences = new LastSeen<Experience>();
 
-  constructor(private readonly api: AccountApi) {}
+  constructor(
+    private readonly api: AccountApi,
+    private readonly files: AccountFiles,
+  ) {}
 
   async listEntries(tripId: TripId): Promise<readonly AgendaEntry[]> {
     const values = await this.api.query(tripId, () =>
@@ -146,9 +155,7 @@ export class AccountAgendaApi {
     if (!valid.ok) return valid;
     const key = serializeScheduleItemKey(itemKey);
     return this.api.command(tripId, ERRORS, async () => {
-      const { version } = await this.experiences.require(experienceId(tripId, key), () =>
-        this.loadExperience(tripId, itemKey),
-      );
+      const { version } = await this.experienceSeen(tripId, itemKey);
       const data = await this.api.change('patch', '/trips/{tripId}/experiences/{itemKey}', {
         path: { tripId, itemKey: key },
         version,
@@ -161,6 +168,43 @@ export class AccountAgendaApi {
       return ok(this.noteExperience(tripId, itemKey, data));
     });
   };
+
+  setPhoto: SetExperiencePhoto['execute'] = async ({ tripId, itemKey, image }) => {
+    const sent = await this.files.upload(tripId, 'experience-photo', image);
+    if (!sent.ok) return sent;
+    const { fileId } = sent.value;
+    const key = serializeScheduleItemKey(itemKey);
+    return this.api.command(tripId, ERRORS, async () => {
+      const { version } = await this.experienceSeen(tripId, itemKey);
+      const data = await this.api.change('put', '/trips/{tripId}/experiences/{itemKey}/photo', {
+        path: { tripId, itemKey: key },
+        version,
+        body: { fileId },
+      });
+      this.files.forget(image);
+      return ok(this.noteExperience(tripId, itemKey, data));
+    });
+  };
+
+  removePhoto: RemoveExperiencePhoto['execute'] = (tripId, itemKey) =>
+    this.api.command(tripId, ERRORS, async () => {
+      const { version, value } = await this.experienceSeen(tripId, itemKey);
+      if (version === null || !value.photo) return ok(undefined);
+      const data = await this.api.change('delete', '/trips/{tripId}/experiences/{itemKey}/photo', {
+        path: { tripId, itemKey: serializeScheduleItemKey(itemKey) },
+        version,
+      });
+      // Vacía se borra y vuelve sin versión, que parecería más antigua que lo que ya se había visto.
+      this.experiences.forget(experienceId(tripId, data.itemKey));
+      this.noteExperience(tripId, itemKey, data);
+      return ok(undefined);
+    });
+
+  private experienceSeen(tripId: TripId, itemKey: ScheduleItemKey) {
+    return this.experiences.require(experienceId(tripId, serializeScheduleItemKey(itemKey)), () =>
+      this.loadExperience(tripId, itemKey),
+    );
+  }
 
   private async entryVersion(tripId: TripId, agendaEntryId: AgendaEntryId): Promise<number> {
     const seen = await this.entries.require(agendaEntryId, async () =>

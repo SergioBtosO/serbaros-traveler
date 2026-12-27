@@ -51,7 +51,7 @@ export class PlanBundlePart extends BundlePartReader {
         },
       },
       unreadable: isNew ? stored : 0,
-      attachments: 0,
+      attachments: [],
     };
   }
 }

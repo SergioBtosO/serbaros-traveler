@@ -3,8 +3,14 @@ import type { MemberId, TripId } from '@/shared/kernel/domain/ids';
 import { err, ok, type Result } from '@/shared/kernel/domain/result';
 import type { LocalDate } from '@/shared/kernel/domain/time';
 import type { AccountApi } from '@/shared/infrastructure/http/account-api';
-import { notInAccountYet, type ErrorContext } from '@/shared/infrastructure/http/account-errors';
+import type { ErrorContext } from '@/shared/infrastructure/http/account-errors';
+import { FILE_PROBLEMS, type AccountFiles } from '@/shared/infrastructure/http/account-files';
 import { apiMetadata, known, toFileRef } from '@/shared/infrastructure/http/api-mapping';
+import {
+  RECEIPT_MAX_BYTES,
+  receiptNameFor,
+  sniffReceiptMime,
+} from '@/shared/kernel/application/receipt-validation';
 import { LastSeen } from '@/shared/infrastructure/http/last-seen';
 import type { Schemas } from '@/shared/infrastructure/http/traveler-api';
 import type { SetTripExchangeRates } from '../../application/exchange-rate.use-cases';
@@ -44,7 +50,7 @@ type Input<T extends { execute(...args: never[]): unknown }> = Parameters<T['exe
 const FINANCE: ErrorContext = {
   conflict: FINANCE_ERRORS.conflict,
   missing: FINANCE_ERRORS.paymentNotFound,
-  codes: { BALANCE_CHANGED: FINANCE_ERRORS.conflict },
+  codes: { ...FILE_PROBLEMS, BALANCE_CHANGED: FINANCE_ERRORS.conflict },
 };
 const FUND: ErrorContext = {
   conflict: FUND_APP_ERRORS.conflict,
@@ -109,7 +115,10 @@ export class AccountFinanceApi {
   /** Revisión que la persona ha tenido delante, por viaje y pantalla: ver el fondo no revisa los saldos. */
   private readonly revisions = new Map<string, string>();
 
-  constructor(private readonly api: AccountApi) {}
+  constructor(
+    private readonly api: AccountApi,
+    private readonly files: AccountFiles,
+  ) {}
 
   // ------------------------------------------------------------ lecturas
 
@@ -167,20 +176,35 @@ export class AccountFinanceApi {
   // ------------------------------------------------------------ pagos
 
   register: RegisterPayment['execute'] = async ({ tripId, payment, receipt }) => {
-    if (receipt) return notInAccountYet();
     if (payment.from === payment.to) return err(PAYMENT_ERRORS.sameMember());
     if (payment.amount.amountMinor <= 0) return err(PAYMENT_ERRORS.notPositive());
     const { method } = payment;
     if (!isPaymentMethod(method)) return err(PAYMENT_ERRORS.method());
     const balanceRevision = this.revisions.get(`balance ${tripId}`);
     if (!balanceRevision) return err(balanceNotSeen());
-    return this.api.command(tripId, FINANCE, async () => {
+    let attached: { receiptFileId?: string; receiptName?: string } = {};
+    if (receipt) {
+      if (receipt.file.size > RECEIPT_MAX_BYTES) return err(FINANCE_ERRORS.receiptTooLarge());
+      const mime = await sniffReceiptMime(receipt.file).catch(() => null);
+      if (!mime) return err(FINANCE_ERRORS.receiptType());
+      const sent = await this.files.upload(tripId, 'payment-receipt', receipt.file);
+      if (!sent.ok) return sent;
+      attached = {
+        receiptFileId: sent.value.fileId,
+        receiptName: receiptNameFor(receipt.name, sent.value.mimeType),
+      };
+    }
+    const saved = await this.api.command(tripId, FINANCE, async () => {
       const { data } = await this.api.create('/trips/{tripId}/payments', 1, ([id]) => ({
         path: { tripId },
-        body: { id, balanceRevision, ...payment, method, notes: payment.notes.trim() },
+        body: { id, balanceRevision, ...payment, method, notes: payment.notes.trim(), ...attached },
       }));
       return ok(this.payments.note(data.id, data.version, toPayment(tripId, data)));
     });
+    // Si el recibo ya no vale, el siguiente intento lo envía otra vez.
+    const worn = !saved.ok && saved.error.code === 'ACCOUNT_FILE_REJECTED';
+    if (receipt && (saved.ok || worn)) this.files.forget(receipt.file);
+    return saved;
   };
 
   deletePayment: DeletePayment['execute'] = (tripId, paymentId) =>

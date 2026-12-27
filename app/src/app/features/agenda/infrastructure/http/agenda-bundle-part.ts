@@ -49,7 +49,18 @@ export class AgendaBundlePart extends BundlePartReader {
         savedExperiences -
         experiences.length +
         (consumed.ok ? 0 : 1),
-      attachments: experiences.filter((experience) => experience.photo).length,
+      attachments: experiences.flatMap(({ itemKey, photo }) =>
+        photo
+          ? [
+              {
+                purpose: 'experience-photo' as const,
+                owner: serializeScheduleItemKey(itemKey),
+                file: photo,
+                name: '',
+              },
+            ]
+          : [],
+      ),
     };
   }
 }

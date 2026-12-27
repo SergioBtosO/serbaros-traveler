@@ -2,12 +2,28 @@ import { inject, Injectable } from '@angular/core';
 import { BUNDLE_PARTS, type BundlePart } from '@/shared/infrastructure/http/bundle-part';
 import type { Schemas } from '@/shared/infrastructure/http/traveler-api';
 import type { TripId } from '@/shared/kernel/domain/ids';
-import { UploadSource, type UploadSnapshot } from '../../application/upload-ports';
+import { FileStorage } from '@/shared/kernel/application/file-storage';
+import type { FileId } from '@/shared/kernel/domain/ids';
+import {
+  UploadSource,
+  type AttachmentGateway,
+  type UploadSnapshot,
+} from '../../application/upload-ports';
+import type { UploadAttachment } from '../../domain/upload-attachments';
 
 /** Junta lo que pone cada feature en un `TripBundle v1`. */
 @Injectable()
 export class DeviceUploadSource extends UploadSource {
   private readonly parts = inject(BUNDLE_PARTS);
+  private readonly storage = inject(FileStorage);
+
+  async file(
+    { purpose, fileId }: UploadAttachment,
+    gateway: Pick<AttachmentGateway, 'clean'>,
+  ): Promise<Blob | null> {
+    const original = await this.storage.get(fileId as FileId).catch(() => null);
+    return original && gateway.clean(purpose, original);
+  }
 
   async read(tripId: TripId): Promise<UploadSnapshot | null> {
     const parts: BundlePart[] = [];
@@ -34,7 +50,14 @@ export class DeviceUploadSource extends UploadSource {
       bundle,
       netBalances,
       unreadable: sum((part) => part.unreadable),
-      attachments: sum((part) => part.attachments),
+      attachments: parts.flatMap((part) =>
+        part.attachments.map(({ purpose, owner, file, name }) => ({
+          purpose,
+          owner,
+          fileId: file.fileId,
+          name,
+        })),
+      ),
       myMemberId: parts.find((part) => part.myMemberId)?.myMemberId ?? null,
     };
   }

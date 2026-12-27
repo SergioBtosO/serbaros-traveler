@@ -29,6 +29,11 @@ const ERRORS: ErrorContext = {
     REQUEST_INVALID: rejected,
     CONTENT_DIGEST_MISMATCH: () =>
       domainError('UPLOAD_DAMAGED', 'El viaje no ha llegado entero. Inténtalo otra vez.'),
+    COLLECTION_LIMIT_REACHED: () =>
+      domainError(
+        'UPLOAD_NO_ROOM',
+        'No cabe en tu cuenta: ha llegado al máximo de viajes o de espacio para archivos. Prueba a subirlo sin los adjuntos.',
+      ),
     PAYLOAD_TOO_LARGE: () => domainError('UPLOAD_TOO_LARGE', 'El viaje ocupa más de 5 MB.'),
   },
 };

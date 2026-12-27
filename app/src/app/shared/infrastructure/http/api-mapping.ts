@@ -27,9 +27,8 @@ export const toTransport = (value: string): TransportMode =>
 export const toOptionalTransport = (value: string | null): TransportMode | null =>
   value === null ? null : toTransport(value);
 
+/** Un adjunto que aún no ha llegado (subida única a medias) no se puede ver: es como si no estuviera. */
 export const toFileRef = (file: Schemas['FileRef'] | null): FileRef | null =>
-  file && {
-    fileId: file.fileId as FileId,
-    mimeType: file.mimeType,
-    sizeBytes: file.sizeBytes,
-  };
+  file?.status === 'ready'
+    ? { fileId: file.fileId as FileId, mimeType: file.mimeType, sizeBytes: file.sizeBytes }
+    : null;

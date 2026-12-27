@@ -6,6 +6,7 @@ services:
       args:
         APP_ENV: production
         ACCOUNT_ENABLED: ${ACCOUNT_ENABLED:-false}
+        FILES_ORIGIN: ${FILES_ORIGIN:-}
         ANGULAR_CONFIGURATION: production
     environment:
       APP_ENV: production

@@ -13,6 +13,8 @@ const item = (change: Partial<UploadItem> = {}): UploadItem => ({
   appliedRate: null,
   location: '',
   code: 'ABC',
+  receiptFileId: null,
+  receiptName: '',
   notes: '',
   ...change,
 });
@@ -26,6 +28,7 @@ const member = (id: string, change = {}) => ({
 const bundle = (change: Partial<UploadBundle> = {}): UploadBundle => ({
   trip: {
     id: 't',
+    coverFileId: null,
     definition: { title: 'Lisboa', startDate: null, endDate: null },
     members: [member('ana'), member('bruno')],
     origins: [],
@@ -38,6 +41,7 @@ const bundle = (change: Partial<UploadBundle> = {}): UploadBundle => ({
   agendaEntries: [],
   experiences: [],
   payments: [],
+  files: [],
   commonFund: null,
   ...change,
 });
@@ -79,7 +83,17 @@ describe('checkUpload (TV2-023)', () => {
           }),
           item({ startDate: '2026-02-02', endDate: '2026-02-01' }),
         ],
-        payments: [{ from: 'ana', to: 'nadie', date: '2026-01-01', notes: '' }],
+        payments: [
+          {
+            id: 'p',
+            from: 'ana',
+            to: 'nadie',
+            date: '2026-01-01',
+            notes: '',
+            receiptFileId: null,
+            receiptName: '',
+          },
+        ],
         commonFund: { contributions: [{ memberId: 'nadie', method: '', notes: '' }] },
       }),
       0,
@@ -144,8 +158,14 @@ describe('checkUpload (TV2-023)', () => {
   });
 
   it('solo sube los datos delicados que se marcan (D-143)', () => {
-    const none = applyChoices(bundle(), { personalData: false, codes: false });
+    const none = applyChoices(bundle(), {
+      personalData: false,
+      codes: false,
+      attachments: false,
+    });
     expect([none.personalData, none.bookingItems[0].code]).toEqual([[], '']);
-    expect(applyChoices(bundle(), { personalData: true, codes: true })).toEqual(bundle());
+    expect(applyChoices(bundle(), { personalData: true, codes: true, attachments: true })).toEqual(
+      bundle(),
+    );
   });
 });

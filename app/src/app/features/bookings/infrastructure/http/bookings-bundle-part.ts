@@ -46,7 +46,18 @@ export class BookingsBundlePart extends BundlePartReader {
         })),
       },
       unreadable: (stored ? 0 : gates) + saved - readable,
-      attachments: items.filter((item) => item.receipt || item.receiptName).length,
+      attachments: items.flatMap(({ id, receipt, receiptName }) =>
+        receipt
+          ? [
+              {
+                purpose: 'booking-receipt' as const,
+                owner: id,
+                file: receipt,
+                name: receiptName ?? '',
+              },
+            ]
+          : [],
+      ),
     };
   }
 }

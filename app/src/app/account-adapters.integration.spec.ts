@@ -7,6 +7,11 @@ import { LocateTrip } from '@/features/trips/application/locate-trip.use-case';
 import type { EnvironmentProviders, Provider, ProviderToken } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
+import {
+  GetExperiencePhoto,
+  RemoveExperiencePhoto,
+  SetExperiencePhoto,
+} from '@/features/agenda/application/experience.use-cases';
 import { AGENDA_ACCOUNT, withAgendaAccount } from '@/features/agenda/agenda-account.providers';
 import { provideAgendaFeature } from '@/features/agenda/agenda.providers';
 import { BookingItemRepository } from '@/features/bookings/application/booking-ports';
@@ -38,7 +43,11 @@ import { provideProfileFeature } from '@/features/profile/profile.providers';
 import { CreateTrip } from '@/features/trips/application/create-trip.use-case';
 import { ListTripsQuery } from '@/features/trips/application/list-trips.query';
 import { AddMember, UpdateMember } from '@/features/trips/application/member.use-cases';
-import { SetTripCover } from '@/features/trips/application/set-trip-cover.use-case';
+import { DuplicateTrip } from '@/features/trips/application/duplicate-trip.use-case';
+import {
+  GetTripCoverQuery,
+  SetTripCover,
+} from '@/features/trips/application/set-trip-cover.use-case';
 import { TripRepository } from '@/features/trips/application/trip-repository';
 import { UpdateTripDefinition } from '@/features/trips/application/update-trip-definition.use-case';
 import { TRIPS_ACCOUNT, withTripsAccount } from '@/features/trips/trips-account.providers';
@@ -46,6 +55,8 @@ import { provideTripsFeature } from '@/features/trips/trips.providers';
 import { TravelerDb } from '@/shared/infrastructure/db/traveler-db';
 import { provideAccountApi } from '@/shared/infrastructure/http/account-api.providers';
 import type { FeatureAccount } from '@/shared/infrastructure/http/account-routing';
+import { AccountApi } from '@/shared/infrastructure/http/account-api';
+import { AccountFiles } from '@/shared/infrastructure/http/account-files';
 import { TravelerApi } from '@/shared/infrastructure/http/traveler-api';
 import type { ProviderDecorator } from '@/shared/infrastructure/provider-decorator';
 import { provideSharedInfrastructure } from '@/shared/infrastructure/shared-infrastructure.providers';
@@ -54,6 +65,8 @@ import {
   NoAccountTrips,
   type AccountProblem,
 } from '@/shared/kernel/application/account-trips';
+import { IdGenerator } from '@/shared/kernel/application/id-generator';
+import { ImageCompressor } from '@/shared/kernel/application/image-compressor';
 import { TripAccesses } from '@/shared/kernel/application/trip-accesses';
 import type { BookingItemId, MemberId, TripId } from '@/shared/kernel/domain/ids';
 import type { LocalDate } from '@/shared/kernel/domain/time';
@@ -155,9 +168,13 @@ class OneAccount extends AccountTrips {
 }
 
 let sequence = 0;
+const IMAGE_BYTES = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, ...Array(12).fill(1)]);
+const IMAGE = new Blob([IMAGE_BYTES], { type: 'image/jpeg' });
+const ref = { fileId: 'archivo', mimeType: 'image/jpeg', sizeBytes: 16, status: 'ready' };
 
 function setup(accounts: AccountTrips = new OneAccount()) {
   const sent: Sent[] = [];
+  const stored: string[] = [];
   const answers = new Map<string, Handler>();
   const fetchFn: typeof fetch = async (url, init = {}) => {
     const request: Sent = {
@@ -169,6 +186,11 @@ function setup(accounts: AccountTrips = new OneAccount()) {
     sent.push(request);
     const answer = answers.get(`${request.method} ${request.path}`);
     if (answer) return answer(request);
+    if (request.path === `/trips/${T}/uploads`) {
+      return json({ url: 'https://almacen/subir', headers: { 'Content-Type': 'image/jpeg' } });
+    }
+    if (request.path.endsWith('/verify')) return json({ mimeType: 'image/jpeg', sizeBytes: 16 });
+    if (request.path.endsWith('/download-url')) return json({ url: 'https://almacen/bajar' });
     if (request.method === 'GET' && request.path in READS) return json(READS[request.path]);
     throw new Error(`Petición no prevista: ${request.method} ${request.path}`);
   };
@@ -189,10 +211,29 @@ function setup(accounts: AccountTrips = new OneAccount()) {
       provideAccountApi(),
       { provide: TravelerApi, useValue: new TravelerApi(fetchFn) },
       { provide: AccountTrips, useValue: accounts },
+      { provide: ImageCompressor, useValue: { compress: async () => IMAGE } },
+      {
+        provide: AccountFiles,
+        useFactory: (api: AccountApi, a: AccountTrips, ids: IdGenerator, c: ImageCompressor) =>
+          new AccountFiles(api, a, ids, c, async (url, init) => {
+            stored.push(`${init?.method} ${String(url)}`);
+            return new Response(init?.method === 'GET' ? IMAGE_BYTES : null);
+          }),
+        deps: [AccountApi, AccountTrips, IdGenerator, ImageCompressor],
+      },
     ],
   });
   const writes = () => sent.filter((request) => request.method !== 'GET');
-  return { sent, writes, answers, get: <X>(token: ProviderToken<X>) => TestBed.inject(token) };
+  /** Lo que cambia el viaje, sin los trámites de los archivos. */
+  const changes = () => writes().filter(({ path }) => !/\/(uploads|verify)$/.test(path));
+  return {
+    sent,
+    writes,
+    changes,
+    stored,
+    answers,
+    get: <X>(token: ProviderToken<X>) => TestBed.inject(token),
+  };
 }
 
 const definition = {
@@ -227,7 +268,6 @@ const WITHOUT_ROUTE: Record<string, readonly string[]> = {
     'TripEditor',
     'ListTripSummariesQuery',
     'GetTripQuery',
-    'GetTripCoverQuery',
   ],
   planning: [
     'SetBudgetGoal', // Pasa por UpdateTripDefinition.
@@ -256,7 +296,6 @@ const WITHOUT_ROUTE: Record<string, readonly string[]> = {
     'GetTripPresenceQuery',
     'BookingsWorkspace',
     'GetBookingsOverviewQuery',
-    'GetBookingReceipt',
     'GetBookingSummariesQuery',
     'ListScheduleBookingItemsQuery',
     'ListTripExpensesQuery',
@@ -274,7 +313,6 @@ const WITHOUT_ROUTE: Record<string, readonly string[]> = {
     'BookingItemsReader',
     'GetAgendaSummariesQuery',
     'GetTripAgendaQuery',
-    'GetExperiencePhoto',
   ],
   finance: [
     'ExpenseRecorder', // Pasa por CreateBookingExpense.
@@ -284,7 +322,6 @@ const WITHOUT_ROUTE: Record<string, readonly string[]> = {
     'PaymentsMigrationLog',
     'ExchangeRateProvider',
     'PaymentsWorkspace',
-    'GetPaymentReceipt',
     'FundTripReader',
     'FundWorkspace',
     'FundSpending',
@@ -456,11 +493,48 @@ describe('Adaptadores de la cuenta (TV2-011)', () => {
       await expect(get(TripRepository).save(remote!)).rejects.toThrow('no llega a la cuenta');
     });
 
-    it('lo que la API no ofrece todavía falla con su propio error', async () => {
-      const { get, sent } = setup();
-      const cover = await get(SetTripCover).execute({ tripId: T, cover: null } as never);
-      expect(cover).toMatchObject({ ok: false, error: { code: 'ACCOUNT_FEATURE_UNAVAILABLE' } });
-      expect(sent).toEqual([]);
+    it('la portada se envía, se enlaza con la versión que se veía y se vuelve a leer', async () => {
+      const { get, changes, answers, stored } = setup();
+      answers.set(`PUT /trips/${T}/cover`, () => json({ ...trip(2), cover: ref }));
+      const saved = await get(SetTripCover).execute({
+        tripId: T,
+        expectedVersion: 1,
+        cover: IMAGE,
+      } as never);
+      expect(saved).toMatchObject({ ok: true });
+      expect(changes()).toHaveLength(1);
+      expect(changes()[0].headers['If-Match']).toBe('"1"');
+      expect(changes()[0].body!['fileId']).toBeTruthy();
+      if (!saved.ok) return;
+      expect((await get(GetTripCoverQuery).execute(saved.value))?.type).toBe('image/jpeg');
+      expect(stored).toEqual(['PUT https://almacen/subir', 'GET https://almacen/bajar']);
+    });
+
+    it('una portada que aún no ha llegado es como si no estuviera', async () => {
+      const { get, answers, stored } = setup();
+      const cover = { ...ref, status: 'pending' };
+      answers.set(`GET /trips/${T}`, () => json({ ...trip(1), cover }));
+      expect(await get(GetTripCoverQuery).byId(T)).toBeNull();
+      expect(stored).toEqual([]);
+    });
+
+    it('duplicar crea otro viaje en la cuenta, y repetir sin respuesta no hace dos', async () => {
+      const { get, writes, answers } = setup();
+      const url = `/trips/${T}/duplicate`;
+      answers.set(`POST ${url}`, noNetwork);
+      expect((await get(DuplicateTrip).execute(T)).ok).toBe(false);
+      answers.set(`POST ${url}`, ({ body }) =>
+        json({ ...trip(1, body!['title'] as string), id: body!['newTripId'] }, 201),
+      );
+      const copy = await get(DuplicateTrip).execute(T);
+      expect(copy).toMatchObject({
+        ok: true,
+        value: { definition: { title: 'De la cuenta (Copia)' } },
+      });
+      const [first, second] = writes();
+      expect(second.body).toEqual(first.body);
+      expect(second.headers['Idempotency-Key']).toBe(first.headers['Idempotency-Key']);
+      if (copy.ok) expect(get(AccountTrips).has(copy.value.id)).toBe(true);
     });
   });
 
@@ -604,6 +678,30 @@ describe('Adaptadores de la cuenta (TV2-011)', () => {
       expect(new Set(sent).size).toBe(1);
       expect(await get(PaymentRepository).listByTrip('otro' as TripId)).toEqual([]);
     });
+
+    it('con recibo, repetir tras perder la respuesta es el mismo pago y el mismo archivo', async () => {
+      const { get, changes, answers, stored } = setup();
+      const receipt = { file: IMAGE.slice(0, 16, 'image/jpeg'), name: 'recibo.jpg' };
+      const paid = { ...command, receipt };
+      await get(GetTripBalanceQuery).execute(T);
+      answers.set(url, noNetwork);
+      expect((await get(RegisterPayment).execute(paid)).ok).toBe(false);
+      answers.set(url, saved);
+      expect((await get(RegisterPayment).execute(paid)).ok).toBe(true);
+      const sent = changes().map((r) => r.headers['Idempotency-Key'] + JSON.stringify(r.body));
+      expect(new Set(sent).size).toBe(1);
+      expect(changes()[0].body).toMatchObject({ receiptName: 'recibo.jpg' });
+      expect(changes()[0].body!['receiptFileId']).toBeTruthy();
+      expect(stored).toHaveLength(1);
+    });
+
+    it('un recibo que no es ni imagen ni PDF no llega a enviarse', async () => {
+      const { get, writes } = setup();
+      await get(GetTripBalanceQuery).execute(T);
+      const receipt = { file: new Blob(['texto que no vale nada']), name: 'nota.txt' };
+      expect((await get(RegisterPayment).execute({ ...command, receipt })).ok).toBe(false);
+      expect(writes()).toEqual([]);
+    });
   });
 
   describe('reservas y gastos', () => {
@@ -666,6 +764,64 @@ describe('Adaptadores de la cuenta (TV2-011)', () => {
       expect((await save()).ok).toBe(false);
       expect((await save()).ok).toBe(true);
       expect(new Set(writes().map((r) => r.headers['Idempotency-Key'])).size).toBe(1);
+    });
+
+    it('el recibo se envía antes de crear la partida y se enlaza después', async () => {
+      const { get, sent, answers } = setup();
+      const receiptUrl = `/trips/${T}/booking-items/gasto/receipt`;
+      answers.set(`POST /trips/${T}/booking-items`, () => json(stored(1, 10_000), 201));
+      answers.set(`PUT ${receiptUrl}`, () => json({ ...stored(2, 10_000), receipt: ref }));
+      const receipt = { file: IMAGE, name: 'cena.jpg' };
+      const result = await get(SaveBookingItem).execute({ tripId: T, itemId: null, item, receipt });
+      expect(result).toMatchObject({ ok: true, value: { receipt: { fileId: 'archivo' } } });
+      const steps = sent.filter((r) => r.method !== 'GET').map((r) => r.path.split('/').at(-1));
+      expect(steps).toEqual(['uploads', 'verify', 'booking-items', 'receipt']);
+      expect(sent.at(-1)!.headers['If-Match']).toBe('"1"');
+    });
+
+    it('si solo falla el enlace, dice que la partida ya está guardada', async () => {
+      const { get, answers } = setup();
+      answers.set(`POST /trips/${T}/booking-items`, () => json(stored(1, 10_000), 201));
+      answers.set(`PUT /trips/${T}/booking-items/gasto/receipt`, noNetwork);
+      const receipt = { file: IMAGE.slice(0, 16, 'image/jpeg'), name: 'cena.jpg' };
+      const result = await get(SaveBookingItem).execute({ tripId: T, itemId: null, item, receipt });
+      expect(result).toMatchObject({
+        ok: false,
+        error: { code: 'ACCOUNT_SAVED_WITHOUT_RECEIPT' },
+      });
+    });
+  });
+
+  describe('fotos (TV2-027)', () => {
+    const itemKey = { kind: 'entry', entryId: 'nota' } as never;
+    const photoOf = (sent: Sent[]) => sent.filter((r) => r.path.endsWith('/photo'));
+
+    it('se pone, se ve y se quita, y la siguiente se guarda sobre lo último', async () => {
+      const { get, changes, answers } = setup();
+      let version: number | null = null;
+      let photo: typeof ref | null = null;
+      const experience = () =>
+        json({ itemKey: 'entry:nota', version, rating: 0, review: '', photo });
+      const known = answers.get.bind(answers);
+      answers.get = (key: string) => {
+        if (!key.includes('/experiences/')) return known(key);
+        return () => {
+          if (key.startsWith('PUT')) [version, photo] = [(version ?? 0) + 1, ref];
+          if (key.startsWith('DELETE')) [version, photo] = [null, null];
+          return experience();
+        };
+      };
+      const set = () => get(SetExperiencePhoto).execute({ tripId: T, itemKey, image: IMAGE });
+      expect(await set()).toMatchObject({ ok: true, value: { photo: { fileId: 'archivo' } } });
+      expect((await get(GetExperiencePhoto).execute(T, 'archivo' as never))?.type).toBe(
+        'image/jpeg',
+      );
+      expect((await get(RemoveExperiencePhoto).execute(T, itemKey)).ok).toBe(true);
+      expect((await set()).ok).toBe(true);
+      const headers = photoOf(changes()).map((r) => r.headers);
+      expect(headers[0]['If-None-Match']).toBe('*');
+      expect(headers[1]['If-Match']).toBe('"1"');
+      expect(headers[2]['If-None-Match']).toBe('*');
     });
   });
 

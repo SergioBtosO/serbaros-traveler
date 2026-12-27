@@ -1,6 +1,11 @@
 import type { TripId } from '@/shared/kernel/domain/ids';
 import type { DomainError } from '@/shared/kernel/domain/domain-error';
 import type { Result } from '@/shared/kernel/domain/result';
+import type {
+  AccountSlot,
+  AttachmentPurpose,
+  UploadAttachment,
+} from '../domain/upload-attachments';
 import type { UploadBundle } from '../domain/upload-bundle';
 
 /** El viaje del dispositivo tal como está ahora, en el formato que admite la cuenta. */
@@ -10,8 +15,8 @@ export interface UploadSnapshot {
   readonly netBalances: readonly { readonly memberId: string; readonly netMinor: number }[];
   /** Datos guardados que la app no sabe leer. */
   readonly unreadable: number;
-  /** Portada, recibos y fotos que se quedan aquí (`D-144`). */
-  readonly attachments: number;
+  /** Portada, recibos y fotos. El viaje de `bundle` no los cita. */
+  readonly attachments: readonly UploadAttachment[];
   readonly myMemberId: string | null;
 }
 
@@ -19,6 +24,38 @@ export interface UploadSnapshot {
 export abstract class UploadSource {
   /** `null` si el viaje no está en este dispositivo. */
   abstract read(tripId: TripId): Promise<UploadSnapshot | null>;
+  /** El archivo listo para salir, o `null` si ya no está o no se puede leer. */
+  abstract file(
+    attachment: UploadAttachment,
+    gateway: Pick<AttachmentGateway, 'clean'>,
+  ): Promise<Blob | null>;
+}
+
+/** Puerto de salida: los archivos de la cuenta. */
+export abstract class AttachmentGateway {
+  /** Sin ubicación ni datos de la cámara (`D-157`). `null` si no es un archivo que la cuenta admita. */
+  abstract clean(purpose: AttachmentPurpose, original: Blob): Promise<Blob | null>;
+  /** Qué tiene la cuenta en el sitio de cada adjunto, en el mismo orden. */
+  abstract slots(
+    tripId: TripId,
+    attachments: readonly UploadAttachment[],
+  ): Promise<readonly AccountSlot[]>;
+  /** Envía un archivo anunciado con el viaje. */
+  abstract send(
+    tripId: TripId,
+    attachment: UploadAttachment,
+    fileId: string,
+    body: Blob,
+  ): Promise<Result<void, DomainError>>;
+  /** Envía un archivo nuevo y lo pone en su sitio. */
+  abstract attach(
+    tripId: TripId,
+    attachment: UploadAttachment,
+    version: number | null,
+    body: Blob,
+  ): Promise<Result<void, DomainError>>;
+  /** Lo leído antes del viaje ya no vale. */
+  abstract finished(tripId: TripId): void;
 }
 
 /** Un envío ya escrito. Repetirlo manda exactamente lo mismo. */

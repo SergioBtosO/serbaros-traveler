@@ -5,6 +5,10 @@
 export const IMAGE_PROFILES = {
   cover: { maxWidth: 1280, maxHeight: 800, quality: 0.8 },
   photo: { maxWidth: 960, maxHeight: 960, quality: 0.72 },
+  /** Recibos que van a la cuenta (TV2-027): sin reducir, para que una captura larga se siga leyendo. */
+  receipt: { maxWidth: 16_000, maxHeight: 16_000, quality: 0.9 },
+  /** Solo si el anterior pasa de 5 MB o el navegador no puede con él. */
+  receiptSmall: { maxWidth: 3000, maxHeight: 4000, quality: 0.8 },
 } as const;
 export type ImageProfile = keyof typeof IMAGE_PROFILES;
 

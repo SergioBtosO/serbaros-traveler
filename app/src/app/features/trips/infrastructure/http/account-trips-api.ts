@@ -6,7 +6,8 @@ import { domainError, type DomainError } from '@/shared/kernel/domain/domain-err
 import type { GroupId, MemberId, OriginId, TripId } from '@/shared/kernel/domain/ids';
 import { err, ok, type Result } from '@/shared/kernel/domain/result';
 import type { AccountApi } from '@/shared/infrastructure/http/account-api';
-import { notInAccountYet, type ErrorContext } from '@/shared/infrastructure/http/account-errors';
+import type { ErrorContext } from '@/shared/infrastructure/http/account-errors';
+import { FILE_PROBLEMS, type AccountFiles } from '@/shared/infrastructure/http/account-files';
 import { ApiError } from '@/shared/infrastructure/http/api-error';
 import { LastSeen } from '@/shared/infrastructure/http/last-seen';
 import type { Schemas } from '@/shared/infrastructure/http/traveler-api';
@@ -18,6 +19,8 @@ import type {
   SetMemberStatus,
 } from '../../application/member.use-cases';
 import type { AddOrigin, SetResidents, UpdateOrigin } from '../../application/origin.use-cases';
+import { COPY_SUFFIX } from '../../application/duplicate-trip.use-case';
+import type { SetTripCover } from '../../application/set-trip-cover.use-case';
 import { TRIP_ERRORS } from '../../application/trip-errors';
 import type { UpdateTripDefinition } from '../../application/update-trip-definition.use-case';
 import {
@@ -49,7 +52,30 @@ type Send = (at: {
   readonly path: { readonly tripId: TripId };
 }) => Promise<Schemas['Trip']>;
 
-const ERRORS: ErrorContext = { conflict: TRIP_ERRORS.conflict, missing: TRIP_ERRORS.conflict };
+const ERRORS: ErrorContext = {
+  conflict: TRIP_ERRORS.conflict,
+  missing: TRIP_ERRORS.conflict,
+  codes: FILE_PROBLEMS,
+};
+const DUPLICATE: ErrorContext = {
+  conflict: TRIP_ERRORS.conflict,
+  missing: TRIP_ERRORS.notFound,
+  codes: {
+    COLLECTION_LIMIT_REACHED: () =>
+      domainError(
+        'ACCOUNT_SPACE_FULL',
+        'No cabe otra copia: tu cuenta ha llegado al máximo de viajes o de espacio para archivos.',
+      ),
+    STORAGE_UNAVAILABLE: () =>
+      domainError(
+        'ACCOUNT_FILES_UNAVAILABLE',
+        'Ahora no se pueden copiar los archivos del viaje, así que no se ha duplicado. Inténtalo más tarde.',
+      ),
+  },
+};
+const TITLE_MAX = 200;
+/** El servidor copia los adjuntos antes de responder. */
+const DUPLICATE_TIMEOUT_MS = 120_000;
 
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 const plainGoal = (goal: BudgetGoal | null) =>
@@ -62,9 +88,12 @@ const plainGoal = (goal: BudgetGoal | null) =>
 export class AccountTripsApi {
   private readonly trips = new LastSeen<Trip>();
   private readonly personal = new LastSeen<PersonalData>();
+  /** Su portada está por llegar (subida única), y que llegue no cambia la versión del viaje. */
+  private readonly awaitingCover = new Set<string>();
 
   constructor(
     private readonly api: AccountApi,
+    private readonly files: AccountFiles,
     private readonly accounts: AccountTrips,
     private readonly accesses: TripAccesses,
     private readonly uploads: UploadedTrips | null = null,
@@ -92,7 +121,8 @@ export class AccountTripsApi {
             // El rol puede cambiar sin que suba la versión del viaje.
             this.accesses.note(id, myRole);
             const seen = this.trips.get(id);
-            return seen && (seen.version ?? 0) >= version ? seen.value : this.get(id as TripId);
+            const current = seen && (seen.version ?? 0) >= version && !this.awaitingCover.has(id);
+            return current ? seen.value : this.get(id as TripId);
           }),
         )
       ).filter((trip) => trip !== null);
@@ -182,7 +212,8 @@ export class AccountTripsApi {
   ): Promise<Result<Trip, DomainError>> {
     const valid = createTripDefinition(definition);
     if (!valid.ok) return valid;
-    if (valid.value.cover) return notInAccountYet();
+    // La portada se envía aparte, con `setCover`.
+    if (valid.value.cover) throw new Error('Un viaje nuevo de la cuenta se crea sin portada');
     return this.api.command('nuevo', ERRORS, async () => {
       const { data } = await this.api.create('/trips', 3, ([id, firstRouteId, memberId]) => ({
         body: {
@@ -208,7 +239,8 @@ export class AccountTripsApi {
     return this.api.command(tripId, ERRORS, async () => {
       const before = (await this.seen(tripId)).value;
       if (before.meta.version !== expectedVersion) return err(TRIP_ERRORS.conflict());
-      if (!same(valid.value.cover, before.definition.cover)) return notInAccountYet();
+      // La portada solo se cambia con `setCover`: si no coincide, lo que había delante era otra cosa.
+      if (!same(valid.value.cover, before.definition.cover)) return err(TRIP_ERRORS.conflict());
       let trip = before;
       let goalConversion: Schemas['GoalConversion'] | null = null;
       if (!same(fromDefinition(valid.value), fromDefinition(before.definition))) {
@@ -240,6 +272,47 @@ export class AccountTripsApi {
       });
     });
   };
+
+  setCover: SetTripCover['execute'] = async ({ tripId, expectedVersion, cover }) => {
+    let fileId: string | null = null;
+    if (cover) {
+      const sent = await this.files.upload(tripId, 'cover', cover);
+      if (!sent.ok) return sent;
+      fileId = sent.value.fileId;
+    }
+    const saved = await this.api.command(tripId, ERRORS, async () =>
+      ok(
+        this.note(
+          await this.api.change('put', '/trips/{tripId}/cover', {
+            path: { tripId },
+            version: expectedVersion,
+            body: { fileId },
+          }),
+        ),
+      ),
+    );
+    if (cover && saved.ok) this.files.forget(cover);
+    return saved;
+  };
+
+  /** Una copia nueva en la misma cuenta, con sus adjuntos. Los accesos no se copian (`D-89`). */
+  duplicate(tripId: TripId): Outcome<Trip> {
+    return this.api.command(tripId, DUPLICATE, async () => {
+      const { title } = (await this.seen(tripId)).value.definition;
+      const copyTitle = [...(title || 'Viaje')].slice(0, TITLE_MAX - COPY_SUFFIX.length).join('');
+      const { data } = await this.api.create(
+        '/trips/{tripId}/duplicate',
+        1,
+        ([newTripId]) => ({
+          path: { tripId },
+          // Como en el dispositivo. Quien no administra el viaje solo copia su propia ficha.
+          body: { newTripId, title: copyTitle + COPY_SUFFIX, includePersonalData: true },
+        }),
+        DUPLICATE_TIMEOUT_MS,
+      );
+      return ok(this.note(data));
+    });
+  }
 
   delete(tripId: TripId): Outcome<void> {
     return this.api.command(tripId, ERRORS, async () => {
@@ -409,6 +482,8 @@ export class AccountTripsApi {
   private note(value: Schemas['Trip']): Trip {
     this.accounts.listed([value.id]);
     this.accesses.note(value.id, value.myAccess.role, value.myAccess.memberId);
+    if (value.cover?.status === 'pending') this.awaitingCover.add(value.id);
+    else this.awaitingCover.delete(value.id);
     return this.trips.note(value.id, value.version, toTrip(value));
   }
 

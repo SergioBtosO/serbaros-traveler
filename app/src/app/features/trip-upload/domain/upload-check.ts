@@ -213,6 +213,8 @@ function checkTexts(bundle: UploadBundle, report: Report): void {
 export interface UploadChoices {
   readonly personalData: boolean;
   readonly codes: boolean;
+  /** Portada, recibos y fotos. */
+  readonly attachments: boolean;
 }
 
 export function applyChoices<B extends UploadBundle>(bundle: B, choices: UploadChoices): B {

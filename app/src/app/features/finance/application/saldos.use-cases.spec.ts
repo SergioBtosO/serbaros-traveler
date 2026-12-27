@@ -188,7 +188,7 @@ describe('Casos de uso de finance-saldos (TV1-035)', () => {
     expect(reg.ok).toBe(true);
     if (!reg.ok) return;
     expect(reg.value.receipt).not.toBeNull();
-    expect(await s.getReceipt.execute(reg.value.receipt!.fileId)).not.toBeNull();
+    expect(await s.getReceipt.execute(TRIP_1, reg.value.receipt!.fileId)).not.toBeNull();
 
     const bal = await s.balance.execute(TRIP_1);
     expect(bal?.settlement.settled).toBe(true);
@@ -197,7 +197,7 @@ describe('Casos de uso de finance-saldos (TV1-035)', () => {
 
     const del = await s.deletePayment.execute(TRIP_1, reg.value.id);
     expect(del.ok).toBe(true);
-    expect(await s.getReceipt.execute(reg.value.receipt!.fileId)).toBeNull();
+    expect(await s.getReceipt.execute(TRIP_1, reg.value.receipt!.fileId)).toBeNull();
   });
 
   it('devuelve errores del módulo común del kernel para recibos (D-27) y cuota', async () => {

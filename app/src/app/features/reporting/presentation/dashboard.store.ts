@@ -40,6 +40,8 @@ export class DashboardStore {
   private readonly _view = signal<DashboardView>(EMPTY);
   private readonly _notice = signal<{ text: string; error: boolean } | null>(null);
 
+  private readonly duplicating = new Set<string>();
+
   readonly state = this._state.asReadonly();
   readonly travelerName = computed(() => this._view().travelerName);
   readonly summary = computed(() => this._view().summary);
@@ -72,7 +74,15 @@ export class DashboardStore {
 
   /** «Duplicar viaje»: como el legacy, avisa «Viaje duplicado» y recarga. */
   async duplicate(tripId: string): Promise<void> {
-    await this.afterAction(await this.duplicateTrip.execute(tripId), () => 'Viaje duplicado');
+    // En la cuenta tarda lo que tarde en copiar los adjuntos: pulsar otra vez haría otra copia.
+    if (this.duplicating.has(tripId)) return;
+    this.duplicating.add(tripId);
+    this._notice.set({ text: 'Duplicando el viaje…', error: false });
+    try {
+      await this.afterAction(await this.duplicateTrip.execute(tripId), () => 'Viaje duplicado');
+    } finally {
+      this.duplicating.delete(tripId);
+    }
   }
 
   /** «Eliminar viaje», ya confirmado (D-21): avisa «"{título}" eliminado» y recarga. */

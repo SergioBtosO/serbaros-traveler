@@ -93,7 +93,7 @@ La [política de uso](https://operations.osmfoundation.org/policies/nominatim/) 
 ## 5. CORS y CSP
 
 - La API se sirve en el **mismo origen** que la app, en `/api`, y no habilita CORS (ADR-026).
-- La CSP actual (`deploy/coolify/security-headers.conf`) solo permite conectar con la propia app y con Nominatim. `TV2-027` añadirá a `connect-src` solo el almacén (ADR-026): la API está en el mismo origen y al proveedor OIDC se va navegando, no con `fetch`. Las imágenes se siguen leyendo como `blob:`, así que `img-src` no cambia.
+- La CSP (`deploy/coolify/security-headers.conf`) solo permite conectar con la propia app, con Nominatim y con el almacén de ese entorno (`FILES_ORIGIN`, `TV2-027`). La API está en el mismo origen y al proveedor OIDC se va navegando, no con `fetch`. Las imágenes se siguen leyendo como `blob:`, así que `img-src` no cambia.
 - El almacén sí sigue en otro dominio y necesita su propia regla.
 
 ### CORS del bucket

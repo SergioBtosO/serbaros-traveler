@@ -1,3 +1,4 @@
+import { domainError, type DomainError } from '../domain/domain-error';
 import { FILE_MIME_TYPES, type FileMimeType } from '../domain/file-ref';
 
 /** Tope de un comprobante/recibo (D-27, ADR-017): 5 MB, imagen o PDF, sin recomprimir. */
@@ -11,6 +12,20 @@ export interface ReceiptAttachment {
   readonly file: Blob;
   readonly name: string;
 }
+
+const SAVED_WITHOUT_RECEIPT = 'ACCOUNT_SAVED_WITHOUT_RECEIPT';
+
+/**
+ * En la cuenta, la partida y su recibo son dos pasos. Si falla el segundo, la partida ya está guardada: quien
+ * tenga el formulario abierto lo cierra, porque guardar otra vez crearía una segunda.
+ */
+export const savedWithoutReceipt = (): DomainError =>
+  domainError(
+    SAVED_WITHOUT_RECEIPT,
+    'Los datos se han guardado, pero el cambio del comprobante no. Edita la partida en Reservas para repetirlo.',
+  );
+export const isSavedWithoutReceipt = (error: DomainError): boolean =>
+  error.code === SAVED_WITHOUT_RECEIPT;
 
 const SNIFF_BYTES = 12;
 
@@ -41,4 +56,11 @@ export async function sniffReceiptMime(blob: Blob): Promise<FileMimeType | null>
 
 export function cleanReceiptName(name: string): string {
   return name.trim().slice(0, RECEIPT_NAME_MAX);
+}
+
+/** Un recibo en imagen llega a la cuenta como JPEG: su nombre no puede seguir diciendo `.png`. */
+export function receiptNameFor(name: string, mimeType: string): string {
+  const clean = cleanReceiptName(name);
+  if (mimeType !== 'image/jpeg' || !clean || /\.jpe?g$/i.test(clean)) return clean;
+  return cleanReceiptName(`${clean.replace(/\.(png|webp)$/i, '')}.jpg`);
 }

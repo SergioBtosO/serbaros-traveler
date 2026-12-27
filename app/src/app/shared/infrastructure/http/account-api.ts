@@ -240,18 +240,22 @@ export class AccountApi {
     path: P,
     ids: number,
     build: (ids: readonly string[]) => Omit<SendOptions<'post', P>, 'key'>,
+    timeoutMs?: number,
   ): Promise<{ readonly data: ResultOf<'post', P>; readonly ids: readonly string[] }> {
     const placeholders = Array.from({ length: ids }, (_, i) => `#${i}`);
-    // Lo que solo dice qué se estaba viendo no distingue un alta de otra.
+    // Lo que solo dice qué se estaba viendo no distingue un alta de otra, ni el id de un recibo reenviado.
     const signature = `${path} ${JSON.stringify(build(placeholders), (name, value) =>
-      name === 'version' || name === 'balanceRevision' ? undefined : value,
+      name === 'version' || name === 'balanceRevision' || name === 'receiptFileId'
+        ? undefined
+        : value,
     )}`;
     const pending = this.attempts.get(signature);
     const alive = pending && Date.now() - pending.at < ATTEMPT_TTL_MS ? pending : null;
     const attempt = alive ?? this.newAttempt(ids, build as (ids: readonly string[]) => AnyOptions);
+    const options = timeoutMs ? { ...attempt.options, timeoutMs } : attempt.options;
     try {
       const data = (await this.write(tripIdOf(attempt.options), () =>
-        this.http.raw('post', path, attempt.options),
+        this.http.raw('post', path, options),
       )) as ResultOf<'post', P>;
       this.attempts.delete(signature);
       return { data, ids: attempt.ids };
@@ -278,6 +282,20 @@ export class AccountApi {
     return this.write(null, () => this.http.raw('post', '/trip-imports', options)) as Promise<
       ResultOf<'post', '/trip-imports'>
     >;
+  }
+
+  /**
+   * Trámite con un archivo (TV2-027): no cambia el viaje, así que no descarta lo leído, y no se comparte: una
+   * dirección de descarga dura menos que una lectura compartida.
+   */
+  exchange<M extends 'get' | 'post', P extends PathOf<M> & string>(
+    method: M,
+    path: P,
+    options: SendOptions<M, P>,
+  ): Promise<ResultOf<M, P>> {
+    return this.watched(tripIdOf(options as AnyOptions), () =>
+      this.http.raw(method, path, options as AnyOptions),
+    ) as Promise<ResultOf<M, P>>;
   }
 
   /** Ejecuta un comando sobre un viaje detrás de los anteriores y traduce los fallos de la API. */
