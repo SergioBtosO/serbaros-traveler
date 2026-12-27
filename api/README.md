@@ -31,7 +31,7 @@ docker compose up -d --wait
 
 - **Si el puerto 5434 está ocupado,** cambia `TRAVELER_DB_PORT` en `.env`.
 - **Para empezar de cero,** `docker compose down -v` borra la base de datos local. Hace falta si cambias las contraseñas.
-- **Si prefieres tu propio PostgreSQL 18,** ejecuta en él `db/01-roles.sh` una vez, como administrador, con `POSTGRES_USER`, `POSTGRES_DB`, `TRAVELER_MIGRATOR_PASSWORD` y `TRAVELER_API_PASSWORD`. Con otro nombre de base de datos, define `TRAVELER_DB_URL`.
+- **Si prefieres tu propio PostgreSQL 18,** ejecuta en él `db/01-roles.sh` una vez, como administrador, con `POSTGRES_USER`, `POSTGRES_DB`, `TRAVELER_MIGRATOR_PASSWORD`, `TRAVELER_API_PASSWORD` y `TRAVELER_BACKUP_PASSWORD`. Con otro nombre de base de datos, define `TRAVELER_DB_URL`.
 - **Migraciones:** `src/main/resources/db/migration`, solo SQL. Una ya publicada no se edita: se añade otra. Los cambios que rompen van en dos versiones ([06, §6](../docs/architecture/backend/06-despliegue-backup-y-auditoria.md#6-migraciones-y-despliegue)).
 - **jOOQ:** Maven genera sus clases en `target/`, contra un PostgreSQL temporal con las migraciones aplicadas. Solo lo repite si cambian las migraciones, el script de usuarios, la imagen, el generador o la versión de jOOQ.
 - **Tabla nueva:** añade su dueño en [01, §3](../docs/architecture/backend/01-modulos-y-ownership.md#3-dueño-de-cada-dato) y en `ArchitectureTest`.
@@ -70,6 +70,7 @@ docker compose --profile api up -d --build --wait
 
 - **CI:** [`api.yml`](../.github/workflows/api.yml) prueba, arranca la imagen, busca vulnerabilidades y, en `development`, `staging` y `main`, la publica. Desplegar en Coolify: [runbook](../docs/runbooks/deploy-api.md).
 - **Archivos (Garage):** `docker compose --profile files up -d` lo arranca en `localhost:3900`, da de alta la clave de la API y aplica su CORS. Sin las variables `TRAVELER_S3_…`, la API arranca y los archivos responden `503 STORAGE_UNAVAILABLE`; con solo algunas, no arranca. Un `.env` anterior a `TV2-016` no las tiene: copia de `.env.example` las que falten (las `ACCESS_KEY` son `GK` y `openssl rand -hex 12`; los secretos, `openssl rand -hex 32`) y reinicia. Las pruebas arrancan su propio Garage.
+- **Copias:** `backup/` es la imagen que copia y restaura. `bash backup/rehearsal.sh` hace el ensayo completo con datos sintéticos, en su propio entorno. Una base de datos creada antes de `TV2-018` funciona igual, sin el usuario `traveler_backup`. Si creas otra, añade antes `TRAVELER_DB_BACKUP_PASSWORD` a tu `.env`.
 - **Contrato y documentos:** `ContractDocsTest` falla si el YAML, la matriz de permisos (08) y las convenciones (09) dejan de coincidir.
 - **Actualizar una imagen:** cambia la etiqueta y el digest a la vez. La de PostgreSQL está en `docker-compose.yml` y en `postgres-image.txt`.
 

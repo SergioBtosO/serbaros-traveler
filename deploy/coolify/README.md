@@ -48,6 +48,10 @@ La app instalada (PWA) guarda `index.html` y su service worker con las cabeceras
 
 [docker-compose.files.yml](docker-compose.files.yml) despliega Garage como recurso propio, con las variables de [env.files.example](env.files.example). Los pasos están en el [runbook](../../docs/runbooks/deploy-api.md#4-archivos-garage).
 
+## Copias
+
+[docker-compose.backup.yml](docker-compose.backup.yml) copia cada noche PostgreSQL y los archivos a Google Drive, cifrados, con las variables de [env.backup.example](env.backup.example). Cómo prepararlo y cómo restaurar, en su [runbook](../../docs/runbooks/server-backup.md).
+
 ## Web sin compilar en el VPS
 
 [docker-compose.web.yml](docker-compose.web.yml) usa la imagen ya compilada por GitHub Actions (`D-113`). Sustituirá a los tres `docker-compose.<entorno>.yml` cuando se cambie cada recurso: [cómo hacerlo](../../docs/runbooks/deploy-api.md#pasar-la-web-a-la-imagen-de-github-actions).

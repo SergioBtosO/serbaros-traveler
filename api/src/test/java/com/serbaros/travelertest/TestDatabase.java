@@ -87,6 +87,7 @@ public final class TestDatabase {
       var postgres = new PostgreSQLContainer(image)
           .withEnv("TRAVELER_MIGRATOR_PASSWORD", PASSWORD)
           .withEnv("TRAVELER_API_PASSWORD", PASSWORD)
+          .withEnv("TRAVELER_BACKUP_PASSWORD", PASSWORD)
           .withCopyFileToContainer(
               MountableFile.forHostPath("db/01-roles.sh"), "/docker-entrypoint-initdb.d/01-roles.sh");
       postgres.start();

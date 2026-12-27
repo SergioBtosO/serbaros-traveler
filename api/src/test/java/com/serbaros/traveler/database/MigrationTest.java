@@ -46,7 +46,7 @@ class MigrationTest {
     TestDatabase.migrate("broken"); // La versión anterior sigue siendo válida.
   }
 
-  /** Ensayo con pg_dump, que es lo que usa la copia de Coolify. El real, en el VPS, es de TV2-018. */
+  /** Ensayo con pg_dump, que es lo que usa la copia de Coolify. El completo, con archivos, es backup/rehearsal.sh. */
   @Test
   void aBackupRestoresTheSameSchemaAndRows() throws Exception {
     TestDatabase.create("source");
