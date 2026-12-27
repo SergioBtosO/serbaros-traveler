@@ -44,7 +44,7 @@ En la Beta los datos no salen del dispositivo. Con cuentas, Serbaros guarda dato
 
 ## 4. Retención y borrado
 
-Plazos aprobados por el PO (`D-111`). **Al cerrar S10** solo se purgan las sesiones y los intentos de acceso, cuando alguien entra, y una clave de idempotencia caducada si se vuelve a usar. El resto de purgas periódicas (invitaciones, auditoría, `removal_log` y claves de idempotencia) son de `TV2-018`.
+Plazos aprobados por el PO (`D-111`). Las filas caducadas las borra cada día `purge_expired()` (`V12`, `TV2-018`), que llama el servicio de copias; las sesiones y los intentos de acceso, también cuando alguien entra. Los plazos están dentro de la función: quien la llama no puede cambiarlos (`D-186`). De los archivos se ocupa la API.
 
 | Dato                                      | Se conserva                                                                                                                                        | Al terminar                                                                                                                                |
 | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -61,7 +61,7 @@ Plazos aprobados por el PO (`D-111`). **Al cerrar S10** solo se purgan las sesio
 | Sesiones, también las revocadas (ADR-026) | Hasta su caducidad: 30 días sin uso, 90 como máximo (`D-98`). Al borrar la cuenta queda solo una marca sin datos de la persona (`revoked_session`) | Purga periódica                                                                                                                            |
 | Intentos de acceso (ADR-026)              | 10 minutos                                                                                                                                         | Purga periódica                                                                                                                            |
 | Identidad pendiente de borrar (ADR-026)   | Hasta que el proveedor confirma                                                                                                                    | Se borra la fila                                                                                                                           |
-| Registro de borrados (`removal_log`)      | 35 días, dentro y fuera del VPS                                                                                                                    | Purga periódica. Supera los 28 días de los backups                                                                                         |
+| Registro de borrados (`removal_log`)      | 35 días, dentro y fuera del VPS                                                                                                                    | Purga periódica, **si ya se envió** (`D-187`). Supera los 28 días de los backups                                                           |
 | Caché de Nominatim                        | 30 días, como en la app                                                                                                                            | Purga periódica                                                                                                                            |
 | Backups                                   | 28 días                                                                                                                                            | Rotación. **Un dato borrado sobrevive hasta 28 días en ellos**                                                                             |
 
@@ -116,7 +116,9 @@ La ficha de PII no se busca por una columna de usuario, sino por `trip_membershi
 - El logger funciona con una **lista de campos permitidos**. Lo que no está en ella no se escribe.
 - Los errores de jOOQ, de PostgreSQL y de validación pueden incluir los valores recibidos: se traducen a un código antes de registrarlos. El log de consultas de jOOQ, que puede escribir los parámetros, queda desactivado fuera del equipo local.
 - **PostgreSQL tiene su propio log**, y por defecto escribe la fila rechazada y la sentencia. `01-roles.sh` lo desactiva para los dos usuarios de Traveler. Con el usuario administrador sigue activo: no se usa para tocar datos de viajes.
-- El log del proxy de Coolify también guarda URL e IP. Hay que configurarlo con el mismo criterio y el mismo plazo.
+- **El proxy, la web y Garage** podrían guardar URL e IP. El proxy y la web no registran peticiones; Garage, solo sus propios sucesos: por defecto escribía la URL entera, con la firma.
+- El `userId` solo se escribe en los `403` y `404`, y en su alerta ([06, §7](06-despliegue-backup-y-auditoria.md#7-observabilidad-mínima)).
+- **Los 14 días** los cumple `journald`, porque Docker no borra por fecha (`D-188`): [cómo se configura](../../runbooks/deploy-api.md#7-registros-de-14-días-una-vez-por-servidor).
 - La IP se usa para limitar peticiones y no se copia a la auditoría.
 - `TV2-004` incluye un test que envía PII sintética y comprueba que no aparece en los logs.
 
@@ -134,5 +136,5 @@ La ficha de PII no se busca por una columna de usuario, sino por `trip_membershi
 
 - Política de privacidad y condiciones, con la PII de terceros explicada.
 - Aviso al escribir datos de otra persona: quién los verá y que hace falta su permiso.
-- Registro de actividades de tratamiento y procedimiento ante una brecha.
+- Registro de actividades de tratamiento. El procedimiento ante una brecha ya está en [incidents.md](../../runbooks/incidents.md#datos-personales-expuestos).
 - Decidir la edad mínima. En un viaje familiar puede haber fechas de nacimiento de menores.

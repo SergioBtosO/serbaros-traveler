@@ -56,7 +56,7 @@ La base común suma **1.350 MB**: sistema y Docker, ~400; Coolify con sus servic
 | `production` y `staging`                             | 3.846 MB        | 101 %     | −46 MB        |
 | **Los tres**                                         | **4.870 MB**    | **128 %** | **−1.070 MB** |
 
-El límite de las copias es un tope para la noche: **medido en local (`TV2-018`)**, ocupa 60 MB al copiar 900 MB de archivos, con otro destino en lugar de Google Drive. En `staging` y `development`, con datos sintéticos, basta encenderlo para los ensayos.
+El límite de las copias es un tope para la noche: **medido en local (`TV2-018`)**, ocupa 60 MB al copiar 900 MB de archivos y 74 MB si a la vez vigila cada segundo, con otro destino en lugar de Google Drive. En `staging` y `development`, con datos sintéticos, basta encenderlo para los ensayos.
 
 **Conclusiones:**
 
@@ -122,7 +122,7 @@ Objetivos propuestos: perder como mucho **24 h** de datos (RPO) y volver a funci
 | Lista de borrados | `removal_log`: ids de lo borrado y de los accesos reducidos, sin PII, al destino externo | **Con cada borrado**, con reintentos | 35 días                                       |
 
 - **Destino: Google Drive (`D-181`)**, con `rclone` y su cifrado: contenidos y nombres. Google no tiene la clave. Un recurso propio de Coolify hace las dos partes, porque la copia de Coolify no cubre los archivos ni cifra lo que envía.
-- **Permisos mínimos.** En PostgreSQL, un usuario que lo lee todo y solo puede anotar qué borrados ha enviado; en Garage, una clave de solo lectura; en Google, solo lo que el programa ha creado. Las credenciales de Google no las tiene la API.
+- **Permisos mínimos.** En PostgreSQL, un usuario que lo lee todo y solo puede anotar qué borrados ha enviado y llamar a la purga; en Garage, una clave de solo lectura; en Google, solo lo que el programa ha creado. Las credenciales de Google no las tiene la API.
 - **Riesgo aceptado (`D-185`):** quien controle el VPS puede también borrar las copias de Drive, porque el permiso que las crea puede borrarlas.
 - **Una copia vale entera o no vale.** El volcado se comprueba antes y después de enviarlo, y al final se busca en la copia cada archivo que cita. El manifiesto se escribe lo último: sin él, la copia no aparece. Si en el almacén falta un archivo citado, se detiene sin tocar la copia anterior.
 - **Se copian los objetos por la API S3, no el volumen en caliente:** así la copia sirve también para otro proveedor.
@@ -172,10 +172,13 @@ El ensayo de `production` contiene datos reales: se hace en un entorno aislado y
 
 ## 7. Observabilidad mínima
 
-- Dos comprobaciones: el proceso vive, y puede atender (PostgreSQL responde). Si fallan Garage, Nominatim o el proveedor OIDC, el servicio se considera degradado y no se reinicia. **Las dos son internas** (`D-115`): el proxy no las publica y no forman parte del contrato. El vigilante externo comprueba la web y que `GET /api/v1/me`, sin sesión, responde `401`.
+- Dos comprobaciones: el proceso vive, y puede atender (PostgreSQL responde). Si fallan Garage, Nominatim o el proveedor OIDC, el servicio se considera degradado y no se reinicia. **Las dos son internas** (`D-115`): el proxy no las publica y no forman parte del contrato. Desde el dominio público se comprueba la web y que `GET /api/v1/me`, sin sesión, responde `401`.
 - Las sirve Actuator en un **puerto aparte** (`management.server.port`), que ni el proxy ni Docker publican. La comprobación de «puede atender» incluye PostgreSQL y excluye Garage, Nominatim y Logto. Ningún otro endpoint de Actuator queda abierto sin necesidad.
 - Alertas: servicio caído, disco por encima del 80 %, memoria por encima del 85 %, copia con más de 26 h, muchos `5xx` y muchos `403` o `404` de un mismo usuario (posible búsqueda de viajes ajenos).
-- Un vigilante **externo** al VPS. Si se cae el VPS, algo de fuera tiene que avisar.
+- **Quién mira qué** (`D-189`). El servicio de copias, cada minuto: la web, la API, PostgreSQL, la memoria y el disco. La API, cada 5 minutos: 10 respuestas `5xx`, o 50 `403` o `404` a una cuenta. Los límites son de partida: se ajustan con uso real.
+- Un vigilante **externo** al VPS, Healthchecks.io, escribe si le dicen que algo falla o si dejan de decirle que va bien. Así también avisa si se cae el VPS. No detecta un corte que solo impida entrar desde fuera.
+- **Cada semana** se buscan vulnerabilidades en las imágenes publicadas (`.github/workflows/image-scan.yml`, `D-190`).
+- Qué hacer con cada aviso, en el [runbook de incidentes](../../runbooks/incidents.md).
 - Los logs siguen las reglas de [04, §5](04-datos-privacidad-y-retencion.md#5-logs).
 
 ## 8. Auditoría básica
@@ -193,4 +196,4 @@ Es distinta de la bitácora del viaje. La **bitácora** es para el grupo, se rec
 
 - Cada registro guarda quién, qué, cuándo, sobre qué id, resultado y `correlationId`. **Nunca** valores, importes ni nombres.
 - Se escribe en la misma transacción que la acción. Si no se puede auditar, la acción no se guarda. Los accesos denegados se escriben aparte, porque no hay transacción que confirmar: la acción es la capacidad que faltaba (`membership_manage`) y el resultado, `denied`. Solo los `PERMISSION_DENIED` de un miembro; un `CSRF_REJECTED` no se guarda, porque cualquiera podría llenar la tabla sin tener cuenta.
-- El usuario de base de datos de la API puede insertar, pero no modificar ni borrar. La purga de los registros caducados usa otro usuario.
+- El usuario de base de datos de la API puede insertar, pero no modificar ni borrar. Los caducados los borra `purge_expired()`, que la API no puede ejecutar.

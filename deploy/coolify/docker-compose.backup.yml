@@ -22,6 +22,9 @@ services:
       GOOGLE_TOKEN: ${TRAVELER_BACKUP_GOOGLE_TOKEN:?}
       BACKUP_PING_URL: ${TRAVELER_BACKUP_PING_URL:-}
       REMOVALS_PING_URL: ${TRAVELER_REMOVALS_PING_URL:-}
+      SERVICE_PING_URL: ${TRAVELER_SERVICE_PING_URL:-}
+      SERVER_PING_URL: ${TRAVELER_SERVER_PING_URL:-}
+      APP_URL: ${TRAVELER_PUBLIC_URL:-}
       # rclone y la memoria: con más, tarda menos; con esto, no se acerca al límite.
       GOMEMLIMIT: 128MiB
     restart: unless-stopped

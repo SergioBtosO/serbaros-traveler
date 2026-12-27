@@ -19,7 +19,7 @@ public record TravelerProperties(@NotNull Environment environment, @NotNull @Val
     @NotNull @Pattern(regexp = ORIGIN) String publicUrl, @NotNull @Valid Oidc oidc,
     @NotNull @Valid Limit loginLimit, @NotNull @Valid Limit invitationLimit,
     @NotNull @Valid Limit accountLimit, @NotNull @Valid Limit addressLimit, @NotNull @Valid Limit uploadLimit,
-    @NotNull @Valid Limit importLimit, @NotNull @Valid Files files) {
+    @NotNull @Valid Limit importLimit, @NotNull @Valid Files files, @NotNull @Valid Alerts alerts) {
 
   /** Sin barra final: es también el valor exacto de {@code Origin}. Sin HTTPS, solo en el propio equipo. */
   private static final String ORIGIN =
@@ -67,6 +67,17 @@ public record TravelerProperties(@NotNull Environment environment, @NotNull @Val
       return value == null || value.isBlank();
     }
   }
+
+  /**
+   * Cuándo avisar (06, §7).
+   *
+   * @param every cada cuánto se mira; los límites son por ese tiempo
+   * @param errors respuestas {@code 5xx} de toda la API
+   * @param refusals respuestas {@code 403} o {@code 404} a una misma cuenta
+   * @param pingUrl la dirección del vigilante externo, sin barra final, o vacía
+   */
+  public record Alerts(@NotNull Duration every, @Positive int errors, @Positive int refusals,
+      @NotNull @Pattern(regexp = "|(" + ORIGIN + ")/[A-Za-z0-9/_-]*[A-Za-z0-9]") String pingUrl) {}
 
   /** Los valores son los del contrato ({@code 09}, §6). */
   public record Http(@NotNull DataSize maxBody, @NotNull DataSize maxImportBody) {

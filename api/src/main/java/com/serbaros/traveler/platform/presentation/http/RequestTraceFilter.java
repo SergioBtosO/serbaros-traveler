@@ -1,5 +1,6 @@
 package com.serbaros.traveler.platform.presentation.http;
 
+import com.serbaros.traveler.platform.application.TrafficWatch;
 import com.serbaros.traveler.shared.domain.ProblemCode;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.Filter;
@@ -35,9 +36,11 @@ public final class RequestTraceFilter implements Filter {
       Set.of("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS");
 
   private final ProblemWriter problems;
+  private final TrafficWatch traffic;
 
-  public RequestTraceFilter(ProblemWriter problems) {
+  public RequestTraceFilter(ProblemWriter problems, TrafficWatch traffic) {
     this.problems = problems;
+    this.traffic = traffic;
   }
 
   @Override
@@ -53,6 +56,7 @@ public final class RequestTraceFilter implements Filter {
       recover(request, response, exception);
     } finally {
       if (request.getDispatcherType() == DispatcherType.REQUEST) {
+        traffic.answered(response.getStatus(), RequestTrace.account(request));
         log(request, response, System.nanoTime() - start);
       }
       MDC.remove("correlationId");
@@ -91,6 +95,10 @@ public final class RequestTraceFilter implements Filter {
     ProblemCode code = RequestTrace.problem(request);
     if (code != null) {
       line = line.addKeyValue("problemCode", code.name());
+    }
+    String account = RequestTrace.account(request);
+    if (account != null && TrafficWatch.isRefusal(response.getStatus())) {
+      line = line.addKeyValue("userId", account); // Para investigar una alerta. En las demás no hace falta.
     }
     line.log("Petición atendida");
   }

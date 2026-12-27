@@ -12,6 +12,8 @@ services:
       GARAGE_DEFAULT_ACCESS_KEY: ${TRAVELER_S3_ADMIN_ACCESS_KEY:?}
       GARAGE_DEFAULT_SECRET_KEY: ${TRAVELER_S3_ADMIN_SECRET_KEY:?}
       GARAGE_DEFAULT_BUCKET: traveler
+      # Con más detalle, escribe la IP y la URL entera, con la firma, de cada petición (04, §5).
+      RUST_LOG: garage=info,garage_api_common=error
     # Solo el puerto S3 lleva dominio. 3903 (administración) no se publica ni se declara.
     expose:
       - "3900"
