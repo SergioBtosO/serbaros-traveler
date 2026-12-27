@@ -15,8 +15,19 @@ interface Amount {
   readonly currency: string;
 }
 
-export interface UploadItem {
+export interface UploadFile {
+  readonly fileId: string;
+  readonly purpose: 'cover' | 'experience-photo' | 'booking-receipt' | 'payment-receipt';
+  readonly mimeType: string;
+  readonly sizeBytes: number;
+}
+interface WithReceipt {
   readonly id: string;
+  readonly receiptFileId: string | null;
+  readonly receiptName: string;
+}
+
+export interface UploadItem extends WithReceipt {
   readonly title: string;
   readonly cost: Amount;
   readonly payer: { readonly kind: string; readonly memberId?: string };
@@ -39,6 +50,7 @@ interface UploadContribution {
 export interface UploadBundle {
   readonly trip: {
     readonly id: string;
+    readonly coverFileId: string | null;
     readonly definition: {
       readonly title: string;
       readonly startDate: string | null;
@@ -73,13 +85,18 @@ export interface UploadBundle {
     readonly location: string;
     readonly notes: string;
   }[];
-  readonly experiences: readonly { readonly review: string }[];
-  readonly payments: readonly {
+  readonly experiences: readonly {
+    readonly itemKey: string;
+    readonly review: string;
+    readonly photoFileId: string | null;
+  }[];
+  readonly payments: readonly (WithReceipt & {
     readonly from: string;
     readonly to: string;
     readonly date: string;
     readonly notes: string;
-  }[];
+  })[];
+  readonly files: readonly UploadFile[];
   readonly commonFund: {
     readonly contributions: readonly UploadContribution[];
     readonly legacyOrphans?: { readonly count: number; readonly amountEur: Amount };

@@ -1,6 +1,9 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import type { DomainError } from '@/shared/kernel/domain/domain-error';
-import type { ReceiptAttachment } from '@/shared/kernel/application/receipt-validation';
+import {
+  isSavedWithoutReceipt,
+  type ReceiptAttachment,
+} from '@/shared/kernel/application/receipt-validation';
 import type { FileId, StopId, TripId } from '@/shared/kernel/domain/ids';
 import type { Money } from '@/shared/kernel/domain/money';
 import type { Result } from '@/shared/kernel/domain/result';
@@ -219,7 +222,9 @@ export class BookingsStore {
   }
 
   loadReceiptBlob(fileId: FileId): Promise<Blob | null> {
-    return this.getReceipt ? this.getReceipt.execute(fileId) : Promise.resolve(null);
+    return this.getReceipt && this.tripId
+      ? this.getReceipt.execute(this.tripId, fileId)
+      : Promise.resolve(null);
   }
 
   cycle(item: BookingItem): Promise<string | null> {
@@ -259,6 +264,10 @@ export class BookingsStore {
         if (!result.ok) {
           const message = bookingErrorMessage(result.error);
           this.error.set(message);
+          if (isSavedWithoutReceipt(result.error)) {
+            await this.reload(tripId);
+            return null;
+          }
           if (
             result.error.code === 'BOOKINGS_CHANGED_ELSEWHERE' ||
             result.error.code === 'BOOKING_ITEM_NOT_FOUND'

@@ -1,8 +1,9 @@
 import { AccountApi } from '@/shared/infrastructure/http/account-api';
-import { notInAccountYet } from '@/shared/infrastructure/http/account-errors';
+import { AccountFiles } from '@/shared/infrastructure/http/account-files';
 import {
   commandRoute,
   portRoute,
+  viewRoute,
   withAccount,
   type FeatureAccount,
 } from '@/shared/infrastructure/http/account-routing';
@@ -14,6 +15,7 @@ import {
 import { AgendaEntryRepository, ExperienceRepository } from './application/agenda-repositories';
 import { ConsumeLegacyAgendaPayload } from './application/consume-legacy-agenda.use-case';
 import {
+  GetExperiencePhoto,
   RemoveExperiencePhoto,
   SetExperiencePhoto,
   UpdateExperience,
@@ -30,8 +32,8 @@ export const AGENDA_ACCOUNT: FeatureAccount = {
   providers: [
     {
       provide: AccountAgendaApi,
-      useFactory: (api: AccountApi) => new AccountAgendaApi(api),
-      deps: [AccountApi],
+      useFactory: (api: AccountApi, files: AccountFiles) => new AccountAgendaApi(api, files),
+      deps: [AccountApi, AccountFiles],
     },
   ],
   routes: [
@@ -58,8 +60,15 @@ export const AGENDA_ACCOUNT: FeatureAccount = {
       (c) => (tripId, id) => c.get(AccountAgendaApi).remove(tripId, id),
     ),
     commandRoute(UpdateExperience, (c) => (i) => c.get(AccountAgendaApi).updateExperience(i)),
-    commandRoute(SetExperiencePhoto, () => () => notInAccountYet()),
-    commandRoute(RemoveExperiencePhoto, () => () => notInAccountYet()),
+    commandRoute(SetExperiencePhoto, (c) => (i) => c.get(AccountAgendaApi).setPhoto(i)),
+    commandRoute(
+      RemoveExperiencePhoto,
+      (c) => (tripId, key) => c.get(AccountAgendaApi).removePhoto(tripId, key),
+    ),
+    viewRoute(
+      GetExperiencePhoto,
+      (c) => (tripId, fileId) => c.get(AccountFiles).read(tripId, fileId),
+    ),
   ],
   // Copiar y borrar un viaje del dispositivo van en una transacción.
   unrouted: [CopyTripAgenda, RemoveTripAgenda],

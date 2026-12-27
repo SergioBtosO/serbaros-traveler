@@ -82,6 +82,15 @@
             Editar viaje
           </z-dropdown-menu-item>
         }
+        @if (access.canIn(t.id, 'trip.duplicate')) {
+          <z-dropdown-menu-item
+            [attr.aria-label]="'Duplicar viaje ' + t.title"
+            (click)="duplicate.emit(t)"
+          >
+            <ng-icon name="lucideCopy" aria-hidden="true" />
+            Duplicar viaje
+          </z-dropdown-menu-item>
+        }
         @if (inAccount()) {
           <z-dropdown-menu-item
             [routerLink]="['/viajes', t.id, 'planificador', 'accesos']"
@@ -90,14 +99,16 @@
             <ng-icon name="lucideUsers" aria-hidden="true" />
             Accesos
           </z-dropdown-menu-item>
+          @if (canAttach()) {
+            <z-dropdown-menu-item
+              [routerLink]="['/subir', t.id]"
+              [attr.aria-label]="'Subir los adjuntos de ' + t.title"
+            >
+              <ng-icon name="lucideCloudUpload" aria-hidden="true" />
+              Subir los adjuntos
+            </z-dropdown-menu-item>
+          }
         } @else {
-          <z-dropdown-menu-item
-            [attr.aria-label]="'Duplicar viaje ' + t.title"
-            (click)="duplicate.emit(t)"
-          >
-            <ng-icon name="lucideCopy" aria-hidden="true" />
-            Duplicar viaje
-          </z-dropdown-menu-item>
           <z-dropdown-menu-item
             routerLink="/respaldo"
             [queryParams]="{ viaje: t.id }"

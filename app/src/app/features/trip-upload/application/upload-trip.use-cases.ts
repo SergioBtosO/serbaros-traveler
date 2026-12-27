@@ -2,6 +2,13 @@ import type { AccountTrips } from '@/shared/kernel/application/account-trips';
 import type { UploadedTrips } from '@/shared/kernel/application/uploaded-trips';
 import type { DomainError } from '@/shared/kernel/domain/domain-error';
 import type { TripId } from '@/shared/kernel/domain/ids';
+import { receiptNameFor } from '@/shared/kernel/application/receipt-validation';
+import type { IdGenerator } from '@/shared/kernel/application/id-generator';
+import {
+  attachmentKey,
+  withAttachments,
+  type PreparedAttachment,
+} from '../domain/upload-attachments';
 import type { UploadBundle } from '../domain/upload-bundle';
 import {
   applyChoices,
@@ -11,7 +18,9 @@ import {
   type UploadChoices,
   type UploadProblem,
 } from '../domain/upload-check';
+import type { PreparedFiles, Progress } from './send-attachments.use-case';
 import type {
+  AttachmentGateway,
   PreparedUpload,
   SendResult,
   UploadGateway,
@@ -93,6 +102,9 @@ export type UploadOutcome =
       readonly notices: readonly UploadNotice[];
       /** El viaje está subido, pero falta decir qué integrante es. */
       readonly linkFailed: boolean;
+      /** Lo subió esta cuenta: se le pueden enviar los adjuntos de aquí. */
+      readonly mine: boolean;
+      readonly files: PreparedFiles;
     }
   /** El viaje cambió mientras se revisaba y ahora hay algo que arreglar. */
   | { readonly kind: 'changed' }
@@ -100,28 +112,40 @@ export type UploadOutcome =
   | { readonly kind: 'taken' }
   | { readonly kind: 'rejected'; readonly error: DomainError };
 
+interface Sending {
+  readonly tripId: TripId;
+  readonly upload: PreparedUpload;
+  readonly files: PreparedFiles;
+}
+
 /**
  * Sube un viaje del dispositivo (03, §5, pasos 3 a 7). Vuelve a leerlo justo antes: otra pestaña pudo
  * cambiarlo durante la revisión. Si se queda sin respuesta, repetir envía lo mismo con la misma clave.
  */
 export class UploadTrip {
-  private pending: { readonly tripId: TripId; readonly upload: PreparedUpload } | null = null;
+  private pending: Sending | null = null;
 
   constructor(
     private readonly source: UploadSource,
     private readonly gateway: UploadGateway,
     private readonly uploads: UploadedTrips,
     private readonly accounts: AccountTrips,
+    private readonly attachments: AttachmentGateway,
+    private readonly ids: IdGenerator,
   ) {}
 
-  async execute(request: UploadRequest): Promise<UploadOutcome> {
+  /** `progress`: adjuntos preparados, que es lo que tarda antes de enviar. */
+  async execute(
+    request: UploadRequest,
+    progress: Progress = () => undefined,
+  ): Promise<UploadOutcome> {
     const { tripId, choices } = request;
-    const unanswered = this.pending?.tripId === tripId ? this.pending.upload : null;
-    const upload = unanswered ?? (await this.prepare(tripId, choices));
-    if (!upload) return { kind: 'changed' };
+    const unanswered = this.pending?.tripId === tripId ? this.pending : null;
+    const sending = unanswered ?? (await this.prepare(tripId, choices, progress));
+    if (!sending) return { kind: 'changed' };
     await this.uploads.note(tripId, 'sending');
-    this.pending = { tripId, upload };
-    const result = await this.gateway.send(upload);
+    this.pending = sending;
+    const result = await this.gateway.send(sending.upload);
     if (result.kind === 'unknown') return result;
     // Una sesión caducada o el límite de peticiones no dicen si el envío anterior llegó.
     if (unanswered && result.kind === 'rejected' && result.unprocessed) return { kind: 'unknown' };
@@ -130,7 +154,7 @@ export class UploadTrip {
       await this.uploads.notSent(tripId);
       return result;
     }
-    return this.finish(request, result);
+    return this.finish(request, result, sending);
   }
 
   /** Al revisar de nuevo ya se sabe si aquel envío llegó: el siguiente se prepara desde cero. */
@@ -138,17 +162,45 @@ export class UploadTrip {
     this.pending = null;
   }
 
-  private async prepare(tripId: TripId, choices: UploadChoices): Promise<PreparedUpload | null> {
+  private async prepare(
+    tripId: TripId,
+    choices: UploadChoices,
+    progress: Progress,
+  ): Promise<Sending | null> {
     const snapshot = await this.source.read(tripId);
     if (!snapshot) return null;
     const { bundle, problems } = checkSnapshot(snapshot, choices);
     if (problems.length > 0) return null;
-    return this.gateway.prepare({ bundle, netBalances: snapshot.netBalances });
+    const wanted = choices.attachments ? snapshot.attachments : [];
+    const prepared: PreparedAttachment[] = [];
+    const files = new Map<string, Blob>();
+    for (const [index, attachment] of wanted.entries()) {
+      progress(index, wanted.length);
+      const body = await this.source.file(attachment, this.attachments);
+      if (!body) continue;
+      files.set(attachmentKey(attachment), body);
+      prepared.push({
+        attachment: { ...attachment, name: receiptNameFor(attachment.name, body.type) },
+        file: {
+          // Otro id: una copia antigua de un viaje podía compartir el archivo con el original.
+          fileId: this.ids.next(),
+          purpose: attachment.purpose,
+          mimeType: body.type,
+          sizeBytes: body.size,
+        },
+      });
+    }
+    const upload = await this.gateway.prepare({
+      bundle: withAttachments(bundle, prepared),
+      netBalances: snapshot.netBalances,
+    });
+    return { tripId, upload, files };
   }
 
   private async finish(
     { tripId, memberId }: UploadRequest,
     { alreadyInAccount, notices }: Extract<SendResult, { kind: 'stored' }>,
+    { files }: Sending,
   ): Promise<UploadOutcome> {
     // Si ya estaba porque lo subió otra persona, lo de aquí no es lo que hay en la cuenta.
     const found = alreadyInAccount ? await this.gateway.find(tripId) : 'uploaded';
@@ -157,6 +209,14 @@ export class UploadTrip {
     this.accounts.listed([tripId]);
     const linked =
       alreadyInAccount || memberId === null || (await this.gateway.linkMe(tripId, memberId));
-    return { kind: 'done', alreadyInAccount, notices, linkFailed: !linked };
+    const mine = found === 'uploaded';
+    return {
+      kind: 'done',
+      alreadyInAccount,
+      notices,
+      linkFailed: !linked,
+      mine,
+      files,
+    };
   }
 }

@@ -83,9 +83,10 @@ Sin ellos, el workflow publica la imagen y avisa de que no ha desplegado.
 Cuando `curl -i https://<dominio>/api/v1/me` responda `401` con JSON:
 
 1. Si la web se compila en Coolify, añade a su recurso `ACCOUNT_ENABLED=true`, marcada como **Build Variable**. Si usa la imagen de GitHub Actions, crea en GitHub (**Settings → Secrets and variables → Actions → Variables**) `ACCOUNT_ENABLED_DEVELOPMENT`, `_STAGING` o `_PRODUCTION`, con el valor `true`.
-2. Vuelve a desplegar la web. En la portada y en «Perfil» aparece «Entrar o crear una cuenta».
+2. Del mismo modo, `FILES_ORIGIN` (o `FILES_ORIGIN_DEVELOPMENT`, `_STAGING` o `_PRODUCTION`) con el dominio del almacén del paso 4 y sin barra final: `https://traveler-files-dev.apps.serbaros.com`. Sin ella, la web no puede enviar ni ver archivos de la cuenta.
+3. Vuelve a desplegar la web. En la portada y en «Perfil» aparece «Entrar o crear una cuenta».
 
-**Subir un viaje** envía hasta 5 MB a `/api/v1/trip-imports`. El proxy de Coolify no debe limitar el cuerpo de `/api` por debajo de eso. Si corta las peticiones lentas (Traefik espera 60 s por defecto para recibirlas), una subida grande por una red móvil fallará: la app deja repetirla. Pruébalo con un viaje grande antes de activar la cuenta en `production`, que además espera a los adjuntos en la app (`TV2-027`) y los backups (`TV2-018`).
+**Subir un viaje** envía hasta 5 MB a `/api/v1/trip-imports`. El proxy de Coolify no debe limitar el cuerpo de `/api` por debajo de eso. Si corta las peticiones lentas (Traefik espera 60 s por defecto para recibirlas), una subida grande por una red móvil fallará: la app deja repetirla. Pruébalo con un viaje grande antes de activar la cuenta en `production`, que además espera a los backups (`TV2-018`).
 
 Con `false` la cuenta deja de funcionar también para quien ya había entrado: la app sigue con los viajes del dispositivo y no llama a la API. No se borra nada.
 
@@ -96,7 +97,8 @@ Con `false` la cuenta deja de funcionar también para quien ya había entrado: l
 - `curl -i https://<dominio>/api/auth/login` responde `302` hacia Logto. En un navegador, entra y comprueba que vuelves a la app.
 - `https://<dominio>/actuator/health` **no** devuelve el estado de la API.
 - `curl -i https://<dominio de archivos>/traveler` responde `403`: el almacén llega a Internet, pero nada es público.
-- La web sigue cargando.
+- La web sigue cargando. `curl -sI https://<dominio> | grep -i content-security` incluye el dominio de archivos.
+- Con una cuenta de prueba, pon una portada a un viaje y recarga: se sigue viendo.
 - En la terminal del servicio `api`, `tr '\0' '\n' < /proc/1/environ | grep -c MIGRATOR` da `0`: la API no tiene la contraseña de la migración.
 
 ## Volver a la versión anterior

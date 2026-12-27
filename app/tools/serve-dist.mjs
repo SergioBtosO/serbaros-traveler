@@ -2,6 +2,7 @@
 /**
  * Servidor estático mínimo del build de producción, con la CSP de ADR-016 y fallback SPA.
  * Solo para E2E (Playwright). Uso: node tools/serve-dist.mjs [puerto]
+ * FILES_ORIGIN añade a la CSP el almacén de archivos de la cuenta, como en el despliegue (TV2-027).
  */
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
@@ -10,6 +11,9 @@ import { CSP } from './csp.mjs';
 
 const ROOT = resolve('dist/serbaros-traveler/browser');
 const PORT = Number(process.argv[2] ?? process.env.PORT ?? 4300);
+const POLICY = process.env.FILES_ORIGIN
+  ? CSP.replace("connect-src 'self'", `$& ${process.env.FILES_ORIGIN}`)
+  : CSP;
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -39,7 +43,7 @@ async function resolveFile(urlPath) {
 createServer(async (req, res) => {
   const file = await resolveFile(req.url ?? '/');
   const headers = {
-    'Content-Security-Policy': CSP,
+    'Content-Security-Policy': POLICY,
     'X-Content-Type-Options': 'nosniff',
     // ADR-015: Nominatim identifica la app por el origen en `Referer` (m1, second review de S04).
     'Referrer-Policy': 'strict-origin-when-cross-origin',

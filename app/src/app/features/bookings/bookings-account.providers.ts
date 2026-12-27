@@ -1,7 +1,9 @@
 import { AccountApi } from '@/shared/infrastructure/http/account-api';
+import { AccountFiles } from '@/shared/infrastructure/http/account-files';
 import {
   commandRoute,
   portRoute,
+  viewRoute,
   withAccount,
   type FeatureAccount,
 } from '@/shared/infrastructure/http/account-routing';
@@ -10,6 +12,7 @@ import {
   ApproveBookingGate,
   CycleBookingStatus,
   DeleteBookingItem,
+  GetBookingReceipt,
   ReopenBookingGate,
   SaveBookingItem,
   SetGateCheck,
@@ -29,8 +32,8 @@ export const BOOKINGS_ACCOUNT: FeatureAccount = {
   providers: [
     {
       provide: AccountBookingsApi,
-      useFactory: (api: AccountApi) => new AccountBookingsApi(api),
-      deps: [AccountApi],
+      useFactory: (api: AccountApi, files: AccountFiles) => new AccountBookingsApi(api, files),
+      deps: [AccountApi, AccountFiles],
     },
   ],
   routes: [
@@ -49,6 +52,10 @@ export const BOOKINGS_ACCOUNT: FeatureAccount = {
     commandRoute(SyncRouteBookings, (c) => (i) => c.get(AccountBookingsApi).sync(i)),
     commandRoute(SaveBookingItem, (c) => (i) => c.get(AccountBookingsApi).save(i)),
     commandRoute(CreateBookingExpense, (c) => (i) => c.get(AccountBookingsApi).createExpense(i)),
+    viewRoute(
+      GetBookingReceipt,
+      (c) => (tripId, fileId) => c.get(AccountFiles).read(tripId, fileId),
+    ),
     commandRoute(CycleBookingStatus, (c) => (i) => c.get(AccountBookingsApi).cycleStatus(i)),
     commandRoute(DeleteBookingItem, (c) => (i) => c.get(AccountBookingsApi).delete(i)),
     commandRoute(

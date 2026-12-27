@@ -88,12 +88,21 @@ export class TripCardComponent {
   private readonly clock = inject(Clock, { optional: true });
   private readonly router = inject(Router);
   private readonly accounts = inject(AccountTrips, { optional: true });
-  /** Vive en la cuenta: ni se duplica ni entra en el respaldo de este dispositivo. */
+  /** Vive en la cuenta: no entra en el respaldo de este dispositivo. */
   protected readonly inAccount = computed(() => this.accounts?.has(this.trip().id) ?? false);
   protected readonly cover = signal<Blob | null>(null);
 
   protected canUpload(): boolean {
     return !!this.accounts?.signedIn() && !this.accounts.copying() && !this.inAccount();
+  }
+
+  /** Se subió desde aquí: los adjuntos que no fueran siguen en el original (TV2-027). */
+  protected canAttach(): boolean {
+    return (
+      !this.accounts?.copying() &&
+      this.access.hasOriginalHere(this.trip().id) &&
+      this.access.canIn(this.trip().id, 'trip.define')
+    );
   }
 
   protected readonly dates = computed(() =>

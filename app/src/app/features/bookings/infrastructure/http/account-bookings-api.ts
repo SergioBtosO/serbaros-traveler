@@ -3,7 +3,15 @@ import type { BookingItemId, TripId } from '@/shared/kernel/domain/ids';
 import { err, ok, type Result } from '@/shared/kernel/domain/result';
 import type { Instant } from '@/shared/kernel/domain/time';
 import type { AccountApi } from '@/shared/infrastructure/http/account-api';
-import { notInAccountYet, type ErrorContext } from '@/shared/infrastructure/http/account-errors';
+import type { ErrorContext } from '@/shared/infrastructure/http/account-errors';
+import { FILE_PROBLEMS, type AccountFiles } from '@/shared/infrastructure/http/account-files';
+import {
+  RECEIPT_MAX_BYTES,
+  receiptNameFor,
+  savedWithoutReceipt,
+  sniffReceiptMime,
+  type ReceiptAttachment,
+} from '@/shared/kernel/application/receipt-validation';
 import { LastSeen } from '@/shared/infrastructure/http/last-seen';
 import type { Schemas } from '@/shared/infrastructure/http/traveler-api';
 import { BOOKING_ERRORS } from '../../application/booking-errors';
@@ -32,6 +40,7 @@ type Input<T extends { execute(...args: never[]): unknown }> = Parameters<T['exe
 const ERRORS: ErrorContext = {
   conflict: BOOKING_ERRORS.conflict,
   missing: BOOKING_ERRORS.itemNotFound,
+  codes: FILE_PROBLEMS,
 };
 const NOW = '1970-01-01T00:00:00.000Z' as Instant;
 
@@ -40,7 +49,10 @@ export class AccountBookingsApi {
   private readonly gates = new LastSeen<BookingGate>();
   private readonly items = new LastSeen<BookingItem>();
 
-  constructor(private readonly api: AccountApi) {}
+  constructor(
+    private readonly api: AccountApi,
+    private readonly files: AccountFiles,
+  ) {}
 
   gate(tripId: TripId): Promise<BookingGate> {
     return this.api.query(tripId, () => this.loadGate(tripId));
@@ -130,9 +142,63 @@ export class AccountBookingsApi {
       ),
     );
 
-  save = (input: Input<SaveBookingItem>): Promise<Result<BookingItem, DomainError>> => {
+  save = async (input: Input<SaveBookingItem>): Promise<Result<BookingItem, DomainError>> => {
+    const { tripId, itemId, item, receipt } = input;
+    if (receipt && !itemId) {
+      const valid = createBookingItem('nueva' as BookingItemId, tripId, item, NOW);
+      if (!valid.ok) return valid;
+    }
+    return this.withReceipt(tripId, receipt ?? null, input.removeReceipt === true, () =>
+      this.saveItem(input),
+    );
+  };
+
+  /**
+   * Primero el archivo, luego la partida y al final el enlace. Así, si no hay espacio o el archivo no vale, no
+   * se ha guardado nada todavía.
+   */
+  private async withReceipt(
+    tripId: TripId,
+    receipt: ReceiptAttachment | null,
+    remove: boolean,
+    save: () => Promise<Result<BookingItem, DomainError>>,
+  ): Promise<Result<BookingItem, DomainError>> {
+    let fileId: string | null = null;
+    let receiptName = '';
+    if (receipt) {
+      if (receipt.file.size > RECEIPT_MAX_BYTES) return err(BOOKING_ERRORS.receiptTooLarge());
+      const mime = await sniffReceiptMime(receipt.file).catch(() => null);
+      if (!mime) return err(BOOKING_ERRORS.receiptType());
+      const sent = await this.files.upload(tripId, 'booking-receipt', receipt.file);
+      if (!sent.ok) return sent;
+      fileId = sent.value.fileId;
+      receiptName = receiptNameFor(receipt.name, sent.value.mimeType);
+    }
+    const saved = await save();
+    if (!saved.ok || !(receipt || (remove && saved.value.receipt))) return saved;
+    const linked = await this.setReceipt(saved.value, fileId, receiptName);
+    if (receipt) this.files.forget(receipt.file);
+    return linked.ok ? linked : err(savedWithoutReceipt());
+  }
+
+  private setReceipt(item: BookingItem, fileId: string | null, receiptName: string) {
+    const { tripId, id } = item;
+    return this.api.command(tripId, ERRORS, async () =>
+      ok(
+        this.noteItem(
+          tripId,
+          await this.api.change('put', '/trips/{tripId}/booking-items/{bookingItemId}/receipt', {
+            path: { tripId, bookingItemId: id },
+            version: item.meta.version,
+            body: { fileId, receiptName },
+          }),
+        ),
+      ),
+    );
+  }
+
+  private saveItem(input: Input<SaveBookingItem>): Promise<Result<BookingItem, DomainError>> {
     const { tripId, itemId, item, expectedVersion } = input;
-    if (input.receipt || input.removeReceipt) return notInAccountYet();
     if (!itemId) {
       const valid = createBookingItem('nueva' as BookingItemId, tripId, item, NOW);
       if (!valid.ok) return Promise.resolve(valid);
@@ -162,13 +228,21 @@ export class AccountBookingsApi {
       });
       return ok(this.noteItem(tripId, data));
     });
-  };
+  }
 
   createExpense: CreateBookingExpense['execute'] = async (command) => {
     const { tripId } = command;
     if (command.amount.amountMinor <= 0) return err(BOOKING_ERRORS.amountNotPositive());
     if (command.participantIds.length === 0) return err(BOOKING_ERRORS.participantsRequired());
-    if (command.receipt) return notInAccountYet();
+    return this.withReceipt(tripId, command.receipt ?? null, false, () =>
+      this.recordExpense(command),
+    );
+  };
+
+  private recordExpense(
+    command: Input<CreateBookingExpense>,
+  ): Promise<Result<BookingItem, DomainError>> {
+    const { tripId } = command;
     return this.api.command(tripId, ERRORS, async () => {
       const { data } = await this.api.create('/trips/{tripId}/expenses', 1, ([id]) => ({
         path: { tripId },
@@ -187,7 +261,7 @@ export class AccountBookingsApi {
       }));
       return ok(this.noteItem(tripId, data));
     });
-  };
+  }
 
   /** Envía el estado final, no «el siguiente»: así repetirlo no avanza dos veces. */
   cycleStatus: CycleBookingStatus['execute'] = ({ tripId, itemId }) =>

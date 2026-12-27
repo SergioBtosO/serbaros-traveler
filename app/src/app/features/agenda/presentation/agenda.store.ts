@@ -259,7 +259,7 @@ export class AgendaStore {
   }
 
   photo(fileId: FileId): Promise<Blob | null> {
-    return this.getPhoto.execute(fileId);
+    return this.tripId ? this.getPhoto.execute(this.tripId, fileId) : Promise.resolve(null);
   }
 
   private async run(

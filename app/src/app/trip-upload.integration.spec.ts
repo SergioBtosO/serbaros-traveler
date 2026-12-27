@@ -245,7 +245,11 @@ describe('Subida de un viaje guardado (TV2-023)', () => {
     for (const tripId of [...tripIds, await editedTrip(context)]) {
       const snapshot = (await device.get(UploadSource).read(tripId))!;
       expect(snapshot.unreadable).toBe(0);
-      const { bundle, problems } = checkSnapshot(snapshot, { personalData: true, codes: true });
+      const { bundle, problems } = checkSnapshot(snapshot, {
+        personalData: true,
+        codes: true,
+        attachments: false,
+      });
       expect(problems).toEqual([]);
       requests.push({ bundle, netBalances: snapshot.netBalances });
     }
@@ -258,7 +262,7 @@ describe('Subida de un viaje guardado (TV2-023)', () => {
     const before = JSON.stringify(await db.trips.get(id));
     const outcome = await device.get(UploadTrip).execute({
       tripId: id,
-      choices: { personalData: false, codes: false },
+      choices: { personalData: false, codes: false, attachments: false },
       memberId: null,
     });
     expect(outcome).toMatchObject({ kind: 'done' });

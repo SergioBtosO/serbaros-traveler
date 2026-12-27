@@ -2,8 +2,9 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 import { Clock } from '@/shared/kernel/application/clock';
-import type { TripId } from '@/shared/kernel/domain/ids';
+import type { FileId, TripId } from '@/shared/kernel/domain/ids';
 import { AccountTrips, NoAccountTrips } from '@/shared/kernel/application/account-trips';
+import { TripAccesses } from '@/shared/kernel/application/trip-accesses';
 import { ImageCompressor } from '@/shared/kernel/application/image-compressor';
 import { FixedClock } from '@/shared/kernel/testing/fixed-clock';
 import { ImmediateTransactionRunner } from '@/shared/kernel/testing/immediate-transaction-runner';
@@ -13,6 +14,7 @@ import { CreateTrip } from '../application/create-trip.use-case';
 import { GetTripQuery } from '../application/get-trip.query';
 import { GetTripCoverQuery, SetTripCover } from '../application/set-trip-cover.use-case';
 import { UpdateTripDefinition } from '../application/update-trip-definition.use-case';
+import type { Trip } from '../domain/trip';
 import { InMemoryTripRepository } from '../testing/in-memory-trip-repository';
 import { FixedCurrentTravelerReader } from '../testing/trip-doubles';
 import { TripFormDialogComponent } from './trip-form-dialog.component';
@@ -23,11 +25,43 @@ class FakeCompressor extends ImageCompressor {
   }
 }
 
+class InAccount extends NoAccountTrips {
+  override signedIn = () => true;
+  override has = () => true;
+}
+
 class SignedIn extends NoAccountTrips {
   override signedIn = () => true;
 }
 
-async function setup(tripId?: TripId, accounts = new NoAccountTrips()) {
+async function newTrip(id: TripId): Promise<Trip> {
+  const trips = new InMemoryTripRepository();
+  const create = new CreateTrip(
+    trips,
+    new FixedCurrentTravelerReader(),
+    { next: () => id },
+    new FixedClock('2026-12-01T10:00:00.000Z'),
+  );
+  const created = await create.execute({
+    title: 'Lisboa',
+    startDate: null,
+    endDate: null,
+    membersMin: 1,
+    membersMax: 4,
+    baseCurrency: 'EUR',
+  });
+  if (!created.ok) throw new Error(created.error.code);
+  return created.value;
+}
+
+async function setup(
+  tripId?: TripId,
+  accounts = new NoAccountTrips(),
+  prepare: (at: {
+    trips: InMemoryTripRepository;
+    getTripCover: GetTripCoverQuery;
+  }) => unknown = () => undefined,
+) {
   const trips = new InMemoryTripRepository();
   const files = new InMemoryFileStorage();
   const clock = new FixedClock('2026-12-01T10:00:00.000Z');
@@ -35,18 +69,22 @@ async function setup(tripId?: TripId, accounts = new NoAccountTrips()) {
   const tx = new ImmediateTransactionRunner();
   const traveler = new FixedCurrentTravelerReader();
   const compressor = new FakeCompressor();
+  const accesses = new TripAccesses();
+  if (tripId) accesses.note(tripId, 'owner');
 
   const createTrip = new CreateTrip(trips, traveler, ids, clock);
   const updateDefinition = new UpdateTripDefinition(trips, clock);
   const getTrip = new GetTripQuery(trips);
   const setTripCover = new SetTripCover(trips, files, compressor, ids, clock, tx);
   const getTripCover = new GetTripCoverQuery(files, trips);
+  await prepare({ trips, getTripCover });
 
   TestBed.configureTestingModule({
     imports: [TripFormDialogComponent],
     providers: [
       provideRouter([]),
       { provide: AccountTrips, useValue: accounts },
+      { provide: TripAccesses, useValue: accesses },
       { provide: Clock, useValue: clock },
       { provide: CreateTrip, useValue: createTrip },
       { provide: UpdateTripDefinition, useValue: updateDefinition },
@@ -64,7 +102,7 @@ async function setup(tripId?: TripId, accounts = new NoAccountTrips()) {
   await fixture.whenStable();
   fixture.detectChanges();
 
-  return { fixture, trips, files, createTrip };
+  return { fixture, trips, files, createTrip, setTripCover };
 }
 
 describe('TripFormDialogComponent (M02)', () => {
@@ -91,11 +129,11 @@ describe('TripFormDialogComponent (M02)', () => {
     ).toHaveLength(14);
   });
 
-  it('con la sesión abierta se elige dónde guardar; por defecto, en la cuenta y sin portada', async () => {
+  it('con la sesión abierta se elige dónde guardar; por defecto, en la cuenta', async () => {
     const { fixture, createTrip } = await setup(undefined, new SignedIn());
     const execute = vi.spyOn(createTrip, 'execute');
     const cover = () => document.body.querySelector('[data-testid="trip-cover"]');
-    expect(cover()).toBeNull();
+    expect(cover()).not.toBeNull();
     const title = document.body.querySelector('#trip-title') as HTMLInputElement;
     title.value = 'Lisboa';
     title.dispatchEvent(new Event('input'));
@@ -114,6 +152,53 @@ describe('TripFormDialogComponent (M02)', () => {
     expect(cover()).not.toBeNull();
     await submit();
     expect(execute).toHaveBeenLastCalledWith(expect.anything(), 'device');
+  });
+
+  describe('portada de un viaje de la cuenta (TV2-027)', () => {
+    const T = 't1' as TripId;
+    const open = async (withCover: boolean, read: () => Promise<Blob | null>) => {
+      const context = await setup(T, new InAccount(), async ({ trips, getTripCover }) => {
+        const cover = { fileId: 'f' as FileId, mimeType: 'image/jpeg' as const, sizeBytes: 3 };
+        const trip = await newTrip(T);
+        await trips.save(withCover ? { ...trip, definition: { ...trip.definition, cover } } : trip);
+        vi.spyOn(getTripCover, 'execute').mockImplementation(read);
+      });
+      await new Promise((resolve) => setTimeout(resolve));
+      context.fixture.detectChanges();
+      const setCover = vi.spyOn(context.setTripCover, 'execute');
+      const submit = async () => {
+        document.body
+          .querySelector('#trip-form')!
+          .dispatchEvent(new Event('submit', { cancelable: true }));
+        await context.fixture.whenStable();
+        context.fixture.detectChanges();
+      };
+      const kept = () =>
+        document.body.querySelector('[data-testid="trip-cover-kept"]')?.textContent ?? '';
+      return { ...context, setCover, submit, kept };
+    };
+
+    it('si no se puede abrir, lo dice y guardar no la sustituye por la predeterminada', async () => {
+      const { submit, setCover, kept, trips } = await open(true, async () => null);
+      expect(kept()).toContain('se queda la que hay');
+      await submit();
+      expect(setCover).not.toHaveBeenCalled();
+      expect((await trips.get(T))?.definition.cover?.fileId).toBe('f');
+    });
+
+    it('guardar antes de que termine de abrirse tampoco la sustituye', async () => {
+      const { submit, setCover } = await open(true, () => new Promise(() => undefined));
+      await submit();
+      expect(setCover).not.toHaveBeenCalled();
+    });
+
+    it('un viaje sin portada se puede guardar sin ponerle ninguna', async () => {
+      const { submit, setCover, kept } = await open(false, async () => null);
+      expect(kept()).toContain('no tiene portada');
+      await submit();
+      expect(setCover).not.toHaveBeenCalled();
+      expect(document.body.querySelector('#trip-cover-error')).toBeNull();
+    });
   });
 
   it('sin cuenta no se pregunta dónde guardar', async () => {

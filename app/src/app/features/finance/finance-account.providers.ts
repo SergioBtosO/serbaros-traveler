@@ -1,4 +1,5 @@
 import { AccountApi } from '@/shared/infrastructure/http/account-api';
+import { AccountFiles } from '@/shared/infrastructure/http/account-files';
 import {
   commandRoute,
   portRoute,
@@ -24,7 +25,7 @@ import {
 } from './application/fund.use-cases';
 import { GetTripBalanceQuery } from './application/get-trip-balance.query';
 import { LegacyFinancePayloadReader } from './application/legacy-finance-payload-reader';
-import { DeletePayment, RegisterPayment } from './application/payment.use-cases';
+import { DeletePayment, GetPaymentReceipt, RegisterPayment } from './application/payment.use-cases';
 import { CopyTripFinance, GetFinanceSummariesQuery } from './application/trip-finance.contracts';
 import { AccountFinanceApi } from './infrastructure/http/account-finance-api';
 
@@ -36,8 +37,8 @@ export const FINANCE_ACCOUNT: FeatureAccount = {
   providers: [
     {
       provide: AccountFinanceApi,
-      useFactory: (api: AccountApi) => new AccountFinanceApi(api),
-      deps: [AccountApi],
+      useFactory: (api: AccountApi, files: AccountFiles) => new AccountFinanceApi(api, files),
+      deps: [AccountApi, AccountFiles],
     },
   ],
   routes: [
@@ -61,6 +62,10 @@ export const FINANCE_ACCOUNT: FeatureAccount = {
       GetFundOverviewQuery,
       (c) => (tripId) =>
         c.get(AccountFinanceApi).shown('fund', tripId, () => c.local.execute(tripId)),
+    ),
+    viewRoute(
+      GetPaymentReceipt,
+      (c) => (tripId, fileId) => c.get(AccountFiles).read(tripId, fileId),
     ),
     commandRoute(RegisterPayment, (c) => (i) => c.get(AccountFinanceApi).register(i)),
     commandRoute(

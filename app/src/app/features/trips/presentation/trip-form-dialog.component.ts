@@ -155,7 +155,7 @@ export class TripFormDialogComponent implements OnInit {
     { value: 'account', label: 'En mi cuenta', hint: 'Lo verás donde entres. Necesita conexión.' },
     { value: 'device', label: 'Solo en este dispositivo', hint: 'Funciona también sin conexión.' },
   ];
-  /** La cuenta todavía no guarda portadas: ni se piden ni se tocan. */
+  /** El viaje vive, o va a vivir, en la cuenta. */
   protected readonly inAccount = computed(() => {
     const id = this.tripId();
     return id === undefined ? this.place() === 'account' : (this.accounts?.has(id) ?? false);
@@ -201,6 +201,16 @@ export class TripFormDialogComponent implements OnInit {
 
   protected readonly hasCustomCover = computed(() => this.customCoverUrl() !== null);
   protected readonly hasCover = computed(() => this.coverUrl() !== null);
+  /** Se está editando y la portada se queda como esté: `unread` si aún no se ha podido abrir. */
+  protected readonly keptCover = signal<'none' | 'unread' | null>(null);
+  protected readonly keptCoverText = computed(() => {
+    if (this.hasCover() || this.loadingCover()) return null;
+    if (this.keptCover() === 'unread') {
+      return 'La portada no se ha podido abrir ahora. Si no eliges otra, se queda la que hay.';
+    }
+    return this.keptCover() ? 'Este viaje no tiene portada. Puedes elegir una.' : null;
+  });
+  private readonly loadingCover = signal(false);
 
   protected readonly coverAlt = computed(() => {
     const title = this.form().title.trim();
@@ -213,7 +223,7 @@ export class TripFormDialogComponent implements OnInit {
   });
 
   protected readonly fieldErrors = computed(() =>
-    validateTripForm(this.form(), this.inAccount() || this.hasCover()),
+    validateTripForm(this.form(), this.keptCover() !== null || this.hasCover()),
   );
 
   private readonly titleInput = viewChild<ElementRef<HTMLInputElement>>('titleInput');
@@ -270,18 +280,37 @@ export class TripFormDialogComponent implements OnInit {
       } else {
         this.form.set(initialForm);
       }
-      const cover = await this.getTripCover.execute(trip);
-      if (cover && this.coverDraft.kind === 'preset') {
-        this.selectedPreset.set(null);
-        this.coverDraft = { kind: 'keep' };
-        this.showCustomCover(cover);
-      }
+      await this.keepCover(trip);
     } catch {
       this.loadError.set(
         this.inAccount()
           ? ACCOUNT_TRIP_UNREADABLE
           : tripErrorMessage({ code: 'TRIPS_UNAVAILABLE', message: '' }),
       );
+    }
+  }
+
+  /**
+   * La portada guardada no se toca mientras se lee, ni si no se puede leer: la predeterminada la sustituiría
+   * al guardar. En el dispositivo, si ya no está su archivo, se ofrece la predeterminada como siempre.
+   */
+  private async keepCover(trip: Trip): Promise<void> {
+    const stored = trip.definition.cover !== null;
+    if (!stored && !this.inAccount()) return;
+    const draft: CoverDraft = { kind: 'keep' };
+    this.coverDraft = draft;
+    this.selectedPreset.set(null);
+    this.keptCover.set(stored ? 'unread' : 'none');
+    if (!stored) return;
+    this.loadingCover.set(true);
+    const cover = await this.getTripCover.execute(trip);
+    this.loadingCover.set(false);
+    if (this.coverDraft !== draft) return;
+    if (cover) this.showCustomCover(cover);
+    else if (!this.inAccount()) {
+      this.keptCover.set(null);
+      this.selectedPreset.set(this.lastPreset.id);
+      this.coverDraft = { kind: 'preset', preset: this.lastPreset };
     }
   }
 
@@ -535,7 +564,7 @@ export class TripFormDialogComponent implements OnInit {
 
   private async saveCover(trip: Trip, prefix = ''): Promise<boolean> {
     const draft = this.coverDraft;
-    if (draft.kind === 'keep' || this.inAccount()) return true;
+    if (draft.kind === 'keep') return true;
 
     let blobToSave: Blob;
     if (draft.kind === 'preset') {

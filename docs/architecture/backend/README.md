@@ -140,6 +140,12 @@ El PO las aprobó el 26-dic-2026. El texto completo está en [S12-decisiones-po.
 | `D-159`  | Quien duplica sigue siendo el mismo integrante en la copia     |
 | `D-160`  | Garage, recurso propio en Coolify y clave limitada para la API |
 | `D-161`  | Descargas sin `nosniff`: S3 no lo permite en una URL firmada   |
+| `D-175`  | La app quita la ubicación a los recibos en imagen              |
+| `D-176`  | Los recibos de pagos solo suben con el viaje                   |
+| `D-177`  | Duplicar en la cuenta copia también los datos personales       |
+| `D-178`  | Los recibos en imagen quedan en JPEG, con nombre `.jpg`        |
+| `D-179`  | Si falla el recibo, el formulario se cierra y la app avisa     |
+| `D-180`  | Añadir adjuntos nunca sustituye los de la cuenta               |
 | `D-162`  | `V10` elimina una columna sin los dos pasos, como excepción    |
 
 ### Pueden esperar a S09–S12

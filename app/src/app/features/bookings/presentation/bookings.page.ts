@@ -179,7 +179,7 @@ export class BookingsPage {
     if (!item.receipt) return;
     const blob = await this.store.loadReceiptBlob(item.receipt.fileId);
     if (!blob) {
-      this.store.error.set('No se encontró el archivo del comprobante en este navegador.');
+      this.store.error.set('No se ha podido abrir el comprobante.');
       return;
     }
     this.closeReceipt();

@@ -19,7 +19,7 @@ export class TripBundlePart extends BundlePartReader {
     const trip = await this.trips.get(tripId);
     if (!trip) {
       const stored = await this.tables.trips.where('id').equals(tripId).count();
-      return stored ? { data: {}, unreadable: 1, attachments: 0 } : null;
+      return stored ? { data: {}, unreadable: 1, attachments: [] } : null;
     }
     const [activity, me] = await Promise.all([this.log.list(tripId), this.traveler.current()]);
     const { definition } = trip;
@@ -64,7 +64,9 @@ export class TripBundlePart extends BundlePartReader {
           .map(({ id, at, category, text }) => ({ id, at, category, text })),
       },
       unreadable: 0,
-      attachments: definition.cover ? 1 : 0,
+      attachments: definition.cover
+        ? [{ purpose: 'cover', owner: trip.id, file: definition.cover, name: '' }]
+        : [],
       myMemberId: trip.members.find((m) => me && m.travelerProfileId === me.id)?.id ?? null,
     };
   }

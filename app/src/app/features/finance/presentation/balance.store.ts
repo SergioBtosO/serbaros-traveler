@@ -1,5 +1,6 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import type { NonBaseCurrency } from '@/shared/kernel/domain/currency';
+import { isSavedWithoutReceipt } from '@/shared/kernel/application/receipt-validation';
 import type { DomainError } from '@/shared/kernel/domain/domain-error';
 import type { FileId, MemberId, TripId } from '@/shared/kernel/domain/ids';
 import type { Result } from '@/shared/kernel/domain/result';
@@ -259,7 +260,7 @@ export class BalanceStore {
   }
 
   loadReceiptBlob(fileId: FileId): Promise<Blob | null> {
-    return this.getReceipt.execute(fileId);
+    return this.tripId ? this.getReceipt.execute(this.tripId, fileId) : Promise.resolve(null);
   }
 
   private run<T>(
@@ -278,6 +279,10 @@ export class BalanceStore {
           if (STALE.has(result.error.code)) await this.reload();
           const msg = financeErrorMessage(result.error);
           this.error.set(msg);
+          if (isSavedWithoutReceipt(result.error)) {
+            await this.reload();
+            return null;
+          }
           return msg;
         }
         await this.reload();

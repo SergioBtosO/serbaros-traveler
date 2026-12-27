@@ -2,9 +2,12 @@ import { AccountTrips } from '@/shared/kernel/application/account-trips';
 import { domainError } from '@/shared/kernel/domain/domain-error';
 import type { TripId } from '@/shared/kernel/domain/ids';
 import { MemoryUploadedTrips } from '@/shared/kernel/testing/memory-uploaded-trips';
+import { SequentialIdGenerator } from '@/shared/kernel/testing/sequential-id-generator';
+import type { UploadAttachment } from '../domain/upload-attachments';
 import type { UploadBundle } from '../domain/upload-bundle';
 import {
   UploadGateway,
+  type AttachmentGateway,
   type PreparedUpload,
   type SendResult,
   type UploadSnapshot,
@@ -44,6 +47,7 @@ function setup(...results: SendResult[]) {
   const bundle = {
     trip: {
       id,
+      coverFileId: null,
       definition: { title: 'Lisboa', startDate: null, endDate: null },
       members: [{ id: 'ana', name: 'Ana', status: 'confirmed', itinerary: { returnTo: '' } }],
       origins: [],
@@ -56,21 +60,34 @@ function setup(...results: SendResult[]) {
     agendaEntries: [],
     experiences: [],
     payments: [],
+    files: [],
     commonFund: null,
   } satisfies UploadBundle;
   const snapshot: { value: UploadSnapshot | null } = {
-    value: { bundle, netBalances: [], unreadable: 0, attachments: 2, myMemberId: 'ana' },
+    value: { bundle, netBalances: [], unreadable: 0, attachments: [], myMemberId: 'ana' },
   };
-  const source = { read: async () => snapshot.value };
+  const file = vi.fn<(attachment: UploadAttachment) => Promise<Blob | null>>(async () => null);
+  const source = { read: async () => snapshot.value, file };
   const gateway = new Gateway();
   gateway.results = results;
   const uploads = new MemoryUploadedTrips();
   const accounts = new Accounts();
-  const upload = new UploadTrip(source, gateway, uploads, accounts);
+  const upload = new UploadTrip(
+    source,
+    gateway,
+    uploads,
+    accounts,
+    {} as AttachmentGateway,
+    new SequentialIdGenerator(),
+  );
   const review = new ReviewUpload(source, gateway, uploads, accounts);
-  const send = (memberId: string | null = 'ana') =>
-    upload.execute({ tripId: id, choices: { personalData: false, codes: true }, memberId });
-  return { snapshot, gateway, uploads, accounts, upload, review, send };
+  const send = (memberId: string | null = 'ana', attachments = true) =>
+    upload.execute({
+      tripId: id,
+      choices: { personalData: false, codes: true, attachments },
+      memberId,
+    });
+  return { file, snapshot, gateway, uploads, accounts, upload, review, send };
 }
 
 describe('Subir un viaje (TV2-023)', () => {
@@ -133,12 +150,45 @@ describe('Subir un viaje (TV2-023)', () => {
     expect(gateway.linkMe).not.toHaveBeenCalled();
   });
 
+  it('anuncia los adjuntos con otro id, y los que ya no se leen no se citan (TV2-027)', async () => {
+    const cover: UploadAttachment = { purpose: 'cover', owner: id, fileId: 'local', name: '' };
+    const lost: UploadAttachment = {
+      purpose: 'booking-receipt',
+      owner: 'hotel',
+      fileId: 'perdido',
+      name: 'recibo.pdf',
+    };
+    const { send, snapshot, file, gateway } = setup(stored, stored);
+    snapshot.value = { ...snapshot.value!, attachments: [cover, lost] };
+    const image = new Blob(['abc'], { type: 'image/jpeg' });
+    file.mockImplementation(async (a) => (a === cover ? image : null));
+    const outcome = await send();
+    if (outcome.kind !== 'done') throw new Error(outcome.kind);
+    const { bundle } = JSON.parse(gateway.sent[0].text) as { bundle: UploadBundle };
+    const [only] = bundle.files;
+    expect(bundle.files).toHaveLength(1);
+    expect(only).toMatchObject({ purpose: 'cover', mimeType: 'image/jpeg', sizeBytes: 3 });
+    expect(bundle.trip.coverFileId).toBe(only.fileId);
+    expect(only.fileId).not.toBe('local');
+    expect(outcome.mine).toBe(true);
+    expect(outcome.files.get(`cover ${id}`)).toBe(image);
+  });
+
+  it('sin marcarlos, no se leen ni se citan', async () => {
+    const { send, snapshot, file, gateway } = setup(stored);
+    const cover: UploadAttachment = { purpose: 'cover', owner: id, fileId: 'local', name: '' };
+    snapshot.value = { ...snapshot.value!, attachments: [cover] };
+    await send('ana', false);
+    expect(file).not.toHaveBeenCalled();
+    expect(JSON.parse(gateway.sent[0].text).bundle.files).toEqual([]);
+  });
+
   it('no envía un viaje con algo ilegible o que haya cambiado a peor', async () => {
     const { send, review, gateway, snapshot } = setup();
     snapshot.value = { ...snapshot.value!, unreadable: 1 };
     const result = await review.execute(id);
     if (result.kind !== 'ready') throw new Error(result.kind);
-    const choices = { personalData: false, codes: true };
+    const choices = { personalData: false, codes: true, attachments: true };
     expect(checkSnapshot(result.review.snapshot, choices).problems).toHaveLength(1);
     expect(await send()).toEqual({ kind: 'changed' });
     expect(gateway.sent).toEqual([]);
@@ -152,7 +202,8 @@ describe('Revisar lo que se sube (TV2-023)', () => {
     const personalData = [{ memberId: 'ana', data: { document: 'x'.repeat(201) } }];
     snapshot.value = { ...snapshot.value!, bundle: { ...bundle, personalData } };
     const problems = (chosen: boolean) =>
-      checkSnapshot(snapshot.value!, { personalData: chosen, codes: true }).problems;
+      checkSnapshot(snapshot.value!, { personalData: chosen, codes: true, attachments: true })
+        .problems;
     expect([problems(true).length, problems(false).length]).toEqual([1, 0]);
     expect((await send()).kind).toBe('done');
   });

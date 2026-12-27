@@ -16,6 +16,6 @@ export class PendingBundlePart extends BundlePartReader {
   async read(tripId: TripId): Promise<BundlePart> {
     const stored = await this.tables.legacyPayloads.where('tripId').equals(tripId).count();
     const payload = stored ? await this.payloads.execute(tripId).catch(() => null) : null;
-    return { data: {}, unreadable: payload ? 0 : stored, attachments: 0 };
+    return { data: {}, unreadable: payload ? 0 : stored, attachments: [] };
   }
 }

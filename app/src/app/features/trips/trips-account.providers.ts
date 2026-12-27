@@ -1,6 +1,6 @@
 import { Optional } from '@angular/core';
 import { AccountApi } from '@/shared/infrastructure/http/account-api';
-import { notInAccountYet } from '@/shared/infrastructure/http/account-errors';
+import { AccountFiles } from '@/shared/infrastructure/http/account-files';
 import {
   commandRoute,
   portRoute,
@@ -33,7 +33,7 @@ import {
   UpdateOrigin,
 } from './application/origin.use-cases';
 import { RenameLinkedMembers } from './application/rename-linked-members.use-case';
-import { SetTripCover } from './application/set-trip-cover.use-case';
+import { GetTripCoverQuery, SetTripCover } from './application/set-trip-cover.use-case';
 import { ClearTripActivity, GetTripActivityQuery } from './application/trip-activity.use-cases';
 import { TripRepository } from './application/trip-repository';
 import { UpdateTripDefinition } from './application/update-trip-definition.use-case';
@@ -42,6 +42,7 @@ import { CreateTrip } from './application/create-trip.use-case';
 import { CurrentTravelerReader } from './application/current-traveler-reader';
 import { GetMemberPersonalDataQuery } from './application/get-member-personal-data.query';
 import { LocateTrip } from './application/locate-trip.use-case';
+import type { Trip } from './domain/trip';
 import { AccountTripsApi } from './infrastructure/http/account-trips-api';
 
 /**
@@ -53,11 +54,12 @@ export const TRIPS_ACCOUNT: FeatureAccount = {
       provide: AccountTripsApi,
       useFactory: (
         api: AccountApi,
+        files: AccountFiles,
         accounts: AccountTrips,
         accesses: TripAccesses,
         uploads: UploadedTrips | null,
-      ) => new AccountTripsApi(api, accounts, accesses, uploads),
-      deps: [AccountApi, AccountTrips, TripAccesses, [new Optional(), UploadedTrips]],
+      ) => new AccountTripsApi(api, files, accounts, accesses, uploads),
+      deps: [AccountApi, AccountFiles, AccountTrips, TripAccesses, [new Optional(), UploadedTrips]],
     },
   ],
   routes: [
@@ -106,8 +108,26 @@ export const TRIPS_ACCOUNT: FeatureAccount = {
     commandRoute(DeleteTrip, (c) => (tripId) => c.get(AccountTripsApi).delete(tripId), {
       keepsOriginal: true,
     }),
-    commandRoute(DuplicateTrip, () => () => notInAccountYet(), { keepsOriginal: true }),
-    commandRoute(SetTripCover, () => () => notInAccountYet()),
+    commandRoute(DuplicateTrip, (c) => (tripId) => c.get(AccountTripsApi).duplicate(tripId), {
+      keepsOriginal: true,
+    }),
+    commandRoute(SetTripCover, (c) => (i) => c.get(AccountTripsApi).setCover(i)),
+    portRoute(GetTripCoverQuery, (c) => {
+      const execute = async (trip: Trip) => {
+        const { cover } = trip.definition;
+        return cover && c.get(AccountFiles).read(trip.id, cover.fileId);
+      };
+      return {
+        execute,
+        byId: async (tripId) => {
+          const trip = await c
+            .get(AccountTripsApi)
+            .get(tripId)
+            .catch(() => null);
+          return trip && execute(trip);
+        },
+      };
+    }),
     commandRoute(AddMember, (c) => (i) => c.get(AccountTripsApi).addMember(i)),
     commandRoute(UpdateMember, (c) => (i) => c.get(AccountTripsApi).updateMember(i)),
     commandRoute(SetMemberStatus, (c) => (i) => c.get(AccountTripsApi).setMemberStatus(i)),
