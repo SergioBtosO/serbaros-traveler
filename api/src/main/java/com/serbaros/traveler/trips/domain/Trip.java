@@ -73,6 +73,12 @@ public record Trip(UUID id, int version, TripDefinition definition, BudgetGoal b
     return with(definition, goal);
   }
 
+  /** @param fileId {@code null} la quita */
+  public Trip withCover(UUID fileId) {
+    return new Trip(id, version, definition, budgetGoal, fileId, fieldsConfig, members, origins, groups, createdAt,
+        updatedAt);
+  }
+
   public Trip asking(MemberFields fields) {
     return new Trip(id, version, definition, budgetGoal, coverFileId, fields, members, origins, groups, createdAt,
         updatedAt);

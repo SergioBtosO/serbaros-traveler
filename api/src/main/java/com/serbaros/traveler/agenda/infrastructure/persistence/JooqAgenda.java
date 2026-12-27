@@ -10,7 +10,9 @@ import com.serbaros.traveler.agenda.application.port.AgendaStore;
 import com.serbaros.traveler.agenda.domain.AgendaEntry;
 import com.serbaros.traveler.agenda.domain.Experience;
 import com.serbaros.traveler.agenda.domain.ItemKey;
+import com.serbaros.traveler.files.application.FileReferences;
 import com.serbaros.traveler.shared.domain.Codes;
+import com.serbaros.traveler.shared.domain.FilePurpose;
 import com.serbaros.traveler.shared.domain.Page;
 import com.serbaros.traveler.shared.domain.ProblemException;
 import com.serbaros.travelerdb.tables.records.AgendaEntryRecord;
@@ -22,7 +24,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.jooq.DSLContext;
 
-public class JooqAgenda implements AgendaStore {
+public class JooqAgenda implements AgendaStore, FileReferences {
 
   private final DSLContext database;
 
@@ -155,6 +157,21 @@ public class JooqAgenda implements AgendaStore {
     row.setUpdatedAt(now.atOffset(UTC));
     row.setUpdatedBy(changedBy);
     return row;
+  }
+
+  @Override
+  public FilePurpose purpose() {
+    return FilePurpose.EXPERIENCE_PHOTO;
+  }
+
+  @Override
+  public void clear(UUID tripId, UUID fileId, Instant now) {
+    database.update(EXPERIENCE)
+        .setNull(EXPERIENCE.PHOTO_FILE_ID)
+        .set(EXPERIENCE.VERSION, EXPERIENCE.VERSION.plus(1))
+        .set(EXPERIENCE.UPDATED_AT, now.atOffset(UTC))
+        .setNull(EXPERIENCE.UPDATED_BY)
+        .where(EXPERIENCE.TRIP_ID.eq(tripId), EXPERIENCE.PHOTO_FILE_ID.eq(fileId)).execute();
   }
 
   @Override

@@ -23,7 +23,7 @@ public class CatalogTripFiles implements TripFiles {
     }
     return files.find(fileByTrip).entrySet().stream().collect(Collectors.toMap(Map.Entry::getKey, entry -> {
       var file = entry.getValue();
-      return new Cover(file.id(), file.mimeType(), file.sizeBytes(), file.status());
+      return new Cover(file.fileId(), file.mimeType(), file.sizeBytes(), file.status());
     }));
   }
 

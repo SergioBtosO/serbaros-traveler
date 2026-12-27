@@ -70,6 +70,12 @@ public record BookingItem(UUID id, int version, BookingDetails details, UUID rou
     return with(changed, manuallyEdited, rates);
   }
 
+  /** @param fileId {@code null} quita el recibo y su nombre */
+  public BookingItem withReceipt(UUID fileId, String name) {
+    return new BookingItem(id, version, details, routeStopRef, sourceKey, source, manuallyEdited, appliedRate, fileId,
+        fileId == null ? "" : name.strip(), createdAt);
+  }
+
   /** Si se completa el reparto: solo cuando llega vacío y la partida pasa a ser gasto real. */
   private static BookingDetails freeze(BookingDetails details, String sourceKey, boolean wasActual, People people) {
     Participants participants = details.participants();

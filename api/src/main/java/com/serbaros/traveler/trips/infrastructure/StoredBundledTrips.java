@@ -19,6 +19,8 @@ import com.serbaros.traveler.trips.domain.Residence;
 import com.serbaros.traveler.trips.domain.Trip;
 import com.serbaros.traveler.trips.domain.TripDefinition;
 import java.time.Instant;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 /** El viaje subido, su gente y sus datos personales. No se le piden los campos obligatorios: no son retroactivos. */
@@ -49,6 +51,48 @@ public class StoredBundledTrips implements BundledTrips {
       }
     }
     return true;
+  }
+
+  @Override
+  public TripBundle.TripData read(UUID tripId) {
+    Trip trip = trips.find(tripId).orElseThrow();
+    var definition = trip.definition();
+    var goal = trip.budgetGoal();
+    var fields = trip.fieldsConfig();
+    return new TripBundle.TripData(tripId, trip.createdAt(), definition.title(), definition.startDate(),
+        definition.endDate(), definition.membersMin(), definition.membersMax(), definition.baseCurrency(),
+        goal == null ? null : goal.scope().toString(), goal == null ? null : goal.amount(), trip.coverFileId(),
+        new TripBundle.FieldRequirements(fields.birthDate().toString(), fields.document().toString(),
+            fields.city().toString(), fields.country().toString(), fields.phone().toString(),
+            fields.email().toString()),
+        trip.members().stream().map(StoredBundledTrips::toBundle).toList(),
+        trip.origins().stream().map(StoredBundledTrips::toBundle).toList(),
+        trip.groups().stream().map(group -> new TripBundle.Group(group.id(), group.name(),
+            group.types().stream().map(Group.Type::toString).toList(), group.memberIds())).toList());
+  }
+
+  @Override
+  public List<TripBundle.PersonalData> readPersonalData(UUID tripId, Set<UUID> memberIds) {
+    return memberIds.stream().flatMap(memberId -> sheets.find(tripId, memberId).stream().map(sheet -> {
+      var data = sheet.data();
+      return new TripBundle.PersonalData(memberId, data.birthDate(), data.document(), data.city(), data.country(),
+          data.phone(), data.email());
+    })).toList();
+  }
+
+  private static TripBundle.Member toBundle(Member member) {
+    var journey = member.itinerary();
+    return new TripBundle.Member(member.id(), member.name(), member.role().toString(), member.status().toString(),
+        member.color(), member.livesIn().kind().toString(), member.livesIn().originId(),
+        new TripBundle.Journey(journey.joinStopId(), journey.leaveStopId(), journey.arrivalMode(),
+            journey.departureMode()), journey.returnTo());
+  }
+
+  private static TripBundle.Origin toBundle(Origin origin) {
+    var journey = origin.preferences();
+    return new TripBundle.Origin(origin.id(), origin.name(), origin.countryName(), origin.point(),
+        new TripBundle.Journey(journey.joinStopId(), journey.leaveStopId(), journey.arrivalMode(),
+            journey.departureMode()));
   }
 
   private static Trip toDomain(TripBundle.TripData trip, Instant now) {

@@ -16,6 +16,11 @@ public record Experience(ItemKey key, int version, boolean done, Integer rating,
     return new Experience(key, 0, false, null, "", null);
   }
 
+  /** @param fileId {@code null} la quita */
+  public Experience withPhoto(UUID fileId) {
+    return new Experience(key, version, done, rating, review, fileId);
+  }
+
   public Experience with(boolean newDone, Integer newRating, String newReview) {
     return new Experience(key, version, newDone, newRating, newReview.strip(), photoFileId);
   }

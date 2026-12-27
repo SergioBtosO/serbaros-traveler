@@ -16,6 +16,7 @@ import com.serbaros.traveler.shared.application.port.TripAccess;
 import com.serbaros.traveler.shared.application.port.TripLock;
 import com.serbaros.traveler.shared.application.port.TripRates;
 import com.serbaros.traveler.shared.domain.Capability;
+import com.serbaros.traveler.shared.domain.FilePurpose;
 import com.serbaros.traveler.shared.domain.FileRef;
 import com.serbaros.traveler.shared.domain.Money;
 import com.serbaros.traveler.shared.domain.Page;
@@ -36,7 +37,7 @@ import java.util.stream.Collectors;
 /** Los pagos entre integrantes. */
 public final class Payments {
 
-  /** Lo que se escribe al registrar uno. {@code receiptFileId} no se admite hasta que haya subidas. */
+  /** Lo que se escribe al registrar uno. Sin {@code receiptFileId}, el nombre no se guarda. */
   public record NewPayment(UUID id, UUID from, UUID to, Money amount, Payment.Type type, LocalDate date,
       Payment.Method method, String notes, UUID receiptFileId, String receiptName) {}
 
@@ -126,12 +127,17 @@ public final class Payments {
         throw new ProblemException(ProblemCode.ROUTE_NOT_APPROVED);
       }
       check(request, money.members(), existing.size());
+      UUID receipt = request.receiptFileId();
+      if (receipt != null) {
+        attachments.link(tripId, receipt, FilePurpose.PAYMENT_RECEIPT);
+      }
       Payment saved = payments.add(tripId, new Payment(request.id(), 0, request.from(), request.to(),
           request.amount(), request.type(), request.date(), request.method(), request.notes(),
-          table.toEur(request.amount().currency()), null, "", user.userId(), now));
+          table.toEur(request.amount().currency()), receipt, receipt == null ? "" : request.receiptName().strip(),
+          user.userId(), now));
       activity.record(tripId, user.userId(), FinanceNotes.paid(saved), now);
       events.record(Event.PAYMENT_CREATED, user.userId(), tripId, saved.id());
-      return new Created(new View(saved, null), false);
+      return new Created(view(tripId, saved), false);
     });
   }
 
@@ -143,7 +149,7 @@ public final class Payments {
     if (request.from().equals(request.to())) {
       throw new ProblemException(ProblemCode.PAYMENT_SAME_MEMBER);
     }
-    if (!members.containsAll(List.of(request.from(), request.to())) || request.receiptFileId() != null) {
+    if (!members.containsAll(List.of(request.from(), request.to()))) {
       throw new ProblemException(ProblemCode.REFERENCE_INVALID);
     }
     if (existing >= Payment.MAX_PER_TRIP) {

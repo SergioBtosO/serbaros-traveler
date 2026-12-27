@@ -19,8 +19,9 @@
 
   <properties>
     <java.version>25</java.version>
-    <!-- Spring Boot no gestiona ArchUnit: se fija a mano (ADR-027). -->
+    <!-- Spring Boot no gestiona ArchUnit ni el SDK de AWS: se fijan a mano (ADR-027). -->
     <archunit.version>1.5.1</archunit.version>
+    <aws-sdk.version>2.61.7</aws-sdk.version>
     <exec-maven-plugin.version>3.8.0</exec-maven-plugin.version>
   </properties>
 
@@ -58,6 +59,31 @@
       <groupId>org.postgresql</groupId>
       <artifactId>postgresql</artifactId>
       <scope>runtime</scope>
+    </dependency>
+    <!-- Archivos en S3 (Garage), con el cliente HTTP del JDK en vez de Apache y Netty. -->
+    <dependency>
+      <groupId>software.amazon.awssdk</groupId>
+      <artifactId>s3</artifactId>
+      <version>${aws-sdk.version}</version>
+      <exclusions>
+        <exclusion>
+          <groupId>software.amazon.awssdk</groupId>
+          <artifactId>apache-client</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>software.amazon.awssdk</groupId>
+          <artifactId>apache5-client</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>software.amazon.awssdk</groupId>
+          <artifactId>netty-nio-client</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>software.amazon.awssdk</groupId>
+      <artifactId>url-connection-client</artifactId>
+      <version>${aws-sdk.version}</version>
     </dependency>
 
     <dependency>

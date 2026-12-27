@@ -60,6 +60,11 @@ services:
       TRAVELER_OIDC_ISSUER: ${TRAVELER_OIDC_ISSUER:-}
       TRAVELER_OIDC_CLIENT_ID: ${TRAVELER_OIDC_CLIENT_ID:-}
       TRAVELER_OIDC_CLIENT_SECRET: ${TRAVELER_OIDC_CLIENT_SECRET:-}
+      # Un .env sin claves de Garage deja la API sin archivos, pero arranca.
+      TRAVELER_S3_ENDPOINT: ${TRAVELER_S3_ACCESS_KEY:+http://files:3900}
+      TRAVELER_S3_PUBLIC_URL: ${TRAVELER_S3_ACCESS_KEY:+http://localhost:3900}
+      TRAVELER_S3_ACCESS_KEY: ${TRAVELER_S3_ACCESS_KEY:-}
+      TRAVELER_S3_SECRET_KEY: ${TRAVELER_S3_SECRET_KEY:-}
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
@@ -78,7 +83,8 @@ services:
     command: ["/garage", "server", "--single-node", "--default-bucket"]
     environment:
       GARAGE_RPC_SECRET: ${TRAVELER_S3_RPC_SECRET:-}
-      # Clave de administración del bucket. La de la API, con menos permisos, llega con los archivos.
+      GARAGE_ADMIN_TOKEN: ${TRAVELER_S3_ADMIN_TOKEN:-}
+      # Clave de administración del bucket. La de la API, con menos permisos, la crea files-key.
       GARAGE_DEFAULT_ACCESS_KEY: ${TRAVELER_S3_ADMIN_ACCESS_KEY:-}
       GARAGE_DEFAULT_SECRET_KEY: ${TRAVELER_S3_ADMIN_SECRET_KEY:-}
       GARAGE_DEFAULT_BUCKET: traveler
@@ -94,6 +100,23 @@ services:
       timeout: 5s
       retries: 30
     mem_limit: 128m
+
+  files-key:
+    profiles: [files]
+    image: curlimages/curl:8.24.0@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c
+    command: ["sh", "/key.sh"]
+    environment:
+      ADMIN_URL: http://files:3903
+      ADMIN_TOKEN: ${TRAVELER_S3_ADMIN_TOKEN:-}
+      S3_BUCKET: traveler
+      S3_ACCESS_KEY: ${TRAVELER_S3_ACCESS_KEY:-}
+      S3_SECRET_KEY: ${TRAVELER_S3_SECRET_KEY:-}
+    volumes:
+      - ./files/key.sh:/key.sh:ro
+    depends_on:
+      files:
+        condition: service_healthy
+    restart: "no"
 
   files-cors:
     profiles: [files]

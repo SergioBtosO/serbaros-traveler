@@ -34,6 +34,11 @@ final class BookingNotes {
     });
   }
 
+  static ActivityNote receiptChanged(BookingItem item) {
+    return note((item.receiptFileId() == null ? "Recibo eliminado de \"" : "Recibo añadido a \"")
+        + item.details().title() + "\"");
+  }
+
   static ActivityNote deleted(BookingItem item) {
     return note("Reserva eliminada: " + item.details().title());
   }

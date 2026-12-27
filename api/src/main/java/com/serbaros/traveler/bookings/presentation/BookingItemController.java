@@ -6,6 +6,7 @@ import com.serbaros.traveler.bookings.presentation.BookingRequests.BookingItemIn
 import com.serbaros.traveler.bookings.presentation.BookingRequests.BookingStatusRequest;
 import com.serbaros.traveler.bookings.presentation.BookingRequests.CreateBookingItemRequest;
 import com.serbaros.traveler.bookings.presentation.BookingRequests.CreateExpenseRequest;
+import com.serbaros.traveler.bookings.presentation.BookingRequests.ReceiptRequest;
 import com.serbaros.traveler.bookings.presentation.BookingRequests.SyncFromRouteRequest;
 import com.serbaros.traveler.bookings.presentation.BookingResponses.BookingItemPage;
 import com.serbaros.traveler.bookings.presentation.BookingResponses.BookingItemResponse;
@@ -35,7 +36,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Las partidas: reserva y gasto a la vez (C3). El recibo se enlaza con {@code TV2-016}. */
+/** Las partidas: reserva y gasto a la vez (C3). */
 @RestController
 @RequestMapping("/api/v1/trips/{tripId}")
 public class BookingItemController implements TripParts {
@@ -98,6 +99,14 @@ public class BookingItemController implements TripParts {
       @Valid @RequestBody BookingItemInput request, HttpServletResponse response) {
     return BookingResponses.body(bookings.update(
         user, tripId, bookingItemId, EntityVersion.required(ifMatch), request.toDomain()), response);
+  }
+
+  @PutMapping("/booking-items/{bookingItemId}/receipt")
+  BookingItemResponse setBookingItemReceipt(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID tripId,
+      @PathVariable UUID bookingItemId, @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+      @Valid @RequestBody ReceiptRequest request, HttpServletResponse response) {
+    return BookingResponses.body(bookings.setReceipt(user, tripId, bookingItemId, EntityVersion.required(ifMatch),
+        request.fileId(), request.receiptName()), response);
   }
 
   @DeleteMapping("/booking-items/{bookingItemId}")

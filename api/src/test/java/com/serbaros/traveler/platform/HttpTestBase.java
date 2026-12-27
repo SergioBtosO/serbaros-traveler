@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.serbaros.traveler.TravelerApplication;
 import com.serbaros.travelertest.ProbeApi;
 import com.serbaros.travelertest.TestDatabase;
+import com.serbaros.travelertest.TestStorage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.URI;
@@ -42,6 +43,7 @@ public abstract class HttpTestBase {
   @DynamicPropertySource
   static void database(DynamicPropertyRegistry registry) {
     TestDatabase.register(registry);
+    TestStorage.register(registry);
   }
 
   @LocalServerPort protected int port;

@@ -1,0 +1,69 @@
+# Almacén de archivos (Garage) en Coolify, igual para los tres entornos (docs/runbooks/deploy-api.md).
+# Es un recurso aparte de la API, para que desplegarla no lo reinicie. Base Directory: «/». Necesita «Preserve
+# repository during deployment», porque usa archivos del repositorio.
+services:
+  files:
+    # La misma imagen que en api/docker-compose.yml.
+    image: dxflrs/garage:v2.6.0@sha256:4b5a318fc9fe2fbec5d3af590eeafe05d83492e6411266fa0b9e215c20264013
+    command: ["/garage", "server", "--single-node", "--default-bucket"]
+    environment:
+      GARAGE_RPC_SECRET: ${TRAVELER_S3_RPC_SECRET:?}
+      GARAGE_ADMIN_TOKEN: ${TRAVELER_S3_ADMIN_TOKEN:?}
+      GARAGE_DEFAULT_ACCESS_KEY: ${TRAVELER_S3_ADMIN_ACCESS_KEY:?}
+      GARAGE_DEFAULT_SECRET_KEY: ${TRAVELER_S3_ADMIN_SECRET_KEY:?}
+      GARAGE_DEFAULT_BUCKET: traveler
+    # Solo el puerto S3 lleva dominio. 3903 (administración) no se publica ni se declara.
+    expose:
+      - "3900"
+    volumes:
+      - files-meta:/var/lib/garage/meta
+      - files-data:/var/lib/garage/data
+      - ./api/files/garage.toml:/etc/garage.toml:ro
+    healthcheck:
+      test: ["CMD", "/garage", "status"]
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    restart: unless-stopped
+    mem_limit: ${TRAVELER_FILES_MEMORY:-128m}
+
+  # Las dos siguientes terminan enseguida y se repiten en cada despliegue: no cambian nada si ya está hecho.
+  files-key:
+    image: curlimages/curl:8.24.0@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c
+    command: ["sh", "/key.sh"]
+    environment:
+      ADMIN_URL: http://${TRAVELER_FILES_HOST:-files}:3903
+      ADMIN_TOKEN: ${TRAVELER_S3_ADMIN_TOKEN:?}
+      S3_BUCKET: traveler
+      S3_ACCESS_KEY: ${TRAVELER_S3_ACCESS_KEY:?}
+      S3_SECRET_KEY: ${TRAVELER_S3_SECRET_KEY:?}
+    volumes:
+      - ./api/files/key.sh:/key.sh:ro
+    depends_on:
+      files:
+        condition: service_healthy
+    restart: "no"
+    exclude_from_hc: true
+
+  files-cors:
+    image: curlimages/curl:8.24.0@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c
+    command: ["sh", "/cors.sh"]
+    environment:
+      S3_URL: http://${TRAVELER_FILES_HOST:-files}:3900
+      S3_REGION: garage
+      S3_BUCKET: traveler
+      S3_ADMIN_ACCESS_KEY: ${TRAVELER_S3_ADMIN_ACCESS_KEY:?}
+      S3_ADMIN_SECRET_KEY: ${TRAVELER_S3_ADMIN_SECRET_KEY:?}
+      APP_ORIGIN: ${TRAVELER_PUBLIC_URL:?}
+    volumes:
+      - ./api/files/cors.sh:/cors.sh:ro
+    depends_on:
+      files:
+        condition: service_healthy
+    restart: "no"
+    exclude_from_hc: true
+
+volumes:
+  files-meta:
+  files-data:

@@ -13,9 +13,11 @@ import static org.jooq.impl.DSL.max;
 import static org.jooq.impl.DSL.noCondition;
 import static org.jooq.impl.DSL.row;
 
+import com.serbaros.traveler.files.application.FileReferences;
 import com.serbaros.traveler.shared.application.port.TripLock;
 import com.serbaros.traveler.shared.domain.Codes;
 import com.serbaros.traveler.shared.domain.Currency;
+import com.serbaros.traveler.shared.domain.FilePurpose;
 import com.serbaros.traveler.shared.domain.GeoPoint;
 import com.serbaros.traveler.shared.domain.Money;
 import com.serbaros.traveler.shared.domain.Names;
@@ -64,7 +66,7 @@ import tools.jackson.databind.json.JsonMapper;
  * Las posiciones no se renumeran: quien llega va detrás del último. Así el orden de alta se conserva
  * aunque alguien se vaya.
  */
-public class JooqTrips implements TripLock, TripTitles, TripStore {
+public class JooqTrips implements TripLock, TripTitles, TripStore, FileReferences {
 
   private static final String FOREIGN_KEY_VIOLATION = "23503";
 
@@ -129,6 +131,21 @@ public class JooqTrips implements TripLock, TripTitles, TripStore {
     saveMembers(trip.id(), List.of(), trip.members());
     saveGroups(trip.id(), List.of(), trip.groups());
     return true;
+  }
+
+  @Override
+  public FilePurpose purpose() {
+    return FilePurpose.COVER;
+  }
+
+  @Override
+  public void clear(UUID tripId, UUID fileId, Instant now) {
+    database.update(TRIP)
+        .setNull(TRIP.COVER_FILE_ID)
+        .set(TRIP.VERSION, TRIP.VERSION.plus(1))
+        .set(TRIP.UPDATED_AT, now.atOffset(UTC))
+        .setNull(TRIP.UPDATED_BY)
+        .where(TRIP.ID.eq(tripId), TRIP.COVER_FILE_ID.eq(fileId)).execute();
   }
 
   @Override

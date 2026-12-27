@@ -3,6 +3,7 @@ package com.serbaros.traveler.tripimport.infrastructure;
 import com.serbaros.traveler.access.application.TripAccounts;
 import com.serbaros.traveler.tripimport.application.port.TripMembers;
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 
 public class AccessTripMembers implements TripMembers {
@@ -14,13 +15,13 @@ public class AccessTripMembers implements TripMembers {
   }
 
   @Override
-  public boolean isMember(UUID tripId, UUID userId) {
-    return accounts.find(tripId, userId).isPresent();
+  public Optional<Membership> find(UUID tripId, UUID userId) {
+    return accounts.find(tripId, userId)
+        .map(access -> new Membership(access.role().equals("owner"), access.memberId()));
   }
 
-  /** Sin ficha: la elige después, con {@code linkMyself}. */
   @Override
-  public void own(UUID tripId, UUID userId, Instant now) {
-    accounts.own(tripId, userId, null, now);
+  public void own(UUID tripId, UUID userId, UUID memberId, Instant now) {
+    accounts.own(tripId, userId, memberId, now);
   }
 }

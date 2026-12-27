@@ -59,16 +59,16 @@ Una URL firmada deja que el navegador escriba directamente en el almacén, así 
 1. El cliente pide subir un archivo: tipo, tamaño y para qué. La API comprueba permiso, tipo permitido y tope (`D-27`: 15 MB en portadas y fotos, 5 MB en recibos).
 2. Crea `file_object` en `pending` y firma una escritura de 5 minutos hacia una **clave temporal**, con el tamaño y el tipo incluidos en la firma.
 3. El cliente sube el archivo y avisa.
-4. La API **copia primero** el objeto a una clave definitiva que nunca se ha expuesto. La clave temporal se borra.
+4. La API **copia primero** el objeto a una clave definitiva que nunca se ha expuesto. La temporal se borra a los 10 minutos, cuando ya no vale ninguna URL de subida: antes, alguien podría volver a crearla. Cada intento copia a una clave nueva, así que dos a la vez no se pisan.
 5. Verifica **esa copia**: tamaño real, magic bytes y dimensiones (≤ 50 MP, leídas de la cabecera). Si es válida, guarda el SHA-256 y pasa a `ready`. La URL firmada solo alcanza la clave temporal, así que cambiar el objeto durante la verificación no sirve de nada.
-6. Si no es válida, pasa a `rejected` y se borra. Si se corta entre los pasos 4 y 5, el archivo sigue en `pending` y la limpieza lo elimina. Si una entidad ya lo enlazaba, se quitan a la vez la referencia y `receipt_name` ([02, §8](02-modelo-relacional.md#8-agenda-y-soporte)).
+6. Si no es válida, se borran la ficha y el objeto: hay que pedir otra subida. Si se corta entre los pasos 4 y 5, el archivo sigue en `pending` y la limpieza lo elimina. Si una entidad ya lo enlazaba, se quitan a la vez la referencia y `receipt_name` ([02, §8](02-modelo-relacional.md#8-agenda-y-soporte)).
 
 Además:
 
 - Solo un archivo `ready` se puede enlazar a una entidad o descargar. La excepción es la subida única, que enlaza archivos aún `pending` y los muestra como tales.
-- Las descargas llevan el tipo verificado y `nosniff`. Los PDF se sirven como descarga.
+- Las descargas llevan el tipo verificado (`response-content-type`). Los PDF se sirven como descarga. **S3 no permite pedir `nosniff` en una URL firmada:** lo cubren el tipo verificado por sus bytes, que nunca es HTML ni SVG, y el dominio aparte. El proxy del dominio de Garage puede añadirlo ([runbook](../../runbooks/deploy-api.md)).
 - El almacén usa un dominio distinto del de la app, así que su bucket necesita una regla de CORS (§5).
-- La app ya quita EXIF y GPS al comprimir, pero un cliente modificado puede no hacerlo. `TV2-016` decide si el servidor los elimina también, según la memoria disponible.
+- La app ya quita EXIF y GPS al comprimir, pero un cliente modificado puede no hacerlo. **El servidor no los elimina (`D-157`):** habría que descomprimir la imagen, y una de 50 MP no cabe en la memoria de la API. Riesgo residual: los miembros de ese viaje verían la ubicación de esa foto.
 - No hay antivirus en la `1.0.0`. El riesgo residual es un PDF malicioso compartido entre miembros del mismo viaje.
 
 ## 4. Proxy de Nominatim
@@ -93,7 +93,7 @@ La [política de uso](https://operations.osmfoundation.org/policies/nominatim/) 
 ## 5. CORS y CSP
 
 - La API se sirve en el **mismo origen** que la app, en `/api`, y no habilita CORS (ADR-026).
-- La CSP actual (`deploy/coolify/security-headers.conf`) solo permite conectar con la propia app y con Nominatim. Habrá que añadir a `connect-src` solo el almacén (ADR-026): la API está en el mismo origen y al proveedor OIDC se va navegando, no con `fetch`. Las imágenes se siguen leyendo como `blob:`, así que `img-src` no cambia.
+- La CSP actual (`deploy/coolify/security-headers.conf`) solo permite conectar con la propia app y con Nominatim. `TV2-027` añadirá a `connect-src` solo el almacén (ADR-026): la API está en el mismo origen y al proveedor OIDC se va navegando, no con `fetch`. Las imágenes se siguen leyendo como `blob:`, así que `img-src` no cambia.
 - El almacén sí sigue en otro dominio y necesita su propia regla.
 
 ### CORS del bucket

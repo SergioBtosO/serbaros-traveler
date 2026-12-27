@@ -68,7 +68,8 @@ public abstract class TripTestBase extends HttpTestBase {
   /** Un archivo ya subido, sin enlazar. Su clave es {@code trips/<id>}. */
   protected static void file(UUID trip, UUID file, Person uploadedBy) throws SQLException {
     execute("INSERT INTO file_object (trip_id, id, purpose, mime_type, size_bytes, object_key, status, uploaded_by,"
-        + " verified_at) VALUES (?, ?, 'booking-receipt', 'application/pdf', 1000, ?, 'ready', ?, now())",
+        + " verified_at, sha256) VALUES (?, ?, 'booking-receipt', 'application/pdf', 1000, ?, 'ready', ?, now(),"
+        + " sha256('x'))",
         trip, file, "trips/" + file, uploadedBy.id());
   }
 
@@ -102,6 +103,18 @@ public abstract class TripTestBase extends HttpTestBase {
       try (var rows = statement.executeQuery()) {
         rows.next();
         return rows.getLong(1);
+      }
+    }
+  }
+
+  protected static String column(String sql, Object... values) throws SQLException {
+    try (var connection = TestDatabase.migrator(DATABASE); var statement = connection.prepareStatement(sql)) {
+      for (int index = 0; index < values.length; index++) {
+        statement.setObject(index + 1, values[index]);
+      }
+      try (var rows = statement.executeQuery()) {
+        rows.next();
+        return rows.getString(1);
       }
     }
   }

@@ -7,6 +7,10 @@ replication_factor = 1
 rpc_bind_addr = "[::]:3901"
 rpc_public_addr = "127.0.0.1:3901"
 
+# Solo para files/key.sh, dentro de la red interna: este puerto nunca se publica.
+[admin]
+api_bind_addr = "[::]:3903"
+
 [s3_api]
 s3_region = "garage"
 api_bind_addr = "[::]:3900"

@@ -7,7 +7,7 @@ import java.util.UUID;
 
 public interface TripImportStore {
 
-  /** @param digest SHA-256 de los bytes recibidos, en base64 */
+  /** Los adjuntos por llegar no se guardan aquí. @param digest SHA-256 de los bytes recibidos, en base64 */
   record Stored(TripImport tripImport, UUID key, String digest) {}
 
   Optional<Stored> find(UUID tripId, UUID userId);

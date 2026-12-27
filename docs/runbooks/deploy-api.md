@@ -39,17 +39,34 @@ Usa **un tenant de Logto por entorno**, en la región de Europa.
 
 **No abras el acceso a usuarios reales** hasta comprobar que el bloqueo por intentos actúa ([07, §9](../architecture/backend/07-identidad-y-sesiones.md#9-comprobado-en-s10-y-pendiente)).
 
-### 4. API
+### 4. Archivos (Garage)
+
+Sin probar todavía en el VPS.
+
+1. Elige un dominio para el almacén, distinto del de la web. Por ejemplo, `traveler-files-dev.apps.serbaros.com`.
+2. **+ New**, con el repositorio y la rama del entorno. Build strategy **Compose**, Base Directory `/` y Docker Compose Location `/deploy/coolify/docker-compose.files.yml`.
+3. **General → Build pipeline:** activa **Preserve repository during deployment**. El recurso monta archivos de `api/files/`; sin eso, Docker crea carpetas vacías en su lugar y falla con `not a directory`.
+4. **Desactiva Auto Deploy** y activa **Advanced → Connect to predefined network**.
+5. **Environment Variables:** las de [`env.files.example`](../../deploy/coolify/env.files.example). Guárdalas en tu gestor de contraseñas.
+6. **Domains:** servicio `files`, puerto `3900`. Nunca el `3903`, que es la administración.
+7. Despliega. `files-key` y `files-cors` terminan solos: sus registros acaban en «La clave de la API lee y escribe en traveler» y «CORS aplicado». Si dan `403`, puede que `files` haya llevado al almacén de otro entorno, porque los tres comparten red: pon en `TRAVELER_FILES_HOST` el nombre completo del contenedor.
+8. Opcional: en el proxy, añade a ese dominio la cabecera `X-Content-Type-Options: nosniff`. No añadas cabeceras de CORS: ya las pone Garage, y duplicadas el navegador las rechaza.
+
+El proxy no debe limitar el cuerpo por debajo de 15 MB ni registrar la cadena de consulta de ese dominio: lleva la firma.
+
+**La copia diaria de Coolify no incluye los archivos.** Hasta `TV2-018`, si se pierde el volumen se pierden.
+
+### 5. API
 
 1. **+ New**, con el repositorio y la rama del entorno. Build strategy **Compose**, Base Directory `/deploy/coolify` y Docker Compose Location `/docker-compose.api.yml`.
 2. **Desactiva Auto Deploy.** Si no, Coolify desplegaría al recibir el push, antes de que exista la imagen.
 3. **Advanced → Connect to predefined network**, para que llegue a PostgreSQL.
-4. **Environment Variables:** las de [`env.api.example`](../../deploy/coolify/env.api.example). Las contraseñas son las del paso 2, y los datos de Logto, los del paso 3. `TRAVELER_PUBLIC_URL` es el dominio de la web, sin barra final.
+4. **Environment Variables:** las de [`env.api.example`](../../deploy/coolify/env.api.example). Las contraseñas son las del paso 2, los datos de Logto, los del paso 3, y los de `TRAVELER_S3_…`, los del paso 4: la clave de la API, no la de administración. `TRAVELER_PUBLIC_URL` es el dominio de la web, sin barra final.
 5. **Domains:** servicio `api`, puerto `8080` y ruta `/api`, en el **mismo dominio que la web**. Por ejemplo, `https://traveler-dev.apps.serbaros.com:8080/api`; el puerto es el interno.
 6. **Path prefixes:** sin _Strip prefixes_. La API espera recibir `/api` en la ruta.
 7. Despliega.
 
-### 5. Aviso automático (`development` y `staging`)
+### 6. Aviso automático (`development` y `staging`)
 
 En Coolify, crea un token de API con el único permiso `deploy`. En GitHub, **Settings → Secrets and variables → Actions**:
 
@@ -61,14 +78,14 @@ En Coolify, crea un token de API con el único permiso `deploy`. En GitHub, **Se
 
 Sin ellos, el workflow publica la imagen y avisa de que no ha desplegado.
 
-### 6. Ofrecer el acceso en la web
+### 7. Ofrecer el acceso en la web
 
 Cuando `curl -i https://<dominio>/api/v1/me` responda `401` con JSON:
 
 1. Si la web se compila en Coolify, añade a su recurso `ACCOUNT_ENABLED=true`, marcada como **Build Variable**. Si usa la imagen de GitHub Actions, crea en GitHub (**Settings → Secrets and variables → Actions → Variables**) `ACCOUNT_ENABLED_DEVELOPMENT`, `_STAGING` o `_PRODUCTION`, con el valor `true`.
 2. Vuelve a desplegar la web. En la portada y en «Perfil» aparece «Entrar o crear una cuenta».
 
-**Subir un viaje** envía hasta 5 MB a `/api/v1/trip-imports`. El proxy de Coolify no debe limitar el cuerpo de `/api` por debajo de eso. Si corta las peticiones lentas (Traefik espera 60 s por defecto para recibirlas), una subida grande por una red móvil fallará: la app deja repetirla. Pruébalo con un viaje grande antes de activar la cuenta en `production`, que además espera a los adjuntos (`TV2-016`) y los backups (`TV2-018`).
+**Subir un viaje** envía hasta 5 MB a `/api/v1/trip-imports`. El proxy de Coolify no debe limitar el cuerpo de `/api` por debajo de eso. Si corta las peticiones lentas (Traefik espera 60 s por defecto para recibirlas), una subida grande por una red móvil fallará: la app deja repetirla. Pruébalo con un viaje grande antes de activar la cuenta en `production`, que además espera a los adjuntos en la app (`TV2-027`) y los backups (`TV2-018`).
 
 Con `false` la cuenta deja de funcionar también para quien ya había entrado: la app sigue con los viajes del dispositivo y no llama a la API. No se borra nada.
 
@@ -78,6 +95,7 @@ Con `false` la cuenta deja de funcionar también para quien ya había entrado: l
 - `curl -i https://<dominio>/api/v1/me` responde `401` con un JSON que incluye `SESSION_EXPIRED`. Usa `curl`: en un navegador, la PWA instalada puede responder con la web. Si `curl` recibe el HTML de la web, la ruta `/api` no llega a la API. Con _Strip prefixes_ activo también saldría `401`, porque sin sesión toda ruta responde eso: revisa el ajuste en Coolify.
 - `curl -i https://<dominio>/api/auth/login` responde `302` hacia Logto. En un navegador, entra y comprueba que vuelves a la app.
 - `https://<dominio>/actuator/health` **no** devuelve el estado de la API.
+- `curl -i https://<dominio de archivos>/traveler` responde `403`: el almacén llega a Internet, pero nada es público.
 - La web sigue cargando.
 - En la terminal del servicio `api`, `tr '\0' '\n' < /proc/1/environ | grep -c MIGRATOR` da `0`: la API no tiene la contraseña de la migración.
 
@@ -116,6 +134,8 @@ Hazlo si sospechas que uno se ha filtrado o si alguien deja de tener acceso. Cad
 5. Haz las comprobaciones de [un despliegue](#comprobar-un-despliegue).
 
 Si la filtración es real, corta también las conexiones abiertas con la contraseña anterior: `SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE usename = 'traveler_api';`.
+
+**Clave de archivos de la API.** Genera otra pareja (`GK` y `openssl rand -hex 12`; `openssl rand -hex 32`), ponla en el recurso de archivos y despliégalo, y después en el de la API. Las dos valen hasta que borres la anterior en la terminal de `files`: `/garage key delete --yes <clave anterior>`. Las URL firmadas con ella dejan de valer.
 
 **Tokens.** Crea el nuevo, sustitúyelo, comprueba que funciona y revoca el anterior:
 

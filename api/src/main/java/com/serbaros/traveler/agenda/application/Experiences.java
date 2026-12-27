@@ -9,6 +9,7 @@ import com.serbaros.traveler.shared.application.port.TransactionRunner;
 import com.serbaros.traveler.shared.application.port.TripAccess;
 import com.serbaros.traveler.shared.application.port.TripLock;
 import com.serbaros.traveler.shared.domain.Capability;
+import com.serbaros.traveler.shared.domain.FilePurpose;
 import com.serbaros.traveler.shared.domain.FileRef;
 import com.serbaros.traveler.shared.domain.ProblemCode;
 import com.serbaros.traveler.shared.domain.ProblemException;
@@ -86,8 +87,35 @@ public final class Experiences {
       if (current == null && agenda.countExperiences(tripId) >= Experience.MAX_PER_TRIP) {
         throw new ProblemException(ProblemCode.COLLECTION_LIMIT_REACHED);
       }
-      return view(tripId, agenda.saveExperience(tripId, after, user.userId(), clock.instant()));
+      replacePhoto(tripId, before.photoFileId(), after.photoFileId(),
+          () -> agenda.saveExperience(tripId, after, user.userId(), clock.instant()));
+      return view(tripId, find(tripId, key));
     });
+  }
+
+  /** La anterior se borra. @param version {@code null} si nadie la ha guardado */
+  public View setPhoto(CurrentUser user, UUID tripId, ItemKey key, Integer version, UUID fileId) {
+    return update(user, tripId, key, version, before -> before.withPhoto(fileId));
+  }
+
+  public View removePhoto(CurrentUser user, UUID tripId, ItemKey key, int version) {
+    return update(user, tripId, key, version, before -> {
+      if (before.photoFileId() == null) {
+        throw new ProblemException(ProblemCode.RESOURCE_NOT_FOUND);
+      }
+      return before.withPhoto(null);
+    });
+  }
+
+  private void replacePhoto(UUID tripId, UUID previous, UUID next, Runnable save) {
+    boolean replaced = !Objects.equals(previous, next);
+    if (next != null && replaced) {
+      attachments.link(tripId, next, FilePurpose.EXPERIENCE_PHOTO);
+    }
+    save.run();
+    if (previous != null && replaced) {
+      attachments.discard(tripId, previous, clock.instant());
+    }
   }
 
   private Experience find(UUID tripId, ItemKey key) {

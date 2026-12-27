@@ -481,7 +481,9 @@ Aún no están en la app: borrar la cuenta, cerrar todas las sesiones y las noti
 2. Si la respuesta es `awaiting_files`, sube cada archivo de `pendingFiles` con `requestUpload` y `verifyUpload`. Para reanudar, `getTripImport`. Pasa a `completed` cuando no queda ninguno, o cuando los abandonados se purgan a los 7 días.
 3. La persona elige qué integrante es (`linkMyself`).
 
-**Hasta `TV2-016` (`D-144`):** la API rechaza un paquete con `files` o con cualquier `*FileId`. La app los envía vacíos, con `receiptName` también vacío, y dice cuántos adjuntos se quedan en el dispositivo. Esa historia tiene que permitir añadirlos a un viaje ya subido y recuperar `receiptName`.
+**Los adjuntos (`TV2-016`):** `files` lleva solo los elegidos, y cada uno se cita una vez, en el sitio de su `purpose`. Si no, la API rechaza el paquete.
+
+**Hasta `TV2-027` (`D-144`, `D-156`)** la app los envía vacíos, con `receiptName` también vacío, y dice cuántos adjuntos se quedan en el dispositivo. Esa historia tiene que permitir añadirlos a un viaje ya subido y recuperar `receiptName`.
 
 **En la app (`TV2-023`):**
 
@@ -556,13 +558,14 @@ Al salir, la app sigue las dos marcas de [07, §4](07-identidad-y-sesiones.md#ce
 | Archivos por cuenta, en total                                    | 500 MB, configurable                         | `D-115`                  |
 | Inicio de login · vuelta                                         | 30 cada 10 minutos y IP                      | `TV2-007`                |
 | Ver una invitación · aceptarla                                   | 30 cada 10 minutos, por IP y por cuenta      | `TV2-008`                |
+| Pedir una subida · subir un viaje                                | 600 · 30 cada 10 minutos y cuenta            | `D-158`                  |
 | Todas las peticiones                                             | 300 por minuto y cuenta; 900 por minuto e IP | `TV2-009`                |
 | Viajes por lectura en bloque                                     | 20                                           | `TV2-024`                |
 | Búsqueda de lugares                                              | 10 por minuto y cuenta                       | [05](05-threat-model.md) |
 
 - Los límites de texto cuentan caracteres Unicode, no bytes.
 - **Espacio por cuenta:** suma lo que ha subido esa cuenta, incluidos los archivos aún pendientes. Renovar la URL de un `fileId` no cuenta dos veces. Se comprueba en `requestUpload`, `duplicateTrip` e `importTrip` (con los tamaños declarados), y responde `COLLECTION_LIMIT_REACHED`. Dos subidas simultáneas pueden pasarse por poco: se acepta.
-- **`429` puede darse en cualquier operación**, por el límite general por cuenta e IP. El YAML lo declara solo donde hay además un límite propio: login (por IP), invitaciones, subidas de archivos, `importTrip` y búsqueda de lugares. Sus cifras se fijan en S10. **Login (`TV2-007`):** 30 peticiones cada 10 minutos por IP para el inicio y otras 30 para la vuelta; en IPv6 cuenta la red `/64`. **Invitaciones (`TV2-008`):** 30 vistas previas y 30 aceptaciones cada 10 minutos, contadas por IP y también por cuenta. **General (`TV2-009`):** 300 peticiones por minuto y cuenta, y 900 por minuto e IP (en IPv6, por red `/64`), porque varias personas pueden compartir una IP.
+- **`429` puede darse en cualquier operación**, por el límite general por cuenta e IP. El YAML lo declara solo donde hay además un límite propio: login (por IP), invitaciones, subidas de archivos, `importTrip` y búsqueda de lugares. Sus cifras se fijan en S10. **Login (`TV2-007`):** 30 peticiones cada 10 minutos por IP para el inicio y otras 30 para la vuelta; en IPv6 cuenta la red `/64`. **Invitaciones (`TV2-008`):** 30 vistas previas y 30 aceptaciones cada 10 minutos, contadas por IP y también por cuenta. **Archivos (`TV2-016`):** 600 `requestUpload` y 30 `importTrip` cada 10 minutos y cuenta. **General (`TV2-009`):** 300 peticiones por minuto y cuenta, y 900 por minuto e IP (en IPv6, por red `/64`), porque varias personas pueden compartir una IP.
 - Una subida única puede chocar con un límite que la Beta no tenía. La app lo señala **antes** de enviar.
 
 ## 7. Evolución sin rupturas

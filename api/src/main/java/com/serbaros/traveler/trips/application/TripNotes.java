@@ -18,6 +18,10 @@ final class TripNotes {
     return new ActivityNote(TRIP, "Se actualizó la definición del viaje \"" + trip.definition().title() + "\"");
   }
 
+  static ActivityNote coverChanged(Trip trip) {
+    return new ActivityNote(TRIP, trip.coverFileId() == null ? "Portada eliminada" : "Portada actualizada");
+  }
+
   static ActivityNote memberAdded(UUID memberId) {
     return member("Nuevo integrante añadido: " + ActivityNote.member(memberId));
   }

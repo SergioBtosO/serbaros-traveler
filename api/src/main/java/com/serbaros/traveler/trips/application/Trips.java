@@ -2,6 +2,7 @@ package com.serbaros.traveler.trips.application;
 
 import com.serbaros.traveler.shared.application.CurrentUser;
 import com.serbaros.traveler.shared.application.port.ActivityLog;
+import com.serbaros.traveler.shared.application.port.Attachments;
 import com.serbaros.traveler.shared.application.port.IdempotencyKeys;
 import com.serbaros.traveler.shared.application.port.RemovalLog;
 import com.serbaros.traveler.shared.application.port.TransactionRunner;
@@ -9,11 +10,13 @@ import com.serbaros.traveler.shared.application.port.TripAccess;
 import com.serbaros.traveler.shared.application.port.TripLock;
 import com.serbaros.traveler.shared.domain.ActivityNote;
 import com.serbaros.traveler.shared.domain.Capability;
+import com.serbaros.traveler.shared.domain.FilePurpose;
 import com.serbaros.traveler.shared.domain.Page;
 import com.serbaros.traveler.shared.domain.ProblemCode;
 import com.serbaros.traveler.shared.domain.ProblemException;
 import com.serbaros.traveler.trips.application.port.Accounts;
 import com.serbaros.traveler.trips.application.port.PersonalDataStore;
+import com.serbaros.traveler.trips.application.port.TripCopier;
 import com.serbaros.traveler.trips.application.port.TripEvents.Event;
 import com.serbaros.traveler.trips.application.port.TripEvents;
 import com.serbaros.traveler.trips.application.port.TripFiles;
@@ -39,6 +42,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -80,7 +84,9 @@ public final class Trips {
   private final PersonalDataStore sheets;
   private final Accounts accounts;
   private final TripFiles files;
+  private final Attachments attachments;
   private final TripParts parts;
+  private final TripCopier copier;
   private final TripAccess access;
   private final TripLock lock;
   private final IdempotencyKeys keys;
@@ -90,14 +96,16 @@ public final class Trips {
   private final TransactionRunner transactions;
   private final InstantSource clock;
 
-  public Trips(TripStore trips, PersonalDataStore sheets, Accounts accounts, TripFiles files, TripParts parts,
-      TripAccess access, TripLock lock, IdempotencyKeys keys, ActivityLog activity, TripEvents events,
+  public Trips(TripStore trips, PersonalDataStore sheets, Accounts accounts, TripFiles files,
+      Attachments attachments, TripParts parts, TripCopier copier, TripAccess access, TripLock lock, IdempotencyKeys keys, ActivityLog activity, TripEvents events,
       RemovalLog removals, TransactionRunner transactions, InstantSource clock) {
     this.trips = trips;
     this.sheets = sheets;
     this.accounts = accounts;
     this.files = files;
+    this.attachments = attachments;
     this.parts = parts;
+    this.copier = copier;
     this.access = access;
     this.lock = lock;
     this.keys = keys;
@@ -134,9 +142,7 @@ public final class Trips {
       var repeated = keys.register(new IdempotencyKeys.Request(user.userId(), key, "createTrip",
           Arrays.asList(id, definition, goal, firstRouteId, organizer).toString(), id), now);
       if (repeated.isPresent()) {
-        return new Created(accounts.find(id, user.userId()).flatMap(mine -> trips.find(id))
-            .map(trip -> view(user, trip))
-            .orElseThrow(() -> new ProblemException(ProblemCode.IDEMPOTENT_RESULT_GONE)), true);
+        return new Created(created(user, id), true);
       }
       Trip trip = Trip.create(id, definition, goal, now);
       if (organizer != null) {
@@ -157,6 +163,19 @@ public final class Trips {
       access.require(user, tripId, Capability.TRIP_READ);
       return view(user, trips.find(tripId).orElseThrow());
     });
+  }
+
+  /** Quien duplica es {@code owner} de la copia ({@code D-89}). No va en una transacción: copia archivos (01, §4). */
+  public Created duplicate(CurrentUser user, UUID tripId, UUID key, UUID newId, String title,
+      boolean includePersonalData) {
+    transactions.inTransaction(() -> access.require(user, tripId, Capability.TRIP_DUPLICATE));
+    boolean repeated = copier.duplicate(user, tripId, key, newId, title, includePersonalData);
+    return transactions.inTransaction(() -> new Created(created(user, newId), repeated));
+  }
+
+  private View created(CurrentUser user, UUID id) {
+    return accounts.find(id, user.userId()).flatMap(mine -> trips.find(id)).map(trip -> view(user, trip))
+        .orElseThrow(() -> new ProblemException(ProblemCode.IDEMPOTENT_RESULT_GONE));
   }
 
   /** Para todos sus miembros y sin vuelta atrás: no hay papelera (04, §4). */
@@ -187,6 +206,27 @@ public final class Trips {
   public View setGoal(CurrentUser user, UUID tripId, int version, BudgetGoal goal) {
     return change(user, tripId, Capability.TRIP_BUDGET_GOAL, version, (trip, now) -> trip.withGoal(goal),
         TripNotes::definitionUpdated);
+  }
+
+  /** La anterior se borra. @param fileId {@code null} la quita */
+  public View setCover(CurrentUser user, UUID tripId, int version, UUID fileId) {
+    return transactions.inTransaction(() -> {
+      Trip before = open(user, tripId, Capability.TRIP_DEFINE, version);
+      UUID previous = before.coverFileId();
+      if (Objects.equals(previous, fileId)) {
+        return view(user, before);
+      }
+      if (fileId != null) {
+        attachments.link(tripId, fileId, FilePurpose.COVER);
+      }
+      Instant now = clock.instant();
+      Trip after = before.withCover(fileId);
+      View saved = store(user, before, after, TripNotes.coverChanged(after), now);
+      if (previous != null) {
+        attachments.discard(tripId, previous, now);
+      }
+      return saved;
+    });
   }
 
   public View configureFields(CurrentUser user, UUID tripId, int version, MemberFields fields) {

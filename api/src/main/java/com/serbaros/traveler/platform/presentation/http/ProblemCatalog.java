@@ -21,15 +21,15 @@ public final class ProblemCatalog {
           ORIGIN_DUPLICATED, ROUTE_LIMIT_REACHED, ROUTE_LAST_CANNOT_BE_DELETED, BALANCE_CHANGED,
           ROUTE_NOT_APPROVED, BOOKING_NO_ROUTE, BOOKING_DATES_REQUIRED, PAYMENT_NEEDS_TWO_MEMBERS,
           CONTRIBUTION_NOT_PENDING, FUND_NO_DEFICIT, FUND_DEFICIT_NO_CONTRIBUTORS,
-          IMPORT_NOT_AVAILABLE -> 409;
+          FILE_NOT_READY, IMPORT_NOT_AVAILABLE -> 409;
       case PAYLOAD_TOO_LARGE -> 413;
       case IDEMPOTENCY_KEY_REUSED, REFERENCE_INVALID, TRIP_DEFINITION_INVALID, MEMBER_FIELD_REQUIRED,
           STOP_HAS_NO_LEG, STOP_INDEX_OUT_OF_RANGE, BOOKING_PAYER_INACTIVE, BOOKING_PARTICIPANT_INACTIVE,
           BOOKING_SPLIT_INVALID, BOOKING_DATES_INVALID, PAYMENT_SAME_MEMBER, FUND_MEMBER_INACTIVE,
-          IMPORT_BUNDLE_INCONSISTENT, IMPORT_BALANCE_MISMATCH -> 422;
+          FILE_NOT_ALLOWED, IMPORT_BUNDLE_INCONSISTENT, IMPORT_BALANCE_MISMATCH -> 422;
       case RATE_LIMITED -> 429;
       case INTERNAL_ERROR -> 500;
-      case SERVICE_UNAVAILABLE -> 503;
+      case SERVICE_UNAVAILABLE, STORAGE_UNAVAILABLE -> 503;
     };
   }
 
@@ -66,6 +66,7 @@ public final class ProblemCatalog {
       case CONTRIBUTION_NOT_PENDING -> "El aporte ya está pagado";
       case FUND_NO_DEFICIT -> "El fondo no tiene déficit";
       case FUND_DEFICIT_NO_CONTRIBUTORS -> "Nadie ha aportado al fondo";
+      case FILE_NOT_READY -> "El archivo aún no está listo";
       case IMPORT_NOT_AVAILABLE -> "Este viaje no se puede subir";
       case PAYLOAD_TOO_LARGE -> "Demasiados datos";
       case IDEMPOTENCY_KEY_REUSED -> "La clave ya se usó con otra petición";
@@ -80,11 +81,13 @@ public final class ProblemCatalog {
       case BOOKING_DATES_INVALID -> "La fecha final es anterior a la inicial";
       case PAYMENT_SAME_MEMBER -> "Quien paga y quien recibe son la misma persona";
       case FUND_MEMBER_INACTIVE -> "Quien aporta está de baja";
+      case FILE_NOT_ALLOWED -> "Ese archivo no se puede usar";
       case IMPORT_BUNDLE_INCONSISTENT -> "El viaje tiene datos que no cuadran";
       case IMPORT_BALANCE_MISMATCH -> "Los saldos no coinciden";
       case RATE_LIMITED -> "Demasiadas peticiones";
       case INTERNAL_ERROR -> "Algo ha fallado";
       case SERVICE_UNAVAILABLE -> "Servicio no disponible";
+      case STORAGE_UNAVAILABLE -> "Los archivos no están disponibles";
     };
   }
 

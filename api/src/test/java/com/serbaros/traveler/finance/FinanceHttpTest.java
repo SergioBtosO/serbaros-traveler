@@ -130,6 +130,26 @@ class FinanceHttpTest extends ApiTestBase {
         "IDEMPOTENT_RESULT_GONE");
   }
 
+  /** Con el pago y con el recibo ya subido, o nada. */
+  @Test
+  void aPaymentKeepsItsReceipt() throws Exception {
+    approveRoute();
+    expense(9000, "EUR", by(ana));
+    UUID file = UUID.randomUUID();
+    file(trip, file, editor);
+    UUID id = UUID.randomUUID();
+    String body = payment(id, revision(), 100).replace("'notes'",
+        "'receiptFileId':'" + file + "','receiptName':' pago.pdf ','notes'");
+    assertProblem(call(editor, "POST", path("/payments"), null, body), 422, "FILE_NOT_ALLOWED");
+    execute("UPDATE file_object SET purpose = 'payment-receipt' WHERE id = ?", file);
+    JsonNode paid = ok(call(editor, "POST", path("/payments"), null, body));
+    assertThat(paid.at("/receipt/fileId").asString()).isEqualTo(file.toString());
+    assertThat(paid.get("receiptName").asString()).isEqualTo("pago.pdf");
+    assertThat(ok(get(owner, path("/payments/" + id))).get("receipt")).isEqualTo(paid.get("receipt"));
+    assertThat(call(editor, "DELETE", path("/payments/" + id), 1, "").statusCode()).isEqualTo(204);
+    assertThat(count("SELECT count(*) FROM file_deletion WHERE object_key = ?", "trips/" + file)).isOne();
+  }
+
   @Test
   void invalidPaymentsAreRejected() throws Exception {
     approveRoute();
