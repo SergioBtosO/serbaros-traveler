@@ -1,6 +1,6 @@
 # Backend V1: threat model
 
-> **Aceptado** por el PO el 22-dic-2026 con ADR-010 (`TV2-001`, `D-95`). Revisado en el cierre de S08 (`D-111` a `D-116`). Sigue abierta `P-10` ([índice](README.md#pueden-esperar-a-s09s12)). Se revisa con `TV2-003` (identidad), tras S10 y en la auditoría de `TV2-019`.
+> **Aceptado** por el PO el 22-dic-2026 con ADR-010 (`TV2-001`, `D-95`). Revisado en el cierre de S08 (`D-111` a `D-116`). `P-10` se cerró en S12 (`D-181`). Se revisa con `TV2-003` (identidad), tras S10 y en la auditoría de `TV2-019`.
 
 ## 1. Alcance
 

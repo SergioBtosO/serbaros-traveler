@@ -1,0 +1,91 @@
+# Entorno del ensayo (rehearsal.sh): dos bases de datos, dos almacenes y, como destino externo, un volumen.
+# Todo es sintético y se borra al terminar. Las claves no protegen nada.
+name: traveler-backup-rehearsal
+
+x-db: &db
+  image: postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
+  environment: &passwords
+    POSTGRES_DB: traveler
+    POSTGRES_PASSWORD: ensayo
+    TRAVELER_MIGRATOR_PASSWORD: ensayo
+    TRAVELER_API_PASSWORD: ensayo
+    TRAVELER_BACKUP_PASSWORD: ensayo
+    PGPASSWORD: ensayo
+  volumes:
+    - ../db/01-roles.sh:/docker-entrypoint-initdb.d/01-roles.sh:ro
+    - ../src/main/resources/db/migration:/migration:ro
+    - ../src/test/resources/sql:/sql:ro
+  healthcheck:
+    test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "traveler"]
+    interval: 1s
+    retries: 60
+
+x-files: &files
+  image: dxflrs/garage:v2.6.0@sha256:4b5a318fc9fe2fbec5d3af590eeafe05d83492e6411266fa0b9e215c20264013
+  command: ["/garage", "server", "--single-node", "--default-bucket"]
+  environment:
+    GARAGE_RPC_SECRET: "0000000000000000000000000000000000000000000000000000000000000001"
+    GARAGE_ADMIN_TOKEN: ensayo
+    GARAGE_DEFAULT_ACCESS_KEY: &key GK000000000000000000000001
+    GARAGE_DEFAULT_SECRET_KEY: &secret "0000000000000000000000000000000000000000000000000000000000000002"
+    GARAGE_DEFAULT_BUCKET: traveler
+  volumes:
+    - ../files/garage.toml:/etc/garage.toml:ro
+  healthcheck:
+    test: ["CMD", "/garage", "status"]
+    interval: 1s
+    retries: 60
+
+x-backup: &backup
+  image: traveler-backup:local
+  profiles: [tools]
+  volumes: ["work:/work"]
+
+services:
+  db: *db
+  new-db: *db
+  files: *files
+  new-files: *files
+
+  # La clave de las copias solo lee.
+  key:
+    image: curlimages/curl:8.24.0@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c
+    profiles: [tools]
+    command: ["sh", "/key.sh"]
+    environment:
+      ADMIN_URL: http://files:3903
+      ADMIN_TOKEN: ensayo
+      S3_BUCKET: traveler
+      KEY_NAME: traveler-backup
+      KEY_WRITES: "false"
+      S3_ACCESS_KEY: &readKey GK000000000000000000000009
+      S3_SECRET_KEY: &readSecret "0000000000000000000000000000000000000000000000000000000000000009"
+    volumes:
+      - ../files/key.sh:/key.sh:ro
+
+  backup:
+    <<: *backup
+    environment: &source
+      PGHOST: db
+      PGDATABASE: traveler
+      PGUSER: traveler_backup
+      PGPASSWORD: ensayo
+      S3_ENDPOINT: http://files:3900
+      S3_BUCKET: traveler
+      S3_ACCESS_KEY: *readKey
+      S3_SECRET_KEY: *readSecret
+      BACKUP_REMOTE: /work/destino
+      BACKUP_PASSWORD: contraseña-del-ensayo-de-al-menos-32
+
+  restore:
+    <<: *backup
+    environment:
+      <<: *source
+      PGHOST: new-db
+      PGUSER: postgres
+      S3_ENDPOINT: http://new-files:3900
+      S3_ACCESS_KEY: *key
+      S3_SECRET_KEY: *secret
+
+volumes:
+  work:

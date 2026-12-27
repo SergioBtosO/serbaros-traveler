@@ -1,6 +1,6 @@
 # Arquitectura del backend de la V1 (`1.0.0`)
 
-> **Estado:** Aceptado por el PO el 22-dic-2026 (`TV2-001`, S08, `D-95`). Revisado en el cierre de S08 (`D-111` a `D-116`). Sigue abierta `P-10`. Los documentos 07 y 08, y lo marcado «ADR-026» en los demás, son de `TV2-003` (`D-101`). El 09 y el contrato [`traveler-v1.yaml`](../../../api/openapi/traveler-v1.yaml) son de `TV2-002` (`D-110`).
+> **Estado:** Aceptado por el PO el 22-dic-2026 (`TV2-001`, S08, `D-95`). Revisado en el cierre de S08 (`D-111` a `D-116`). `P-10` se cerró en S12 (`D-181`). Los documentos 07 y 08, y lo marcado «ADR-026» en los demás, son de `TV2-003` (`D-101`). El 09 y el contrato [`traveler-v1.yaml`](../../../api/openapi/traveler-v1.yaml) son de `TV2-002` (`D-110`).
 > Decisión principal: [ADR-010](../decisions/ADR-010-arquitectura-backend-v1.md), con el stack de [ADR-027](../decisions/ADR-027-stack-backend-spring-boot.md) (`D-117`). Decisiones de partida: `D-82` a `D-88` en [S08-decisiones-po.md](../../agent-work/S08-decisiones-po.md).
 
 | Documento                                                                       | Contenido                                                                           |
@@ -146,13 +146,16 @@ El PO las aprobó el 26-dic-2026. El texto completo está en [S12-decisiones-po.
 | `D-178`  | Los recibos en imagen quedan en JPEG, con nombre `.jpg`        |
 | `D-179`  | Si falla el recibo, el formulario se cierra y la app avisa     |
 | `D-180`  | Añadir adjuntos nunca sustituye los de la cuenta               |
+| `D-181`  | Copias externas cifradas en Google Drive                       |
+| `D-182`  | `TV2-018` en dos entregas                                      |
+| `D-183`  | Healthchecks.io avisa si falta una copia                       |
+| `D-184`  | Al restaurar, los borrados van antes que los archivos          |
+| `D-185`  | Quien controle el VPS podría borrar las copias: aceptado       |
 | `D-162`  | `V10` elimina una columna sin los dos pasos, como excepción    |
 
 ### Pueden esperar a S09–S12
 
-| ID     | Pregunta                                         | Propuesta                                                                                | Antes de  |
-| ------ | ------------------------------------------------ | ---------------------------------------------------------------------------------------- | --------- |
-| `P-10` | ¿Dónde se guarda el backup externo, sin tarjeta? | Un equipo del PO por SFTP, o un proveedor con plan gratuito. **Sin él no se abre la V1** | `TV2-018` |
+Ninguna: `P-10`, la última, se cerró con `D-181`.
 
 ## Datos que faltan
 

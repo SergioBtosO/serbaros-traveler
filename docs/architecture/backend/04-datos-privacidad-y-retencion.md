@@ -1,6 +1,6 @@
 # Backend V1: clasificación de datos, PII, retención y logs
 
-> **Aceptado** por el PO el 22-dic-2026 con ADR-010 (`TV2-001`, `D-95`). Revisado en el cierre de S08 (`D-111` a `D-116`). Sigue abierta `P-10` ([índice](README.md#pueden-esperar-a-s09s12)). Extiende [ADR-007](../decisions/ADR-007-privacidad-minimizacion-pii.md) al servidor.
+> **Aceptado** por el PO el 22-dic-2026 con ADR-010 (`TV2-001`, `D-95`). Revisado en el cierre de S08 (`D-111` a `D-116`). `P-10` se cerró en S12 (`D-181`). Extiende [ADR-007](../decisions/ADR-007-privacidad-minimizacion-pii.md) al servidor.
 > Es un diseño técnico, no un dictamen jurídico. Los plazos y textos legales necesitan validación antes de abrir la V1 a usuarios.
 
 ## 1. Qué cambia respecto a la Beta
@@ -127,7 +127,7 @@ La ficha de PII no se busca por una columna de usuario, sino por `trip_membershi
 | Proveedor del VPS                            | Todo, como alojamiento                                                               | Servidor en España. Falta confirmar el contrato de tratamiento de datos                                                                                                  |
 | Proveedor OIDC: Logto (ADR-026)              | Correo, IP y registros de acceso. El hash de la contraseña, cuando se active esa vía | Datos en Países Bajos; DPA aceptado con el uso. Subencargados que nombra el DPA: Microsoft Azure y Cloudflare. La lista completa de su Trust Center no se pudo consultar |
 | Google, solo si la persona lo elige (`D-96`) | Que esa persona entra en Traveler, y cuándo                                          | Citarlo en la política de privacidad. Traveler no recibe nada más que la identidad y el correo                                                                           |
-| Destino externo del backup                   | Backup ya cifrado                                                                    | No tiene la clave                                                                                                                                                        |
+| Google Drive, destino del backup (`D-181`)   | Backup ya cifrado, también los nombres                                               | No tiene la clave                                                                                                                                                        |
 | Nominatim (OSMF)                             | El texto buscado y la IP del servidor                                                | Sin identificar a la persona. Mejora respecto a la Beta, que envía la IP del usuario                                                                                     |
 
 ## 7. Antes de abrir la V1 a usuarios

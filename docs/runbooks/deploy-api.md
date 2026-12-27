@@ -20,11 +20,11 @@ Los paquetes de GHCR son privados. En GitHub, crea un token **classic** con el �
 ### 2. PostgreSQL
 
 1. **+ New → PostgreSQL**, en el mismo destino que la web. Imagen `postgres:18`; no la variante `-alpine`, que ordena los textos de otra forma. Base de datos inicial: `traveler`. **Sin acceso público.**
-2. **Environment Variables:** `TRAVELER_MIGRATOR_PASSWORD` y `TRAVELER_API_PASSWORD`, distintas entre sí y en cada entorno. Genéralas con `openssl rand -hex 32` y guárdalas en tu gestor de contraseñas.
+2. **Environment Variables:** `TRAVELER_MIGRATOR_PASSWORD`, `TRAVELER_API_PASSWORD` y `TRAVELER_BACKUP_PASSWORD` (la del usuario de las copias), distintas entre sí y en cada entorno. Genéralas con `openssl rand -hex 32` y guárdalas en tu gestor de contraseñas.
 3. **Initialization scripts:** `01-roles.sh`, con el contenido de [`api/db/01-roles.sh`](../../api/db/01-roles.sh). Solo se ejecuta la primera vez: tiene que estar **antes** de pulsar **Start**.
 4. **Custom PostgreSQL configuration:** `shared_buffers = 64MB`, `work_mem = 4MB` y `max_connections = 30`. En `production`, `shared_buffers = 128MB`.
 5. **Límite de memoria:** 256 MB; en `production`, 512 MB.
-6. Arranca y programa la copia diaria. El destino externo es de `TV2-018` (`P-10`).
+6. Arranca. Las copias son otro recurso: [server-backup.md](server-backup.md), después del paso 5.
 
 ### 3. Logto
 
@@ -49,12 +49,12 @@ Sin probar todavía en el VPS.
 4. **Desactiva Auto Deploy** y activa **Advanced → Connect to predefined network**.
 5. **Environment Variables:** las de [`env.files.example`](../../deploy/coolify/env.files.example). Guárdalas en tu gestor de contraseñas.
 6. **Domains:** servicio `files`, puerto `3900`. Nunca el `3903`, que es la administración.
-7. Despliega. `files-key` y `files-cors` terminan solos: sus registros acaban en «La clave de la API lee y escribe en traveler» y «CORS aplicado». Si dan `403`, puede que `files` haya llevado al almacén de otro entorno, porque los tres comparten red: pon en `TRAVELER_FILES_HOST` el nombre completo del contenedor.
+7. Despliega. `files-key`, `files-backup-key` y `files-cors` terminan solos: sus registros acaban en «La clave traveler-api lee y escribe en traveler», «La clave traveler-backup solo lee en traveler» y «CORS aplicado». Si dan `403`, puede que `files` haya llevado al almacén de otro entorno, porque los tres comparten red: pon en `TRAVELER_FILES_HOST` el nombre completo del contenedor.
 8. Opcional: en el proxy, añade a ese dominio la cabecera `X-Content-Type-Options: nosniff`. No añadas cabeceras de CORS: ya las pone Garage, y duplicadas el navegador las rechaza.
 
 El proxy no debe limitar el cuerpo por debajo de 15 MB ni registrar la cadena de consulta de ese dominio: lleva la firma.
 
-**La copia diaria de Coolify no incluye los archivos.** Hasta `TV2-018`, si se pierde el volumen se pierden.
+**La copia de bases de datos de Coolify no incluye los archivos.** Los copia el recurso de [server-backup.md](server-backup.md).
 
 ### 5. API
 
@@ -86,7 +86,7 @@ Cuando `curl -i https://<dominio>/api/v1/me` responda `401` con JSON:
 2. Del mismo modo, `FILES_ORIGIN` (o `FILES_ORIGIN_DEVELOPMENT`, `_STAGING` o `_PRODUCTION`) con el dominio del almacén del paso 4 y sin barra final: `https://traveler-files-dev.apps.serbaros.com`. Sin ella, la web no puede enviar ni ver archivos de la cuenta.
 3. Vuelve a desplegar la web. En la portada y en «Perfil» aparece «Entrar o crear una cuenta».
 
-**Subir un viaje** envía hasta 5 MB a `/api/v1/trip-imports`. El proxy de Coolify no debe limitar el cuerpo de `/api` por debajo de eso. Si corta las peticiones lentas (Traefik espera 60 s por defecto para recibirlas), una subida grande por una red móvil fallará: la app deja repetirla. Pruébalo con un viaje grande antes de activar la cuenta en `production`, que además espera a los backups (`TV2-018`).
+**Subir un viaje** envía hasta 5 MB a `/api/v1/trip-imports`. El proxy de Coolify no debe limitar el cuerpo de `/api` por debajo de eso. Si corta las peticiones lentas (Traefik espera 60 s por defecto para recibirlas), una subida grande por una red móvil fallará: la app deja repetirla. Pruébalo con un viaje grande antes de activar la cuenta en `production`, que además espera a las copias en marcha y a una restauración ensayada ([server-backup.md](server-backup.md)).
 
 Con `false` la cuenta deja de funcionar también para quien ya había entrado: la app sigue con los viajes del dispositivo y no llama a la API. No se borra nada.
 
@@ -110,7 +110,7 @@ Pon en `TRAVELER_API_TAG` el SHA completo de la versión anterior y despliega. E
 ## Desplegar `production`
 
 1. Apaga los backends de `staging` y `development` ([06, §3](../architecture/backend/06-despliegue-backup-y-auditoria.md#contingencia)).
-2. Lanza una copia de PostgreSQL y espera a que termine.
+2. Lanza [una copia](server-backup.md#copia-antes-de-migrar) y espera a que termine.
 3. Pon en `TRAVELER_API_TAG` el SHA de la versión que quieres publicar. **En `production`, siempre un SHA, nunca `production`:** esa etiqueta cambia al fusionar en `main`, y cualquier redespliegue instalaría y migraría la versión nueva sin copia previa.
 4. Despliega desde Coolify y haz las comprobaciones de arriba.
 5. Vuelve a encender los de prueba si la memoria lo permite.

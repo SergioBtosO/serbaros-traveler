@@ -43,6 +43,7 @@ class GenerateSchema {
     try (var postgres = new PostgreSQLContainer(name)
         .withEnv("TRAVELER_MIGRATOR_PASSWORD", "codegen")
         .withEnv("TRAVELER_API_PASSWORD", "codegen")
+        .withEnv("TRAVELER_BACKUP_PASSWORD", "codegen")
         .withCopyFileToContainer(MountableFile.forHostPath(roles), "/docker-entrypoint-initdb.d/01-roles.sh")) {
       postgres.start();
       Flyway.configure()
