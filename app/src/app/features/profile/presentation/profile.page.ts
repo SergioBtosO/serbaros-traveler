@@ -14,6 +14,12 @@ import { ProfileStore } from './profile.store';
 import { profileErrorMessage } from './profile-messages';
 import { SignOutDialogComponent } from './sign-out-dialog.component';
 import { ThemeStore } from './theme.store';
+import { COMMON_TEXTS } from '@/shared/i18n/common.texts';
+import { LanguageSelectComponent } from './language-select.component';
+import { LanguageStore } from './language.store';
+import { LANGUAGE_TEXTS } from './language.texts';
+import { PROFILE_TEXTS } from './profile.texts';
+import { THEME_TEXTS } from './theme.texts';
 
 /**
  * Perfil (P07, TV1-018): nombre, apariencia, respaldo y sesión. El respaldo JSON y «Borrar todos los
@@ -28,12 +34,18 @@ import { ThemeStore } from './theme.store';
     ZardInputComponent,
     RouterLink,
     SignOutDialogComponent,
+    LanguageSelectComponent,
     ...ZardCardImports,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './profile.page.html',
 })
 export class ProfilePage implements OnInit {
+  protected readonly t = PROFILE_TEXTS();
+  protected readonly common = COMMON_TEXTS();
+  protected readonly themeTexts = THEME_TEXTS();
+  protected readonly languageTexts = LANGUAGE_TEXTS();
+  protected readonly language = inject(LanguageStore);
   protected readonly store = inject(ProfileStore);
   protected readonly account = inject(AccountStore);
   protected readonly theme = inject(ThemeStore);
@@ -48,8 +60,8 @@ export class ProfilePage implements OnInit {
   protected readonly nameError = signal<string | null>(null);
   protected readonly saved = signal(false);
   protected readonly themes: readonly { value: ThemeName; label: string }[] = [
-    { value: 'daylight', label: 'Claro' },
-    { value: 'obsidian', label: 'Oscuro' },
+    { value: 'daylight', label: this.themeTexts.light },
+    { value: 'obsidian', label: this.themeTexts.dark },
   ];
 
   ngOnInit(): void {
@@ -65,11 +77,7 @@ export class ProfilePage implements OnInit {
     try {
       const found = await this.versionPort.checkForUpdate();
       this.versionInfo.set(await this.versionPort.readVersion());
-      this.updateStatus.set(
-        found
-          ? 'Nueva versión detectada. Usa el aviso inferior para recargar.'
-          : 'Ya tienes la versión más reciente.',
-      );
+      this.updateStatus.set(found ? this.t.updateFound : this.t.upToDate);
     } finally {
       this.checkingUpdate.set(false);
     }

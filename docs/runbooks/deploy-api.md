@@ -90,6 +90,16 @@ Cuando `curl -i https://<dominio>/api/v1/me` responda `401` con JSON:
 
 Con `false` la cuenta deja de funcionar también para quien ya había entrado: la app sigue con los viajes del dispositivo y no llama a la API. No se borra nada.
 
+## Ofrecer el inglés
+
+Solo en `development` y `staging` (`D-163`), y solo cuando `TV2-028` esté completa (`D-172`). No depende de la API ni de la cuenta.
+
+1. Si la web se compila en Coolify, añade a su recurso `LANGUAGES_ENABLED=true`, marcada como **Build Variable**. Si usa la imagen de GitHub Actions, crea en GitHub (**Settings → Secrets and variables → Actions → Variables**) `LANGUAGES_ENABLED_DEVELOPMENT` o `LANGUAGES_ENABLED_STAGING`, con el valor `true`.
+2. Vuelve a desplegar la web. `curl https://<dominio>/config/environment.json` debe incluir `"languagesEnabled":true`.
+3. En la bienvenida aparecen «ES» y «EN», y en «Mi perfil», la tarjeta «Idioma».
+
+`production` queda siempre en español: ni su `docker-compose` ni el workflow leen la variable. Con `false`, quien usaba inglés vuelve al español al abrir la app con conexión. No cambia ningún dato.
+
 ## Comprobar un despliegue
 
 - `migrate` ha terminado con código 0 y la API figura como _healthy_.

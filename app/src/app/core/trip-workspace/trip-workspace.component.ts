@@ -38,6 +38,10 @@ import { ContextualActionService } from '@/shared/ui/contextual-action.service';
 import { TripPermissions } from '@/shared/ui/trip-permissions.service';
 import { ConnectivityService } from '../shell/connectivity.service';
 import { TRIP_PHASES } from '../shell/nav-items';
+import { COMMON_TEXTS } from '@/shared/i18n/common.texts';
+import { shortDate } from '@/shared/i18n/dates';
+import { PAGE_TEXTS } from '@/shared/i18n/page.texts';
+import { TRIP_WORKSPACE_TEXTS } from './trip-workspace.texts';
 
 type TripHeader =
   | { kind: 'loading' }
@@ -84,6 +88,9 @@ type TripHeader =
 export default class TripWorkspaceComponent {
   /** Vinculado desde el parámetro `:tripId` (withComponentInputBinding). */
   readonly tripId = input.required<string>();
+  protected readonly t = TRIP_WORKSPACE_TEXTS();
+  protected readonly common = COMMON_TEXTS();
+  protected readonly pages = PAGE_TEXTS();
   protected readonly phases = TRIP_PHASES;
   protected readonly contextualAction = inject(ContextualActionService);
   protected readonly connectivity = inject(ConnectivityService);
@@ -187,16 +194,11 @@ export default class TripWorkspaceComponent {
       this.header.set(trip ? { kind: 'ready', title: trip.definition.title } : { kind: 'missing' });
       if (trip) {
         const { start, end } = trip.definition.dates;
-        const formatShort = (d: string) => {
-          const [y, m, day] = d.split('-');
-          return `${day}/${m}/${y}`;
-        };
-        const dates =
-          start && end ? `${formatShort(start)} – ${formatShort(end)}` : 'Fechas por definir';
+        const dates = start && end ? `${shortDate(start)} – ${shortDate(end)}` : this.t.noDates;
         const members =
           trip.members.length > 0
-            ? `${trip.members.length} / ${trip.definition.membersMax} integrantes`
-            : `Sin integrantes (${trip.definition.membersMin}–${trip.definition.membersMax})`;
+            ? this.t.members(trip.members.length, trip.definition.membersMax)
+            : this.t.noMembers(trip.definition.membersMin, trip.definition.membersMax);
         this.tripMeta.set(`${dates} · ${members} · ${trip.definition.baseCurrency}`);
       } else {
         this.tripMeta.set('');

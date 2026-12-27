@@ -1,1 +1,1 @@
-{ "environment": "development", "accountEnabled": true }
+{ "environment": "development", "accountEnabled": true, "languagesEnabled": true }

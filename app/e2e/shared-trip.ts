@@ -193,6 +193,7 @@ export async function sharedApi(
   page: Page,
   start: Partial<SharedApi> = {},
   accountEnabled = true,
+  languagesEnabled = false,
 ): Promise<SharedApi> {
   const api: SharedApi = {
     session: 'none',
@@ -213,7 +214,7 @@ export async function sharedApi(
   await context.route('**/config/environment.json', (route) =>
     api.session === 'offline'
       ? route.abort()
-      : route.fulfill({ json: { environment: 'production', accountEnabled } }),
+      : route.fulfill({ json: { environment: 'production', accountEnabled, languagesEnabled } }),
   );
   await context.route(/\/api\//, (route) => answer(api, route));
   return api;

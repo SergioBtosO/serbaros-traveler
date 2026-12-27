@@ -4,6 +4,8 @@
  */
 export { AccountBannerComponent } from './presentation/account-banner.component';
 export { AccountStore } from './presentation/account.store';
+export { LanguageSelectComponent } from './presentation/language-select.component';
+export { LanguageSuggestionComponent } from './presentation/language-suggestion.component';
 export { OtherCopyDialogComponent } from './presentation/other-copy-dialog.component';
 export { ProfileStore } from './presentation/profile.store';
 export { SignOutDialogComponent } from './presentation/sign-out-dialog.component';

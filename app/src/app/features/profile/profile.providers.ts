@@ -13,6 +13,8 @@ import { AccountSession } from './application/account-session';
 import { BrowserAccountNavigator } from './infrastructure/account/browser-account-navigator';
 import { FetchAccountSwitch } from './infrastructure/account/fetch-account-switch';
 import { DexieAccountMarkStore } from './infrastructure/dexie/dexie-account-mark-store';
+import { FetchLanguageSwitch } from './infrastructure/language/fetch-language-switch';
+import { LocalStorageLanguageStore } from './infrastructure/language/local-storage-language-store';
 import { HttpAccountGateway } from './infrastructure/http/http-account-gateway';
 import { AccountStore } from './presentation/account.store';
 import { type EnvironmentProviders, makeEnvironmentProviders } from '@angular/core';
@@ -27,17 +29,20 @@ import { StartAsTraveler } from './application/start-as-traveler.use-case';
 import { TravelerProfileRepository } from './application/traveler-profile-repository';
 import { SetTheme } from './application/set-theme.use-case';
 import { ThemePreferenceStore } from './application/theme-preference-store';
+import { LanguagePreferenceStore, LanguageSwitch } from './application/language-ports';
+import { LanguageSettings } from './application/language-settings';
 import { DexieTravelerProfileRepository } from './infrastructure/dexie/dexie-traveler-profile-repository';
 import { LocalStorageThemeStore } from './infrastructure/theme/local-storage-theme-store';
+import { LanguageStore } from './presentation/language.store';
 import { ProfileStore } from './presentation/profile.store';
 import { ThemeStore } from './presentation/theme.store';
 
 /**
- * La raíz (`app.ts`) crea ThemeStore desde el arranque. Se exporta aquí, junto a su composición, y no
- * solo en `ui.ts`: el barril de UI arrastraba al bundle inicial componentes del shell con
+ * La raíz (`app.ts`) crea ThemeStore y LanguageStore desde el arranque. Se exportan aquí, junto a su
+ * composición, y no solo en `ui.ts`: el barril de UI arrastraba al bundle inicial componentes del shell con
  * alert-dialog y CDK (ADR-023, S03 M1).
  */
-export { ThemeStore };
+export { LanguageStore, ThemeStore };
 
 /**
  * Composición DI de la feature profile (hexagonal-architecture §6):
@@ -57,6 +62,14 @@ export function provideProfileFeature(): EnvironmentProviders {
       deps: [ThemePreferenceStore],
     },
     ThemeStore,
+    { provide: LanguagePreferenceStore, useClass: LocalStorageLanguageStore },
+    { provide: LanguageSwitch, useFactory: () => new FetchLanguageSwitch() },
+    {
+      provide: LanguageSettings,
+      useFactory: (p: LanguagePreferenceStore, s: LanguageSwitch) => new LanguageSettings(p, s),
+      deps: [LanguagePreferenceStore, LanguageSwitch],
+    },
+    LanguageStore,
     { provide: TravelerProfileRepository, useClass: DexieTravelerProfileRepository },
     {
       provide: GetProfileQuery,

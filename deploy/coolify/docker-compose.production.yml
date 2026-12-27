@@ -6,6 +6,8 @@ services:
       args:
         APP_ENV: production
         ACCOUNT_ENABLED: ${ACCOUNT_ENABLED:-false}
+        # Producción sigue solo en español (D-163): no se activa con una variable.
+        LANGUAGES_ENABLED: "false"
         FILES_ORIGIN: ${FILES_ORIGIN:-}
         ANGULAR_CONFIGURATION: production
     environment:

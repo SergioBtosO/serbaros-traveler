@@ -4,7 +4,7 @@
     data-testid="app-update-toast"
     class="fixed inset-x-3 bottom-[calc(80px+env(safe-area-inset-bottom))] z-50 mx-auto flex max-w-md items-center gap-3 rounded-xl border border-teal-700/70 bg-teal-950 px-4 py-3 text-sm text-teal-50 shadow-xl lg:inset-x-auto lg:end-6 lg:bottom-6 lg:w-full"
   >
-    <p class="flex-1 text-xs leading-snug sm:text-sm">La app se actualizó y necesita recargarse.</p>
+    <p class="flex-1 text-xs leading-snug sm:text-sm">{{ t.mustReload }}</p>
     <button
       z-button
       zSize="sm"
@@ -13,7 +13,7 @@
       [disabled]="reloading()"
       (click)="recoverAndReload()"
     >
-      {{ reloading() ? 'Recargando…' : 'Recargar' }}
+      {{ reloading() ? common.reloading : common.reload }}
     </button>
   </div>
 } @else if (update?.updateAvailable() && !dismissed()) {
@@ -23,7 +23,7 @@
     data-testid="app-update-toast"
     class="fixed inset-x-3 bottom-[calc(80px+env(safe-area-inset-bottom))] z-50 mx-auto flex max-w-md items-center gap-3 rounded-xl border border-teal-700/70 bg-teal-950 px-4 py-3 text-sm text-teal-50 shadow-xl lg:inset-x-auto lg:end-6 lg:bottom-6 lg:w-full"
   >
-    <p class="flex-1 text-xs leading-snug sm:text-sm">Hay una versión nueva disponible.</p>
+    <p class="flex-1 text-xs leading-snug sm:text-sm">{{ t.newVersion }}</p>
     <button
       z-button
       zSize="sm"
@@ -32,7 +32,7 @@
       [disabled]="reloading()"
       (click)="applyAndReload()"
     >
-      {{ reloading() ? 'Recargando…' : 'Recargar' }}
+      {{ reloading() ? common.reloading : common.reload }}
     </button>
     <button
       z-button
@@ -40,10 +40,10 @@
       zSize="sm"
       type="button"
       class="shrink-0 text-teal-200 hover:bg-teal-900 hover:text-white"
-      aria-label="Cerrar aviso de actualización"
+      [attr.aria-label]="t.closeNotice"
       (click)="dismiss()"
     >
-      Más tarde
+      {{ t.later }}
     </button>
   </div>
 }

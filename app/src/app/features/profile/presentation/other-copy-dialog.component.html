@@ -6,13 +6,15 @@
   <z-alert-dialog-footer>
     @if (step() === 'ask') {
       <button type="button" z-button zType="outline" class="min-h-11" (click)="keep()">
-        Conservarla
+        {{ t.keep }}
       </button>
       <button type="button" z-button zType="destructive" class="min-h-11" (click)="erase()">
-        Borrar la copia
+        {{ t.erase }}
       </button>
     } @else {
-      <button #done type="button" z-button class="min-h-11" z-alert-dialog-close>Entendido</button>
+      <button #done type="button" z-button class="min-h-11" z-alert-dialog-close>
+        {{ t.done }}
+      </button>
     }
   </z-alert-dialog-footer>
 </z-alert-dialog>

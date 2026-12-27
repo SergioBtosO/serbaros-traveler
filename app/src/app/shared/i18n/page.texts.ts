@@ -1,0 +1,58 @@
+import { defineTexts } from './define-texts';
+
+/** Nombre de cada página: menús, título de la pestaña y encabezado para lectores de pantalla. */
+export const PAGE_TEXTS = defineTexts(
+  {
+    welcome: 'Bienvenida',
+    invitation: 'Invitación',
+    trips: 'Viajes',
+    myTrips: 'Mis viajes',
+    finances: 'Finanzas',
+    statistics: 'Estadísticas',
+    report: 'Informe',
+    notifications: 'Notificaciones',
+    profile: 'Perfil',
+    myProfile: 'Mi perfil',
+    backup: 'Respaldo y datos',
+    upload: 'Subir a tu cuenta',
+    planner: 'Planificador',
+    summary: 'Resumen',
+    routes: 'Rutas',
+    map: 'Mapa',
+    members: 'Integrantes',
+    groups: 'Grupos',
+    budget: 'Presupuesto',
+    access: 'Accesos',
+    bookings: 'Reservas',
+    agenda: 'Agenda',
+    balance: 'Balance',
+  },
+  {
+    welcome: 'Welcome',
+    invitation: 'Invitation',
+    trips: 'Trips',
+    myTrips: 'My trips',
+    finances: 'Finances',
+    statistics: 'Statistics',
+    report: 'Report',
+    notifications: 'Notifications',
+    profile: 'Profile',
+    myProfile: 'My profile',
+    backup: 'Backup and data',
+    upload: 'Upload to your account',
+    planner: 'Planner',
+    summary: 'Summary',
+    routes: 'Routes',
+    map: 'Map',
+    members: 'Members',
+    groups: 'Groups',
+    budget: 'Budget',
+    access: 'Access',
+    bookings: 'Bookings',
+    agenda: 'Schedule',
+    balance: 'Balance',
+  },
+);
+
+/** Título de la pestaña del navegador. */
+export const pageTitle = (page: string): string => `${page} · Traveler`;

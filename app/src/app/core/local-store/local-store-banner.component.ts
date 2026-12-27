@@ -1,17 +1,12 @@
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { COMMON_TEXTS } from '@/shared/i18n/common.texts';
 import { ZardButtonComponent } from '@/shared/components/button';
 import {
   LocalStoreStatus,
   type LocalStoreEvent,
 } from '@/shared/kernel/application/local-store-status';
-
-const MESSAGES: Record<LocalStoreEvent, string> = {
-  outdated:
-    'Traveler se ha actualizado en otra pestaña. Recarga esta página para seguir guardando tus cambios.',
-  blocked:
-    'Hay otra pestaña de Traveler abierta con una versión anterior. Ciérrala o recárgala para terminar de actualizar.',
-};
+import { APP_NOTICE_TEXTS } from '../app-notices.texts';
 
 /**
  * Aviso del shell cuando IndexedDB cambia de versión en otra pestaña (O4). No se recarga solo: el
@@ -29,7 +24,7 @@ const MESSAGES: Record<LocalStoreEvent, string> = {
       >
         <p class="flex-1">{{ messages[e] }}</p>
         <button z-button zType="outline" zSize="sm" type="button" (click)="reload()">
-          Recargar
+          {{ common.reload }}
         </button>
       </div>
     }
@@ -37,7 +32,8 @@ const MESSAGES: Record<LocalStoreEvent, string> = {
 })
 export class LocalStoreBannerComponent {
   private readonly document = inject(DOCUMENT);
-  protected readonly messages = MESSAGES;
+  protected readonly messages: Readonly<Record<LocalStoreEvent, string>> = APP_NOTICE_TEXTS();
+  protected readonly common = COMMON_TEXTS();
   protected readonly event = signal<LocalStoreEvent | null>(null);
 
   constructor() {

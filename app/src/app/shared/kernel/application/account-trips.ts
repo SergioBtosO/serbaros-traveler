@@ -1,5 +1,3 @@
-import type { DomainError } from '../domain/domain-error';
-
 /** Por qué la cuenta no responde, sin detalles de red. */
 export type AccountProblem = 'offline' | 'unavailable' | 'session-expired' | 'session-revoked';
 /** Por qué se está leyendo de la copia. `copy-blocked`: ni eso, hace más de 30 días sin conexión (`D-92`). */
@@ -47,13 +45,6 @@ export abstract class AccountTrips {
     void listener;
   }
 }
-
-/**
- * Texto de los fallos propios de la cuenta (`ACCOUNT_*`), que ya vienen redactados para la persona, o
- * `null` si el error es de otra clase.
- */
-export const accountErrorMessage = (error: DomainError): string | null =>
-  error.code.startsWith('ACCOUNT_') ? error.message : null;
 
 /** No se pudo leer un viaje de la cuenta: no es culpa del navegador ni del dispositivo. */
 export const ACCOUNT_TRIP_UNREADABLE =

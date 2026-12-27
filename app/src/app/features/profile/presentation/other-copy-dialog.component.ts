@@ -13,23 +13,9 @@ import {
 import { ZardAlertDialogImports } from '@/shared/components/alert-dialog';
 import { ZardButtonComponent } from '@/shared/components/button';
 import { AccountStore } from './account.store';
+import { ACCOUNT_TEXTS } from './account.texts';
 
 type Step = 'ask' | 'kept' | 'failed';
-
-const VIEWS: Readonly<Record<Step, { readonly title: string; readonly text: string }>> = {
-  ask: {
-    title: 'Queda una copia de otra cuenta en este navegador',
-    text: 'Es una copia para ver sus viajes sin conexión. Esos viajes siguen guardados en su cuenta, aunque borres la copia.',
-  },
-  kept: {
-    title: 'La copia se conserva',
-    text: 'La copia no se mostrará en tu cuenta. Se borrará al abrir Traveler cuando pasen 30 días desde la última conexión de esa cuenta.',
-  },
-  failed: {
-    title: 'No se pudo borrar la copia',
-    text: 'Sigue en este navegador, pero no se mostrará en tu cuenta. Volveremos a preguntarte la próxima vez que abras Traveler.',
-  },
-};
 
 /**
  * Pregunta qué hacer con la copia sin conexión de otra cuenta (`D-153`). No dice de quién es. Cerrar sin
@@ -42,13 +28,14 @@ const VIEWS: Readonly<Record<Step, { readonly title: string; readonly text: stri
   templateUrl: './other-copy-dialog.component.html',
 })
 export class OtherCopyDialogComponent {
+  protected readonly t = ACCOUNT_TEXTS().otherCopy;
   private readonly account = inject(AccountStore);
   private readonly injector = inject(Injector);
   private readonly done = viewChild<unknown, ElementRef<HTMLElement>>('done', { read: ElementRef });
 
   protected readonly visible = signal(false);
   protected readonly step = signal<Step>('ask');
-  protected readonly view = computed(() => VIEWS[this.step()]);
+  protected readonly view = computed(() => this.t[this.step()]);
 
   constructor() {
     effect(() => {

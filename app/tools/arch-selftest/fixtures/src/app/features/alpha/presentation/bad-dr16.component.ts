@@ -3,37 +3,37 @@ import { Component } from '@angular/core';
 @Component({
   selector: 'tr-bad-dr16',
   template: `
-    <p>Línea 1</p>
-    <p>Línea 2</p>
-    <p>Línea 3</p>
-    <p>Línea 4</p>
-    <p>Línea 5</p>
-    <p>Línea 6</p>
-    <p>Línea 7</p>
-    <p>Línea 8</p>
-    <p>Línea 9</p>
-    <p>Línea 10</p>
-    <p>Línea 11</p>
-    <p>Línea 12</p>
-    <p>Línea 13</p>
-    <p>Línea 14</p>
-    <p>Línea 15</p>
-    <p>Línea 16</p>
-    <p>Línea 17</p>
-    <p>Línea 18</p>
-    <p>Línea 19</p>
-    <p>Línea 20</p>
-    <p>Línea 21</p>
-    <p>Línea 22</p>
-    <p>Línea 23</p>
-    <p>Línea 24</p>
-    <p>Línea 25</p>
-    <p>Línea 26</p>
-    <p>Línea 27</p>
-    <p>Línea 28</p>
-    <p>Línea 29</p>
-    <p>Línea 30</p>
-    <p>Línea 31</p>
+    <p>1</p>
+    <p>2</p>
+    <p>3</p>
+    <p>4</p>
+    <p>5</p>
+    <p>6</p>
+    <p>7</p>
+    <p>8</p>
+    <p>9</p>
+    <p>10</p>
+    <p>11</p>
+    <p>12</p>
+    <p>13</p>
+    <p>14</p>
+    <p>15</p>
+    <p>16</p>
+    <p>17</p>
+    <p>18</p>
+    <p>19</p>
+    <p>20</p>
+    <p>21</p>
+    <p>22</p>
+    <p>23</p>
+    <p>24</p>
+    <p>25</p>
+    <p>26</p>
+    <p>27</p>
+    <p>28</p>
+    <p>29</p>
+    <p>30</p>
+    <p>31</p>
   `,
   styles: `
     :host {

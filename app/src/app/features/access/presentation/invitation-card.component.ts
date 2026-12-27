@@ -3,6 +3,9 @@ import { ChangeDetectionStrategy, Component, inject, output, signal } from '@ang
 import { ZardButtonComponent } from '@/shared/components/button';
 import { ReceivedInvitation, type InvitationAnswer } from '../application/received-invitation';
 import { roleHint, ROLE_LABELS } from './access-labels';
+import { COMMON_TEXTS } from '@/shared/i18n/common.texts';
+import { errorText } from '@/shared/i18n/error-texts';
+import { INVITATION_CARD_TEXTS } from './access.texts';
 
 /** Vista previa de una invitación y su aceptación. Solo se crea con la sesión iniciada. */
 @Component({
@@ -16,6 +19,9 @@ export class InvitationCardComponent {
   /** El viaje que hay que abrir. */
   readonly entered = output<string>();
   readonly dismissed = output<void>();
+  protected readonly t = INVITATION_CARD_TEXTS();
+  protected readonly common = COMMON_TEXTS();
+  protected readonly errorText = errorText;
   protected readonly labels = ROLE_LABELS;
   protected readonly hintOf = roleHint;
   protected readonly answer = signal<InvitationAnswer | null>(null);

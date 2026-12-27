@@ -1,5 +1,8 @@
 import type { Routes } from '@angular/router';
 import { requireNoTraveler } from './presentation/traveler.guards';
+import { PAGE_TEXTS, pageTitle } from '@/shared/i18n/page.texts';
+
+const PAGES = PAGE_TEXTS();
 
 /**
  * Guard de las rutas con Viajero, exportado aquí y no solo en `ui.ts`: importarlo del barril de UI
@@ -11,7 +14,7 @@ export { requireTraveler } from './presentation/traveler.guards';
 export const WELCOME_ROUTES: Routes = [
   {
     path: 'bienvenida',
-    title: 'Bienvenida · Traveler',
+    title: pageTitle(PAGES.welcome),
     canActivate: [requireNoTraveler],
     loadComponent: () => import('./presentation/onboarding.page').then((m) => m.OnboardingPage),
   },
@@ -21,8 +24,8 @@ export const WELCOME_ROUTES: Routes = [
 export const PROFILE_ROUTES: Routes = [
   {
     path: 'perfil',
-    title: 'Mi perfil · Traveler',
-    data: { heading: 'Mi perfil' },
+    title: pageTitle(PAGES.myProfile),
+    data: { heading: PAGES.myProfile },
     loadComponent: () => import('./presentation/profile.page').then((m) => m.ProfilePage),
   },
 ];
